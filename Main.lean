@@ -3,6 +3,7 @@ import Chaitin.Explore
 import Chaitin.Count
 import Chaitin.Potential
 import Chaitin.U2.Count
+import Chaitin.U2.Explore
 
 /-!
 * `lake exe omega table [maxBits] [fuel]` enumerates every word of at most `maxBits` bits and
@@ -21,6 +22,9 @@ import Chaitin.U2.Count
 * `lake exe omega u2-table [maxBits] [fuel]` prints the exact halting counts of the machine U2
   (`Chaitin.U2.countU2`) next to Table 2 of Calude & Dinneen (2007), and the binary digits of
   the partial sums `Ω^k_{U2}`.
+* `lake exe omega u2-bounds [depth] [fuel]` prints the plain bounds on `Ω_U2` from every word
+  of at most `depth` bits (`Chaitin.U2.u2Tally`, proved sound by `omega2_bounds`), how the gap
+  splits, and the bits of `Ω_U2` that the interval fixes.
 -/
 
 open Chaitin
@@ -257,6 +261,22 @@ def u2Table (maxLen fuel : Nat) : IO Unit := do
   unless r.samples.isEmpty do
     IO.println s!"undecided samples: {r.samples}"
 
+/-! ### `u2-bounds` -/
+
+def u2BoundsCmd (depth fuel : Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let t := U2.u2Tally fuel depth
+  let hi := t.hi
+  let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
+  let d := 2 ^ depth
+  let agree := (List.range (depth + 1)).takeWhile fun k => t.halt * 2 ^ k / d = hi * 2 ^ k / d
+  let k := agree.length - 1
+  let bits := binDigits t.halt d k
+  let zeros := (bits.toList.takeWhile (· == '0')).length
+  IO.println s!"{t.halt} / 2^{depth} ≤ Ω_U2 ≤ {hi} / 2^{depth}   ({t1 - t0} ms)"
+  IO.println s!"  gap {hi - t.halt} / 2^{depth}: open text {t.text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
+  IO.println s!"  the endpoints share {k} leading bits, {k - zeros} significant: 0.{bits}"
+
 def main (args : List String) : IO Unit := do
   let num (i : Nat) (dflt : Nat) := (args[i]? >>= String.toNat?).getD dflt
   match args[0]? with
@@ -264,6 +284,7 @@ def main (args : List String) : IO Unit := do
   | some "compare" => bounds (num 1 28) (num 2 100) (num 3 2) true
   | some "table" => table (num 1 42) (num 2 100)
   | some "u2-table" => u2Table (num 1 50) (num 2 10000)
+  | some "u2-bounds" => u2BoundsCmd (num 1 44) (num 2 1000)
   | some "chunks" =>
     match (args[3]? : Option String) with
     | some root => chunks (num 1 56) (num 2 3) root (num 4 100) (num 5 100)

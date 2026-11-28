@@ -21,13 +21,14 @@ name = "Chaitin"
 name = "ChaitinCore"
 roots = ["Chaitin.Syntax", "Chaitin.Machine", "Chaitin.Decide", "Chaitin.Count",
   "Chaitin.Potential", "Chaitin.Explore", "Chaitin.U2.Syntax", "Chaitin.U2.Machine",
-  "Chaitin.U2.Count"]
+  "Chaitin.U2.Count", "Chaitin.U2.Explore"]
 precompileModules = true
 
 # Tests and certificates, built by default but not imported by `Chaitin`.
 [[lean_lib]]
 name = "ChaitinTests"
-roots = ["Chaitin.Examples", "Chaitin.Tests", "Chaitin.Universal.Tests", "Chaitin.U2.Tests"]
+roots = ["Chaitin.Examples", "Chaitin.Tests", "Chaitin.Universal.Tests", "Chaitin.U2.Tests",
+  "Chaitin.U2.Examples"]
 
 [[lean_exe]]
 name = "omega"
