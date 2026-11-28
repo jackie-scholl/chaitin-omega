@@ -25,9 +25,9 @@ Chaitin Ω (a halting probability of a universal machine, which is random).
 With raw data bits, a fixed program text can read any self-delimiting input bit by bit and
 simulate any prefix-free machine on it. That is the argument that this `U` is universal, so
 that its Ω is a Chaitin Ω. **Both Turing universality and universality for prefix-free
-machines are proved in Lean** (`U_turing_universal` and `U_ait_universal`, below). The
-randomness of Ω that follows from it is not proved yet; `docs/universality-plan.md` has the
-plan.
+machines are proved in Lean** (`U_turing_universal` and `U_ait_universal`, below), and so is
+**the Martin-Löf randomness of Ω** (`omega_mlRandom`), with Chaitin's bound
+`K(Ω↾n) ≥ n − c` (`chaitin`) on the way.
 
 Everything else is as before: the instructions, canonical form, labels, the static `&`
 prefix, `eof`/`fatal`, and exact data consumption.
@@ -55,6 +55,10 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Universal/Search.lean` | prefixes as numbers (`num`, `pre`) and the dovetailed domain search `exists_domSearch` |
 | `Chaitin/Universal/AIT.lean` | the read-on-demand loop, `U_ait_universal`, `U_ait_computes`, `K`, `K_invariance` |
 | `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler, the reader and the loop |
+| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, the binary expansion `Ωbit`/`Ωpre`, Martin-Löf tests and randomness |
+| `Chaitin/Random/Primcodable.lean`, `MachinePrimrec.lean`, `ParserPrimrec.lean` | `decode`, `step` and `run` are primitive recursive |
+| `Chaitin/Random/Chaitin.lean`, `Computable.lean` | `U` is partial computable, its domain is c.e., and `K(Ω↾n) ≥ n − c` |
+| `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin with one bit of slack, and `Ω` is Martin-Löf random |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -194,6 +198,22 @@ Prefix-freeness means that on a proper prefix of a word in the domain the search
 answers `0`, so `σ` reads exactly that word. No blocking-read characterization of prefix-free
 machines is needed.
 
+## Ω is Martin-Löf random
+
+`Ωpre n` is the first `n` bits of `Ω`, read with floors (`val (Ωpre n) = ⌊2ⁿ Ω⌋`), so no
+dyadic case split is needed. A Martin-Löf test is a uniformly c.e. family `V k` of sets of
+words whose open sets have measure at most `2^{-k}`, the measure being the weight of the
+minimal elements. Proved, in `Chaitin.Random`:
+
+* `omega_pos`, `omega_lt_one`: `0 < Ω < 1`.
+* `Uf_partrec'`, `halts_re`: `U` is partial computable and its domain is c.e., because
+  `decode` and `run` are primitive recursive.
+* `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ωpre n)) + c`: from `Ω↾n` a machine finds every
+  halting word shorter than `n` and outputs a number with no shorter program.
+* `kraft_chaitin`: requests `(dᵢ, yᵢ)` of total weight `≤ 1` are met with `K(yᵢ) ≤ dᵢ + 1 + c`.
+* `omega_mlRandom : MLRandom Ωbit`: a test covering `Ω` would compress `Ω↾m` by any
+  constant.
+
 ## Current results
 
 ```
@@ -307,7 +327,10 @@ online.
 
 ## Next steps
 
-* Prove that Ω is Martin-Löf random (milestone 3 of `docs/universality-plan.md`).
+* Milestone 3 of `docs/universality-plan.md` is proved: `Ω` is Martin-Löf random
+  (`Chaitin.Random.omega_mlRandom`). Possible follow-ups: the converse direction of
+  Levin–Schnorr (needs the exact Kraft–Chaitin theorem), `Ω` not dyadic as a corollary, and a
+  bridge from `coverMeasure` to Mathlib's product measure on `ℕ → Bool`.
 * Tighter potentials. At 49 bits the gap of 15479 (units of `2^{-49}`) splits as: 12852 at
   prefixes in a label slot (`…?1`, `…=a,0,`), 1222 at `idle`, 241 in data mode (complete
   programs with no data bits yet, at full weight) and 1164 elsewhere. A label slot is worth

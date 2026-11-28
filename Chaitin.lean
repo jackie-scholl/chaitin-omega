@@ -16,3 +16,11 @@ import Chaitin.Universal.Partrec
 import Chaitin.Universal.Search
 import Chaitin.Universal.AIT
 import Chaitin.Universal.Tests
+import Chaitin.Random.Defs
+import Chaitin.Random.Chaitin
+import Chaitin.Random.Primcodable
+import Chaitin.Random.MachinePrimrec
+import Chaitin.Random.ParserPrimrec
+import Chaitin.Random.Computable
+import Chaitin.Random.KraftChaitin
+import Chaitin.Random.MartinLof
