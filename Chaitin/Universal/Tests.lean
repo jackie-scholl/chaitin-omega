@@ -1,4 +1,4 @@
-import Chaitin.Universal.Asm
+import Chaitin.Universal.TM2
 
 /-!
 # Tests for the universality construction
@@ -80,5 +80,41 @@ example : (Asm.program 2 a2).WF = true :=
 
 example : Halts (Asm.program 2 a2).render.toBits :=
   halts_of_haltsWithin (n := 8) (by decide +kernel)
+
+/-! ## The TM2 compiler -/
+
+open Turing in
+/-- One stack of booleans. Label 0 pushes `true` then `false` and goes to label 1, which pops
+until the stack is empty and then halts. The local state remembers the last pop. -/
+def tm1 : Nat → TM2.Stmt (fun _ : Unit => Bool) Nat (Option Bool)
+  | 0 => .push () (fun _ => true) (.push () (fun _ => false) (.goto fun _ => 1))
+  | _ => .pop () (fun _ o => o) (.branch (fun v => v.isSome) (.goto fun _ => 1) .halt)
+
+/-- The stack is register `a`; `false` and `true` are the digits 1 and 2. Six blocks (two
+labels, three states) at fragments 0–5, so the final `halt` is fragment 6. -/
+def spec1 : TM2C.Spec Unit Bool Nat (Option Bool) :=
+  { reg := fun _ => 0, syms := [false, true], sym := fun b => if b then 2 else 1,
+    labels := [0, 1], states := [none, some false, some true], base := 0, onHalt := 6 }
+
+/- Block `(0, none)` pushes and jumps to block `(1, none)` at address 9. That block's dispatch
+`=a,1,15=a,2,13)a?33` pops and halts (address 33) when the stack is empty; the other blocks
+for label 1 are the same code. -/
+#guard (Asm.program 1 (spec1.blocks tm1)).render.toString =
+  "&a,0(a,2(a,1?9(a,2(a,1?17(a,2(a,1?25=a,1,15=a,2,13)a?33)a?25)a?17=a,1,23=a,2,21)a?33)a?25)a?17=a,1,31=a,2,29)a?33)a?25)a?17%"
+
+example : (Asm.program 1 (spec1.blocks tm1)).WF = true :=
+  Asm.program_WF (by decide) _
+    (spec1.blocks_ok tm1 (fun _ => by simp [spec1]) (fun b => by cases b <;> decide) (by decide)
+      (by decide))
+    (by decide)
+
+/-- Fifteen steps: two pushes and a jump (3); for each of the two symbols, the dispatch tests,
+the pop and the jump (3 and 4); for the empty stack, two failed tests, the pop and the jump to
+`%` (4); and the `%`. -/
+example : Halts (Asm.program 1 (spec1.blocks tm1)).render.toBits :=
+  halts_of_haltsWithin (n := 15) (by decide +kernel)
+
+example : haltsWithin 14 (Asm.program 1 (spec1.blocks tm1)).render.toBits = false := by
+  decide +kernel
 
 end Chaitin.Universal.Tests

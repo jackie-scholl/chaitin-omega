@@ -330,6 +330,42 @@ def AInstr.isSet : AInstr → Bool
 /-- A nonempty fragment of a program with `nfr` fragments (before the final `halt`). -/
 def Frag.ok (N nfr : Nat) (f : Frag) : Bool := !f.isEmpty && f.all (AInstr.okIn N nfr f.length)
 
+/-- Every instruction of `f` is `okIn` for an enclosing fragment of length `L` that starts
+where `f` starts. -/
+def OkAt (N nfr : Nat) (f : Frag) (L : Nat) : Prop := ∀ x ∈ f, x.okIn N nfr L
+
+theorem Lbl.okIn_mono {nfr L L' : Nat} {l : Lbl} (h : l.okIn nfr L) (hL : L ≤ L') :
+    l.okIn nfr L' := by
+  cases l <;> simp_all [Lbl.okIn]; omega
+
+theorem AInstr.okIn_mono {N nfr L L' : Nat} {x : AInstr} (h : x.okIn N nfr L) (hL : L ≤ L') :
+    x.okIn N nfr L' := by
+  cases x <;> simp_all [AInstr.okIn, Lbl.okIn_mono _ hL]
+
+theorem AInstr.okIn_shift {N nfr L m : Nat} {x : AInstr} (h : x.okIn N nfr L) :
+    (x.shift m).okIn N nfr (m + L) := by
+  have hl : ∀ l : Lbl, l.okIn nfr L → (l.shift m).okIn nfr (m + L) := by
+    intro l hl; cases l <;> simp_all [Lbl.okIn, Lbl.shift]
+  cases x <;> simp_all [AInstr.okIn, AInstr.shift, AInstr.mapLbl]
+
+theorem OkAt.mono {N nfr L L' : Nat} {f : Frag} (h : OkAt N nfr f L) (hL : L ≤ L') :
+    OkAt N nfr f L' := fun x hx => AInstr.okIn_mono (h x hx) hL
+
+theorem OkAt.app {N nfr L L' : Nat} {f g : Frag} (hf : OkAt N nfr f L) (hg : OkAt N nfr g L')
+    (hL : f.length + L' ≤ L) : OkAt N nfr (f ++ₗ g) L := by
+  intro x hx
+  simp only [Frag.app, List.mem_append, List.mem_map] at hx
+  rcases hx with hx | ⟨y, hy, rfl⟩
+  · exact hf x hx
+  · exact AInstr.okIn_mono (AInstr.okIn_shift (hg y hy)) hL
+
+theorem OkAt.singleton {N nfr L : Nat} {x : AInstr} (h : x.okIn N nfr L) :
+    OkAt N nfr [x] L := by
+  intro y hy; simp at hy; subst hy; exact h
+
+theorem Frag.ok_iff {N nfr : Nat} {f : Frag} : f.ok N nfr ↔ f ≠ [] ∧ OkAt N nfr f f.length := by
+  simp [Frag.ok, OkAt]
+
 theorem AInstr.ok_resolve {N nfr len : Nat} {i : AInstr} (h : i.okIn N nfr len) (A : Nat → Nat)
     (b : Nat) : (i.resolve A b).ok N := by
   cases i <;> simp_all [AInstr.okIn, AInstr.resolve, Instr.ok]
