@@ -66,7 +66,7 @@ theorem sum_elim₂ {β γ : Type*} [Primcodable β] [Primcodable γ] {g : α �
 
 /-! ## Finite case splits -/
 
-theorem Primrec.finite_cases {β : Type*} [Primcodable β] [Fintype β] [DecidableEq β] [Inhabited β]
+theorem _root_.Primrec.finite_cases {β : Type*} [Primcodable β] [Fintype β] [DecidableEq β] [Inhabited β]
     {F : β → α → σ} {g : α → β} (hg : Primrec g) (hF : ∀ b, Primrec (F b)) :
     Primrec fun a => F (g a) a := by
   have key : ∀ L : List β,
@@ -103,15 +103,15 @@ def Operand.elim {τ : Sort*} (f g : ℕ → τ) : Operand → τ
   | .reg r => f r
   | .const k => g k
 
-theorem Primrec.operand_elim {x : α → Operand} {f g : α → ℕ → σ} (hx : Primrec x)
+theorem _root_.Primrec.operand_elim {x : α → Operand} {f g : α → ℕ → σ} (hx : Primrec x)
     (hf : Primrec₂ f) (hg : Primrec₂ g) : Primrec fun a => (x a).elim (f a) (g a) :=
   (Primrec.sumCasesOn ((Primrec.of_equiv (e := operandEquiv)).comp hx) hf hg).of_eq
     fun a => by cases x a <;> rfl
 
-theorem Primrec.operand_reg : Primrec Operand.reg :=
+theorem _root_.Primrec.operand_reg : Primrec Operand.reg :=
   (Primrec.of_equiv_symm (e := operandEquiv)).comp Primrec.sumInl
 
-theorem Primrec.operand_const : Primrec Operand.const :=
+theorem _root_.Primrec.operand_const : Primrec Operand.const :=
   (Primrec.of_equiv_symm (e := operandEquiv)).comp Primrec.sumInr
 
 /-! ## Instructions -/
@@ -167,7 +167,7 @@ def Instr.elim {τ : Sort*} (goto : ℕ → τ) (jump : ℕ → ℕ → τ) (gob
   | .dump => dump
   | .halt => halt
 
-theorem Primrec.instr_elim {i : α → Instr} {goto : α → ℕ → σ} {jump : α → ℕ → ℕ → σ}
+theorem _root_.Primrec.instr_elim {i : α → Instr} {goto : α → ℕ → σ} {jump : α → ℕ → ℕ → σ}
     {goback : α → ℕ → σ} {eq neq : α → ℕ → Operand → ℕ → σ} {right : α → ℕ → σ}
     {left set : α → ℕ → Operand → σ} {read : α → ℕ → σ} {dump halt : α → σ}
     (hi : Primrec i) (hgoto : Primrec₂ goto) (hjump : Primrec₂ fun a (p : ℕ × ℕ) => jump a p.1 p.2)
@@ -187,41 +187,41 @@ theorem Primrec.instr_elim {i : α → Instr} {goto : α → ℕ → σ} {jump :
   refine (h.comp Primrec.id ((Primrec.of_equiv (e := instrEquiv)).comp hi)).of_eq fun a => ?_
   cases i a <;> rfl
 
-theorem Primrec.instr_ofS : Primrec instrEquiv.symm := Primrec.of_equiv_symm
+theorem _root_.Primrec.instr_ofS : Primrec instrEquiv.symm := Primrec.of_equiv_symm
 
-theorem Primrec.instr_goto : Primrec Instr.goto :=
+theorem _root_.Primrec.instr_goto : Primrec Instr.goto :=
   (Primrec.instr_ofS.comp Primrec.sumInl).of_eq fun _ => rfl
 
-theorem Primrec.instr_jump : Primrec₂ Instr.jump :=
+theorem _root_.Primrec.instr_jump : Primrec₂ Instr.jump :=
   (Primrec.instr_ofS.comp (Primrec.sumInr.comp Primrec.sumInl)).of_eq fun _ => rfl
 
-theorem Primrec.instr_goback : Primrec Instr.goback :=
+theorem _root_.Primrec.instr_goback : Primrec Instr.goback :=
   (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp Primrec.sumInl))).of_eq
     fun _ => rfl
 
-theorem Primrec.instr_eq : Primrec fun p : ℕ × Operand × ℕ => Instr.eq p.1 p.2.1 p.2.2 :=
+theorem _root_.Primrec.instr_eq : Primrec fun p : ℕ × Operand × ℕ => Instr.eq p.1 p.2.1 p.2.2 :=
   (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
     Primrec.sumInl)))).of_eq fun _ => rfl
 
-theorem Primrec.instr_neq : Primrec fun p : ℕ × Operand × ℕ => Instr.neq p.1 p.2.1 p.2.2 :=
+theorem _root_.Primrec.instr_neq : Primrec fun p : ℕ × Operand × ℕ => Instr.neq p.1 p.2.1 p.2.2 :=
   (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
     (Primrec.sumInr.comp Primrec.sumInl))))).of_eq fun _ => rfl
 
-theorem Primrec.instr_right : Primrec Instr.right :=
+theorem _root_.Primrec.instr_right : Primrec Instr.right :=
   (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
     (Primrec.sumInr.comp (Primrec.sumInr.comp Primrec.sumInl)))))).of_eq fun _ => rfl
 
-theorem Primrec.instr_left : Primrec₂ Instr.left :=
+theorem _root_.Primrec.instr_left : Primrec₂ Instr.left :=
   (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
     (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
       Primrec.sumInl))))))).of_eq fun _ => rfl
 
-theorem Primrec.instr_set : Primrec₂ Instr.set :=
+theorem _root_.Primrec.instr_set : Primrec₂ Instr.set :=
   (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
     (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
       Primrec.sumInl)))))))).of_eq fun _ => rfl
 
-theorem Primrec.instr_read : Primrec Instr.read :=
+theorem _root_.Primrec.instr_read : Primrec Instr.read :=
   (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
     (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
       (Primrec.sumInr.comp Primrec.sumInl))))))))).of_eq fun _ => rfl
@@ -233,13 +233,13 @@ def programEquiv : Program ≃ Array ℕ × Array Instr :=
 
 instance : Primcodable Program := Primcodable.ofEquiv _ programEquiv
 
-theorem Primrec.program_init : Primrec Program.init :=
+theorem _root_.Primrec.program_init : Primrec Program.init :=
   Primrec.fst.comp (Primrec.of_equiv (e := programEquiv))
 
-theorem Primrec.program_body : Primrec Program.body :=
+theorem _root_.Primrec.program_body : Primrec Program.body :=
   Primrec.snd.comp (Primrec.of_equiv (e := programEquiv))
 
-theorem Primrec.program_mk {f : α → Array ℕ} {g : α → Array Instr} (hf : Primrec f)
+theorem _root_.Primrec.program_mk {f : α → Array ℕ} {g : α → Array Instr} (hf : Primrec f)
     (hg : Primrec g) : Primrec fun a => Program.mk (f a) (g a) :=
   (Primrec.of_equiv_symm (e := programEquiv)).comp (Primrec.pair hf hg)
 
@@ -248,16 +248,16 @@ def configEquiv : Config ≃ ℕ × Array ℕ × List Bool :=
 
 instance : Primcodable Config := Primcodable.ofEquiv _ configEquiv
 
-theorem Primrec.config_pc : Primrec Config.pc :=
+theorem _root_.Primrec.config_pc : Primrec Config.pc :=
   Primrec.fst.comp (Primrec.of_equiv (e := configEquiv))
 
-theorem Primrec.config_regs : Primrec Config.regs :=
+theorem _root_.Primrec.config_regs : Primrec Config.regs :=
   Primrec.fst.comp (Primrec.snd.comp (Primrec.of_equiv (e := configEquiv)))
 
-theorem Primrec.config_input : Primrec Config.input :=
+theorem _root_.Primrec.config_input : Primrec Config.input :=
   Primrec.snd.comp (Primrec.snd.comp (Primrec.of_equiv (e := configEquiv)))
 
-theorem Primrec.config_mk {f : α → ℕ} {g : α → Array ℕ} {h : α → List Bool} (hf : Primrec f)
+theorem _root_.Primrec.config_mk {f : α → ℕ} {g : α → Array ℕ} {h : α → List Bool} (hf : Primrec f)
     (hg : Primrec g) (hh : Primrec h) : Primrec fun a => Config.mk (f a) (g a) (h a) :=
   (Primrec.of_equiv_symm (e := configEquiv)).comp (Primrec.pair hf (Primrec.pair hg hh))
 
@@ -282,7 +282,7 @@ def Result.elim {τ : Sort*} (next : Config → τ) (halt fatal eof : τ) : Resu
   | .fatal => fatal
   | .eof => eof
 
-theorem Primrec.result_elim {r : α → Result} {next : α → Config → σ} {halt fatal eof : α → σ}
+theorem _root_.Primrec.result_elim {r : α → Result} {next : α → Config → σ} {halt fatal eof : α → σ}
     (hr : Primrec r) (hnext : Primrec₂ next) (hhalt : Primrec halt) (hfatal : Primrec fatal)
     (heof : Primrec eof) :
     Primrec fun a => (r a).elim (next a) (halt a) (fatal a) (eof a) := by
@@ -293,7 +293,7 @@ theorem Primrec.result_elim {r : α → Result} {next : α → Config → σ} {h
   refine (h.comp Primrec.id ((Primrec.of_equiv (e := resultEquiv)).comp hr)).of_eq fun a => ?_
   cases r a <;> rfl
 
-theorem Primrec.result_next : Primrec Result.next :=
+theorem _root_.Primrec.result_next : Primrec Result.next :=
   (Primrec.of_equiv_symm (e := resultEquiv)).comp Primrec.sumInl
 
 end Chaitin

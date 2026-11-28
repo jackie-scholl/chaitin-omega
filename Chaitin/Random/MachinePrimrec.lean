@@ -34,7 +34,7 @@ theorem exec_eq (P : Program) (i : Instr) (c : Config) : exec P i c = execS P i 
   | read r => obtain ⟨_, _, _ | _⟩ := c <;> rfl
   | _ => rfl
 
-theorem Primrec.operand_eval : Primrec₂ Operand.eval :=
+theorem _root_.Primrec.operand_eval : Primrec₂ Operand.eval :=
   (Primrec.operand_elim (f := fun p r => p.1.getD r 0) (g := fun _ k => k) Primrec.snd
     ((Primrec.array_getD 0).comp (Primrec.fst.comp Primrec.fst)
     Primrec.snd).to₂ Primrec₂.right).of_eq fun p => by
@@ -45,28 +45,28 @@ section Config
 variable {α : Type*} [Primcodable α] {c : α → Config} (hc : Primrec c)
 include hc
 
-theorem Primrec.config_get {r : α → ℕ} (hr : Primrec r) : Primrec fun a => (c a).get (r a) :=
+theorem _root_.Primrec.config_get {r : α → ℕ} (hr : Primrec r) : Primrec fun a => (c a).get (r a) :=
   (Primrec.array_getD 0).comp (Primrec.config_regs.comp hc) hr
 
-theorem Primrec.config_val {x : α → Operand} (hx : Primrec x) :
+theorem _root_.Primrec.config_val {x : α → Operand} (hx : Primrec x) :
     Primrec fun a => (c a).val (x a) :=
   Primrec.operand_eval.comp (Primrec.config_regs.comp hc) hx
 
-theorem Primrec.config_put {r v : α → ℕ} (hr : Primrec r) (hv : Primrec v) :
+theorem _root_.Primrec.config_put {r v : α → ℕ} (hr : Primrec r) (hv : Primrec v) :
     Primrec fun a => (c a).put (r a) (v a) :=
   Primrec.config_mk (Primrec.config_pc.comp hc)
     (Primrec.array_setIfInBounds.comp (Primrec.config_regs.comp hc) (Primrec.pair hr hv))
     (Primrec.config_input.comp hc)
 
-theorem Primrec.config_adv : Primrec fun a => (c a).adv :=
+theorem _root_.Primrec.config_adv : Primrec fun a => (c a).adv :=
   Primrec.config_mk (Primrec.succ.comp (Primrec.config_pc.comp hc))
     (Primrec.config_regs.comp hc) (Primrec.config_input.comp hc)
 
-theorem Primrec.config_withPc {l : α → ℕ} (hl : Primrec l) :
+theorem _root_.Primrec.config_withPc {l : α → ℕ} (hl : Primrec l) :
     Primrec fun a => { c a with pc := l a } :=
   Primrec.config_mk hl (Primrec.config_regs.comp hc) (Primrec.config_input.comp hc)
 
-theorem Primrec.config_withInput {d : α → List Bool} (hd : Primrec d) :
+theorem _root_.Primrec.config_withInput {d : α → List Bool} (hd : Primrec d) :
     Primrec fun a => { c a with input := d a } :=
   Primrec.config_mk (Primrec.config_pc.comp hc) (Primrec.config_regs.comp hc) hd
 
