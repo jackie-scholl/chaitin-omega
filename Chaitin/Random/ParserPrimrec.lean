@@ -163,45 +163,6 @@ theorem Primrec.bstate_mk {f : α → PState} {g h : α → ℕ} (hf : Primrec f
     (hg : Primrec g) (hh : Primrec h) : Primrec fun a => BState.mk (f a) (g a) (h a) :=
   (Primrec.of_equiv_symm (e := bstateEquiv)).comp (Primrec.pair hf (Primrec.pair hg hh))
 
-/-! ## Instruction constructors -/
-
-theorem Primrec.instr_goto : Primrec Instr.goto :=
-  (Primrec.instr_ofS.comp Primrec.sumInl).of_eq fun _ => rfl
-
-theorem Primrec.instr_jump : Primrec₂ Instr.jump :=
-  (Primrec.instr_ofS.comp (Primrec.sumInr.comp Primrec.sumInl)).of_eq fun _ => rfl
-
-theorem Primrec.instr_goback : Primrec Instr.goback :=
-  (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp Primrec.sumInl))).of_eq
-    fun _ => rfl
-
-theorem Primrec.instr_eq : Primrec fun p : ℕ × Operand × ℕ => Instr.eq p.1 p.2.1 p.2.2 :=
-  (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
-    Primrec.sumInl)))).of_eq fun _ => rfl
-
-theorem Primrec.instr_neq : Primrec fun p : ℕ × Operand × ℕ => Instr.neq p.1 p.2.1 p.2.2 :=
-  (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
-    (Primrec.sumInr.comp Primrec.sumInl))))).of_eq fun _ => rfl
-
-theorem Primrec.instr_right : Primrec Instr.right :=
-  (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
-    (Primrec.sumInr.comp (Primrec.sumInr.comp Primrec.sumInl)))))).of_eq fun _ => rfl
-
-theorem Primrec.instr_left : Primrec₂ Instr.left :=
-  (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
-    (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
-      Primrec.sumInl))))))).of_eq fun _ => rfl
-
-theorem Primrec.instr_set : Primrec₂ Instr.set :=
-  (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
-    (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
-      Primrec.sumInl)))))))).of_eq fun _ => rfl
-
-theorem Primrec.instr_read : Primrec Instr.read :=
-  (Primrec.instr_ofS.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
-    (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp
-      (Primrec.sumInr.comp Primrec.sumInl))))))))).of_eq fun _ => rfl
-
 /-! ## Building an instruction from its operands -/
 
 def argReg (a : Arg) : Option ℕ := a.elim some fun _ => none
