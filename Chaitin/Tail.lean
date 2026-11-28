@@ -1,4 +1,4 @@
-import Chaitin.Bounds
+import Chaitin.Omega
 import Chaitin.Potential
 
 /-!

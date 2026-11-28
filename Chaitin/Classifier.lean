@@ -1,12 +1,11 @@
-import Mathlib.Algebra.BigOperators.Fin
-import Chaitin.Omega
-import Chaitin.Decide
+import Chaitin.Run
+import Chaitin.ParseFacts
 
 /-!
-# Parser lemmas and classifiers
+# Classifiers
 
-Facts about the bit parser (`parse_append`, early rejection `decode_eq_decodeLazy`), about `run`,
-and the soundness of `runCycle`, on which the certified bounds on Ω (`Chaitin.CharStep`) rest.
+Verdicts (`Verdict.Holds`), the soundness of `runCycle` and of `classify`, on which the certified
+bounds on Ω (`Chaitin.CharStep`) rest, and hand proofs of non-halting (`not_halts_of_closed`).
 
 A `Classifier` is a verdict function bundled with a proof that every verdict is correct.
 `Classifier.cycle fuel` handles parser failure, runs to halt/error, and exact-cycle detection;
@@ -14,8 +13,6 @@ A `Classifier` is a verdict function bundled with a proof that every verdict is 
 Programs it can't settle are patched with `Classifier.override`, which takes a hand-written
 proof for one word, in the style of the per-machine certificates in the BB(5) proof.
 -/
-
-open scoped ENNReal
 
 namespace Chaitin
 

@@ -1,4 +1,4 @@
-import Chaitin.Bounds
+import Chaitin.Classifier
 
 /-!
 # Soundness of the unreachable-`%` and counter deciders

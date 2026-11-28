@@ -5,7 +5,7 @@ import Chaitin.Potential
 import Chaitin.Run
 import Chaitin.ParseFacts
 import Chaitin.Omega
-import Chaitin.Bounds
+import Chaitin.Classifier
 import Chaitin.Deciders
 import Chaitin.Tail
 import Chaitin.CharStep

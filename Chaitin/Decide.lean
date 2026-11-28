@@ -10,7 +10,7 @@ import Chaitin.Machine
 * `unknown`: nothing proved (for example, the run is longer than the fuel).
 
 `stateVerdict` adds two deciders to `classifyState`: unreachable `%` and counters. Proofs of
-these claims are in `Chaitin.Bounds` and `Chaitin.Deciders`.
+these claims are in `Chaitin.Classifier` and `Chaitin.Deciders`.
 -/
 
 namespace Chaitin
