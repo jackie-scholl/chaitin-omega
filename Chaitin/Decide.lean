@@ -42,10 +42,10 @@ inductive Verdict where
   | unknown
   deriving DecidableEq, Repr
 
-def classifyState (fuel : Nat) (s : PState) : Verdict :=
-  match s.mode with
+def classifyState (fuel : Nat) (s : BState) : Verdict :=
+  match s.ps.mode with
   | .data bits =>
-    match buildProgram s.done s.nregs with
+    match buildProgram s.ps.done s.ps.nregs with
     | none => .dead
     | some P =>
       match runCycle P fuel [] (P.start bits) with
@@ -56,27 +56,20 @@ def classifyState (fuel : Nat) (s : PState) : Verdict :=
   | _ => .split
 
 def classify (fuel : Nat) (p : Word) : Verdict :=
-  match parseState p with
+  match parse p with
   | none => .dead
   | some s => classifyState fuel s
 
 /-! ## The fast explorer
 
 `exploreS C r rev s` explores the words extending `rev.reverse`, whose parser state is `s`,
-feeding one character at a time instead of re-parsing each prefix. `C rev s` is the verdict on
-the word `rev.reverse`. Only the 48 alphabet characters are tried: `feed` rejects the rest
-(`feed_eq_none_of_not_isAlpha`). `Chaitin.exploreS_eq` proves it equal to `explore`.
+feeding one bit at a time instead of re-parsing each prefix. `C rev s` is the verdict on the
+word `rev.reverse`. `Chaitin.exploreS_eq` proves it equal to `explore`.
 -/
-
-/-- The characters `feed` can accept. -/
-def Code.isAlpha (c : Code) : Bool :=
-  (opOf c).isSome || c.isDigit || c.isLetter || c.val == 44 || c.val == 37
-
-def alphabet : List Code := (List.finRange 128).filter Code.isAlpha
 
 def addPair (x y : Nat × Nat) : Nat × Nat := (x.1 + y.1, x.2 + y.2)
 
-def exploreS (C : List Code → PState → Verdict) : Nat → List Code → PState → Nat × Nat
+def exploreS (C : List Bool → BState → Verdict) : Nat → List Bool → BState → Nat × Nat
   | 0, rev, s =>
     match C rev s with
     | .halts => (1, 1)
@@ -84,15 +77,14 @@ def exploreS (C : List Code → PState → Verdict) : Nat → List Code → PSta
     | _ => (0, 1)
   | r + 1, rev, s =>
     match C rev s with
-    | .halts => (128 ^ (r + 1), 128 ^ (r + 1))
+    | .halts => (2 ^ (r + 1), 2 ^ (r + 1))
     | .dead => (0, 0)
-    | .unknown => (0, 128 ^ (r + 1))
-    | .split => alphabet.foldl (init := (0, 0)) fun acc a =>
-        match feed s a with
-        | none => acc
-        | some s' => addPair acc (exploreS C r (a :: rev) s')
+    | .unknown => (0, 2 ^ (r + 1))
+    | .split =>
+      addPair (((s.feedBit false).map (exploreS C r (false :: rev))).getD (0, 0))
+        (((s.feedBit true).map (exploreS C r (true :: rev))).getD (0, 0))
 
 /-- The base verdict, which ignores the word and looks only at its parser state. -/
-def baseVerdict (fuel : Nat) (_ : List Code) (s : PState) : Verdict := classifyState fuel s
+def baseVerdict (fuel : Nat) (_ : List Bool) (s : BState) : Verdict := classifyState fuel s
 
 end Chaitin

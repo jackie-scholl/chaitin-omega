@@ -44,22 +44,52 @@ namespace Chaitin
 /-- A 7-bit character. -/
 abbrev Code := Fin 128
 
-/-- A string of 7-bit characters; `w` stands for the bit string of length `7 * w.length`. -/
-abbrev Word := List Code
+/-- Program text: a string of 7-bit characters. -/
+abbrev Text := List Code
+
+/-- An input to `U`: a bit string. -/
+abbrev Word := List Bool
 
 def Code.ofChar (c : Char) : Code := ⟨c.toNat % 128, Nat.mod_lt _ (by decide)⟩
 
-/-- `w!"..."`-style helper: the word spelled by an ASCII string. -/
-def Word.ofString (s : String) : Word := s.toList.map Code.ofChar
+def Text.ofString (s : String) : Text := s.toList.map Code.ofChar
 
-/-- `w!"…"` is the word spelled by an ASCII string. -/
-macro:max "w!" s:str : term => `(Word.ofString $s)
+/-- `t!"…"` is the program text spelled by an ASCII string. -/
+macro:max "t!" s:str : term => `(Text.ofString $s)
 
-def Word.toString (w : Word) : String := String.ofList (w.map fun c => Char.ofNat c.val)
+def Text.toString (t : Text) : String := String.ofList (t.map fun c => Char.ofNat c.val)
 
-/-- The bit string a word stands for (7 bits per character, most significant first). -/
-def Word.toBits (w : Word) : List Bool :=
-  w.flatMap fun c => (List.range 7).reverse.map fun i => c.val.testBit i
+/-- The 7 bits of a character, most significant first. -/
+def Code.toBits (c : Code) : Word := (List.range 7).reverse.map fun i => c.val.testBit i
+
+/-- The bit string of a program text, 7 bits per character. -/
+def Text.toBits (t : Text) : Word := t.flatMap Code.toBits
+
+/-- `prog!"…"` is the bit string of the program text spelled by an ASCII string. Append the
+data bits with `++`, as in `prog!"!a%" ++ [true]`. -/
+macro:max "prog!" s:str : term => `(Text.toBits (Text.ofString $s))
+
+/-- Renders a word as its program text up to the first `%`, then the data bits as `0`/`1`.
+A trailing partial character is shown in brackets. -/
+def Word.toString (w : Word) : String := Id.run do
+  let mut out := ""
+  let mut acc := 0
+  let mut n := 0
+  let mut data := false
+  for b in w do
+    if data then
+      out := out.push (if b then '1' else '0')
+    else
+      acc := 2 * acc + (if b then 1 else 0)
+      n := n + 1
+      if n = 7 then
+        out := out.push (Char.ofNat acc)
+        if acc = 37 then data := true
+        acc := 0
+        n := 0
+  if n = 0 then return out
+  return out ++ "[" ++ String.ofList ((List.range n).reverse.map fun i =>
+    if acc.testBit i then '1' else '0') ++ "]"
 
 inductive Operand where
   | reg (r : Nat)
@@ -188,13 +218,11 @@ def PState.close (s : PState) : Option PState :=
       some { s with done := i :: s.done, mode := .idle }
   | .data _ => none
 
-def bitOf (c : Code) : Option Bool :=
-  if c.val = 48 then some false else if c.val = 49 then some true else none
-
-/-- Feed one character to the parser. `none` means no extension parses. -/
+/-- Feed one program character to the parser. `none` means no extension parses. After `%` the
+input is raw data bits, which `feedBit` reads; no character is accepted there. -/
 def feed (s : PState) (c : Code) : Option PState :=
   match s.mode with
-  | .data bits => (bitOf c).map fun b => { s with mode := .data (bits ++ [b]) }
+  | .data _ => none
   | .idle =>
       if c.val = 37 then some { s with done := .halt :: s.done, mode := .data [] }
       else s.opcode c
@@ -277,9 +305,66 @@ def PState.finish (s : PState) : Option (Program × List Bool) :=
   | .data bits => (buildProgram s.done s.nregs).map (·, bits)
   | _ => none
 
-def parseState (w : Word) : Option PState := w.foldlM feed PState.init
+/-! ## Reading bits
 
-/-- Split a word into a program and its data, if it is a canonical compressed program. -/
-def decode (w : Word) : Option (Program × List Bool) := (parseState w).bind PState.finish
+A word is read one bit at a time. In program mode the bits are collected into 7-bit
+characters (most significant first) and each finished character goes to `feed`. After `%`
+every bit is a data bit.
+
+A partial character is rejected as soon as no alphabet character starts with its bits
+(`viable`), which `feed` would reject anyway. `Chaitin.decode_eq_decodeLazy` proves that this
+rejects nothing that `feedBitLazy`, which waits for all 7 bits, would accept.
+-/
+
+/-- The characters `feed` can accept. -/
+def Code.isAlpha (c : Code) : Bool :=
+  (opOf c).isSome || c.isDigit || c.isLetter || c.val == 44 || c.val == 37
+
+def alphabet : List Code := (List.finRange 128).filter Code.isAlpha
+
+/-- Some alphabet character starts with the `n` bits whose value is `acc`. -/
+def viable (n acc : Nat) : Bool := alphabet.any fun c => c.val >>> (7 - n) == acc
+
+structure BState where
+  ps : PState
+  /-- In program mode: how many bits of the current character have been read. -/
+  n : Nat
+  /-- In program mode: the value of those bits. -/
+  acc : Nat
+  deriving DecidableEq, Repr
+
+def BState.init : BState := ⟨PState.init, 0, 0⟩
+
+/-- Read one bit. `none` means no extension parses. -/
+def BState.feedBit (s : BState) (b : Bool) : Option BState :=
+  match s.ps.mode with
+  | .data bits => some { s with ps := { s.ps with mode := .data (bits ++ [b]) } }
+  | _ =>
+    let acc := 2 * s.acc + b.toNat
+    if s.n + 1 < 7 then
+      if viable (s.n + 1) acc then some ⟨s.ps, s.n + 1, acc⟩ else none
+    else if h : acc < 128 then (feed s.ps ⟨acc, h⟩).map (⟨·, 0, 0⟩)
+    else none
+
+/-- `feedBit` without early rejection: the reference reading of the bit-level syntax. -/
+def BState.feedBitLazy (s : BState) (b : Bool) : Option BState :=
+  match s.ps.mode with
+  | .data bits => some { s with ps := { s.ps with mode := .data (bits ++ [b]) } }
+  | _ =>
+    let acc := 2 * s.acc + b.toNat
+    if s.n + 1 < 7 then some ⟨s.ps, s.n + 1, acc⟩
+    else if h : acc < 128 then (feed s.ps ⟨acc, h⟩).map (⟨·, 0, 0⟩)
+    else none
+
+def parse (w : Word) : Option BState := w.foldlM BState.feedBit BState.init
+
+def BState.finish (s : BState) : Option (Program × List Bool) := s.ps.finish
+
+/-- Split a word into a program and its data, if it is a canonical compressed program
+followed by data bits. -/
+def decode (w : Word) : Option (Program × List Bool) := (parse w).bind BState.finish
+
+def decodeLazy (w : Word) : Option (Program × List Bool) :=
+  (w.foldlM BState.feedBitLazy BState.init).bind BState.finish
 
 end Chaitin

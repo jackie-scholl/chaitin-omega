@@ -5,13 +5,12 @@ import Chaitin.Decide
 /-!
 # Certified bounds on Ω
 
-`explore C r p` walks the tree of words extending `p` down to `r` more characters, asking the
+`explore C r p` walks the binary tree of words extending `p` down to `r` more bits, asking the
 classifier `C` about each node, and returns `(lo, hi)` with
-`lo · 128^{-(|p|+r)} ≤ tail p ≤ hi · 128^{-(|p|+r)}` (`explore_sound`). It re-parses every
-prefix and tries all 128 characters, so it is only the specification: the computation that
-runs is `exploreS` (in `Chaitin.Decide`), which carries the parser state down the tree and
-tries only the 48 alphabet characters. `exploreS_eq` proves the two equal, and `omega_bounds`
-certifies `Ω`'s bounds from `exploreS`.
+`lo · 2^{-(|p|+r)} ≤ tail p ≤ hi · 2^{-(|p|+r)}` (`explore_sound`). It re-parses every prefix,
+so it is only the specification: the computation that runs is `exploreS` (in
+`Chaitin.Decide`), which carries the parser state down the tree. `exploreS_eq` proves the two
+equal, and `omega_bounds` certifies `Ω`'s bounds from `exploreS`.
 
 A `Classifier` is a verdict function bundled with a proof that every verdict is correct. The
 base one is `Classifier.base fuel` (parser failure, run to halt/error, exact-cycle detection).
@@ -22,6 +21,188 @@ proof for one word, in the style of the per-machine certificates in the BB(5) pr
 open scoped ENNReal
 
 namespace Chaitin
+
+/-! ## The parser
+
+`parse` fails on a prefix only if it fails on every extension (`parse_append`), and its early
+rejection of partial characters changes nothing (`decode_eq_decodeLazy`). -/
+
+theorem parse_append (p u : Word) :
+    parse (p ++ u) = (parse p).bind fun s => u.foldlM BState.feedBit s := by
+  simp [parse, List.foldlM_append]
+
+theorem parse_eq_none_append {p : Word} (h : parse p = none) (u : Word) :
+    parse (p ++ u) = none := by
+  simp [parse_append, h]
+
+theorem Code.isAlpha_of_not (c : Code) (h : c.isAlpha = false) :
+    opOf c = none ∧ c.isDigit = false ∧ c.isLetter = false ∧ c.val ≠ 44 ∧ c.val ≠ 37 := by
+  simp only [Code.isAlpha, Bool.or_eq_false_iff, Option.isSome_eq_false_iff, beq_eq_false_iff_ne,
+    ne_eq, Option.isNone_iff_eq_none] at h
+  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
+
+theorem feed_eq_none_of_not_isAlpha (s : PState) (c : Code) (h : c.isAlpha = false) :
+    feed s c = none := by
+  obtain ⟨hop, hd, hl, h44, h37⟩ := c.isAlpha_of_not h
+  have hopc : ∀ t : PState, t.opcode c = none := fun t => by simp [PState.opcode, hop]
+  unfold feed
+  split
+  · rfl
+  · simp [h37, hopc]
+  · simp only [hd, hl, h44, Bool.false_eq_true, ↓reduceIte, h37, hopc]
+    cases s.close <;> rfl
+
+/-- The first `n` bits of an alphabet character are viable if its first `n + 1` bits are. -/
+theorem viable_of_succ {n acc : Nat} (b : Bool) (hn : n < 7)
+    (h : viable (n + 1) (2 * acc + b.toNat) = true) : viable n acc = true := by
+  simp only [viable, List.any_eq_true, beq_iff_eq, Nat.shiftRight_eq_div_pow] at h ⊢
+  obtain ⟨c, hc, heq⟩ := h
+  refine ⟨c, hc, ?_⟩
+  have h7 : 7 - n = (7 - (n + 1)) + 1 := by omega
+  rw [h7, pow_succ, ← Nat.div_div_eq_div_mul, heq]
+  cases b
+  · simp
+  · simp; omega
+
+theorem isAlpha_eq_false_of_viable {x : Nat} (hx : x < 128) (h : viable 7 x = false) :
+    Code.isAlpha ⟨x, hx⟩ = false := by
+  by_contra ha
+  simp only [Bool.not_eq_false] at ha
+  have hmem : (⟨x, hx⟩ : Code) ∈ alphabet := by simp [alphabet, ha]
+  have : viable 7 x = true := by
+    simp only [viable, List.any_eq_true, beq_iff_eq]
+    exact ⟨_, hmem, by simp⟩
+  simp_all
+
+def BState.InProgram (s : BState) : Prop := ∀ bits, s.ps.mode ≠ .data bits
+
+theorem BState.feedBit_prog {s : BState} (hs : s.InProgram) (b : Bool) :
+    s.feedBit b =
+      if s.n + 1 < 7 then
+        if viable (s.n + 1) (2 * s.acc + b.toNat) then some ⟨s.ps, s.n + 1, 2 * s.acc + b.toNat⟩
+        else none
+      else if h : 2 * s.acc + b.toNat < 128 then (feed s.ps ⟨_, h⟩).map (⟨·, 0, 0⟩)
+      else none := by
+  unfold BState.feedBit
+  split
+  · next bits h => exact absurd h (hs bits)
+  · rfl
+
+theorem BState.feedBitLazy_prog {s : BState} (hs : s.InProgram) (b : Bool) :
+    s.feedBitLazy b =
+      if s.n + 1 < 7 then some ⟨s.ps, s.n + 1, 2 * s.acc + b.toNat⟩
+      else if h : 2 * s.acc + b.toNat < 128 then (feed s.ps ⟨_, h⟩).map (⟨·, 0, 0⟩)
+      else none := by
+  unfold BState.feedBitLazy
+  split
+  · next bits h => exact absurd h (hs bits)
+  · rfl
+
+/-- A partial character that no alphabet character starts with. -/
+def BState.Doomed (s : BState) : Prop := s.InProgram ∧ s.n < 7 ∧ viable s.n s.acc = false
+
+theorem BState.Doomed.feedBitLazy {s : BState} (h : s.Doomed) (b : Bool) :
+    ∀ t, s.feedBitLazy b = some t → t.Doomed := by
+  intro t ht
+  obtain ⟨hp, hn, hv⟩ := h
+  rw [BState.feedBitLazy_prog hp] at ht
+  have hv' : viable (s.n + 1) (2 * s.acc + b.toNat) = false := by
+    cases h' : viable (s.n + 1) (2 * s.acc + b.toNat)
+    · rfl
+    · rw [viable_of_succ b hn h'] at hv; exact absurd hv (by simp)
+  split at ht
+  · next hlt =>
+    cases ht
+    exact ⟨hp, hlt, hv'⟩
+  · next hge =>
+    split at ht
+    · next hx =>
+      have h7 : s.n + 1 = 7 := by omega
+      rw [h7] at hv'
+      rw [feed_eq_none_of_not_isAlpha _ _ (isAlpha_eq_false_of_viable hx hv')] at ht
+      simp at ht
+    · simp at ht
+
+theorem BState.Doomed.foldlM {s : BState} (h : s.Doomed) :
+    ∀ (w : Word) t, w.foldlM BState.feedBitLazy s = some t → t.Doomed := by
+  intro w
+  induction w generalizing s with
+  | nil => intro t ht; simp at ht; exact ht ▸ h
+  | cons b w ih =>
+    intro t ht
+    simp only [List.foldlM_cons] at ht
+    cases h1 : s.feedBitLazy b with
+    | none => simp [h1] at ht
+    | some s1 =>
+      rw [h1] at ht
+      exact ih (h.feedBitLazy b s1 h1) t ht
+
+theorem BState.Doomed.finish {s : BState} (h : s.Doomed) : s.finish = none := by
+  unfold BState.finish PState.finish
+  split
+  · next bits hb => exact absurd hb (h.1 bits)
+  · rfl
+
+/-- Where the eager and lazy readers differ on one bit, the lazy one is doomed. -/
+theorem BState.feedBitLazy_cases (s : BState) (b : Bool) (t : BState)
+    (h : s.feedBitLazy b = some t) : s.feedBit b = some t ∨ (s.feedBit b = none ∧ t.Doomed) := by
+  by_cases hp : s.InProgram
+  · rw [BState.feedBitLazy_prog hp] at h
+    rw [BState.feedBit_prog hp]
+    split at h
+    · next hlt =>
+      cases h
+      simp only [hlt, ↓reduceIte]
+      cases hv : viable (s.n + 1) (2 * s.acc + b.toNat)
+      · exact Or.inr ⟨rfl, hp, hlt, hv⟩
+      · exact Or.inl rfl
+    · next hge => simp only [hge, ↓reduceIte]; exact Or.inl h
+  · simp only [BState.InProgram, ne_eq, not_forall, not_not] at hp
+    obtain ⟨bits, hb⟩ := hp
+    left
+    unfold BState.feedBitLazy at h
+    unfold BState.feedBit
+    rw [hb] at h ⊢
+    exact h
+
+theorem foldlM_finish_eq (w : Word) : ∀ s : BState,
+    (w.foldlM BState.feedBit s).bind BState.finish =
+      (w.foldlM BState.feedBitLazy s).bind BState.finish := by
+  induction w with
+  | nil => intro s; rfl
+  | cons b w ih =>
+    intro s
+    simp only [List.foldlM_cons]
+    cases hl : s.feedBitLazy b with
+    | none =>
+      have : s.feedBit b = none := by
+        cases he : s.feedBit b with
+        | none => rfl
+        | some t =>
+          exfalso
+          unfold BState.feedBit at he
+          unfold BState.feedBitLazy at hl
+          split at he
+          · next bits hb => rw [hb] at hl; simp at hl
+          · next hb =>
+            split at hl
+            · next bits' hb' => exact hb bits' hb'
+            · split at he
+              · next hlt => simp only [hlt, ↓reduceIte] at hl; simp at hl
+              · next hge => simp only [hge, ↓reduceIte] at hl; rw [hl] at he; simp at he
+      simp [this]
+    | some t =>
+      rcases s.feedBitLazy_cases b t hl with he | ⟨he, hd⟩
+      · simp only [he]; exact ih t
+      · cases hf : w.foldlM BState.feedBitLazy t with
+        | none => simp [he, hf]
+        | some t' => simp [he, hf, (hd.foldlM w t' hf).finish]
+
+/-- Rejecting a partial character early rejects nothing that reading whole characters accepts. -/
+theorem decode_eq_decodeLazy (w : Word) : decode w = decodeLazy w :=
+  foldlM_finish_eq w BState.init
+
+/-! ## Classifiers -/
 
 /-- No word extending `p` (including `p`) halts. -/
 def Dead (p : Word) : Prop := ∀ u, ¬ Halts (p ++ u)
@@ -34,15 +215,15 @@ def Verdict.Holds (p : Word) : Verdict → Prop
   | .unknown => True
 
 /-- A verdict function with a proof that every verdict is correct. `f rev s` is the verdict on
-the word `p = rev.reverse`, given its parser state `s = parseState p`; the explorer keeps both
-as it goes, so `f` never re-parses. -/
+the word `p = rev.reverse`, given its parser state `s = parse p`; the explorer keeps both as it
+goes, so `f` never re-parses. -/
 structure Classifier where
-  f : List Code → PState → Verdict
-  sound : ∀ p s, parseState p = some s → (f p.reverse s).Holds p
+  f : List Bool → BState → Verdict
+  sound : ∀ p s, parse p = some s → (f p.reverse s).Holds p
 
 /-- The verdict on a word, parsing it first. A word that doesn't parse is `dead`. -/
 def Classifier.verdict (C : Classifier) (p : Word) : Verdict :=
-  match parseState p with
+  match parse p with
   | none => .dead
   | some s => C.f p.reverse s
 
@@ -52,8 +233,8 @@ def Classifier.ofWord (f : Word → Verdict) (h : ∀ p, (f p).Holds p) : Classi
   f rev _ := f rev.reverse
   sound p _ _ := by simpa using h p
 
-def overrideF (f : List Code → PState → Verdict) (rev : List Code) (v : Verdict)
-    (q : List Code) (s : PState) : Verdict :=
+def overrideF (f : List Bool → BState → Verdict) (rev : List Bool) (v : Verdict)
+    (q : List Bool) (s : BState) : Verdict :=
   if q = rev then v else f q s
 
 def Classifier.override (C : Classifier) (p : Word) (v : Verdict) (h : v.Holds p) : Classifier where
@@ -216,41 +397,35 @@ theorem runCycle_loops (P : Program) :
 
 /-! ## Soundness of the base classifier -/
 
-theorem parseState_append (p u : Word) :
-    parseState (p ++ u) = (parseState p).bind fun s => u.foldlM feed s := by
-  simp [parseState, List.foldlM_append]
-
 theorem start_app (P : Program) (d e : List Bool) : P.start (d ++ e) = (P.start d).app e := rfl
 
-/-- Words extending a word whose program part is complete share its program. -/
-theorem decode_extend {p u : Word} {s : PState} {bits : List Bool} (hp : parseState p = some s)
-    (hb : s.mode = .data bits) {P : Program} {d : List Bool}
+/-- Words extending a word whose program part is complete share its program, and the extra
+bits are data. -/
+theorem decode_extend {p u : Word} {s : BState} {bits : List Bool} (hp : parse p = some s)
+    (hb : s.ps.mode = .data bits) {P : Program} {d : List Bool}
     (h : decode (p ++ u) = some (P, d)) :
-    buildProgram s.done s.nregs = some P ∧ ∃ e, d = bits ++ e := by
+    buildProgram s.ps.done s.ps.nregs = some P ∧ d = bits ++ u := by
   unfold decode at h
-  rw [parseState_append, hp] at h
+  rw [parse_append, hp] at h
   simp only [Option.bind_some] at h
-  cases hu : u.foldlM feed s with
-  | none => simp [hu] at h
-  | some s' =>
-    rw [hu] at h
-    obtain ⟨e, -, rfl⟩ := foldlM_feed_data s bits hb u s' hu
-    simp only [Option.bind_some, PState.finish, Option.map_eq_some_iff, Prod.mk.injEq] at h
-    obtain ⟨P', hP', rfl, rfl⟩ := h
-    exact ⟨hP', e, rfl⟩
+  rw [foldlM_feedBit_data s bits hb u] at h
+  simp only [Option.bind_some, BState.finish, PState.finish, Option.map_eq_some_iff,
+    Prod.mk.injEq] at h
+  obtain ⟨P', hP', rfl, rfl⟩ := h
+  exact ⟨hP', rfl⟩
 
 theorem classify_sound (fuel : Nat) (p : Word) : (classify fuel p).Holds p := by
   unfold classify
-  cases hp : parseState p with
+  cases hp : parse p with
   | none =>
     intro u ⟨P, d, hd, _⟩
-    simp [decode, parseState_append, hp] at hd
+    simp [decode, parse_append, hp] at hd
   | some s =>
     simp only
     unfold classifyState
     split
     · next bits hb =>
-      cases hP : buildProgram s.done s.nregs with
+      cases hP : buildProgram s.ps.done s.ps.nregs with
       | none =>
         intro u ⟨P, d, hd, _⟩
         have := (decode_extend hp hb hd).1
@@ -258,13 +433,13 @@ theorem classify_sound (fuel : Nat) (p : Word) : (classify fuel p).Holds p := by
       | some P =>
         simp only
         have hdec : decode p = some (P, bits) := by
-          simp [decode, hp, PState.finish, hb, hP]
+          simp [decode, hp, BState.finish, PState.finish, hb, hP]
         have hstop := runCycle_stop P fuel [] (P.start bits)
         have hdead : (∀ m, ∀ e, run P m ((P.start bits).app e) ≠ .halt) → Dead p := by
           intro hne u ⟨P', d, hd, m, hm⟩
-          obtain ⟨hP', e, rfl⟩ := decode_extend hp hb hd
+          obtain ⟨hP', rfl⟩ := decode_extend hp hb hd
           rw [hP] at hP'; cases hP'
-          exact hne m e (by rw [← start_app]; exact hm)
+          exact hne m u (by rw [← start_app]; exact hm)
         split
         · next h => exact ⟨P, bits, hdec, hstop.1 h⟩
         · next h =>
@@ -282,10 +457,10 @@ theorem classify_sound (fuel : Nat) (p : Word) : (classify fuel p).Holds p := by
         · trivial
     · next hm =>
       rintro ⟨P, d, hd, _⟩
-      simp only [decode, hp, Option.bind_some, PState.finish] at hd
+      simp only [decode, hp, Option.bind_some, BState.finish, PState.finish] at hd
       simp at hd
 
-theorem classifyState_sound (fuel : Nat) {p : Word} {s : PState} (hs : parseState p = some s) :
+theorem classifyState_sound (fuel : Nat) {p : Word} {s : BState} (hs : parse p = some s) :
     (classifyState fuel s).Holds p := by
   have := classify_sound fuel p
   rwa [classify, hs] at this
@@ -298,7 +473,7 @@ def Classifier.base (fuel : Nat) : Classifier where
 theorem Classifier.verdict_base (fuel : Nat) (p : Word) :
     (Classifier.base fuel).verdict p = classify fuel p := by
   unfold Classifier.verdict classify
-  cases parseState p <;> rfl
+  cases parse p <;> rfl
 
 /-- Re-run one word with more fuel. -/
 def Classifier.withFuel (C : Classifier) (p : Word) (fuel : Nat) : Classifier :=
@@ -306,10 +481,10 @@ def Classifier.withFuel (C : Classifier) (p : Word) (fuel : Nat) : Classifier :=
 
 theorem Classifier.verdict_sound (C : Classifier) (p : Word) : (C.verdict p).Holds p := by
   unfold Classifier.verdict
-  cases hs : parseState p with
+  cases hs : parse p with
   | none =>
     intro u ⟨P, d, hd, _⟩
-    simp [decode, parseState_append, hs] at hd
+    simp [decode, parse_append, hs] at hd
   | some s => exact C.sound p s hs
 
 /-! ## The explorer -/
@@ -322,21 +497,21 @@ def explore (C : Word → Verdict) : Nat → Word → Nat × Nat
     | _ => (0, 1)
   | r + 1, p =>
     match C p with
-    | .halts => (128 ^ (r + 1), 128 ^ (r + 1))
+    | .halts => (2 ^ (r + 1), 2 ^ (r + 1))
     | .dead => (0, 0)
-    | .unknown => (0, 128 ^ (r + 1))
-    | .split => ∑ a : Code, explore C r (p ++ [a])
+    | .unknown => (0, 2 ^ (r + 1))
+    | .split => addPair (explore C r (p ++ [false])) (explore C r (p ++ [true]))
 
-theorem weight_snoc (p : Word) (a : Code) : weight (p ++ [a]) = weight p * 128⁻¹ := by
+theorem weight_snoc (p : Word) (a : Bool) : weight (p ++ [a]) = weight p * 2⁻¹ := by
   simp [weight, pow_succ]
 
-theorem pow_mul_inv_pow (r : Nat) : (128 : ℝ≥0∞) ^ r * 128⁻¹ ^ r = 1 := by
+theorem pow_mul_inv_pow (r : Nat) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
   rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
 
 open Classical in
 theorem explore_sound (C : Classifier) :
-    ∀ r p, ((explore C.verdict r p).1 : ℝ≥0∞) * (weight p * 128⁻¹ ^ r) ≤ tail p ∧
-      tail p ≤ ((explore C.verdict r p).2 : ℝ≥0∞) * (weight p * 128⁻¹ ^ r) := by
+    ∀ r p, ((explore C.verdict r p).1 : ℝ≥0∞) * (weight p * 2⁻¹ ^ r) ≤ tail p ∧
+      tail p ≤ ((explore C.verdict r p).2 : ℝ≥0∞) * (weight p * 2⁻¹ ^ r) := by
   intro r
   induction r with
   | zero =>
@@ -367,61 +542,18 @@ theorem explore_sound (C : Classifier) :
       rw [h] at hs
       have hnh : ¬ Halts p := hs
       rw [tail_eq]
-      simp only [hnh, ↓reduceIte, zero_add, Prod.fst_sum, Prod.snd_sum]
+      simp only [hnh, ↓reduceIte, zero_add, addPair]
       push_cast
-      rw [Finset.sum_mul, Finset.sum_mul]
-      have hw : ∀ a : Code, weight p * 128⁻¹ ^ (r + 1) = weight (p ++ [a]) * 128⁻¹ ^ r := by
+      have hw : ∀ a : Bool, weight p * 2⁻¹ ^ (r + 1) = weight (p ++ [a]) * 2⁻¹ ^ r := by
         intro a; rw [weight_snoc, pow_succ']; ring
-      constructor
-      · refine Finset.sum_le_sum fun a _ => ?_
-        rw [hw a]; exact (ih (p ++ [a])).1
-      · refine Finset.sum_le_sum fun a _ => ?_
-        rw [hw a]; exact (ih (p ++ [a])).2
+      rw [add_mul, add_mul]
+      refine ⟨add_le_add ?_ ?_, add_le_add ?_ ?_⟩
+      · rw [hw false]; exact (ih _).1
+      · rw [hw true]; exact (ih _).1
+      · rw [hw false]; exact (ih _).2
+      · rw [hw true]; exact (ih _).2
 
 /-! ## The fast explorer equals `explore` -/
-
-theorem Code.isAlpha_of_not (c : Code) (h : c.isAlpha = false) :
-    opOf c = none ∧ c.isDigit = false ∧ c.isLetter = false ∧ c.val ≠ 44 ∧ c.val ≠ 37 := by
-  simp only [Code.isAlpha, Bool.or_eq_false_iff, Option.isSome_eq_false_iff, beq_eq_false_iff_ne,
-    ne_eq, Option.isNone_iff_eq_none] at h
-  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
-
-theorem feed_eq_none_of_not_isAlpha (s : PState) (c : Code) (h : c.isAlpha = false) :
-    feed s c = none := by
-  obtain ⟨hop, hd, hl, h44, h37⟩ := c.isAlpha_of_not h
-  have hbit : bitOf c = none := by
-    unfold bitOf
-    have : c.val ≠ 48 ∧ c.val ≠ 49 := by
-      simp only [Code.isDigit, Bool.and_eq_false_iff, decide_eq_false_iff_not] at hd; omega
-    simp [this.1, this.2]
-  have hopc : ∀ t : PState, t.opcode c = none := fun t => by simp [PState.opcode, hop]
-  unfold feed
-  split
-  · simp [hbit]
-  · simp [h37, hopc]
-  · simp only [hd, hl, h44, Bool.false_eq_true, ↓reduceIte, h37, hopc]
-    cases s.close <;> rfl
-
-theorem foldl_addPair (f : Nat × Nat → Code → Nat × Nat) (g : Code → Nat × Nat)
-    (hf : ∀ acc a, f acc a = addPair acc (g a)) :
-    ∀ (l : List Code) (init : Nat × Nat), l.foldl f init = init + (l.map g).sum := by
-  intro l
-  induction l with
-  | nil => intro init; simp
-  | cons a l ih =>
-    intro init
-    rw [List.foldl_cons, ih, List.map_cons, List.sum_cons, ← add_assoc, hf]
-    rfl
-
-theorem sum_alphabet (g : Code → Nat × Nat) (hg : ∀ a, a.isAlpha = false → g a = 0) :
-    (alphabet.map g).sum = ∑ a : Code, g a := by
-  rw [Fin.sum_univ_def, alphabet]
-  induction (List.finRange 128) with
-  | nil => rfl
-  | cons a l ih =>
-    by_cases ha : Code.isAlpha a
-    · simp [ha, ih]
-    · simp [ha, ih, hg a (by simpa using ha)]
 
 theorem explore_dead (C : Word → Verdict) (r : Nat) (p : Word) (h : C p = .dead) :
     explore C r p = (0, 0) := by
@@ -429,7 +561,7 @@ theorem explore_dead (C : Word → Verdict) (r : Nat) (p : Word) (h : C p = .dea
 
 /-- The fast explorer computes the same bounds as `explore`. -/
 theorem exploreS_eq (C : Classifier) :
-    ∀ r p s, parseState p = some s → exploreS C.f r p.reverse s = explore C.verdict r p := by
+    ∀ r p s, parse p = some s → exploreS C.f r p.reverse s = explore C.verdict r p := by
   intro r
   induction r with
   | zero =>
@@ -438,35 +570,31 @@ theorem exploreS_eq (C : Classifier) :
     cases C.f p.reverse s <;> rfl
   | succ r ih =>
     intro p s hs
-    simp only [exploreS, explore, Classifier.verdict, hs]
-    cases hv : C.f p.reverse s with
-    | split =>
-      simp only
-      rw [foldl_addPair _ (fun a => explore C.verdict r (p ++ [a])), sum_alphabet, Prod.mk_zero_zero, zero_add]
-      · intro a ha
-        have hpa : parseState (p ++ [a]) = none := by
-          simp [parseState_append, hs, feed_eq_none_of_not_isAlpha s a ha]
-        exact explore_dead _ _ _ (by simp [Classifier.verdict, hpa])
-      intro acc a
-      have hpa : parseState (p ++ [a]) = feed s a := by
-        simp [parseState_append, hs]
-      cases hf : feed s a with
+    have key : ∀ b, ((s.feedBit b).map (exploreS C.f r (b :: p.reverse))).getD (0, 0) =
+        explore C.verdict r (p ++ [b]) := by
+      intro b
+      have hpb : parse (p ++ [b]) = s.feedBit b := by simp [parse_append, hs]
+      cases hf : s.feedBit b with
       | none =>
-        rw [hf] at hpa
-        rw [explore_dead _ _ _ (by simp [Classifier.verdict, hpa])]
-        simp [addPair]
+        rw [hf] at hpb
+        rw [explore_dead _ _ _ (by simp [Classifier.verdict, hpb])]
+        rfl
       | some s' =>
-        rw [hf] at hpa
-        simp only [← ih (p ++ [a]) s' hpa, List.reverse_append, List.reverse_singleton,
-          List.singleton_append]
+        rw [hf] at hpb
+        simp only [Option.map_some, Option.getD_some]
+        rw [← ih (p ++ [b]) s' hpb]
+        simp
+    simp only [exploreS, explore, Classifier.verdict, hs]
+    cases C.f p.reverse s with
+    | split => simp only [key]
     | _ => rfl
 
-/-- Certified bounds on Ω from exploring every word of at most `r` characters. -/
+/-- Certified bounds on Ω from exploring every word of at most `r` bits. -/
 theorem omega_bounds (C : Classifier) (r lo hi : Nat)
-    (h : exploreS C.f r [] PState.init = (lo, hi)) :
-    (lo : ℝ≥0∞) / 128 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / 128 ^ r := by
+    (h : exploreS C.f r [] BState.init = (lo, hi)) :
+    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / 2 ^ r := by
   have := explore_sound C r []
-  rw [← exploreS_eq C r [] PState.init rfl, List.reverse_nil, h] at this
+  rw [← exploreS_eq C r [] BState.init rfl, List.reverse_nil, h] at this
   simpa [weight, Ω, div_eq_mul_inv, ENNReal.inv_pow] using this
 
 /-! ## Lower bounds from explicit halting words -/

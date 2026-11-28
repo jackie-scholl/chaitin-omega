@@ -5,13 +5,13 @@ import Chaitin.Machine
 /-!
 # Chaitin's Ω for `U`
 
-`Ω = ∑_{w halts} 128^{-|w|}`, i.e. `∑ 2^{-(bit length)}` over the halting bit strings.
+`Ω = ∑_{w halts} 2^{-|w|}` over the halting bit strings `w`.
 
 Main facts:
 * `halts_prefixFree`: the domain of `U` is prefix-free.
-* `kraft`: a prefix-free set has mass at most `1`.
+* `kraft`: a prefix-free set of bit strings has mass at most `1`.
 * `tail p`: the part of `Ω` coming from words that extend `p`; `tail_le_weight` bounds it by
-  `128^{-|p|}`, and `tail_eq` splits it over the next character.
+  `2^{-|p|}`, and `tail_eq` splits it over the next bit.
 -/
 
 open scoped ENNReal
@@ -20,7 +20,7 @@ namespace Chaitin
 
 noncomputable section
 
-def weight (w : Word) : ℝ≥0∞ := (128 : ℝ≥0∞)⁻¹ ^ w.length
+def weight (w : Word) : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ w.length
 
 open Classical in
 /-- The halting mass of the words extending `p`. -/
@@ -29,18 +29,18 @@ def tail (p : Word) : ℝ≥0∞ := ∑' u : Word, if Halts (p ++ u) then weight
 /-- Chaitin's halting probability of `U`. -/
 def Ω : ℝ≥0∞ := tail []
 
-def PrefixFree (S : Word → Prop) : Prop := ∀ u v, S u → S (u ++ v) → v = []
+def PrefixFree {α : Type*} (S : List α → Prop) : Prop := ∀ u v, S u → S (u ++ v) → v = []
 
-/-! ## Splitting a sum over words by the first character -/
+/-! ## Splitting a sum over strings by the first letter -/
 
-theorem tsum_word (f : Word → ℝ≥0∞) :
-    ∑' w, f w = f [] + ∑ a : Code, ∑' u, f (a :: u) := by
+theorem tsum_list {α : Type*} [Fintype α] (f : List α → ℝ≥0∞) :
+    ∑' w, f w = f [] + ∑ a : α, ∑' u, f (a :: u) := by
   rw [tsum_eq_add_tsum_ite []]
   congr 1
-  have hinj : Function.Injective (fun p : Code × Word => p.1 :: p.2) := by
+  have hinj : Function.Injective (fun p : α × List α => p.1 :: p.2) := by
     intro x y h; simp only [List.cons.injEq] at h; exact Prod.ext h.1 h.2
-  let g : Word → ℝ≥0∞ := fun w => if w = [] then 0 else f w
-  have hsupp : Function.support g ⊆ Set.range (fun p : Code × Word => p.1 :: p.2) := by
+  let g : List α → ℝ≥0∞ := fun w => if w = [] then 0 else f w
+  have hsupp : Function.support g ⊆ Set.range (fun p : α × List α => p.1 :: p.2) := by
     intro w hw
     cases w with
     | nil => simp [g] at hw
@@ -51,59 +51,78 @@ theorem tsum_word (f : Word → ℝ≥0∞) :
   · exact tsum_congr fun x => by congr
   · simp [g]
 
-theorem weight_cons (a : Code) (u : Word) : weight (a :: u) = 128⁻¹ * weight u := by
+/-! ## Kraft's inequality over a finite alphabet
+
+Over an alphabet of `k` letters, a string `w` weighs `k^{-|w|}`. For bits this is `weight`. -/
+
+/-- The weight of a string over an alphabet of `Fintype.card α` letters. -/
+def lweight {α : Type*} [Fintype α] (w : List α) : ℝ≥0∞ := (Fintype.card α : ℝ≥0∞)⁻¹ ^ w.length
+
+open Classical in
+theorem kraft_bounded {α : Type*} [Fintype α] (n : Nat) : ∀ S : List α → Prop, PrefixFree S →
+    ∑' w, (if S w ∧ w.length ≤ n then lweight w else 0) ≤ 1 := by
+  induction n with
+  | zero =>
+    intro S _
+    rw [tsum_list]
+    simp only [List.length_nil, le_refl, and_true, List.length_cons, Nat.le_zero,
+      Nat.add_one_ne_zero, and_false, ite_false, tsum_zero, Finset.sum_const_zero, add_zero]
+    split <;> simp [lweight]
+  | succ n ih =>
+    intro S hS
+    rw [tsum_list]
+    by_cases h0 : S []
+    · have hrest : ∀ a u, ¬ S (a :: u) := fun a u h => by
+        have := hS [] (a :: u) h0 h; simp at this
+      simp [h0, hrest, lweight]
+    · simp only [h0, false_and, ite_false, zero_add, List.length_cons, Nat.add_le_add_iff_right]
+      calc ∑ a : α, ∑' u, (if S (a :: u) ∧ u.length ≤ n then lweight (a :: u) else 0)
+          = ∑ a : α, (Fintype.card α : ℝ≥0∞)⁻¹ *
+              ∑' u, (if S (a :: u) ∧ u.length ≤ n then lweight u else 0) := by
+            refine Finset.sum_congr rfl fun a _ => ?_
+            rw [← ENNReal.tsum_mul_left]
+            refine tsum_congr fun u => ?_
+            split <;> simp [lweight, pow_succ, mul_comm]
+        _ ≤ ∑ _a : α, (Fintype.card α : ℝ≥0∞)⁻¹ * 1 := by
+            refine Finset.sum_le_sum fun a _ => ?_
+            gcongr
+            exact ih (fun u => S (a :: u)) fun u v hu huv => hS (a :: u) v hu huv
+        _ ≤ 1 := by
+            simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+            exact ENNReal.mul_inv_le_one _
+
+open Classical in
+theorem kraft_list {α : Type*} [Fintype α] (S : List α → Prop) (hS : PrefixFree S) :
+    ∑' w, (if S w then lweight w else 0) ≤ 1 := by
+  rw [tsum_eq_iSup_sum]
+  refine iSup_le fun F => ?_
+  let n := F.sup List.length
+  calc ∑ w ∈ F, (if S w then lweight w else 0)
+      = ∑ w ∈ F, (if S w ∧ w.length ≤ n then lweight w else 0) := by
+        refine Finset.sum_congr rfl fun w hw => ?_
+        have : w.length ≤ n := Finset.le_sup (f := List.length) hw
+        simp [this]
+    _ ≤ ∑' w, (if S w ∧ w.length ≤ n then lweight w else 0) := sum_le_tsum _
+    _ ≤ 1 := kraft_bounded n S hS
+
+theorem lweight_bool (w : Word) : lweight w = weight w := by
+  simp [lweight, weight]
+
+open Classical in
+/-- Kraft's inequality for bit strings. -/
+theorem kraft (S : Word → Prop) (hS : PrefixFree S) :
+    ∑' w, (if S w then weight w else 0) ≤ 1 := by
+  simpa [lweight_bool] using kraft_list S hS
+
+theorem tsum_word (f : Word → ℝ≥0∞) :
+    ∑' w, f w = f [] + (∑' u, f (false :: u) + ∑' u, f (true :: u)) := by
+  rw [tsum_list, Fintype.sum_bool, add_comm (∑' u, f (true :: u))]
+
+theorem weight_cons (a : Bool) (u : Word) : weight (a :: u) = 2⁻¹ * weight u := by
   simp [weight, pow_succ, mul_comm]
 
 theorem weight_append (u v : Word) : weight (u ++ v) = weight u * weight v := by
   simp [weight, pow_add]
-
-/-! ## Kraft's inequality -/
-
-open Classical in
-theorem kraft_bounded (n : Nat) : ∀ S : Word → Prop, PrefixFree S →
-    ∑' w, (if S w ∧ w.length ≤ n then weight w else 0) ≤ 1 := by
-  induction n with
-  | zero =>
-    intro S _
-    rw [tsum_word]
-    simp only [List.length_nil, le_refl, and_true, List.length_cons, Nat.le_zero,
-      Nat.add_one_ne_zero, and_false, ite_false, tsum_zero, Finset.sum_const_zero, add_zero]
-    split <;> simp [weight]
-  | succ n ih =>
-    intro S hS
-    rw [tsum_word]
-    by_cases h0 : S []
-    · have hrest : ∀ a u, ¬ S (a :: u) := fun a u h => by
-        have := hS [] (a :: u) h0 h; simp at this
-      simp [h0, hrest, weight]
-    · simp only [h0, false_and, ite_false, zero_add, List.length_cons, Nat.add_le_add_iff_right]
-      calc ∑ a : Code, ∑' u, (if S (a :: u) ∧ u.length ≤ n then weight (a :: u) else 0)
-          = ∑ a : Code, 128⁻¹ * ∑' u, (if S (a :: u) ∧ u.length ≤ n then weight u else 0) := by
-            refine Finset.sum_congr rfl fun a _ => ?_
-            rw [← ENNReal.tsum_mul_left]
-            refine tsum_congr fun u => ?_
-            split <;> simp [weight_cons]
-        _ ≤ ∑ _a : Code, (128 : ℝ≥0∞)⁻¹ * 1 := by
-            refine Finset.sum_le_sum fun a _ => ?_
-            gcongr
-            exact ih (fun u => S (a :: u)) fun u v hu huv => hS (a :: u) v hu huv
-        _ = 1 := by
-            simp only [mul_one, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-            exact ENNReal.mul_inv_cancel (by norm_num) (by norm_num)
-
-open Classical in
-theorem kraft (S : Word → Prop) (hS : PrefixFree S) :
-    ∑' w, (if S w then weight w else 0) ≤ 1 := by
-  rw [tsum_eq_iSup_sum]
-  refine iSup_le fun F => ?_
-  let n := F.sup List.length
-  calc ∑ w ∈ F, (if S w then weight w else 0)
-      = ∑ w ∈ F, (if S w ∧ w.length ≤ n then weight w else 0) := by
-        refine Finset.sum_congr rfl fun w hw => ?_
-        have : w.length ≤ n := Finset.le_sup (f := List.length) hw
-        simp [this]
-    _ ≤ ∑' w, (if S w ∧ w.length ≤ n then weight w else 0) := sum_le_tsum _
-    _ ≤ 1 := kraft_bounded n S hS
 
 /-! ## The domain of `U` is prefix-free -/
 
@@ -187,67 +206,51 @@ theorem run_app_not_halt {P : Program} {v : List Bool} (hv : v ≠ []) :
       | fatal => rw [hs] at h; simp at h
       | eof => rw [hs] at h; simp at h
 
-theorem foldlM_feed_data (s : PState) (bits : List Bool) (hs : s.mode = .data bits) :
-    ∀ (v : Word) (s' : PState), v.foldlM feed s = some s' →
-      ∃ e : List Bool, e.length = v.length ∧ s' = { s with mode := .data (bits ++ e) } := by
+/-- After `%`, every further bit is a data bit. -/
+theorem foldlM_feedBit_data (s : BState) (bits : List Bool) (hs : s.ps.mode = .data bits) :
+    ∀ v : Word, v.foldlM BState.feedBit s =
+      some { s with ps := { s.ps with mode := .data (bits ++ v) } } := by
   intro v
   induction v generalizing s bits with
-  | nil =>
-    intro s' h
-    simp at h
-    subst h
-    exact ⟨[], rfl, by cases s; simp_all⟩
-  | cons c v ih =>
-    intro s' h
-    simp only [List.foldlM_cons] at h
-    cases hf : feed s c with
-    | none => simp [hf] at h
-    | some s1 =>
-      rw [hf] at h
-      simp only [Option.bind_eq_bind, Option.bind_some] at h
-      unfold feed at hf
-      rw [hs] at hf
-      simp only [Option.map_eq_some_iff] at hf
-      obtain ⟨b, -, rfl⟩ := hf
-      obtain ⟨e, he, rfl⟩ := ih _ (bits ++ [b]) rfl s' h
-      exact ⟨b :: e, by simp [he], by simp⟩
+  | nil => cases s with | mk ps n acc => cases ps; simp_all
+  | cons b v ih =>
+    simp only [List.foldlM_cons]
+    have hf : s.feedBit b = some { s with ps := { s.ps with mode := .data (bits ++ [b]) } } := by
+      unfold BState.feedBit; rw [hs]
+    rw [hf]
+    simp only [Option.bind_eq_bind, Option.bind_some]
+    rw [ih _ (bits ++ [b]) rfl]
+    simp
 
 theorem decode_app {w v : Word} {P : Program} {d : List Bool}
     (hw : decode w = some (P, d)) {P' : Program} {d' : List Bool}
-    (hwv : decode (w ++ v) = some (P', d')) :
-    P' = P ∧ ∃ e : List Bool, e.length = v.length ∧ d' = d ++ e := by
-  unfold decode parseState at hw hwv
-  cases hs : w.foldlM feed PState.init with
+    (hwv : decode (w ++ v) = some (P', d')) : P' = P ∧ d' = d ++ v := by
+  unfold decode parse at hw hwv
+  cases hs : w.foldlM BState.feedBit BState.init with
   | none => simp [hs] at hw
   | some s =>
     rw [hs] at hw
     simp only [Option.bind_some] at hw
     rw [List.foldlM_append, hs] at hwv
     simp only [Option.bind_eq_bind, Option.bind_some] at hwv
-    unfold PState.finish at hw
+    unfold BState.finish PState.finish at hw
     split at hw
     · next bits hbits =>
-      cases hv : v.foldlM feed s with
-      | none => simp [hv] at hwv
-      | some s' =>
-        rw [hv] at hwv
-        obtain ⟨e, he, rfl⟩ := foldlM_feed_data s bits hbits v s' hv
-        simp only [Option.bind_some, PState.finish, Option.map_eq_some_iff] at hw hwv
-        obtain ⟨P1, h1, h1'⟩ := hw
-        obtain ⟨P2, h2, h2'⟩ := hwv
-        simp only [Prod.mk.injEq] at h1' h2'
-        refine ⟨?_, e, he, ?_⟩
-        · rw [← h2'.1, ← h1'.1]; simpa [h1] using h2.symm
-        · rw [← h2'.2, ← h1'.2]
+      rw [foldlM_feedBit_data s bits hbits v] at hwv
+      simp only [Option.bind_some, BState.finish, PState.finish, Option.map_eq_some_iff] at hw hwv
+      obtain ⟨P1, h1, h1'⟩ := hw
+      obtain ⟨P2, h2, h2'⟩ := hwv
+      simp only [Prod.mk.injEq] at h1' h2'
+      refine ⟨?_, ?_⟩
+      · rw [← h2'.1, ← h1'.1]; simpa [h1] using h2.symm
+      · rw [← h2'.2, ← h1'.2]
     · simp at hw
 
 theorem halts_prefixFree : PrefixFree Halts := by
   intro w v ⟨P, d, hd, n, hn⟩ ⟨P', d', hd', m, hm⟩
   by_contra hv
-  obtain ⟨rfl, e, he, rfl⟩ := decode_app hd hd'
-  have he0 : e ≠ [] := by
-    intro h; subst h; exact hv (List.length_eq_zero_iff.mp he.symm)
-  exact run_app_not_halt he0 n _ hn m (by simpa [Program.start, Config.app] using hm)
+  obtain ⟨rfl, rfl⟩ := decode_app hd hd'
+  exact run_app_not_halt hv n _ hn m (by simpa [Program.start, Config.app] using hm)
 
 /-! ## Bounds on `tail` -/
 
@@ -268,8 +271,9 @@ theorem tail_le_weight (p : Word) : tail p ≤ weight p := by
     _ = weight p := mul_one _
 
 open Classical in
+/-- Split the mass of the words extending `p` on the next bit. -/
 theorem tail_eq (p : Word) :
-    tail p = (if Halts p then weight p else 0) + ∑ a : Code, tail (p ++ [a]) := by
+    tail p = (if Halts p then weight p else 0) + (tail (p ++ [false]) + tail (p ++ [true])) := by
   rw [tail, tsum_word]
   simp [tail]
 
