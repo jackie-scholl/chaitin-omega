@@ -96,44 +96,17 @@ theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base o
 
 /-! ## `U` as a partial function -/
 
-/-- A run has at most one configuration at which `step` halts. -/
-theorem halt_config_unique {P : Program} {c0 c c' : Config} {n n' : Nat}
-    (h : run P n c0 = .next c) (hs : Chaitin.step P c = .halt)
-    (h' : run P n' c0 = .next c') (hs' : Chaitin.step P c' = .halt) : c = c' := by
-  have hh : run P (n + 1) c0 = .halt := by rw [run_add, h]; simp [run, hs]
-  have hh' : run P (n' + 1) c0 = .halt := by rw [run_add, h']; simp [run, hs']
-  rcases Nat.lt_trichotomy n n' with hl | rfl | hl
-  · have := run_stopped (by simp) hh (show n + 1 ≤ n' by omega)
-    rw [h'] at this; cases this
-  · rw [h] at h'; cases h'; rfl
-  · have := run_stopped (by simp) hh' (show n' + 1 ≤ n by omega)
-    rw [h] at this; cases this
-
 theorem HaltsWith.unique {w : Word} {y y' : ℕ} (h : HaltsWith w y) (h' : HaltsWith w y') :
     y = y' := by
   obtain ⟨P, d, hd, n, c, hn, hs, rfl⟩ := h
   obtain ⟨P', d', hd', n', c', hn', hs', rfl⟩ := h'
   rw [hd] at hd'
   cases hd'
-  rw [halt_config_unique hn hs hn' hs']
+  rw [(halt_config_unique hn hs hn' hs').2]
 
 theorem HaltsWith.halts {w : Word} {y : ℕ} (h : HaltsWith w y) : Halts w := by
   obtain ⟨P, d, hd, n, c, hn, hs, -⟩ := h
-  exact ⟨P, d, hd, n + 1, by rw [run_add, hn]; simp [run, hs]⟩
-
-theorem run_halt_split {P : Program} : ∀ n c, run P n c = .halt →
-    ∃ k c', k < n ∧ run P k c = .next c' ∧ Chaitin.step P c' = .halt
-  | 0, c, h => by simp [run] at h
-  | n + 1, c, h => by
-    simp only [run] at h
-    cases hs : Chaitin.step P c with
-    | next c1 =>
-      rw [hs] at h
-      obtain ⟨k, c', hk, h1, h2⟩ := run_halt_split n c1 h
-      exact ⟨k + 1, c', by omega, by simp [run, hs, h1], h2⟩
-    | halt => exact ⟨0, c, by omega, rfl, hs⟩
-    | fatal => rw [hs] at h; cases h
-    | eof => rw [hs] at h; cases h
+  exact ⟨P, d, hd, n + 1, run_succ_halt hn hs⟩
 
 theorem halts_iff_haltsWith {w : Word} : Halts w ↔ ∃ y, HaltsWith w y := by
   refine ⟨fun ⟨P, d, hd, n, hn⟩ => ?_, fun ⟨_, h⟩ => h.halts⟩

@@ -363,14 +363,9 @@ theorem Spec.diverges_sim (hS : S.Valid) (hC : S.Compiled M P A)
         refine ⟨b', c2, hb.tail hs, r2, m + (k + 1), by omega, ?_⟩
         rw [run_add, hrun]
         exact hk
-  intro m
-  obtain ⟨_, _, _, _, m', hm', hrun⟩ := key m
-  cases h : run P m c with
-  | next c' => exact ⟨c', rfl⟩
-  | _ =>
-    have := run_stopped (by simp) h hm'
-    rw [hrun] at this
-    cases this
+  refine diverges_of_frequently fun n => ?_
+  obtain ⟨_, c', _, _, m, hm, hrun⟩ := key n
+  exact ⟨m, c', hm, hrun⟩
 
 /-! ## Layout and well-formedness -/
 

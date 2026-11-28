@@ -448,11 +448,7 @@ theorem extraDead_sound {p : Word} {s : BState} (hs : parse p = some s)
     split at h
     · next bits hb =>
       split at h
-      · next P hP =>
-        rintro u ⟨P', d, hd, m, hm⟩
-        obtain ⟨hP', rfl⟩ := decode_extend hs hb hd
-        rw [hP] at hP'; cases hP'
-        exact counterDead_sound h u m (by rw [← start_app]; exact hm)
+      · next P hP => exact dead_of_data_extension hs hb hP (counterDead_sound h)
       · simp at h
     · simp at h
 

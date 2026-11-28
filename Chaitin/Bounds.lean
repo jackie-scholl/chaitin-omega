@@ -305,6 +305,61 @@ theorem diverges_of_reach {P : Program} {c d : Config} {j : Nat} (hj : run P j c
     rw [run_add, hj]
     exact hd i
 
+/-! ## Halting configurations and runs that never halt -/
+
+theorem run_succ_halt {P : Program} {c0 c : Config} {n : Nat} (h : run P n c0 = .next c)
+    (hs : step P c = .halt) : run P (n + 1) c0 = .halt := by
+  rw [run_add, h]; simp [run, hs]
+
+theorem run_halt_split {P : Program} : ∀ n c, run P n c = .halt →
+    ∃ k c', k < n ∧ run P k c = .next c' ∧ step P c' = .halt
+  | 0, c, h => by simp [run] at h
+  | n + 1, c, h => by
+    simp only [run] at h
+    cases hs : step P c with
+    | next c1 =>
+      rw [hs] at h
+      obtain ⟨k, c', hk, h1, h2⟩ := run_halt_split n c1 h
+      exact ⟨k + 1, c', by omega, by simp [run, hs, h1], h2⟩
+    | halt => exact ⟨0, c, by omega, rfl, hs⟩
+    | fatal => rw [hs] at h; cases h
+    | eof => rw [hs] at h; cases h
+
+/-- A run reaches at most one configuration at which `step` halts, at one step count. -/
+theorem halt_config_unique {P : Program} {c0 c c' : Config} {n n' : Nat}
+    (h : run P n c0 = .next c) (hs : step P c = .halt)
+    (h' : run P n' c0 = .next c') (hs' : step P c' = .halt) : n = n' ∧ c = c' := by
+  have early : ∀ {a b d e}, run P a c0 = .next d → step P d = .halt →
+      run P b c0 = .next e → ¬ a < b := fun ha hd hb hab => by
+    simpa [hb] using run_stopped (by simp) (run_succ_halt ha hd) (show _ + 1 ≤ _ from hab)
+  rcases Nat.lt_trichotomy n n' with hl | rfl | hl
+  · exact absurd hl (early h hs h')
+  · rw [h] at h'; cases h'; exact ⟨rfl, rfl⟩
+  · exact absurd hl (early h' hs' h)
+
+/-- If `c` reaches a configuration that never halts, `c` never halts. -/
+theorem never_halts_of_reach {P : Program} {c d : Config} {j : Nat} (hj : run P j c = .next d)
+    (hd : ∀ m, run P m d ≠ .halt) : ∀ m, run P m c ≠ .halt := by
+  intro m hm
+  by_cases hmj : m ≤ j
+  · simpa [hj] using run_stopped (by simp) hm hmj
+  · obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le (Nat.le_of_not_le hmj)
+    rw [run_add, hj] at hm
+    exact hd i hm
+
+theorem never_halts_of_step {P : Program} {c : Config} (hr : ∀ c', step P c ≠ .next c')
+    (hh : step P c ≠ .halt) : ∀ m, run P m c ≠ .halt :=
+  never_halts_of_stop hr hh (show run P 1 c = step P c by simp only [run])
+
+/-- A run that is still going at arbitrarily late steps diverges. -/
+theorem diverges_of_frequently {P : Program} {c : Config}
+    (h : ∀ n, ∃ m c', n ≤ m ∧ run P m c = .next c') : Diverges P c := by
+  intro n
+  obtain ⟨m, c', hm, hc'⟩ := h n
+  cases hn : run P n c with
+  | next d => exact ⟨d, rfl⟩
+  | _ => simpa [hc'] using run_stopped (by simp) hn hm
+
 theorem run_app_next {P : Program} (v : List Bool) :
     ∀ n c c', run P n c = .next c' → run P n (c.app v) = .next (c'.app v) := by
   intro n
