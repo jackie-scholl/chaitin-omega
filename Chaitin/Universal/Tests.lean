@@ -1,0 +1,154 @@
+import Chaitin.Universal.Partrec
+
+/-!
+# Tests for the universality construction
+
+Rendered texts are checked against hand-written strings, and `decode` must read each one back.
+-/
+
+namespace Chaitin.Universal.Tests
+
+open Chaitin
+
+/-- Two registers; the body uses every operand kind and a multi-digit label. -/
+def p1 : Program :=
+  ⟨#[0, 0], #[.dump, .left 0 (.const 1), .left 1 (.reg 0), .right 1, .eq 0 (.const 0) 12,
+    .neq 1 (.reg 0) 12, .jump 1 9, .read 0, .goto 12, .goback 1, .set 0 (.const 127),
+    .set 1 (.reg 0), .halt]⟩
+
+example : p1.WF = true := by decide
+
+#guard p1.render.toString = "&a,0&b,0/(a,1(b,a)b=a,0,12#b,a,12^b,9!a?12@b&a,127&b,a%"
+
+example : decode (p1.render.toBits ++ [true, false]) = some (p1, [true, false]) := by
+  decide +kernel
+
+example : decode (p1.render.toBits ++ [true, false]) = some (p1, [true, false]) :=
+  decode_render p1 (by decide) _
+
+/-- No registers at all. -/
+def p2 : Program := ⟨#[], #[.goto 1, .halt]⟩
+
+#guard p2.render.toString = "?1%"
+
+example : decode p2.render.toBits = some (p2, []) := by decide
+
+/-- Not well formed: the body starts with `&`, which the parser would take as static. -/
+example : (⟨#[0], #[.set 0 (.const 1), .halt]⟩ : Program).WF = false := by decide
+
+/-- Not well formed: a label past the end. -/
+example : (⟨#[], #[.goto 2, .halt]⟩ : Program).WF = false := by decide
+
+/-- Not well formed: a register that the prologue doesn't declare. -/
+example : (⟨#[0], #[.right 1, .halt]⟩ : Program).WF = false := by decide
+
+/-- info: 'Chaitin.decode_render' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms decode_render
+
+/-! ## The assembler -/
+
+open Asm in
+/-- Read one bit into `a`; halt if it is `1`, else loop at `loc 2`. The final `halt` is
+fragment 1. -/
+def a1 : List Frag := [[.read 0, .eq 0 (.const 1) (.ext 1), .goto (.loc 2)]]
+
+#guard (Asm.program 1 a1).render.toString = "&a,0!a=a,1,3?2%"
+
+example : (Asm.program 1 a1).WF = true :=
+  Asm.program_WF (by decide) a1 (by decide) (by decide)
+
+example : Halts ((Asm.program 1 a1).render.toBits ++ [true]) :=
+  halts_of_haltsWithin (n := 3) (by decide +kernel)
+
+example : haltsWithin 50 ((Asm.program 1 a1).render.toBits ++ [false]) = false := by
+  decide +kernel
+
+open Asm in
+/-- Three fragments: push 5 and 6 onto `b`, jump to fragment 1; fragment 1 checks the top is 6,
+pops, checks 5 and jumps to the final `halt` (fragment 2). Local labels in fragment 1 are
+offsets from its own start. -/
+def a2 : List Frag :=
+  [[.dump, .left 1 (.const 5), .left 1 (.const 6), .goto (.ext 1)],
+   [.neq 1 (.const 6) (.loc 4), .right 1, .eq 1 (.const 5) (.ext 2), .goto (.loc 4),
+    .goto (.loc 4)]]
+
+#guard (Asm.program 2 a2).render.toString = "&a,0&b,0/(b,5(b,6?4#b,6,8)b=b,5,9?8?8%"
+
+example : (Asm.program 2 a2).WF = true :=
+  Asm.program_WF (by decide) a2 (by decide) (by decide)
+
+example : Halts (Asm.program 2 a2).render.toBits :=
+  halts_of_haltsWithin (n := 8) (by decide +kernel)
+
+/-! ## The TM2 compiler -/
+
+open Turing in
+/-- One stack of booleans. Label 0 pushes `true` then `false` and goes to label 1, which pops
+until the stack is empty and then halts. The local state remembers the last pop. -/
+def tm1 : Nat → TM2.Stmt (fun _ : Unit => Bool) Nat (Option Bool)
+  | 0 => .push () (fun _ => true) (.push () (fun _ => false) (.goto fun _ => 1))
+  | _ => .pop () (fun _ o => o) (.branch (fun v => v.isSome) (.goto fun _ => 1) .halt)
+
+/-- The stack is register `a`; `false` and `true` are the digits 1 and 2. Six blocks (two
+labels, three states) at fragments 0–5, so the final `halt` is fragment 6. -/
+def spec1 : TM2C.Spec Unit Bool Nat (Option Bool) :=
+  { reg := fun _ => 0, syms := [false, true], sym := fun b => if b then 2 else 1,
+    labels := [0, 1], states := [none, some false, some true], base := 0, onHalt := 6 }
+
+/- Block `(0, none)` pushes and jumps to block `(1, none)` at address 9. That block's dispatch
+`=a,1,15=a,2,13)a?33` pops and halts (address 33) when the stack is empty; the other blocks
+for label 1 are the same code. -/
+#guard (Asm.program 1 (spec1.blocks tm1)).render.toString =
+  "&a,0(a,2(a,1?9(a,2(a,1?17(a,2(a,1?25=a,1,15=a,2,13)a?33)a?25)a?17=a,1,23=a,2,21)a?33)a?25)a?17=a,1,31=a,2,29)a?33)a?25)a?17%"
+
+example : (Asm.program 1 (spec1.blocks tm1)).WF = true :=
+  Asm.program_WF (by decide) _
+    (spec1.blocks_ok tm1 (fun _ => by simp [spec1]) (fun b => by cases b <;> decide) (by decide)
+      (by decide))
+    (by decide)
+
+/-- Fifteen steps: two pushes and a jump (3); for each of the two symbols, the dispatch tests,
+the pop and the jump (3 and 4); for the empty stack, two failed tests, the pop and the jump to
+`%` (4); and the `%`. -/
+example : Halts (Asm.program 1 (spec1.blocks tm1)).render.toBits :=
+  halts_of_haltsWithin (n := 15) (by decide +kernel)
+
+example : haltsWithin 14 (Asm.program 1 (spec1.blocks tm1)).render.toBits = false := by
+  decide +kernel
+
+/-! ## Input, output and the reader -/
+
+open Universal in
+/-- `5 = 101₂`: the digits `1, 0, 1`, each after a `1` flag, then the `0` flag. -/
+example : encIn 5 = [true, true, true, false, true, true, false] := by decide
+
+open Universal in
+/-- `outVal 5` has digits (lowest first) `4 3 4` for `101₂` read from the lowest digit, then
+`2`: `4 + 3·128 + 4·128² + 2·128³`. -/
+example : outVal 5 = 4 + 3 * 128 + 4 * 128 ^ 2 + 2 * 128 ^ 3 := by decide
+
+open Universal in
+example : outVal 0 = 2 := by decide
+
+/- The reader on its own, jumping to the final `%` (fragment 1) when done. -/
+open Universal in
+#guard (Asm.program 5 [reader 1]).render.toString =
+  "&a,0&b,0&c,0&d,0&e,0(a,2!e=e,0,9!e=e,1,7(a,3?1(a,4?1%"
+
+open Universal in
+/-- On `encIn 5` the reader takes 21 steps (1 push, 6 per digit, the last flag and its test)
+and leaves `outVal 5`, the input stack `trList [5]`, in `a`. -/
+example : (match run (Asm.program 5 [reader 1]) 21 ((Asm.program 5 [reader 1]).start (encIn 5)) with
+    | .next c => c.pc == 9 && c.get 0 == outVal 5 && c.input.isEmpty
+    | _ => false) = true := by decide +kernel
+
+open Universal in
+example : Halts ((Asm.program 5 [reader 1]).render.toBits ++ encIn 5) :=
+  halts_of_haltsWithin (n := 22) (by decide +kernel)
+
+/-- info: 'Chaitin.Universal.U_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Universal.U_turing_universal
+
+end Chaitin.Universal.Tests

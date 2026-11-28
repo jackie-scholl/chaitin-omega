@@ -24,8 +24,9 @@ Chaitin Ω (a halting probability of a universal machine, which is random).
 
 With raw data bits, a fixed program text can read any self-delimiting input bit by bit and
 simulate any prefix-free machine on it. That is the argument that this `U` is universal, so
-that its Ω is a Chaitin Ω. **The argument is not proved in Lean.** A separate estimate put a
-formal proof of universality at 12–18 weeks.
+that its Ω is a Chaitin Ω. **Turing universality is proved in Lean** (`U_turing_universal`,
+below). Universality for prefix-free machines, and the randomness of Ω that follows from it,
+are not proved yet; `docs/universality-plan.md` has the plan.
 
 Everything else is as before: the instructions, canonical form, labels, the static `&`
 prefix, `eof`/`fatal`, and exact data consumption.
@@ -42,6 +43,11 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Deciders.lean` | soundness of the two new deciders (`dead_of_cfgDead`, `counterDead_sound`, `stateVerdict_sound`), `Classifier.base`, `classifyFull` |
 | `Chaitin/Examples.lean` | worked examples and the certified bounds |
 | `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
+| `Chaitin/Universal/Render.lean` | `Program.render`, `Program.WF`, and the round trip `decode_render` |
+| `Chaitin/Universal/Asm.lean` | fragments with symbolic labels, `assemble`, the layout lemma `codeAt_assemble`, `program_WF` |
+| `Chaitin/Universal/TM2.lean` | a compiler from Mathlib's TM2 machines to `U`, with its simulation proof |
+| `Chaitin/Universal/Partrec.lean` | the input reader, `U_turing_universal`, `Uf`, `U_computes` |
+| `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler and the reader |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -106,10 +112,31 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
 * **A lower bound from explicit halting words:** `weight_le_omega_of_finset`.
 
 Everything is proved; there is no `sorry`. `#print axioms` (checked with `#guard_msgs` in
-`Examples.lean`) shows only `propext`, `Classical.choice` and `Quot.sound` for `omega_bounds`,
-`halts_prefixFree`, `decode_eq_decodeLazy` and `stateVerdict_sound`. Each `native_decide`
-certificate adds one
-compiler-trust axiom, `<theorem>._native.native_decide.ax_1_1`.
+`Examples.lean` and `Universal/Tests.lean`) shows only `propext`, `Classical.choice` and
+`Quot.sound` for `omega_bounds`, `halts_prefixFree`, `decode_eq_decodeLazy`, `decode_render`,
+`stateVerdict_sound` and `U_turing_universal`. Each `native_decide` certificate adds one compiler-trust axiom,
+`<theorem>._native.native_decide.ax_1_1`.
+
+## Turing universality
+
+`U_turing_universal`: for every partial computable `g : ℕ →. ℕ` there is a program text `t`
+such that for every `n`, `U` halts on `t.toBits ++ encIn n` exactly when `g n` is defined, and
+then, at the `%` that halts it, register `a` holds `outVal (g n)`. Equivalently
+(`U_computes`), `Uf (t.toBits ++ encIn n) = g n`, where `Uf` is `U` as a partial function.
+
+* `encIn n` is the binary digits of `n`, most significant first, each after a `1` bit, then a
+  `0` bit.
+* `outVal m` is the base-128 number whose digits, lowest first, are `4`/`3` for the binary
+  digits of `m` (lowest first) and then `2`. It is injective (`outVal_injective`).
+
+The proof compiles Mathlib's verified chain `Partrec` → `ToPartrec.Code` → a TM2 machine
+(`Turing.PartrecToTM2`) into `U`. Each of the machine's four stacks is a register holding a
+base-128 numeral, top symbol lowest, so push is `(R,s`, pop is `)R` and peek is a chain of
+`=R,s,L`. The machine's local state is resolved at compile time, with one code block per
+(label, state). A static prologue `&a,0&b,0…` declares the registers in canonical order, and
+`decode_render` proves the parser reads the printed program back. The program for `g` is
+noncomputable (it enumerates a `Finset` of labels), so it can't be printed; the tests compile
+small hand-written TM2 machines instead.
 
 ## Current results
 
@@ -200,7 +227,8 @@ online.
 
 ## Next steps
 
-* Prove universality of `U` in Lean (see above).
+* Prove universality of `U` for prefix-free machines, and that Ω is Martin-Löf random
+  (milestones 2 and 3 of `docs/universality-plan.md`).
 * The gap between the bounds is now almost all unfinished program text, whose halting mass no
   decider can know without reading more of it. More bits need deeper exploration, so speed is
   what matters: most nodes are partial characters inside program text; at 49 bits there are
