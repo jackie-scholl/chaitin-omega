@@ -1,4 +1,4 @@
-import Chaitin.U2.Universal.Sim
+import Chaitin.U2.Universal.AIT
 import Chaitin.Universal.Tests
 
 /-!
@@ -6,7 +6,7 @@ import Chaitin.Universal.Tests
 
 * the printer: rendered texts against hand-written strings, which `decode` must read back;
 * the simulation of `U`: small `U` programs and their U2 simulations, run side by side;
-* the axioms of the simulation theorem.
+* the axioms of the headline theorems.
 -/
 
 namespace Chaitin.U2.Universal.Tests
@@ -116,5 +116,17 @@ on empty data, and not with data left. -/
 /-- info: 'Chaitin.U2.Universal.sim_halts_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms sim_halts_iff
+
+/-- info: 'Chaitin.U2.Universal.U2_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms U2_ait_universal
+
+/-- info: 'Chaitin.U2.Universal.U2_ait_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms U2_ait_computes
+
+/-- info: 'Chaitin.U2.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms K_invariance
 
 end Chaitin.U2.Universal.Tests
