@@ -226,16 +226,15 @@ theorem feed_badLetter {ps : PState} {c : Code} (h : ps.badLetter c = true) : fe
          · rfl
          · rw [ite_eq_right (by omega), ite_eq_right (by omega)])
 
-theorem allModes_idx_ok :
-    (List.range allModes.length).all (fun i => (allModes[i]?.map Mode.idx) == some i) = true := by
+theorem allModes_idx_ok : (allModes.zipIdx.all fun (m, i) => m.idx == i) = true := by
   decide +kernel
 
 theorem allModes_getElem_idx (m : Mode) (hm : ∀ b, m ≠ .data b) : allModes[m.idx]? = some m.norm := by
   obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp (m.norm_mem_allModes hm)
-  have := List.all_eq_true.mp allModes_idx_ok i (List.mem_range.mpr hi)
-  rw [List.getElem?_eq_getElem hi, hget] at this
-  simp only [Option.map_some, beq_iff_eq, Option.some.injEq, Mode.idx_norm] at this
-  rw [this, List.getElem?_eq_getElem hi, hget]
+  have := List.all_eq_true.mp allModes_idx_ok (m.norm, i) (List.mem_zipIdx_iff_getElem?.mpr ?_)
+  · simp only [beq_iff_eq, Mode.idx_norm] at this
+    rw [this, List.getElem?_eq_getElem hi, hget]
+  · simp [List.getElem?_eq_getElem hi, hget]
 
 /-- The candidates are the alphabet minus characters that the parser rejects. -/
 theorem charsFor_eq (ps : PState) (hp : ∀ b, ps.mode ≠ .data b) :

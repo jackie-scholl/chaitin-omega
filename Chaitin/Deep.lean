@@ -16,6 +16,11 @@ open scoped ENNReal
 
 namespace Chaitin
 
+/-! Frozen at 49 bits when the counter decider was added, not hand-checked: the halting count is
+unchanged, and the 18 counters such as `(a,1?0%` that the exact-cycle classifier left unknown
+are now `dead`. -/
+#guard let c := countWords 49 100; c.halts[49]! == 978 && c.unknown.all (· == 0)
+
 /-- Every word of at most 51 bits. Still the 32 bits of depth 49. -/
 theorem omega_bounds_51 :
     (17733990979832 : ℝ≥0∞) / 2 ^ 51 ≤ Ω ∧ Ω ≤ 2380215985868370457700 / (tailE * 2 ^ 51) :=

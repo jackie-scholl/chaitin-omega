@@ -118,9 +118,6 @@ theorem tsum_word (f : Word → ℝ≥0∞) :
     ∑' w, f w = f [] + (∑' u, f (false :: u) + ∑' u, f (true :: u)) := by
   rw [tsum_list, Fintype.sum_bool, add_comm (∑' u, f (true :: u))]
 
-theorem weight_cons (a : Bool) (u : Word) : weight (a :: u) = 2⁻¹ * weight u := by
-  simp [weight, pow_succ, mul_comm]
-
 theorem weight_append (u v : Word) : weight (u ++ v) = weight u * weight v := by
   simp [weight, pow_add]
 

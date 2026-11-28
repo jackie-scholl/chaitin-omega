@@ -229,12 +229,6 @@ def Classifier.verdict (C : Classifier) (p : Word) : Verdict :=
   | none => .dead
   | some s => C.f p.reverse s
 
-/-- A classifier from a word-level verdict function. It ignores the parser state, so it is
-as slow as re-parsing; prefer state-level classifiers for exploring. -/
-def Classifier.ofWord (f : Word → Verdict) (h : ∀ p, (f p).Holds p) : Classifier where
-  f rev _ := f rev.reverse
-  sound p _ _ := by simpa using h p
-
 def overrideF (f : List Bool → BState → Verdict) (rev : List Bool) (v : Verdict)
     (q : List Bool) (s : BState) : Verdict :=
   if q = rev then v else f q s
@@ -472,11 +466,6 @@ theorem classifyState_sound (fuel : Nat) {p : Word} {s : BState} (hs : parse p =
 def Classifier.cycle (fuel : Nat) : Classifier where
   f _ s := classifyState fuel s
   sound _ _ hs := classifyState_sound fuel hs
-
-theorem Classifier.verdict_cycle (fuel : Nat) (p : Word) :
-    (Classifier.cycle fuel).verdict p = classify fuel p := by
-  unfold Classifier.verdict classify
-  cases parse p <;> rfl
 
 /-- Re-run one word with more fuel. -/
 def Classifier.withFuel (C : Classifier) (p : Word) (fuel : Nat) : Classifier :=

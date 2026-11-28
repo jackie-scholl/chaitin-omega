@@ -305,9 +305,7 @@ when the raw-bit machine was introduced. -/
   [0, 0, 0, 0, 0, 46, 18, 8, 0, 0, 0, 0, 293, 48, 24]
 #guard (countWords 44 100).unknown.all (· == 0)
 
-/-! Frozen at 49 bits when the counter decider was added: the halting count is unchanged, and
-the 18 counters such as `(a,1?0%` that the exact-cycle classifier left unknown are now `dead`. -/
-#guard (countWords 49 100).halts[49]! == 978 && (countWords 49 100).unknown.all (· == 0)
+/-! The frozen count at 49 bits is in `Chaitin/Deep.lean`. -/
 
 /-! ## The potential bound on `tail`
 

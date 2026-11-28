@@ -7,8 +7,8 @@ import Chaitin.CharStep
 
 Individual words, then bounds on Ω. A word is a bit string: `prog!"…"` is the 7-bit encoding
 of a program text, and the data bits follow with `++`. `decide` checks in the kernel;
-`native_decide` trusts the compiler (axiom `Lean.ofReduceBool`) and is what large certificates
-need.
+`native_decide` trusts the compiler (it adds an axiom `<theorem>._native.native_decide.ax_1_1`
+per theorem) and is what large certificates need.
 -/
 
 open scoped ENNReal
