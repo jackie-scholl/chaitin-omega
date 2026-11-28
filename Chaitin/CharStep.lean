@@ -89,16 +89,17 @@ theorem charsFor_eq (ps : PState) (hp : ∀ b, ps.mode ≠ .data b) :
 
 /-! ## Soundness -/
 
-/-- `x` bounds `T` from both sides, in units of `W`: `x.1` is halting mass and `x.2` is the
-open mass in units of `W / E`. -/
-def PB (E : Nat) (x : Nat × Nat) (W T : ℝ≥0∞) : Prop :=
+/-- `x` brackets `T` in units of `W`: `x.1 · W ≤ T ≤ (x.1 · E + x.2) · W / E`. So `x.1` is the
+lower bound and `x.1 · E + x.2` the upper bound in units of `W / E`; `x.1` counts halting mass
+and `x.2` open mass. At the root `W = 2^{-r}`. -/
+def Brackets (E : Nat) (x : Nat × Nat) (W T : ℝ≥0∞) : Prop :=
   (x.1 : ℝ≥0∞) * W ≤ T ∧ T * E ≤ ((x.1 * E + x.2 : ℕ) : ℝ≥0∞) * W
 
-theorem PB.zero (E : Nat) (W : ℝ≥0∞) : PB E (0, 0) W 0 := by simp [PB]
+theorem Brackets.zero (E : Nat) (W : ℝ≥0∞) : Brackets E (0, 0) W 0 := by simp [Brackets]
 
-theorem PB.add {E : Nat} {x y : Nat × Nat} {W T U : ℝ≥0∞} (h1 : PB E x W T) (h2 : PB E y W U) :
-    PB E (addPair x y) W (T + U) := by
-  unfold PB addPair at *
+theorem Brackets.add {E : Nat} {x y : Nat × Nat} {W T U : ℝ≥0∞} (h1 : Brackets E x W T)
+    (h2 : Brackets E y W U) : Brackets E (addPair x y) W (T + U) := by
+  unfold Brackets addPair at *
   refine ⟨?_, ?_⟩
   · push_cast
     rw [add_mul]
@@ -115,21 +116,21 @@ theorem pushBits_eq (bits rev : List Bool) : pushBits bits rev = bits ++ rev := 
 theorem sumChars_sound {E : Nat} {ps : PState} {keep : Bool} {rev : List Bool}
     {k : PState → List Bool → Nat × Nat} {W : ℝ≥0∞} (t : Code → ℝ≥0∞)
     (hk : ∀ c ps', feed ps c = some ps' →
-      PB E (k ps' (if keep then pushBits c.toBits.reverse rev else rev)) W (t c))
+      Brackets E (k ps' (if keep then pushBits c.toBits.reverse rev else rev)) W (t c))
     (ht : ∀ c, feed ps c = none → t c = 0) (g : Code × List Bool → Bool) :
     ∀ A : List (Code × List Bool), (∀ x ∈ A, x.2 = x.1.toBits.reverse) →
       (∀ x ∈ A, g x = false → feed ps x.1 = none) →
-      PB E (sumChars ps keep rev k (A.filter g)) W ((A.map fun x => t x.1).sum) := by
+      Brackets E (sumChars ps keep rev k (A.filter g)) W ((A.map fun x => t x.1).sum) := by
   intro A
   induction A with
-  | nil => intro _ _; exact PB.zero E W
+  | nil => intro _ _; exact Brackets.zero E W
   | cons x A ih =>
     intro hA hg
     obtain ⟨c, bits⟩ := x
     have hb : bits = c.toBits.reverse := hA (c, bits) (by simp)
     subst hb
     have ih' := ih (fun y hy => hA y (by simp [hy])) (fun y hy => hg y (by simp [hy]))
-    have hz : feed ps c = none → PB E (sumChars ps keep rev k (A.filter g)) W
+    have hz : feed ps c = none → Brackets E (sumChars ps keep rev k (A.filter g)) W
         ((((c, c.toBits.reverse) :: A).map fun x => t x.1).sum) := by
       intro hf
       simpa [ht c hf] using ih'
@@ -142,7 +143,7 @@ theorem sumChars_sound {E : Nat} {ps : PState} {keep : Bool} {rev : List Bool}
       · split
         · next hf => exact hz hf
         · next ps' hf =>
-          simpa using PB.add (hk c ps' hf) ih'
+          simpa using Brackets.add (hk c ps' hf) ih'
 
 /-- A classifier that looks only at the parser state, not at the word. -/
 def Classifier.StateOnly (C : Classifier) : Prop := ∀ rev rev' s, C.f rev s = C.f rev' s
@@ -161,7 +162,7 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
     (hpot : ∀ p s, parse p = some s → tail p * E ≤ weight p * pot s) {keep : Bool}
     (hkeep : keep = false → C.StateOnly) :
     ∀ r p s rev, parse p = some s → (keep = true → rev = p.reverse) →
-      PB E (exploreC C.f pot keep r rev s) (weight p * 2⁻¹ ^ r) (tail p) := by
+      Brackets E (exploreC C.f pot keep r rev s) (weight p * 2⁻¹ ^ r) (tail p) := by
   intro r
   induction r using Nat.strong_induction_on with
   | _ r ih =>
@@ -176,21 +177,21 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
   rcases r with _ | r
   · simp only [pow_zero, mul_one]
     split
-    · next h => rw [h] at hs; simp [PB, tail_of_halts hs, mul_comm]
-    · next h => rw [h] at hs; simp [PB, tail_of_dead hs]
-    · simpa [PB, mul_comm] using hpot p s hp
+    · next h => rw [h] at hs; simp [Brackets, tail_of_halts hs, mul_comm]
+    · next h => rw [h] at hs; simp [Brackets, tail_of_dead hs]
+    · simpa [Brackets, mul_comm] using hpot p s hp
   · simp only [pow2_eq]
     split
     · next h =>
       rw [h] at hs
       rw [tail_of_halts hs]
-      unfold PB
+      unfold Brackets
       push_cast
       refine ⟨?_, ?_⟩
       · rw [mul_left_comm, pow_mul_inv_pow, mul_one]
       · rw [add_zero, mul_comm (_ ^ _ : ℝ≥0∞), mul_assoc, mul_left_comm (_ ^ _ : ℝ≥0∞),
           pow_mul_inv_pow, mul_one, mul_comm]
-    · next h => rw [h] at hs; simp [PB, tail_of_dead hs]
+    · next h => rw [h] at hs; simp [Brackets, tail_of_dead hs]
     · refine ⟨by simp, (hpot p s hp).trans_eq ?_⟩
       push_cast
       rw [zero_mul, zero_add, mul_comm (_ ^ _ : ℝ≥0∞), mul_assoc, mul_left_comm (_ ^ _ : ℝ≥0∞),
@@ -233,7 +234,7 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
           | some ps' =>
             obtain ⟨t, ht, -⟩ := feed_norm hf
             simp [ht] at hx
-      · have key : ∀ b, PB E (((s.feedBit b).map
+      · have key : ∀ b, Brackets E (((s.feedBit b).map
             (exploreC C.f pot keep r (if keep then b :: rev else rev))).getD (0, 0))
             (weight p * 2⁻¹ ^ (r + 1)) (tail (p ++ [b])) := by
           intro b
@@ -242,7 +243,7 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
           | none =>
             rw [hf] at hpb
             rw [tail_of_dead (not_halts_of_parse_none hpb)]
-            exact PB.zero E _
+            exact Brackets.zero E _
           | some t =>
             rw [hf] at hpb
             have hw : weight p * 2⁻¹ ^ (r + 1) = weight (p ++ [b]) * 2⁻¹ ^ r := by
@@ -252,7 +253,7 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
             intro hk
             simp [hk, hrev hk]
         rw [tail_eq, ite_eq_right hnh, zero_add]
-        exact PB.add (key false) (key true)
+        exact Brackets.add (key false) (key true)
 
 /-- Bounds on Ω from the explorer, for any `pot` that bounds `tail` in units of
 `2^{-|p|} / E`. -/
@@ -267,7 +268,7 @@ theorem omega_bounds_of (C : Classifier) (pot : BState → Nat) (E : Nat) (hE : 
   have hx' : ((exploreC C.f pot keep r [] BState.init).1 : ℝ≥0∞) / 2 ^ r ≤ Ω ∧
       Ω * E ≤ (((exploreC C.f pot keep r [] BState.init).1 * E +
         (exploreC C.f pot keep r [] BState.init).2 : ℕ) : ℝ≥0∞) / 2 ^ r := by
-    unfold PB at hx
+    unfold Brackets at hx
     simpa [weight, Ω, div_eq_mul_inv, ENNReal.inv_pow] using hx
   refine ⟨hx'.1, ?_⟩
   have h2 : (2 : ℝ≥0∞) ^ r ≠ 0 := by simp
