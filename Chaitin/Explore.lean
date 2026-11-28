@@ -77,18 +77,14 @@ def sumChars (ps : PState) (keep : Bool) (rev : List Bool) (k : PState → List 
 
 def exploreC (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool) (r : Nat)
     (rev : List Bool) (s : BState) : Nat × Nat :=
-  match r with
-  | 0 =>
-    match C rev s with
-    | .halts => (1, 0)
-    | .dead => (0, 0)
-    | _ => (0, pot s)
-  | r + 1 =>
-    match C rev s with
-    | .halts => (pow2 (r + 1), 0)
-    | .dead => (0, 0)
-    | .unknown => (0, pow2 (r + 1) * pot s)
-    | .split =>
+  match C rev s with
+  | .halts => (pow2 r, 0)
+  | .dead => (0, 0)
+  | .unknown => (0, pow2 r * pot s)
+  | .split =>
+    match r with
+    | 0 => (0, pot s)
+    | r + 1 =>
       if h : 6 ≤ r ∧ s.atBoundary = true then
         sumChars s.ps keep rev (fun ps' rev' => exploreC C pot keep (r - 6) rev' ⟨ps', 0, 0⟩)
           (charsFor s.ps)

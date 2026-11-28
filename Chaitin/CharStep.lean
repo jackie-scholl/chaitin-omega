@@ -173,28 +173,25 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
   have hs := C.sound p s hp
   rw [← hv] at hs
   rw [exploreC.eq_def]
-  rcases r with _ | r
-  · simp only [pow_zero, mul_one]
-    split
-    · next h => rw [h] at hs; simp [PB, tail_of_halts hs, mul_comm]
-    · next h => rw [h] at hs; simp [PB, tail_of_dead hs]
+  simp only [pow2_eq]
+  split
+  · next h =>
+    rw [h] at hs
+    rw [tail_of_halts hs]
+    unfold PB
+    push_cast
+    refine ⟨by rw [pow_mul_mul_inv_pow], ?_⟩
+    rw [add_zero, mul_right_comm, pow_mul_mul_inv_pow]
+  · next h => rw [h] at hs; simp [PB, tail_of_dead hs]
+  · refine ⟨by simp, (hpot p s hp).trans_eq ?_⟩
+    push_cast
+    rw [zero_mul, zero_add, mul_right_comm, pow_mul_mul_inv_pow]
+  · next h =>
+    rw [h] at hs
+    have hnh : ¬ Halts p := hs
+    rcases r with _ | r
     · simpa [PB, mul_comm] using hpot p s hp
-  · simp only [pow2_eq]
-    split
-    · next h =>
-      rw [h] at hs
-      rw [tail_of_halts hs]
-      unfold PB
-      push_cast
-      refine ⟨by rw [pow_mul_mul_inv_pow], ?_⟩
-      rw [add_zero, mul_right_comm, pow_mul_mul_inv_pow]
-    · next h => rw [h] at hs; simp [PB, tail_of_dead hs]
-    · refine ⟨by simp, (hpot p s hp).trans_eq ?_⟩
-      push_cast
-      rw [zero_mul, zero_add, mul_right_comm, pow_mul_mul_inv_pow]
-    · next h =>
-      rw [h] at hs
-      have hnh : ¬ Halts p := hs
+    · dsimp only
       split
       · next hb =>
         obtain ⟨hr, hbd⟩ := hb
