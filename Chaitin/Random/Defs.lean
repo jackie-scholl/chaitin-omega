@@ -147,6 +147,63 @@ theorem exists_mem_rfind_some {b : ℕ → Bool} {i : ℕ} (h : b i = true) :
     ((Nat.rfind_dom (p := fun n => Part.some (b n))).2 ⟨i, by simpa using h, fun _ => trivial⟩)
   exact ⟨k, hk, rfind_some_spec hk⟩
 
+/-! ## Binary expansions
+
+The binary expansion of any `x ∈ [0, 1)` in `ℝ≥0∞`, read off with floors. -/
+
+section Binary
+
+variable (x : ℝ≥0∞)
+
+/-- `⌊2ⁿ x⌋`. -/
+noncomputable def binA (n : ℕ) : ℕ := ⌊x.toReal * 2 ^ n⌋₊
+
+/-- Bit `n` of `x` (bit `0` is the coefficient of `1/2`). -/
+noncomputable def binBit (n : ℕ) : Bool := decide (binA x (n + 1) % 2 = 1)
+
+/-- The first `n` bits of `x`. -/
+noncomputable def binPre (n : ℕ) : Word := prefixOf (binBit x) n
+
+theorem binA_succ (n : ℕ) : binA x (n + 1) = 2 * binA x n + (binBit x n).toNat := by
+  have hdiv : binA x n = binA x (n + 1) / 2 := by
+    rw [binA, binA, ← Nat.floor_div_natCast]
+    congr 1
+    push_cast; ring
+  have hb : (binBit x n).toNat = binA x (n + 1) % 2 := by
+    unfold binBit
+    rcases Nat.mod_two_eq_zero_or_one (binA x (n + 1)) with h | h <;> simp [h]
+  rw [hb, hdiv]; omega
+
+variable {x}
+
+theorem val_binPre (hx : x < 1) (n : ℕ) : val (binPre x n) = binA x n := by
+  have hR : x.toReal < 1 := by
+    rw [← ENNReal.toReal_one]
+    exact ENNReal.toReal_strict_mono ENNReal.one_ne_top hx
+  induction n with
+  | zero => simpa [val, binPre, prefixOf, binA] using (Nat.floor_eq_zero.2 hR).symm
+  | succ n ih =>
+    rw [binPre, prefixOf_succ, val_append_singleton, ← binPre, ih, binA_succ]
+
+theorem ofReal_toReal_mul (hx : x ≠ ⊤) (n : ℕ) :
+    ENNReal.ofReal (x.toReal * 2 ^ n) = x * 2 ^ n := by
+  rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg, ENNReal.ofReal_toReal hx]
+  norm_num
+
+theorem binA_le (hx : x ≠ ⊤) (n : ℕ) : (binA x n : ℝ≥0∞) ≤ x * 2 ^ n := by
+  rw [← ofReal_toReal_mul hx, ← ENNReal.ofReal_natCast]
+  exact ENNReal.ofReal_le_ofReal (Nat.floor_le (by positivity [ENNReal.toReal_nonneg (a := x)]))
+
+theorem lt_binA (hx : x ≠ ⊤) (n : ℕ) : x * 2 ^ n < binA x n + 1 := by
+  rw [← ofReal_toReal_mul hx]
+  have := Nat.lt_floor_add_one (x.toReal * 2 ^ n)
+  have h1 : ((binA x n : ℝ≥0∞) + 1) = ENNReal.ofReal ((binA x n : ℝ) + 1) := by
+    rw [ENNReal.ofReal_add (by positivity) zero_le_one]; simp
+  rw [h1]
+  exact (ENNReal.ofReal_lt_ofReal_iff (by positivity)).2 this
+
+end Binary
+
 /-! ## The binary expansion of `Ω` -/
 
 noncomputable def ΩR : ℝ := Ω.toReal
@@ -154,49 +211,28 @@ noncomputable def ΩR : ℝ := Ω.toReal
 theorem ΩR_nonneg : 0 ≤ ΩR := ENNReal.toReal_nonneg
 
 /-- `⌊2ⁿ Ω⌋`. -/
-noncomputable def ΩA (n : ℕ) : ℕ := ⌊ΩR * 2 ^ n⌋₊
+noncomputable def ΩA (n : ℕ) : ℕ := binA Ω n
 
 /-- Bit `n` of `Ω` (bit `0` is the coefficient of `1/2`). -/
-noncomputable def Ωbit (n : ℕ) : Bool := decide (ΩA (n + 1) % 2 = 1)
+noncomputable def Ωbit (n : ℕ) : Bool := binBit Ω n
 
 /-- The first `n` bits of `Ω`. -/
-noncomputable def Ωpre (n : ℕ) : Word := prefixOf Ωbit n
+noncomputable def Ωpre (n : ℕ) : Word := binPre Ω n
 
-theorem ΩA_succ (n : ℕ) : ΩA (n + 1) = 2 * ΩA n + (Ωbit n).toNat := by
-  have hdiv : ΩA n = ΩA (n + 1) / 2 := by
-    rw [ΩA, ΩA, ← Nat.floor_div_natCast]
-    congr 1
-    push_cast; ring
-  have hb : (Ωbit n).toNat = ΩA (n + 1) % 2 := by
-    unfold Ωbit
-    rcases Nat.mod_two_eq_zero_or_one (ΩA (n + 1)) with h | h <;> simp [h]
-  rw [hb, hdiv]; omega
+theorem ΩA_succ (n : ℕ) : ΩA (n + 1) = 2 * ΩA n + (Ωbit n).toNat := binA_succ Ω n
 
 theorem ΩR_lt_one : ΩR < 1 := by
   rw [ΩR, ← ENNReal.toReal_one]
   exact ENNReal.toReal_strict_mono ENNReal.one_ne_top omega_lt_one
 
-theorem val_Ωpre (n : ℕ) : val (Ωpre n) = ΩA n := by
-  induction n with
-  | zero => simpa [val, Ωpre, prefixOf, ΩA] using (Nat.floor_eq_zero.2 ΩR_lt_one).symm
-  | succ n ih =>
-    rw [Ωpre, prefixOf_succ, val_append_singleton, ← Ωpre, ih, ΩA_succ]
+theorem val_Ωpre (n : ℕ) : val (Ωpre n) = ΩA n := val_binPre omega_lt_one n
 
-theorem ofReal_ΩR_mul (n : ℕ) : ENNReal.ofReal (ΩR * 2 ^ n) = Ω * 2 ^ n := by
-  rw [ENNReal.ofReal_mul ΩR_nonneg, ΩR, ENNReal.ofReal_toReal omega_ne_top]
-  norm_num
+theorem ofReal_ΩR_mul (n : ℕ) : ENNReal.ofReal (ΩR * 2 ^ n) = Ω * 2 ^ n :=
+  ofReal_toReal_mul omega_ne_top n
 
-theorem ΩA_le (n : ℕ) : (ΩA n : ℝ≥0∞) ≤ Ω * 2 ^ n := by
-  rw [← ofReal_ΩR_mul, ← ENNReal.ofReal_natCast]
-  exact ENNReal.ofReal_le_ofReal (Nat.floor_le (by positivity [ΩR_nonneg]))
+theorem ΩA_le (n : ℕ) : (ΩA n : ℝ≥0∞) ≤ Ω * 2 ^ n := binA_le omega_ne_top n
 
-theorem lt_ΩA (n : ℕ) : Ω * 2 ^ n < ΩA n + 1 := by
-  rw [← ofReal_ΩR_mul]
-  have := Nat.lt_floor_add_one (ΩR * 2 ^ n)
-  have h1 : ((ΩA n : ℝ≥0∞) + 1) = ENNReal.ofReal ((ΩA n : ℝ) + 1) := by
-    rw [ENNReal.ofReal_add (by positivity) zero_le_one]; simp
-  rw [h1]
-  exact (ENNReal.ofReal_lt_ofReal_iff (by positivity)).2 this
+theorem lt_ΩA (n : ℕ) : Ω * 2 ^ n < ΩA n + 1 := lt_binA omega_ne_top n
 
 theorem val_Ωpre_le (n : ℕ) : (val (Ωpre n) : ℝ≥0∞) ≤ Ω * 2 ^ n := val_Ωpre n ▸ ΩA_le n
 
@@ -224,5 +260,20 @@ structure MLTest where
 /-- `x` passes every Martin-Löf test: for each test, some level has no prefix of `x`. -/
 def MLRandom (x : ℕ → Bool) : Prop :=
   ∀ T : MLTest, ∃ k, ∀ n, ¬ T.V k (prefixOf x n)
+
+/-! ## Universal machines -/
+
+/-- The halting probability of a machine `M`: the weight of its domain. -/
+noncomputable def ΩOf (M : Word →. ℕ) : ℝ≥0∞ := tailOf (fun w => (M w).Dom) []
+
+/-- What the randomness proofs need of a machine `M`: it is partial computable, its domain is
+prefix-free, it simulates every prefix-free machine with a constant overhead in program
+length, and its halting probability is below `1`. -/
+structure UniversalMachine (M : Word →. ℕ) : Prop where
+  partrec : Partrec M
+  prefixFree : PrefixFree fun w => (M w).Dom
+  invariance : ∀ C : Word →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
+    ∃ c : ℕ, ∀ y, K M y ≤ K C y + c
+  omega_lt_one : ΩOf M < 1
 
 end Chaitin.Random

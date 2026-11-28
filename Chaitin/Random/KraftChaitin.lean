@@ -1,12 +1,11 @@
-import Chaitin.Random.Defs
-import Chaitin.Random.Primcodable
-import Chaitin.Universal.AIT
+import Chaitin.Random.Computable
 
 /-!
 # Kraft–Chaitin
 
 `req i = some (d, y)` asks for a program of length about `d` with output `y`. If the requests
-are primitive recursive and `∑ 2^{-dᵢ} ≤ 1`, then `K_U(y) ≤ d + c` for every request
+are primitive recursive and `∑ 2^{-dᵢ} ≤ 1`, then `K_M(y) ≤ d + c` for every request and every
+`UniversalMachine M` (`UniversalMachine.kraft_chaitin`), in particular for `U`
 (`kraft_chaitin`).
 
 The construction spends one bit of slack. Request `i` gets the codeword `cw req i`: the
@@ -280,25 +279,33 @@ end Computability
 
 end Requests
 
-/-- **Kraft–Chaitin**: primitive recursive requests of total weight at most `1` are met by `U`
-up to a constant.
+/-- **Kraft–Chaitin** for a universal machine `M`: primitive recursive requests of total weight
+at most `1` are met by `M` up to a constant.
 
 The textbook version takes a c.e. set of requests. Asking for `Primrec req` loses nothing: a c.e.
 set is enumerated with `none` at the stages where nothing new appears, and that padded
 enumeration is primitive recursive. `mlReq` is built this way, running the test's enumeration
 for a bounded number of steps. -/
-theorem kraft_chaitin {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
+theorem UniversalMachine.kraft_chaitin {M : Word →. ℕ} (hM : UniversalMachine M)
+    {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
     (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
-    ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K Uf y ≤ (d + c : ℕ) := by
+    ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
   have hS := reqMass_le_one req hW
-  obtain ⟨σ, hσ⟩ := K_invariance (kcM req) (kcM_partrec hreq) (kcM_prefixFree req hS)
-  refine ⟨1 + 7 * σ.length, fun i d y hi => ?_⟩
+  obtain ⟨c, hc⟩ := hM.invariance (kcM req) (kcM_partrec hreq) (kcM_prefixFree req hS)
+  refine ⟨1 + c, fun i d y hi => ?_⟩
   have hK : K (kcM req) y ≤ (d + 1 : ℕ) := by
     refine (iInf₂_le (cw req i) (mem_kcM req hS hi)).trans ?_
     rw [length_cw]
     simp [reqLen, hi]
-  calc K Uf y ≤ K (kcM req) y + (7 * σ.length : ℕ) := by exact_mod_cast hσ y
-    _ ≤ (d + 1 : ℕ) + (7 * σ.length : ℕ) := by gcongr
+  calc K M y ≤ K (kcM req) y + c := hc y
+    _ ≤ (d + 1 : ℕ) + c := by gcongr
     _ = _ := by push_cast; ring
+
+/-- **Kraft–Chaitin**: primitive recursive requests of total weight at most `1` are met by `U`
+up to a constant. -/
+theorem kraft_chaitin {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
+    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K Uf y ≤ (d + c : ℕ) :=
+  U_universal.kraft_chaitin hreq hW
 
 end Chaitin.Random
