@@ -20,3 +20,4 @@ import Chaitin.Random.MachinePrimrec
 import Chaitin.Random.ParserPrimrec
 import Chaitin.Random.Computable
 import Chaitin.Random.KraftChaitin
+import Chaitin.Random.MartinLof
