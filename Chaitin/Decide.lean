@@ -279,40 +279,8 @@ def stateVerdict (fuel : Nat) (s : BState) : Verdict :=
   | .dead => .dead
   | v => if extraDead s then .dead else v
 
-/-! ## The fast explorer
-
-`exploreS C pot r rev s` explores the words extending `rev.reverse`, whose parser state is `s`,
-feeding one bit at a time instead of re-parsing each prefix. `C rev s` is the verdict on the
-word `rev.reverse`. It returns `(h, q)`: `h` is the mass of the halting words found, in units of
-`2^{-(|rev|+r)}`, and `q` bounds the mass of the words it could not settle, in units of
-`2^{-(|rev|+r)} / E`, where `pot s` bounds the words extending a prefix with parser state `s`
-in units of `2^{-|prefix|} / E`. With `pot = fun _ => 1` and `E = 1` this is the plain bound
-`tail p ≤ 2^{-|p|}`. `Chaitin.exploreS_eq` proves it equal to `explore`.
--/
-
+/-- Componentwise sum of the explorer's `(halting mass, open mass)` pairs. -/
 def addPair (x y : Nat × Nat) : Nat × Nat := (x.1 + y.1, x.2 + y.2)
-
-def exploreS (C : List Bool → BState → Verdict) (pot : BState → Nat) :
-    Nat → List Bool → BState → Nat × Nat
-  | 0, rev, s =>
-    match C rev s with
-    | .halts => (1, 0)
-    | .dead => (0, 0)
-    | _ => (0, pot s)
-  | r + 1, rev, s =>
-    match C rev s with
-    | .halts => (2 ^ (r + 1), 0)
-    | .dead => (0, 0)
-    | .unknown => (0, 2 ^ (r + 1) * pot s)
-    | .split =>
-      addPair (((s.feedBit false).map (exploreS C pot r (false :: rev))).getD (0, 0))
-        (((s.feedBit true).map (exploreS C pot r (true :: rev))).getD (0, 0))
-
-/-- The plain bounds: `(lo, hi)` with `lo / 2^r ≤ Ω ≤ hi / 2^r`, counting `2^{-|p|}` for every
-prefix `p` left open. -/
-def plainBounds (C : List Bool → BState → Verdict) (r : Nat) : Nat × Nat :=
-  let x := exploreS C (fun _ => 1) r [] BState.init
-  (x.1, x.1 + x.2)
 
 /-- The base verdict, which ignores the word and looks only at its parser state. -/
 def baseVerdict (fuel : Nat) (_ : List Bool) (s : BState) : Verdict := stateVerdict fuel s
