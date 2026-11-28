@@ -138,15 +138,15 @@ theorem Spec.stkOK_put (S : Spec K Γ Λ σ) (hS : S.Valid) {c : Config} {T : K 
   intro k'
   refine ⟨by simpa using (h k').1, ?_⟩
   by_cases hk : k' = k
-  · subst hk; simp [get_put_self (h k').1]
-  · rw [get_put_ne (fun e => hk (hS.reg_inj e).symm), Function.update_of_ne hk]
+  · subst hk; simp [Config.get_put_self (h k').1]
+  · rw [Config.get_put_ne (fun e => hk (hS.reg_inj e).symm), Function.update_of_ne hk]
     exact (h k').2
 
 omit [DecidableEq K] [DecidableEq Λ] [DecidableEq σ] in
 theorem Spec.frame_put (S : Spec K Γ Λ σ) {bg c : Config} (h : S.Frame bg c) (k : K) (v : Nat) :
     S.Frame bg (c.put (S.reg k) v) := by
   refine ⟨h.1, by simpa using h.2.1, fun r hr => ?_⟩
-  rw [get_put_ne (hr k)]
+  rw [Config.get_put_ne (hr k)]
   exact h.2.2 r hr
 
 omit [DecidableEq K] [DecidableEq Λ] [DecidableEq σ] in

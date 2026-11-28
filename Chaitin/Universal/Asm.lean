@@ -191,28 +191,6 @@ theorem step_frag {P : Program} {A : Nat → Nat} {p : Nat} {f : Frag}
   rw [Array.getElem?_toList] at this
   simp [step, hc, this]
 
-/-! ## Configurations -/
-
-@[simp] theorem get_put_self {c : Config} {r v : Nat} (h : r < c.regs.size) :
-    (c.put r v).get r = v := by
-  simp [Config.get, Config.put, Array.getElem?_setIfInBounds_self_of_lt h]
-
-@[simp] theorem get_put_ne {c : Config} {r r' v : Nat} (h : r ≠ r') :
-    (c.put r v).get r' = c.get r' := by
-  simp [Config.get, Config.put, Array.getElem?_setIfInBounds_ne h]
-
-@[simp] theorem size_put (c : Config) (r v : Nat) : (c.put r v).regs.size = c.regs.size := by
-  simp [Config.put]
-
-@[simp] theorem input_put (c : Config) (r v : Nat) : (c.put r v).input = c.input := rfl
-@[simp] theorem pc_put (c : Config) (r v : Nat) : (c.put r v).pc = c.pc := rfl
-@[simp] theorem get_adv (c : Config) (r : Nat) : c.adv.get r = c.get r := rfl
-@[simp] theorem regs_adv (c : Config) : c.adv.regs = c.regs := rfl
-@[simp] theorem input_adv (c : Config) : c.adv.input = c.input := rfl
-@[simp] theorem pc_adv (c : Config) : c.adv.pc = c.pc + 1 := rfl
-@[simp] theorem get_withPc (c : Config) (q r : Nat) :
-    ({ c with pc := q } : Config).get r = c.get r := rfl
-
 /-! ## Runs -/
 
 /-- `c` reaches `c'` in some number of steps. -/

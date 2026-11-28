@@ -144,11 +144,11 @@ theorem call_step {P : Program} {A : ℕ → ℕ} {p k : ℕ}
   simp only [AInstr.resolve, Lbl.resolve, exec] at s1
   refine ⟨{ u1 with pc := A k }, Reach.step s0 (Reach.step s1 (Reach.refl _ _)), rfl, ?_, ?_, rfl,
     by simp [u1]⟩
-  · simp only [get_withPc, u1, get_adv]
-    exact get_put_self (by omega)
+  · simp only [Config.get_withPc, u1, Config.get_adv]
+    exact Config.get_put_self (by omega)
   · intro r hr
-    simp only [get_withPc, u1, get_adv]
-    exact get_put_ne (Ne.symm hr)
+    simp only [Config.get_withPc, u1, Config.get_adv]
+    exact Config.get_put_ne (Ne.symm hr)
 
 /-- At the loop (fragment 1), having read `p`, with `rest` still to read. -/
 def AtLoop (A : ℕ → ℕ) (u : Config) (p rest : Word) : Prop :=
@@ -193,8 +193,8 @@ theorem ait_start (x : Word) :
     Reach.step s0 (Reach.step s1 (Reach.step s2 (Reach.refl _ _))), rfl, by simp [u2, u1, P]; rfl,
     by simp [u2, h1sz], by simpa using h2r 1 (by decide), by simpa using h2r 2 (by decide),
     by simpa using h2r 3 (by decide), ?_⟩
-  simp only [get_withPc, u2, get_adv]
-  rw [get_put_self (by omega), h14]
+  simp only [Config.get_withPc, u2, Config.get_adv]
+  rw [Config.get_put_self (by omega), h14]
   decide
 
 variable {s : ℕ →. ℕ} {C : Word →. ℕ}
@@ -234,7 +234,7 @@ theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config
   obtain ⟨u1, r1, pc1, g0, gr, in1, sz1⟩ :=
     call_step (u := { u with pc := addr (aitFrags c₁ c₂) 3 }) (codeAt_ait c₁ c₂ 3 (by omega)) rfl
       (by simp; omega)
-  simp only [get_withPc] at g0 gr
+  simp only [Config.get_withPc] at g0 gr
   obtain ⟨hd, hv⟩ := machine_run' h₂ (base := 4 + nblk c₁) (onHalt := 4 + nblk c₁ + nblk c₂)
     (compiled₂ c₁ c₂) (u := u1) (n := num p) pc1 (by simp at sz1; omega) (by rw [g0, h4])
     (by rw [gr 1 (by decide), h1]) (by rw [gr 2 (by decide), h2]) (by rw [gr 3 (by decide), h3])
@@ -258,7 +258,7 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
   have hne : ¬ u.get 0 % 128 = 2 % 128 := by rw [h0]; exact fun h => hm ((outVal_mod m).1 h)
   simp only [hne, ↓reduceIte] at s0
   have s1 := step_frag hcode (j := 1) rfl (c := u.adv) (by simp [hpc])
-  simp only [AInstr.resolve, exec, input_adv, hin] at s1
+  simp only [AInstr.resolve, exec, Config.input_adv, hin] at s1
   refine ⟨fun hr => ?_, fun b rest' hr => ?_⟩
   · subst hr
     exact never_halts_of_reach (j := 1) (d := u.adv) (by simp [run, s0])
@@ -268,11 +268,11 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
   set u2 : Config := { (u.adv.put 5 (if b = true then 1 else 0)).adv with input := rest' }
   have g5 : u2.get 5 = if b = true then 1 else 0 := by
     simp only [u2, Config.get]
-    exact get_put_self (by simp; omega)
+    exact Config.get_put_self (by simp; omega)
   have gr : ∀ r, r ≠ 5 → u2.get r = u.get r := by
     intro r hr
     simp only [u2, Config.get]
-    exact get_put_ne (Ne.symm hr)
+    exact Config.get_put_ne (Ne.symm hr)
   have sz2 : u2.regs.size = 6 := by simp [u2, hsz]
   have s2 := step_frag hcode (j := 2) rfl (c := u2) (by simp [u2, hpc])
   simp only [AInstr.resolve, Lbl.resolve, exec, Config.val, Operand.eval, g5] at s2
@@ -292,14 +292,14 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
     refine ⟨{ u4 with pc := A 1 }, Reach.step s0 (Reach.step s1 (Reach.step s2'
       (Reach.step s3 (Reach.step s4 (Reach.refl _ _))))), rfl, by simp [u4, in3],
       by simp [u4, sz3], ?_, ?_, ?_, ?_⟩
-    · simp only [get_withPc, u4, get_adv]
-      rw [get_put_ne (by decide), g3, gr 1 (by decide), h1]
-    · simp only [get_withPc, u4, get_adv]
-      rw [get_put_ne (by decide), g3, gr 2 (by decide), h2]
-    · simp only [get_withPc, u4, get_adv]
-      rw [get_put_ne (by decide), g3, gr 3 (by decide), h3]
-    · simp only [get_withPc, u4, get_adv]
-      rw [get_put_self (by omega), g3, gr 4 (by decide), h4, enc_num]
+    · simp only [Config.get_withPc, u4, Config.get_adv]
+      rw [Config.get_put_ne (by decide), g3, gr 1 (by decide), h1]
+    · simp only [Config.get_withPc, u4, Config.get_adv]
+      rw [Config.get_put_ne (by decide), g3, gr 2 (by decide), h2]
+    · simp only [Config.get_withPc, u4, Config.get_adv]
+      rw [Config.get_put_ne (by decide), g3, gr 3 (by decide), h3]
+    · simp only [Config.get_withPc, u4, Config.get_adv]
+      rw [Config.get_put_self (by omega), g3, gr 4 (by decide), h4, enc_num]
   cases b with
   | true =>
     simp only [↓reduceIte, Nat.one_mod] at s2
