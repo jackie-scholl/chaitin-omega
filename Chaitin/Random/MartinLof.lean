@@ -219,12 +219,6 @@ theorem mlReq_primrec : Primrec (mlReq T) :=
       (Primrec.encode.comp (Primrec.snd.comp Primrec.snd))))
     (Primrec.const none)).to₂
 
-theorem inv_pow_sub_le (a k : ℕ) : (2 : ℝ≥0∞)⁻¹ ^ (a - k) ≤ 2 ^ k * 2⁻¹ ^ a := by
-  rcases le_or_gt k a with h | h
-  · rw [two_pow_mul_inv_pow' h]
-  · rw [two_pow_mul_inv_pow h.le, show a - k = 0 by omega, pow_zero]
-    exact one_le_pow₀ (by norm_num)
-
 open Classical in
 /-- The weight of the requests. -/
 noncomputable def reqW (p : ℕ × Word) : ℝ≥0∞ :=
@@ -275,10 +269,6 @@ theorem tsum_mlReq_le : ∑' i, (mlReq T i).elim 0 (fun p => (2⁻¹ : ℝ≥0�
     rcases hd : Encodable.decode₂ (ℕ × Word) i with _ | p
     · simp [hd] at hi
     · exact ⟨p, Encodable.mem_decode₂.1 hd⟩
-
-theorem le_of_inv_pow_le {a b : ℕ} (h : (2 : ℝ≥0∞)⁻¹ ^ a ≤ 2⁻¹ ^ b) : b ≤ a := by
-  rw [← ENNReal.inv_pow, ← ENNReal.inv_pow, ENNReal.inv_le_inv] at h
-  exact (Nat.pow_le_pow_iff_right (show 1 < 2 by norm_num)).1 (by exact_mod_cast h)
 
 theorem length_of_WB {k : ℕ} {τ : Word} (h : WB T k τ = true) : k ≤ τ.length := by
   classical

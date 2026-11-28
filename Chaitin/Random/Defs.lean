@@ -23,14 +23,6 @@ namespace Chaitin.Random
 
 open Chaitin Chaitin.Universal
 
-/-! ## Powers of two -/
-
-theorem two_pow_mul_inv_pow {n k : ℕ} (h : k ≤ n) : (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2 ^ (n - k) := by
-  conv_lhs => rw [← Nat.sub_add_cancel h, pow_add, mul_assoc, pow_mul_inv_pow, mul_one]
-
-theorem two_pow_mul_inv_pow' {n k : ℕ} (h : n ≤ k) : (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2⁻¹ ^ (k - n) := by
-  conv_lhs => rw [← Nat.sub_add_cancel h, pow_add, mul_left_comm, pow_mul_inv_pow, mul_one]
-
 /-! ## `0 < Ω < 1` -/
 
 theorem omega_le_one : Ω ≤ 1 := by
