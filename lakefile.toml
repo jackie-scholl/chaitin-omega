@@ -1,6 +1,6 @@
 name = "chaitin"
 version = "0.1.0"
-defaultTargets = ["Chaitin"]
+defaultTargets = ["Chaitin", "ChaitinTests"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -21,6 +21,11 @@ name = "Chaitin"
 name = "ChaitinCore"
 roots = ["Chaitin.Syntax", "Chaitin.Machine", "Chaitin.Decide", "Chaitin.Potential"]
 precompileModules = true
+
+# Tests and certificates, built by default but not imported by `Chaitin`.
+[[lean_lib]]
+name = "ChaitinTests"
+roots = ["Chaitin.Examples", "Chaitin.Tests", "Chaitin.Universal.Tests"]
 
 [[lean_exe]]
 name = "omega"

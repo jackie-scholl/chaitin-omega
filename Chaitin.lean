@@ -7,15 +7,12 @@ import Chaitin.Bounds
 import Chaitin.Deciders
 import Chaitin.Tail
 import Chaitin.CharStep
-import Chaitin.Examples
-import Chaitin.Tests
 import Chaitin.Universal.Render
 import Chaitin.Universal.Asm
 import Chaitin.Universal.TM2
 import Chaitin.Universal.Partrec
 import Chaitin.Universal.Search
 import Chaitin.Universal.AIT
-import Chaitin.Universal.Tests
 import Chaitin.Random.Defs
 import Chaitin.Random.Chaitin
 import Chaitin.Random.Primcodable
