@@ -1,5 +1,6 @@
 import Chaitin.Deciders
 import Chaitin.Tail
+import Chaitin.Explore
 
 /-!
 # Soundness of the explorer, and the certified bounds on Ω

@@ -110,6 +110,7 @@ def cfgReach (K : List Instr) : Nat → List Nat → List Nat → Option (List N
         | some L => cfgReach K n (L ++ todo) (pc :: seen)
 
 def cfgDead (K : List Instr) : Bool :=
+  -- Never runs out: each step pops one label, and at most `1 + 2 · K.length` are ever pushed.
   match cfgReach K (3 * K.length + 2) [0] [] with
   | some R => 0 ∈ R && cfgClosed K R
   | none => false

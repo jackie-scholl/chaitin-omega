@@ -59,9 +59,6 @@ def pushBits : List Bool → List Bool → List Bool
   | [], rev => rev
   | b :: bs, rev => b :: pushBits bs rev
 
-/-- A letter that `feed ps` rejects because it is past the next new register. -/
-def PState.badLetter (ps : PState) (c : Code) : Bool := c.isLetter && ps.nregs < c.val - 97
-
 /-- The sum, over the characters `c` in `L` that `feed ps` accepts, of `k ps' (bits ++ rev)`
 (or `k ps' rev` if not `keep`), where `ps'` is the state after `c` and `bits` the reversed bits
 of `c`. -/
@@ -104,6 +101,7 @@ def exploreBounds (C : List Bool → BState → Verdict) (pot : BState → Nat) 
   let x := exploreC C pot keep r [] BState.init
   (x.1, x.1 * E + x.2)
 
+-- Otherwise `mkTables tailRounds` becomes a closed constant, computed when the module is loaded.
 set_option compiler.extract_closed false in
 /-- The bounds that `omega_bounds_char` certifies: `(lo, hi)` with
 `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`, from the potential. The tables are built and checked once
@@ -206,6 +204,7 @@ inlined, so that the compiler doesn't merge its classifier with the one the call
   let j := j.copy
   exploreC (baseVerdict fuel) (tb.copy.potIf ok) false j.1 j.2.1 j.2.2
 
+-- Otherwise `mkTables tailRounds` becomes a closed constant, computed when the module is loaded.
 set_option compiler.extract_closed false in
 /-- `tailBounds (baseVerdict fuel) false r`, with the subtrees below the first `d` characters
 explored in parallel. -/
@@ -317,6 +316,7 @@ def basePot : BState → Nat := (mkTables tailRounds).potIf (mkTables tailRounds
 def jobsFrom (fuel d r a : Nat) : Nat × Nat :=
   sumJobs (baseVerdict fuel) basePot false ((baseJobs fuel d r).drop a)
 
+-- Otherwise `mkTables tailRounds` becomes a closed constant, computed when the module is loaded.
 set_option compiler.extract_closed false in
 /-- The sum over the `n` jobs from index `a` on, with the tables built and checked once. -/
 def chunkSum (fuel d r a n : Nat) : Nat × Nat :=

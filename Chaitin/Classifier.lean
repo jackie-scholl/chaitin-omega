@@ -1,5 +1,6 @@
 import Chaitin.Run
 import Chaitin.ParseFacts
+import Chaitin.Decide
 
 /-!
 # Classifiers
