@@ -33,9 +33,9 @@ the derivations are in `Chaitin.U2.Tests`):
 * A register name is a nonempty string over `a`–`h`, and the `k`-th distinct register to appear
   (textually, operands left to right) must be the `k`-th name in *shortlex* order `a, …, h, aa,
   ab, …, hh, aaa, …`. The paper says "lexicographic", but read literally `b` would need `aa,
-  aaa, …` first. Evidence: 24 bits has 4 (`&a,10% &a,11% +a,10% +a,11%`) only if `&a,aa%` is
-  illegal. Only single letters (8 registers) gives the same counts far beyond 61 bits: a ninth
-  register needs at least 20 symbols.
+  aaa, …` first. Evidence: 24 bits has 4 (`&a,10% &a,11% +a,10% +a,11%`) only if `&a,aa%` and
+  `+a,aa%` are illegal. Only single letters (8 registers) gives the same counts up to at least
+  76 bits: a ninth register needs at least 20 symbols, and Table 2 is exact only to 61.
 * `R3` is a register, not a constant, although the paper's example program contains
   `=a,a,10`. Evidence: 28 bits has 10; with constant targets `=a,1,0% =a,0,1% =a,a,1% =a,b,1%`
   and `=a,1,1%` would halt as well, giving 15. The paper's list of the ten prefixes of 61 bits
