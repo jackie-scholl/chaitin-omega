@@ -155,13 +155,17 @@ theorem mem_search {c : Nat.Partrec.Code} {C : Word →. ℕ} (h : Computes c C)
   obtain ⟨n, hn⟩ := Nat.rfindOpt_spec hm
   exact mem_searchStep h hn
 
-/-- **The domain search.** For a partial computable `C`, a partial computable `s` that is
-defined on `N` when some extension of `pre N` is in the domain of `C`, and returns `0` only
-for `pre N` itself; with a prefix-free domain, it returns `0` exactly when `pre N` is in the
-domain. -/
+/-- `s` is a domain search for `C`: it is defined on `N` when some extension of `pre N` is in
+the domain of `C`, and returns `0` exactly when `pre N` itself is. -/
+structure DomSearch (C : Word →. ℕ) (s : ℕ →. ℕ) : Prop where
+  dom : ∀ N, (s N).Dom ↔ ∃ u, (C (pre N ++ u)).Dom
+  zero : ∀ N m, m ∈ s N → (m = 0 ↔ (C (pre N)).Dom)
+
+/-- **The domain search.** A partial computable `C` with a prefix-free domain has a partial
+computable domain search: it returns the length of some extension of `pre N` in the domain,
+which is `0` only for `pre N` itself. -/
 theorem exists_domSearch {C : Word →. ℕ} (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
-    ∃ s : ℕ →. ℕ, Partrec s ∧ (∀ N, (s N).Dom ↔ ∃ u, (C (pre N ++ u)).Dom) ∧
-      ∀ N m, m ∈ s N → (m = 0 ↔ (C (pre N)).Dom) := by
+    ∃ s : ℕ →. ℕ, Partrec s ∧ DomSearch C s := by
   obtain ⟨c, hc⟩ := exists_computes hC
   refine ⟨search c, search_partrec c, search_dom hc, fun N m hm => ?_⟩
   obtain ⟨u, rfl, hu⟩ := mem_search hc hm
