@@ -141,11 +141,7 @@ theorem cfgSucc_exec {P : Program} {i : Instr} {c : Config} {L : List Nat}
   cases i with
   | goto l => simp [cfgSucc] at h; subst h; simp [exec]
   | jump r l => simp [cfgSucc] at h; subst h; simp [exec, Config.put]
-  | eq r x l =>
-    simp [cfgSucc] at h; subst h
-    simp only [exec]
-    split <;> simp [Config.adv]
-  | neq r x l =>
+  | eq r x l | neq r x l =>
     simp [cfgSucc] at h; subst h
     simp only [exec]
     split <;> simp [Config.adv]
@@ -308,19 +304,17 @@ theorem goback_mem {a : AConf} {v : AVal} {x n : Nat} (hv : v.Rel x) (hx : x < n
 theorem aexec_sound {P : Program} {i : Instr} {a : AConf} {c : Config} (h : a.Rel c)
     {L : List AConf} (hL : aexec P i a = some L) :
     exec P i c ≠ .halt ∧ ∀ c', exec P i c = .next c' → ∃ a' ∈ L, a'.Rel c' := by
+  have one {a' : AConf} {c₀ : Config} (he : exec P i c = .next c₀) (h' : a'.Rel c₀)
+      (ha : aexec P i a = some [a']) :
+      exec P i c ≠ .halt ∧ ∀ c', exec P i c = .next c' → ∃ a' ∈ L, a'.Rel c' := by
+    obtain rfl := Option.some.inj (hL.symm.trans ha)
+    rw [he]
+    exact ⟨by simp, fun c' hc' => by cases hc'; exact ⟨a', by simp, h'⟩⟩
   cases i with
-  | goto l =>
-    simp only [aexec, Option.some.injEq] at hL; subst hL
-    refine ⟨by simp [exec], fun c' hc' => ?_⟩
-    simp only [exec, Result.next.injEq] at hc'; subst hc'
-    exact ⟨_, List.mem_singleton_self _, h.setPc l⟩
+  | goto l => exact one rfl (h.setPc l) rfl
   | jump r l =>
-    simp only [aexec, Option.some.injEq] at hL; subst hL
-    refine ⟨by simp [exec], fun c' hc' => ?_⟩
-    simp only [exec, Result.next.injEq] at hc'; subst hc'
-    refine ⟨_, List.mem_singleton_self _, ?_⟩
     have hv : (AVal.exact (a.pc + 1)).Rel (c.pc + 1) := by simp [AVal.Rel, h.pc]
-    exact (h.put hv r).setPc l
+    exact one rfl ((h.put hv r).setPc l) rfl
   | goback r =>
     have hr := h.regs r
     simp only [aexec] at hL
@@ -337,80 +331,31 @@ theorem aexec_sound {P : Program} {i : Instr} {a : AConf} {c : Config} (h : a.Re
         rw [← hr]
         simp only [hlt, ↓reduceIte]
         exact ⟨_, List.mem_singleton_self _, h.setPc _⟩
-      | low k =>
-        rw [hg] at hL hr
-        simp only [Option.some.injEq] at hL; subst hL
-        exact ⟨_, goback_mem hr hlt, h.setPc _⟩
-      | top =>
+      | low _ | top =>
         rw [hg] at hL hr
         simp only [Option.some.injEq] at hL; subst hL
         exact ⟨_, goback_mem hr hlt, h.setPc _⟩
     · simp at hc'
-  | eq r x l =>
-    have hr := h.regs r
-    have hx := h.val x
+  | eq r x l | neq r x l =>
     simp only [aexec] at hL
     refine ⟨by simp only [exec]; split <;> simp, fun c' hc' => ?_⟩
     simp only [exec] at hc'
-    cases hs : (a.get r).sameLow (a.val x) with
-    | none =>
-      rw [hs] at hL; simp only [Option.some.injEq] at hL; subst hL
+    rcases hs : (a.get r).sameLow (a.val x) with _ | _ | _ <;>
+      simp only [hs, Option.some.injEq] at hL <;> subst hL <;>
       split at hc' <;> simp only [Result.next.injEq] at hc' <;> subst hc'
-      · exact ⟨_, by simp, h.setPc l⟩
-      · exact ⟨_, by simp, h.adv⟩
-    | some b =>
-      have hb := AVal.sameLow_rel hr hx hs
-      rw [hs] at hL
-      cases b <;> simp only [Option.some.injEq] at hL <;> subst hL <;>
-        split at hc' <;> simp only [Result.next.injEq] at hc' <;> subst hc'
-      all_goals first
-        | exact ⟨_, List.mem_singleton_self _, h.setPc l⟩
-        | exact ⟨_, List.mem_singleton_self _, h.adv⟩
-        | simp_all
-  | neq r x l =>
-    have hr := h.regs r
-    have hx := h.val x
-    simp only [aexec] at hL
-    refine ⟨by simp only [exec]; split <;> simp, fun c' hc' => ?_⟩
-    simp only [exec] at hc'
-    cases hs : (a.get r).sameLow (a.val x) with
-    | none =>
-      rw [hs] at hL; simp only [Option.some.injEq] at hL; subst hL
-      split at hc' <;> simp only [Result.next.injEq] at hc' <;> subst hc'
-      · exact ⟨_, by simp, h.adv⟩
-      · exact ⟨_, by simp, h.setPc l⟩
-    | some b =>
-      have hb := AVal.sameLow_rel hr hx hs
-      rw [hs] at hL
-      cases b <;> simp only [Option.some.injEq] at hL <;> subst hL <;>
-        split at hc' <;> simp only [Result.next.injEq] at hc' <;> subst hc'
-      all_goals first
-        | exact ⟨_, List.mem_singleton_self _, h.setPc l⟩
-        | exact ⟨_, List.mem_singleton_self _, h.adv⟩
-        | simp_all
+    all_goals first
+      | (refine ⟨_, ?_, h.setPc l⟩; simp; done)
+      | (refine ⟨_, ?_, h.adv⟩; simp; done)
+      | have := AVal.sameLow_rel (h.regs r) (h.val x) hs; simp_all
   | right r =>
-    simp only [aexec, Option.some.injEq] at hL; subst hL
-    refine ⟨by simp [exec], fun c' hc' => ?_⟩
-    simp only [exec, Result.next.injEq] at hc'; subst hc'
-    exact ⟨_, List.mem_singleton_self _, (h.put (AVal.shr_rel (h.regs r)) r).adv⟩
+    exact one rfl (h.put (AVal.shr_rel (h.regs r)) r).adv rfl
   | left r x =>
     have h1 := h.put (AVal.shl_rel (h.regs r) (h.val x)) r
     cases x with
     | reg r2 =>
-      simp only [aexec, Option.some.injEq] at hL; subst hL
-      refine ⟨by simp [exec], fun c' hc' => ?_⟩
-      simp only [exec, Result.next.injEq] at hc'; subst hc'
-      exact ⟨_, List.mem_singleton_self _, (h1.put (AVal.shr_rel (h1.regs r2)) r2).adv⟩
-    | const k =>
-      simp only [aexec, Option.some.injEq] at hL; subst hL
-      refine ⟨by simp [exec], fun c' hc' => ?_⟩
-      simp only [exec, Result.next.injEq] at hc'; subst hc'
-      exact ⟨_, List.mem_singleton_self _, h1.adv⟩
-  | set r x =>
-    simp only [aexec, Option.some.injEq] at hL; subst hL
-    refine ⟨by simp [exec], fun c' hc' => ?_⟩
-    simp only [exec, Result.next.injEq] at hc'; subst hc'
-    exact ⟨_, List.mem_singleton_self _, (h.put (h.val x) r).adv⟩
+      exact one rfl (h1.put (AVal.shr_rel (h1.regs r2)) r2).adv rfl
+    | const k => exact one rfl h1.adv rfl
+  | set r x => exact one rfl (h.put (h.val x) r).adv rfl
   | read r =>
     obtain ⟨e, he⟩ := h.input
     refine ⟨by simp only [exec]; split <;> simp, fun c' hc' => ?_⟩
@@ -433,14 +378,9 @@ theorem aexec_sound {P : Program} {i : Instr} {a : AConf} {c : Config} (h : a.Re
         simp only [Option.some.injEq] at hL; subst hL
         rw [ha, hin] at he
         simp only [List.nil_append] at he
-        cases b
-        · exact ⟨_, by simp, ⟨hp.pc, hp.size, hp.regs, ⟨bs, by simp [AConf.put, AConf.adv, ha]⟩⟩⟩
-        · exact ⟨_, by simp, ⟨hp.pc, hp.size, hp.regs, ⟨bs, by simp [AConf.put, AConf.adv, ha]⟩⟩⟩
-  | dump =>
-    simp only [aexec, Option.some.injEq] at hL; subst hL
-    refine ⟨by simp [exec], fun c' hc' => ?_⟩
-    simp only [exec, Result.next.injEq] at hc'; subst hc'
-    exact ⟨_, List.mem_singleton_self _, h.adv⟩
+        cases b <;>
+          exact ⟨_, by simp, ⟨hp.pc, hp.size, hp.regs, ⟨bs, by simp [AConf.put, AConf.adv, ha]⟩⟩⟩
+  | dump => exact one rfl h.adv rfl
   | halt =>
     simp only [aexec] at hL
     split at hL
@@ -520,20 +460,8 @@ theorem stateVerdict_sound (fuel : Nat) {p : Word} {s : BState} (hs : parse p = 
     (stateVerdict fuel s).Holds p := by
   have hc := classifyState_sound fuel hs
   unfold stateVerdict
-  cases hv : classifyState fuel s with
-  | halts => rw [hv] at hc; exact hc
-  | dead => rw [hv] at hc; exact hc
-  | split =>
-    rw [hv] at hc
-    simp only
-    split
-    · next h => exact extraDead_sound hs h
-    · exact hc
-  | unknown =>
-    simp only
-    split
-    · next h => exact extraDead_sound hs h
-    · trivial
+  split
+  all_goals (try split) <;> first | exact extraDead_sound hs ‹_› | simp_all
 
 /-- Parser failures, completed runs, exact repeats, unreachable `%` and counters. -/
 def Classifier.base (fuel : Nat) : Classifier where
@@ -546,12 +474,7 @@ def classifyFull (fuel : Nat) (p : Word) : Verdict :=
   | none => .dead
   | some s => stateVerdict fuel s
 
-theorem classifyFull_sound (fuel : Nat) (p : Word) : (classifyFull fuel p).Holds p := by
-  have := (Classifier.base fuel).verdict_sound p
-  unfold Classifier.verdict at this
-  unfold classifyFull
-  cases hp : parse p with
-  | none => rw [hp] at this; exact this
-  | some s => rw [hp] at this; exact this
+theorem classifyFull_sound (fuel : Nat) (p : Word) : (classifyFull fuel p).Holds p :=
+  (Classifier.base fuel).verdict_sound p
 
 end Chaitin
