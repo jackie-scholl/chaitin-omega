@@ -14,8 +14,9 @@ Three milestones, each building on the one before:
 **Milestones 1 and 2 are proved**, with only `propext`, `Classical.choice` and `Quot.sound`:
 `Chaitin.Universal.U_turing_universal` and `U_computes` (milestone 1), and
 `U_ait_universal`, `U_ait_computes` and `K_invariance` (milestone 2). Components B (printer),
-the assembler, C (TM2 compiler) and D (reader and `PartrecToTM2` instantiation) are done, with
-no `sorry`. The reader lives in `Partrec.lean` rather than a separate `Reader.lean`.
+the assembler, C (TM2 compiler) and D (`PartrecToTM2` instantiation) are done, with no `sorry`.
+Milestone 1 was first proved with a hand-written reader for `encIn n`; it is now a corollary of
+milestone 2 (see "Input" below), and the reader is gone.
 
 **Milestone 3 is proved** (`Chaitin/Random/`), with the same three axioms: `0 < Ω < 1`, `U` is
 effective (`haltReg_primrec`, `Uf_partrec'`, `halts_re`), Chaitin's incompressibility bound
@@ -66,13 +67,14 @@ Facts about the Mathlib machine that shape the design:
   possible new state. Statements are compiled as trees (no sharing). This is exponential in
   statement depth, but `tr`'s statements are shallow and size doesn't matter for existence.
 * **Register order.** The text starts with the static prologue `&a,0&b,0…`, which declares the
-  registers in canonical order and occupies no labels. No body instruction is `&`, so the
+  registers in canonical order and occupies no labels. The body does not start with `&`, so the
   prologue ends exactly where it should, and `P.init = replicate N 0`.
 * **Input** (milestone 1): `encIn n = (Nat.bits n).reverse.flatMap (fun b => [true, b]) ++
   [false]`: each binary digit of `n`, most significant first, after a `1` flag, ending with a
-  `0` flag. `2·⌊log₂ n⌋ + 3` bits. A hand-written reader pushes `cons`, then each digit, onto
-  `main`, giving `trList [n]` (most significant digit at the bottom), and reads the data
-  exactly, as `%` requires.
+  `0` flag. `2·⌊log₂ n⌋ + 3` bits. These words are prefix-free (`pairs_append_inj`) and
+  `encIn` is computable (`encIn_computable`, through `pre`), so `onEncIn g`, which finds `n`
+  with `encIn n = x` by `Nat.rfind` and then runs `g n`, is partial computable with a
+  prefix-free domain. `U_ait_universal` for `onEncIn g` is `U_turing_universal`.
 * **Output.** When `U` executes `%`, register `a` holds `enc (trList [m]) = outVal m`, the
   base-128 number with digits (lowest first) `4`/`3` for the binary digits of `m` (lowest
   first), then `2`. `outVal` is injective. Because `run` returns a bare `.halt`, the output is
@@ -88,13 +90,13 @@ def HaltsWith (w : Word) (y : ℕ) : Prop :=
   ∃ P d, decode w = some (P, d) ∧ ∃ n c, run P n (P.start d) = .next c ∧
     step P c = .halt ∧ c.get 0 = y
 
--- Milestone 1 (proved)
+-- Milestone 1 (proved, from `U_ait_universal`)
 theorem U_turing_universal (g : ℕ →. ℕ) (hg : Partrec g) :
     ∃ t : Text, ∀ n : ℕ,
       (Halts (t.toBits ++ encIn n) ↔ (g n).Dom) ∧
       ∀ m ∈ g n, HaltsWith (t.toBits ++ encIn n) (outVal m)
 
--- `U` as a partial function (proved: `HaltsWith.unique`, `mem_Uf`)
+-- `U` as a partial function (proved: `HaltsWith.unique`, `mem_Uf`, `Uf_eq_of`)
 noncomputable def Uf (w : Word) : Part ℕ :=
   ⟨∃ m, HaltsWith w (outVal m), fun h => Classical.choose h⟩
 theorem U_computes (g : ℕ →. ℕ) (hg : Partrec g) :
@@ -220,13 +222,13 @@ never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the fi
 
 | module | contents | default build |
 |---|---|---|
-| `Chaitin/Universal/Render.lean` | `Instr.render`, `Program.render`, `Program.WF` (decidable), `decode_render` | yes, once sorry-free |
-| `Chaitin/Universal/Asm.lean` | symbolic labels `Lbl`, `AInstr`, `Frag`, `assemble`, `addr`, the layout lemma `codeAt_assemble`, per-instruction step lemmas, `Reach`/`Reach1` | yes |
-| `Chaitin/Universal/TM2.lean` | `StackEnc` (registers, `sym`), `enc`, `compileStmt`, `dispatch`, `compileTM2`, `stmt_sim`, `tm2_respects` | yes |
-| `Chaitin/Universal/Partrec.lean` | `encIn`, `outVal`, the reader and `reader_loop`, the instantiation with `PartrecToTM2`, `U_turing_universal`, `Uf`, `U_computes` | yes |
+| `Chaitin/Universal/Render.lean` | `Instr.render`, `Program.render`, `Program.WF` (decidable), `decode_render`, `length_toBits` | yes |
+| `Chaitin/Universal/Asm.lean` | symbolic labels `Lbl`, `AInstr`, `Frag`, `++ₗ`, `offset`, `assemble`, `program`, `addr`, the layout lemma `codeAt_assemble`, the step lemma `step_frag`, `Config` simp lemmas, `Reach`/`Reach1`, `program_WF` | yes |
+| `Chaitin/Universal/TM2.lean` | `Spec` (registers, `sym`, labels, states, `base`, `onHalt`), `Spec.Valid`, `enc`, `Spec.compile`, `Spec.dispatch`, `Spec.blocks`, `StkOK`/`Frame`/`Rel`, `stmt_sim`, `step_sim`/`eval_sim`/`diverges_sim`, `compiled_program`, `blocks_ok` | yes |
+| `Chaitin/Universal/Partrec.lean` | `encIn`, `outVal`, `HaltsWith`, the layout `specAt` for a `ToPartrec.Code`, `Uf`, `mem_Uf`, `Uf_eq_of` | yes |
 | `Chaitin/Universal/Search.lean` | `num`, `pre`, `pre_computable`, `search` over `evaln`, `exists_domSearch` | yes |
-| `Chaitin/Universal/AIT.lean` | `specAt`-placed machines (`machine_run`), the loop program `aitProg`, `from_loop`, `U_ait_universal`, `U_ait_computes`, `K`, `K_invariance` | yes |
-| `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, a tiny assembled program run, the loop with stub machines | yes |
+| `Chaitin/Universal/AIT.lean` | `specAt`-placed machines (`machine_run`), the loop program `aitProg`, `from_loop`, `U_ait_universal`, `U_ait_computes`, `onEncIn`, `U_turing_universal`, `U_computes`, `K`, `K_invariance` | yes |
+| `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, tiny assembled programs and a compiled TM2 machine run, the loop with stub machines, `#print axioms` | yes (`ChaitinTests`) |
 | `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, `Ωbit`, `Ωpre`, `val`, `coverMeasure`, `MLTest`, `MLRandom` | yes |
 | `Chaitin/Random/Chaitin.lean` | `haltReg`, `Uf_partrec` and `chaitin_of` (Chaitin's bound, assuming `haltReg` primitive recursive) | yes |
 | `Chaitin/Random/Primcodable.lean` | `Primcodable` instances and eliminators for instructions, programs, configurations, results; `Primrec.finite_cases` | yes |
@@ -247,20 +249,29 @@ inductive AInstr | goto (l : Lbl) | eq (r : ℕ) (x : Operand) (l : Lbl) | right
   | left (r : ℕ) (x : Operand) | read (r : ℕ) | halt | …   -- `Instr` with `Lbl` labels
 abbrev Frag := List AInstr
 
-def addr (fs : List Frag) (i : ℕ) : ℕ := ((fs.take i).map List.length).sum
-def AInstr.resolve (fs : List Frag) (base : ℕ) : AInstr → Instr   -- ext i ↦ addr fs i, loc n ↦ base + n
-def assemble (fs : List Frag) : List Instr := (fs.zipIdx).flatMap fun (f, i) => f.map (·.resolve fs (addr fs i))
-def CodeAt (body : Array Instr) (fs : List Frag) (p : ℕ) (f : Frag) : Prop :=
-  ∀ j (h : j < f.length), body[p + j]? = some (f[j].resolve fs p)
+def offset (fs : List Frag) (i : ℕ) : ℕ := ((fs.take i).map List.length).sum
+def AInstr.resolve (A : ℕ → ℕ) (base : ℕ) : AInstr → Instr   -- ext i ↦ A i, loc n ↦ base + n
+def assembleAux (A : ℕ → ℕ) : ℕ → List Frag → List Instr
+  | _, [] => []
+  | b, f :: fs => f.map (AInstr.resolve A b) ++ assembleAux A (b + f.length) fs
+def assemble (fs : List Frag) : List Instr := assembleAux (offset fs) 0 fs
+def CodeAt (body : List Instr) (A : ℕ → ℕ) (p : ℕ) (f : Frag) : Prop :=
+  ∀ j (h : j < f.length), body[p + j]? = some (f[j].resolve A p)
 
 theorem codeAt_assemble (fs) (i) (h : i < fs.length) :
-    CodeAt (assemble fs).toArray fs (addr fs i) fs[i]
+    CodeAt (assemble fs) (offset fs) (offset fs i) fs[i]
+
+def program (N : ℕ) (fs : List Frag) : Program   -- `N` zero registers, `fs ++ [[.halt]]`
+def addr (fs : List Frag) : ℕ → ℕ := offset (fs ++ [[.halt]])
 ```
 
-Fragments are concatenated with `f ++ₗ g = f ++ g.map (shift f.length)`, which moves `g`'s
-local labels; `CodeAt body fs p (f ++ₗ g) ↔ CodeAt body fs p f ∧ CodeAt body fs (p + f.length) g`.
-That is the only fact about label arithmetic the compiler proof uses. Step lemmas read
-`CodeAt body fs p f → f[j] = i → step P ⟨p + j, regs, inp⟩ = exec P (i.resolve fs p) …`.
+The fragment addresses `A` are a parameter of `CodeAt`, so the compiler's lemmas hold for any
+layout. Fragments are concatenated with `f ++ₗ g = f ++ g.map (shift f.length)`, which moves
+`g`'s local labels; `CodeAt.app_left` and `CodeAt.app_right` split `CodeAt body A p (f ++ₗ g)`
+into `CodeAt body A p f` and `CodeAt body A (p + f.length) g`. Those are the only facts about
+label arithmetic the compiler proof uses. The step lemma is
+`step_frag : CodeAt P.body.toList A p f → f[j]? = some i → c.pc = p + j →
+step P c = exec P (i.resolve A p) c`.
 
 Runs of `U` are described by `Reach P c c'` (some number of steps) and `Reach1` (at least one).
 The simulation goes from `StateTransition.Reaches (TM2.step M)` to `Reach` directly, one TM2 step
@@ -279,7 +290,7 @@ prologue is the `takeWhile isSet` part (no body instruction is `&`), and `applyS
 `&x,0` leaves zeros.
 
 `Program.WF P`: `P.init = replicate N 0` with `N ≤ 26`; the body is nonempty, ends in `halt`,
-and has no other `halt` and no `set`; registers are below `N`, constants are at most 127, and
+has no other `halt`, and does not start with a `set`; registers are below `N`, constants are at most 127, and
 labels are below `body.size`. It is decidable, so tests check it by `decide`.
 
 **(C) TM2 compiler.** Parameters: `M : Λ → Stmt`, `labels : List Λ`, `states : List σ`,
@@ -287,19 +298,19 @@ labels are below `body.size`. It is decidable, so tests check it by `decide`.
 `N`), and the fragment indices `base` (where block `(l, v)` lives) and `onHalt`. Block `(l, v)`
 is fragment `base + labels.idxOf l * states.length + states.idxOf v`. A label that is not in
 `labels` is clamped to block 0, so every label is in range and WF never depends on
-`Supports`. The relation is
-`Rel ⟨some l, v, S⟩ c ↔ l ∈ labels ∧ c.pc = addr (block l v) ∧ c.input = [] ∧ regsOK c S`,
-and `Rel ⟨none, v, S⟩ c` means `c.pc = addr onHalt` with the same register condition.
-`stmt_sim` is by induction on the statement, generalizing `v` and `S`: running from
-`CodeAt … p (compileStmt Q v)` reaches, in at least one step, the configuration `Rel`-related to
-`stepAux Q v S`. `dispatch_spec` handles peek and pop once. `step_sim` combines
-`stmt_sim` with the supports condition to show that each TM2 step is a `Reach1` step of `U`.
+`Supports`. The relation `S.Rel A bg a c` says that the label of `a`, if any, is in `labels`,
+`c.pc` is the address of the block for `a` (or of `onHalt` when `a` has halted), every stack is
+in its register (`StkOK`), and `c` agrees with a fixed configuration `bg` on the input and on
+the registers that hold no stack (`Frame bg`). `stmt_sim` is by induction on the statement,
+generalizing `v` and the stacks: running from `CodeAt … p (S.compile Q v)` reaches, in at
+least one step, a configuration at the code for `stepAux Q v T`. `dispatch_spec` handles peek
+and pop once. `step_sim` combines `stmt_sim` with the supports condition to show that each TM2
+step is a `Reach1` step of `U`; `eval_sim` and `diverges_sim` lift it to whole runs.
 
 **(D) Partrec.** `Partrec g` gives `Partrec'` (`part_iff₁`), then a `Code` (`exists_code`),
-then `tr_eval`. `tr_eval` with `eval_sim` and `diverges_sim` give halting and output, and
-the reader proof connects `P.start (encIn n)` to the `Rel`-image of `init c [n]`.
-`trNat n = (Nat.bits n).map (cond · bit1 bit0)` is a small `Num`/`PosNum` induction.
-`decode_render` turns the assembled program into a text.
+then `tr_eval`. `tr_eval` with `eval_sim` and `diverges_sim` give halting and output
+(`machine_run`). `trNat n = (Nat.bits n).map (cond · bit1 bit0)` is a small `Num`/`PosNum`
+induction. `decode_render` turns the assembled program into a text.
 
 ## Risks
 
@@ -310,7 +321,7 @@ the reader proof connects `P.start (encIn n)` to the `Rel`-image of `init c [n]`
   discharge it. Fallback: prove the per-instruction lemma by cases on `Instr` with operands
   abstracted, and a separate digits lemma.
 * **Register bounds:** `Config.put` uses `setIfInBounds`, so every register written must be
-  below `regs.size = N`. `regsOK` carries `regs.size = N`.
+  below `regs.size = N`. `StkOK` carries `reg k < regs.size`, and `Frame` keeps `regs.size`.
 * **Universe and instance friction** with `TM2.Stmt (fun _ : K' => Γ')`, `Cfg'` being a `def`,
   and `Inhabited Λ'` (`tr_supports` uses a custom `⟨trNormal c k⟩` instance). Use `@` and
   `show` where needed.
@@ -328,10 +339,12 @@ All steps are done.
 2. Asm: `Lbl`, `AInstr`, `assemble`, `codeAt_assemble`, `++ₗ`, step lemmas, `Reach`. Test:
    assemble a two-fragment program and `decide` that it halts.
    *Checkpoint:* layout lemma proved.
-3. TM2 encoding: `enc` lemmas (push/pop/top), `compileStmt`, `dispatch`, WF of the compiled
-   program. Test: compile a 1-stack TM2 machine (e.g. pop until empty) and run it.
-4. `dispatch_spec`, `stmt_sim`, `tm2_respects`. *Checkpoint:* generic simulation theorem.
-5. Reader and its proof; `trNat`/`Nat.bits` lemma.
+3. TM2 encoding: `enc` lemmas (push/pop/top), `Spec.compile`, `Spec.dispatch`, WF of the
+   compiled program. Test: compile a 1-stack TM2 machine (e.g. pop until empty) and run it.
+4. `dispatch_spec`, `stmt_sim`, `step_sim`, `diverges_sim`. *Checkpoint:* generic simulation
+   theorem.
+5. Reader and its proof; `trNat`/`Nat.bits` lemma. (The reader was later dropped, when
+   milestone 1 became a corollary of milestone 2.)
 6. `PartrecToTM2` instantiation and `U_turing_universal`. *Checkpoint:* milestone 1, checked
    with `#print axioms`.
 7. Milestone 2: the domain search and its `Partrec` proof, the outer loop, and
