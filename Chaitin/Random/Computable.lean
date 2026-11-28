@@ -1,12 +1,14 @@
 import Chaitin.Random.Defs
 import Chaitin.Random.ParserPrimrec
+import Chaitin.Universal.AIT
 
 /-!
 # `U` is effective
 
 `haltReg s w` is register `a` when `w` halts at step `s + 1`, and `none` otherwise. It is
 primitive recursive (from `decode_primrec` and `run_primrec`), so `U` is a partial computable
-function (`Uf_partrec`) and its domain is c.e. (`halts_re`).
+function (`Uf_partrec`) and its domain is c.e. (`halts_re`). With `K_invariance`, `U` is a
+`UniversalMachine` (`U_universal`).
 -/
 
 namespace Chaitin.Random
@@ -122,5 +124,13 @@ theorem Uf_partrec : Partrec Uf := by
 
 /-- The domain of `U` is computably enumerable. -/
 theorem halts_re : REPred Halts := Uf_partrec.dom_re.of_eq fun _ => Uf_dom
+
+theorem U_universal : UniversalMachine Uf where
+  partrec := Uf_partrec
+  prefixFree := halts_prefixFree
+  invariance C hC hpf := by
+    obtain ⟨σ, hσ⟩ := K_invariance C hC hpf
+    exact ⟨7 * σ.length, fun y => by exact_mod_cast hσ y⟩
+  omega_lt_one := omega_lt_one
 
 end Chaitin.Random

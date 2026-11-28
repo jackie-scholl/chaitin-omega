@@ -150,15 +150,15 @@ weight of the minimal elements of `S`, whose cylinders are disjoint and cover th
 no measure theory on Cantor space is needed. The complexity of a word is the complexity of its
 Mathlib code `encode`, since `Uf` outputs naturals.
 
-**Milestone 3: Chaitin's bound** (`Random/Chaitin.lean`). `chaitinM` runs `U` on `x`; when
-`U x = encode p` with `n = |p|` and `A = val p`, it waits for a stage `s ≥ n` at which the
-halting words with code `< s` that halt within `s` steps (`found s`) have mass at least
-`(A − 1)/2ⁿ`. For `p = Ω↾n`, `A ≤ 2ⁿΩ < A + 1`, so the stage exists (`exists_stage`), and at
-it every halting word shorter than `n` is found, since a missing one would add `2/2ⁿ`
-(`mem_found_of_stageOK`). The output, one more than the sum of the halting registers of those
-words, has no program shorter than `n` (`le_length_of_mem`, using `outDec_le`: the output read
-from register `a` is at most the register's value). The domain of
-`chaitinM` lies inside the domain of `U`, so `K_invariance` applies.
+**Milestone 3: Chaitin's bound** (`Random/Chaitin.lean`, for any `UniversalMachine M`, of
+which `U` is one). `chaitinM` runs `M` on `x`; when
+`M x = encode p` with `n = |p|` and `A = val p`, it waits for a stage `s ≥ n` at which the
+halting words with code `< s` that halt within `s` steps of a code for `M` (`found s`) have
+mass at least `(A − 1)/2ⁿ`. For `p = Ω↾n`, `A ≤ 2ⁿΩ < A + 1`, so the stage exists
+(`exists_stage`), and at it every halting word shorter than `n` is found, since a missing one
+would add `2/2ⁿ` (`mem_found_of_stageOK`). The output, one more than the sum of the outputs of
+those words, has no program shorter than `n` (`le_length_of_mem`). The domain of
+`chaitinM` lies inside the domain of `M`, so invariance applies.
 
 **Milestone 3: `U` is effective** (`Random/Primcodable.lean`, `MachinePrimrec.lean`,
 `ParserPrimrec.lean`, `Computable.lean`). Every syntax and machine type gets a `Primcodable`
@@ -232,8 +232,8 @@ never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the fi
 | `Chaitin/Universal/AIT.lean` | the loop program `aitProg`, `from_loop`, `U_ait_universal`, `U_ait_computes`, `K_invariance` | yes |
 | `Chaitin/Universal/Turing.lean` | `encIn`, `onEncIn`, `U_turing_universal`, `U_computes` | yes |
 | `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, tiny assembled programs and a compiled TM2 machine run, the loop with stub machines, `#print axioms` | yes (`ChaitinTests`) |
-| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, `Ωbit`, `Ωpre`, `val`, `coverMeasure`, `MLTest`, `MLRandom` | yes |
-| `Chaitin/Random/Chaitin.lean` | the machine `chaitinM`, `exists_stage`, `chaitin` | yes |
+| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, `binBit`, `binPre`, `Ωbit`, `Ωpre`, `val`, `coverMeasure`, `MLTest`, `MLRandom`, `ΩOf`, `UniversalMachine` | yes |
+| `Chaitin/Random/Chaitin.lean` | for a `UniversalMachine`: its bounded run `out`, the machine `chaitinM`, `exists_stage`, `chaitin` | yes |
 | `Chaitin/Random/Primcodable.lean` | `Primcodable` instances and eliminators for instructions, programs, configurations, results; `Primrec.finite_cases` | yes |
 | `Chaitin/Random/MachinePrimrec.lean` | `exec`, `step`, `run` primitive recursive | yes |
 | `Chaitin/Random/ParserPrimrec.lean` | `Op.build`, `feed`, `feedBit`, `parse`, `buildProgram`, `decode` primitive recursive | yes |

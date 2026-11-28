@@ -63,13 +63,14 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Universal/AIT.lean` | the read-on-demand loop `aitProg`, `U_ait_universal`, `U_ait_computes`, `K_invariance` |
 | `Chaitin/Universal/Turing.lean` | the input reader `encIn`, `onEncIn`, `U_turing_universal`, `U_computes` |
 | `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler, the reader and the loop |
-| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, words as numerals (`val`, `prefixOf`), the binary expansion `Ωbit`/`Ωpre`, Martin-Löf tests and randomness |
+| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, words as numerals (`val`, `prefixOf`), binary expansions `binBit`/`binPre` and `Ωbit`/`Ωpre`, Martin-Löf tests and randomness, `ΩOf` and `UniversalMachine` |
 | `Chaitin/Random/Primcodable.lean`, `MachinePrimrec.lean`, `ParserPrimrec.lean` | `decode`, `step` and `run` are primitive recursive |
-| `Chaitin/Random/Computable.lean` | `haltReg` is primitive recursive, `U` is partial computable, and its domain is c.e. |
+| `Chaitin/Random/Computable.lean` | `haltReg` is primitive recursive, `U` is partial computable, its domain is c.e., and `U` is a `UniversalMachine` (`U_universal`) |
 | `Chaitin/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` |
 | `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin with one bit of slack, and `Ω` is Martin-Löf random |
 | `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), and the certificates `Examples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), the simulation `sim` of `U` (`Sim`), `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
+| `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -234,6 +235,11 @@ minimal elements. Proved, in `Chaitin.Random`:
   `n ≤ K(x↾n) + c` for all `n`, then `x` is Martin-Löf random, since a test covering `x` would
   compress `x↾m` by any constant.
 * `omega_mlRandom : MLRandom Ωbit`: `mlRandom_of_K chaitin`.
+
+`chaitin`, `kraft_chaitin` and `mlRandom_of_K` are proved for any `UniversalMachine M`: a
+partial computable `M : Word →. ℕ` with a prefix-free domain, invariance
+(`K M y ≤ K C y + c` for every partial computable prefix-free `C`), and `ΩOf M < 1`. `U` is one
+(`U_universal`), and the theorems above are that case.
 
 ## Current results
 
@@ -486,6 +492,16 @@ lowest base-128 digit, which U2 computes with `divmod`, a loop that counts up to
 using only equality tests; a push is seven doublings `+R,R` and an addition. A prologue
 `&a,0&b,0…` names the registers in shortlex order, and `decode_render` proves that the parser
 reads the printed program back.
+
+### Ω_U2 is Martin-Löf random
+
+`Chaitin.U2.omega_mlRandom : MLRandom Ω2bit`, where `Ω2bit` is the binary expansion of `Ω_U2`
+read with floors, as for `U`. U2 is a `UniversalMachine` (`U2_universal`): `Uf_partrec`
+(from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree`,
+`K_invariance`, and `omega2_lt_one` (no word starting with the bit `0` is a program, so
+`Ω_U2 ≤ 1/2`). The general theorems then give `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c`,
+`kraft_chaitin` and `mlRandom_of_K` for U2. All use only `propext`, `Classical.choice` and
+`Quot.sound`.
 
 ## Next steps
 

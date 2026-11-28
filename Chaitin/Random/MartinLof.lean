@@ -5,9 +5,11 @@ import Chaitin.Random.KraftChaitin
 /-!
 # `Ω` is Martin-Löf random
 
-Schnorr's direction of the Levin–Schnorr theorem, for every sequence (`mlRandom_of_K`): if
-`n ≤ K(x↾n) + c` for all `n`, then `x` is Martin-Löf random. With `chaitin` this gives
-`omega_mlRandom`. Suppose a test `T` covers `x`.
+Schnorr's direction of the Levin–Schnorr theorem, for every sequence and every
+`UniversalMachine M` (`UniversalMachine.mlRandom_of_K`): if `n ≤ K_M(x↾n) + c` for all `n`,
+then `x` is Martin-Löf random. With `UniversalMachine.chaitin` this gives
+`UniversalMachine.omega_mlRandom`, and for `U`, `mlRandom_of_K` and `omega_mlRandom`. Suppose a
+test `T` covers `x`.
 
 * `inV T s k σ`: `σ` is enumerated into `T.V k` within `s` steps.
 * `WB T j τ`: some prefix of `τ` is enumerated into `T.V j` within `|τ|` steps, and no proper
@@ -282,16 +284,16 @@ theorem length_of_WB {k : ℕ} {τ : Word} (h : WB T k τ = true) : k ≤ τ.len
 
 end Test
 
-/-- **Schnorr's direction of Levin–Schnorr.** A sequence whose prefixes are incompressible is
-Martin-Löf random. -/
-theorem mlRandom_of_K {x : ℕ → Bool}
-    (hx : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (prefixOf x n)) + c) :
+/-- **Schnorr's direction of Levin–Schnorr** for a universal machine `M`. A sequence whose
+prefixes are incompressible is Martin-Löf random. -/
+theorem UniversalMachine.mlRandom_of_K {M : Word →. ℕ} (hM : UniversalMachine M) {x : ℕ → Bool}
+    (hx : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (prefixOf x n)) + c) :
     MLRandom x := by
   intro T
   by_contra hT
   push Not at hT
   obtain ⟨c₀, hc₀⟩ := hx
-  obtain ⟨c₁, hc₁⟩ := kraft_chaitin (mlReq_primrec T) (tsum_mlReq_le T)
+  obtain ⟨c₁, hc₁⟩ := hM.kraft_chaitin (mlReq_primrec T) (tsum_mlReq_le T)
   set k := c₀ + c₁ + 1
   obtain ⟨n, hn⟩ := hT (2 * k)
   obtain ⟨m, hm⟩ := exists_WB_prefixOf T x hn
@@ -302,11 +304,23 @@ theorem mlRandom_of_K {x : ℕ → Bool}
     have h' : (decide (1 ≤ k) && WB T (2 * k) (prefixOf x m)) = true := by simp [hm, k]
     simp only [mlReq, Encodable.encodek₂, Option.bind_some, h', Bool.cond_true, length_prefixOf]
   have : (m : ℕ∞) ≤ ((m - k + c₁ + c₀ : ℕ) : ℕ∞) :=
-    calc (m : ℕ∞) ≤ K Uf (Encodable.encode (prefixOf x m)) + c₀ := hc₀ m
+    calc (m : ℕ∞) ≤ K M (Encodable.encode (prefixOf x m)) + c₀ := hc₀ m
       _ ≤ ((m - k + c₁ : ℕ) : ℕ∞) + c₀ := by gcongr; exact hc₁ _ _ _ hreq
       _ = _ := by push_cast; ring
   have := Nat.cast_le.1 this
   omega
+
+/-- **The halting probability of a universal machine is Martin-Löf random.** -/
+theorem UniversalMachine.omega_mlRandom {M : Word →. ℕ} (hM : UniversalMachine M) :
+    MLRandom (binBit (ΩOf M)) :=
+  hM.mlRandom_of_K hM.chaitin
+
+/-- **Schnorr's direction of Levin–Schnorr.** A sequence whose prefixes are incompressible is
+Martin-Löf random. -/
+theorem mlRandom_of_K {x : ℕ → Bool}
+    (hx : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (prefixOf x n)) + c) :
+    MLRandom x :=
+  U_universal.mlRandom_of_K hx
 
 /-- **`Ω` is Martin-Löf random.** -/
 theorem omega_mlRandom : MLRandom Ωbit := mlRandom_of_K chaitin
