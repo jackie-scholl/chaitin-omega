@@ -396,4 +396,48 @@ theorem tailBoundsBasePar_eq (fuel d r : Nat) :
   simp only [tailBoundsBasePar, exploreJobBase, tailBounds, exploreBounds, sumPar_eq,
     Tables.copy_eq, h]
 
+/-! ## Chunked certificates
+
+A certificate split over many modules (`Chaitin.Chunked`): each proves the sum over a slice of
+the jobs `baseJobs fuel d r` (`chunkSum`), and `jobsFrom_step` chains the slices into the sum
+over all of them, which `tailBounds_of_jobsFrom` turns into `tailBounds`.
+-/
+
+/-- The jobs below the first `d` characters of `tailBounds (baseVerdict fuel) false r`. -/
+def baseJobs (fuel d r : Nat) : List Job := frontier (baseVerdict fuel) false d r [] BState.init
+
+/-- The potential that `tailBounds` uses. -/
+def basePot : BState → Nat := (mkTables tailRounds).potIf (mkTables tailRounds).ok
+
+/-- The sum over the jobs from index `a` on. -/
+def jobsFrom (fuel d r a : Nat) : Nat × Nat :=
+  sumJobs (baseVerdict fuel) basePot false ((baseJobs fuel d r).drop a)
+
+set_option compiler.extract_closed false in
+/-- The sum over the `n` jobs from index `a` on, with the tables built and checked once. -/
+def chunkSum (fuel d r a n : Nat) : Nat × Nat :=
+  let tb := mkTables tailRounds
+  let ok := tb.ok
+  sumJobs (baseVerdict fuel) (tb.potIf ok) false (((baseJobs fuel d r).drop a).take n)
+
+theorem jobsFrom_step {fuel d r a n b : Nat} {x y : Nat × Nat} (hx : chunkSum fuel d r a n = x)
+    (hab : a + n = b) (hy : jobsFrom fuel d r b = y) : jobsFrom fuel d r a = addPair x y := by
+  subst hx hy hab
+  have h := List.take_append_drop n ((baseJobs fuel d r).drop a)
+  rw [List.drop_drop] at h
+  rw [jobsFrom, ← h, sumJobs_append]
+  rfl
+
+theorem jobsFrom_of_length {fuel d r a : Nat} (h : (baseJobs fuel d r).length ≤ a) :
+    jobsFrom fuel d r a = (0, 0) := by
+  simp [jobsFrom, List.drop_eq_nil_of_le h, sumJobs]
+
+theorem tailBounds_of_jobsFrom {fuel d r lo q : Nat} (h : jobsFrom fuel d r 0 = (lo, q)) :
+    tailBounds (baseVerdict fuel) false r = (lo, lo * tailE + q) := by
+  have e := sumJobs_frontier (baseVerdict fuel) basePot false d r [] BState.init
+  simp only [jobsFrom, List.drop_zero, baseJobs] at h
+  rw [h] at e
+  simp only [tailBounds, exploreBounds]
+  rw [show (mkTables tailRounds).potIf (mkTables tailRounds).ok = basePot from rfl, ← e]
+
 end Chaitin

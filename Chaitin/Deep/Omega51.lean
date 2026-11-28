@@ -1,0 +1,20 @@
+import Chaitin.CharStep
+
+/-!
+# The 51-bit certificate
+
+In the non-default target `ChaitinDeep`. It gains nothing over 49 bits: inside a character the
+potential already sums over the characters it can become. Below the last character boundary the
+explorer reads bit by bit, through the partial characters, so this costs more than 56 bits does.
+-/
+
+open scoped ENNReal
+
+namespace Chaitin
+
+/-- Every word of at most 51 bits. Still the 32 bits of depth 49. -/
+theorem omega_bounds_51 :
+    (17733990979832 : ℝ≥0∞) / 2 ^ 51 ≤ Ω ∧ Ω ≤ 2380215985868370457700 / (tailE * 2 ^ 51) :=
+  omega_bounds_base 100 51 17733990979832 2380215985868370457700 (by native_decide)
+
+end Chaitin

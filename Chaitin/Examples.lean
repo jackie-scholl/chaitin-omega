@@ -1,6 +1,7 @@
 import Chaitin.Deciders
 import Chaitin.Tail
 import Chaitin.CharStep
+import Chaitin.Chunked
 
 /-!
 # Examples
@@ -103,6 +104,20 @@ theorem omega_bounds_21_cycle : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 
 theorem omega_bounds_28 :
     (2114054 : ℝ≥0∞) / 2 ^ 28 ≤ Ω ∧ Ω ≤ 283745378741120 / (tailE * 2 ^ 28) :=
   omega_bounds_base 100 28 2114054 283745378741120 (by native_decide)
+
+/-! The 28-bit certificate again, in three slices of the 30 jobs below the first 2 characters,
+as `omega chunks` writes them one per module (`Chaitin.Chunked`). -/
+namespace ChunkTest
+
+chunk_cert c0 : 100 2 28 0 7
+chunk_cert c1 : 100 2 28 7 20
+chunk_cert c2 : 100 2 28 27 3
+chunked_bounds omega_bounds_28 : 100 2 28 [c0, c1, c2]
+
+example : (2114054 : ℝ≥0∞) / 2 ^ 28 ≤ Ω ∧ Ω ≤ 283745378741120 / (tailE * 2 ^ 28) :=
+  omega_bounds_28
+
+end ChunkTest
 
 /-- Every word of at most 42 bits: 28 bits of `Ω` (the plain bound fixes 23). -/
 theorem omega_bounds_42 :

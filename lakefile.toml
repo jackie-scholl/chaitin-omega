@@ -31,7 +31,14 @@ roots = ["Chaitin.Examples", "Chaitin.Tests", "Chaitin.Universal.Tests"]
 name = "omega"
 root = "Main"
 
-# Certificates too slow for the default build: `lake build ChaitinDeep`.
+# Certificates too slow for the default build: `lake build ChaitinDeep`. One module per
+# certificate, so that Lake checks them in parallel.
 [[lean_lib]]
 name = "ChaitinDeep"
-roots = ["Chaitin.Deep"]
+globs = ["Chaitin.Deep.+"]
+
+# Chunked certificates written by `omega chunks` (see `Chaitin/Chunked.lean`), one directory per
+# depth. Not built by default: `lake build Chaitin.Chunks.D<depth>` builds one of them.
+[[lean_lib]]
+name = "ChaitinChunks"
+globs = ["Chaitin.Chunks.+"]
