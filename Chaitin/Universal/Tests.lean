@@ -1,4 +1,4 @@
-import Chaitin.Universal.Partrec
+import Chaitin.Universal.AIT
 
 /-!
 # Tests for the universality construction
@@ -150,5 +150,84 @@ example : Halts ((Asm.program 5 [reader 1]).render.toBits ++ encIn 5) :=
 /-- info: 'Chaitin.Universal.U_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Universal.U_turing_universal
+
+/-! ## Prefix-free machines -/
+
+open Universal in
+/-- The prefix `[true, false]` is `110₂`, and `pre` reads it back. -/
+example : num [true, false] = 6 := by decide
+
+open Universal in
+#guard pre 6 == [true, false]
+
+open Universal in
+#guard pre (num [false, false, true, false]) == [false, false, true, false]
+
+open Universal in
+#guard pre 0 == [] && pre 1 == []
+
+open Universal in
+/-- The loop starts with `e = trList [num []] = [bit1, cons]`, the number `4 + 2·128`, which
+`aitStart` builds with `(e,2(e,4`. -/
+example : TM2C.enc symΓ (Turing.PartrecToTM2.trList [num []]) = 260 := by decide
+
+open Universal in
+/-- Pushing a bit on `e` is appending it to the prefix. -/
+example : TM2C.enc symΓ (Turing.PartrecToTM2.trList [num [true, false]]) =
+    TM2C.enc symΓ (Turing.PartrecToTM2.trList [num [true]]) * 128 + symΓ (bitΓ false) := by decide
+
+open Universal in
+/-- The test fragment: `outVal m` ends in the digit `2` exactly when `m = 0`. -/
+example : (List.range 20).all (fun m => (outVal m % 128 == 2) == (m == 0)) = true := by decide
+
+open Universal Asm in
+/-- The loop with stubs for the two machines: the "search" sets `a := 2` (the answer `0`) and
+goes to the test, and the "output machine" goes straight to the final `%`. -/
+def aitStub : List Frag :=
+  [aitStart, [.set 0 (.const 2), .goto (.ext 2)], aitTest, [.goto (.ext 4)]]
+
+#guard (Asm.program 6 aitStub).render.toString =
+  "&a,0&b,0&c,0&d,0&e,0&f,0(e,2(e,4?3&a,2?5=a,2,12!f=f,1,10(e,3?3(e,4?3?13%"
+
+example : (Asm.program 6 aitStub).WF = true := Asm.program_WF (by decide) _ (by decide) (by decide)
+
+/-- On empty data the stub halts: two pushes and a jump, the stub search (2), the test, the
+stub output machine, and the `%`. With data left it fails at the `%`. -/
+example : Halts (Asm.program 6 aitStub).render.toBits :=
+  halts_of_haltsWithin (n := 8) (by decide +kernel)
+
+example : haltsWithin 7 (Asm.program 6 aitStub).render.toBits = false := by decide +kernel
+
+example : haltsWithin 100 ((Asm.program 6 aitStub).render.toBits ++ [true]) = false := by
+  decide +kernel
+
+open Universal Asm in
+/-- A stub search that answers "read more" while the last bit read is `1` (the top of `e` is
+the digit `4`, as it is for the empty prefix): the domain is the words `1ᵏ0`. -/
+def aitStub2 : List Frag :=
+  [aitStart, [.eq 4 (.const 4) (.loc 3), .set 0 (.const 2), .goto (.ext 2), .set 0 (.const 3),
+    .goto (.ext 2)], aitTest, [.goto (.ext 4)]]
+
+example : (Asm.program 6 aitStub2).WF = true :=
+  Asm.program_WF (by decide) _ (by decide) (by decide)
+
+example : haltsWithin 200 ((Asm.program 6 aitStub2).render.toBits ++ [true, true, false]) = true := by
+  decide +kernel
+
+example : haltsWithin 200 ((Asm.program 6 aitStub2).render.toBits ++ [false]) = true := by
+  decide +kernel
+
+/-- Reading past the data (`eof`) and stopping before its end (`fatal`) both stop the run. -/
+example : haltsWithin 200 ((Asm.program 6 aitStub2).render.toBits ++ [true, true]) = false ∧
+    haltsWithin 200 ((Asm.program 6 aitStub2).render.toBits ++ [true, false, true]) = false := by
+  decide +kernel
+
+/-- info: 'Chaitin.Universal.U_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Universal.U_ait_universal
+
+/-- info: 'Chaitin.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Universal.K_invariance
 
 end Chaitin.Universal.Tests
