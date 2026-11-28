@@ -147,8 +147,8 @@ theorem classify_sound (fuel : Nat) (p : Word) : (classify fuel p).Holds p := by
         · next h => exact ⟨P, bits, hdec, hstop.1 h⟩
         · next h =>
           obtain ⟨n, hn⟩ := hstop.2.1 h
-          exact hdead fun e m => never_halts_of_stop (by simp) (by simp)
-            (run_app_fatal e n _ hn) m
+          exact hdead fun e m => never_halts_of_stop (r := .fatal) (by simp) (by simp)
+            (by rw [run_app e n _ (by simp [hn]), hn]; rfl) m
         · next h =>
           have hdiv := runCycle_loops P fuel [] _ h (by simp)
           exact hdead fun e m => (hdiv.app e).not_halt m

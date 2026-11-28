@@ -14,6 +14,32 @@ program text, `parse` reads the 7 bits of a character exactly as `feed` reads th
 
 namespace Chaitin
 
+/-! ## `foldlM` over `Option` -/
+
+theorem List.foldlM_option_inv {σ α : Type _} {f : σ → α → Option σ} (I : σ → Prop)
+    (hf : ∀ s a t, I s → f s a = some t → I t) :
+    ∀ (w : List α) {s t}, I s → w.foldlM f s = some t → I t := by
+  intro w
+  induction w with
+  | nil => intro s t hs h; simp at h; exact h ▸ hs
+  | cons a w ih =>
+    intro s t hs h
+    simp only [List.foldlM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨s1, h1, h⟩ := h
+    exact ih (hf s a s1 hs h1) h
+
+theorem List.foldlM_option_mono {σ α : Type _} {f g : σ → α → Option σ}
+    (hfg : ∀ s a t, f s a = some t → g s a = some t) :
+    ∀ (w : List α) {s t}, w.foldlM f s = some t → w.foldlM g s = some t := by
+  intro w
+  induction w with
+  | nil => intro s t h; simpa using h
+  | cons a w ih =>
+    intro s t h
+    simp only [List.foldlM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff] at h ⊢
+    obtain ⟨s1, h1, h⟩ := h
+    exact ⟨s1, hfg _ _ _ h1, ih h⟩
+
 /-! ## The parser
 
 `parse` fails on a prefix only if it fails on every extension (`parse_append`), and its early
@@ -119,18 +145,8 @@ theorem BState.Doomed.feedBitLazy {s : BState} (h : s.Doomed) (b : Bool) :
     · simp at ht
 
 theorem BState.Doomed.foldlM {s : BState} (h : s.Doomed) :
-    ∀ (w : Word) t, w.foldlM BState.feedBitLazy s = some t → t.Doomed := by
-  intro w
-  induction w generalizing s with
-  | nil => intro t ht; simp at ht; exact ht ▸ h
-  | cons b w ih =>
-    intro t ht
-    simp only [List.foldlM_cons] at ht
-    cases h1 : s.feedBitLazy b with
-    | none => simp [h1] at ht
-    | some s1 =>
-      rw [h1] at ht
-      exact ih (h.feedBitLazy b s1 h1) t ht
+    ∀ (w : Word) t, w.foldlM BState.feedBitLazy s = some t → t.Doomed :=
+  fun w _ ht => List.foldlM_option_inv BState.Doomed (fun _ b _ hs h => hs.feedBitLazy b _ h) w h ht
 
 theorem BState.Doomed.finish {s : BState} (h : s.Doomed) : s.finish = none := by
   unfold BState.finish PState.finish
@@ -292,16 +308,8 @@ theorem BState.feedBit_wf {s t : BState} {b : Bool} (hs : s.WF) (h : s.feedBit b
     exact hs
 
 theorem foldlM_wf : ∀ (w : Word) (s t : BState), s.WF → w.foldlM BState.feedBit s = some t →
-    t.WF := by
-  intro w
-  induction w with
-  | nil => intro s t hs h; simp at h; exact h ▸ hs
-  | cons b w ih =>
-    intro s t hs h
-    simp only [List.foldlM_cons] at h
-    cases h1 : s.feedBit b with
-    | none => simp [h1] at h
-    | some s1 => rw [h1] at h; exact ih s1 t (BState.feedBit_wf hs h1) h
+    t.WF :=
+  fun w _ _ hs h => List.foldlM_option_inv BState.WF (fun _ _ _ hs h => BState.feedBit_wf hs h) w hs h
 
 theorem parse_wf {p : Word} {s : BState} (h : parse p = some s) : s.WF :=
   foldlM_wf p _ _ ⟨by decide, by decide⟩ h
@@ -328,19 +336,8 @@ theorem BState.feedBitLazy_of_feedBit {s t : BState} {b : Bool} (h : s.feedBit b
     exact h
 
 theorem foldlM_lazy_of_eager : ∀ (w : Word) (s t : BState),
-    w.foldlM BState.feedBit s = some t → w.foldlM BState.feedBitLazy s = some t := by
-  intro w
-  induction w with
-  | nil => intro s t h; simpa using h
-  | cons b w ih =>
-    intro s t h
-    simp only [List.foldlM_cons] at h ⊢
-    cases h1 : s.feedBit b with
-    | none => simp [h1] at h
-    | some s1 =>
-      rw [h1] at h
-      rw [BState.feedBitLazy_of_feedBit h1]
-      exact ih s1 t h
+    w.foldlM BState.feedBit s = some t → w.foldlM BState.feedBitLazy s = some t :=
+  fun w _ _ h => List.foldlM_option_mono (fun _ _ _ h => BState.feedBitLazy_of_feedBit h) w h
 
 theorem foldlM_eager_of_lazy : ∀ (w : Word) (s t : BState),
     w.foldlM BState.feedBitLazy s = some t → ¬ t.Doomed → w.foldlM BState.feedBit s = some t := by
