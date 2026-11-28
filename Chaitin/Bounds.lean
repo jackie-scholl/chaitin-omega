@@ -408,7 +408,7 @@ theorem runCycle_stop (P : Program) :
     · simp
     · cases hs : step P c with
       | next c' =>
-        obtain ⟨h1, h2, h3⟩ := ih (c :: seen) c'
+        obtain ⟨h1, h2, h3⟩ := ih (if P.readsAt c then [] else c :: seen) c'
         refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩
         · obtain ⟨m, hm⟩ := h1 h; exact ⟨m + 1, by simp [run, hs, hm]⟩
         · obtain ⟨m, hm⟩ := h2 h; exact ⟨m + 1, by simp [run, hs, hm]⟩
@@ -434,7 +434,9 @@ theorem runCycle_loops (P : Program) :
       | next c' =>
         rw [hs] at h
         have hd : Diverges P c' := by
-          refine ih (c :: seen) c' h fun x hx => ?_
+          refine ih _ c' h fun x hx => ?_
+          split at hx
+          · simp at hx
           rcases List.mem_cons.mp hx with rfl | hx
           · exact ⟨1, by omega, by simp [run, hs]⟩
           · obtain ⟨k, hk, hrun⟩ := hinv x hx
