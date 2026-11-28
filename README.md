@@ -51,6 +51,9 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Universal/Search.lean` | prefixes as numbers (`num`, `pre`) and the dovetailed domain search `exists_domSearch` |
 | `Chaitin/Universal/AIT.lean` | the read-on-demand loop, `U_ait_universal`, `U_ait_computes`, `K`, `K_invariance` |
 | `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler, the reader and the loop |
+| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, the binary expansion `Ωbit`/`Ωpre`, Martin-Löf tests and randomness |
+| `Chaitin/Random/Primcodable.lean`, `MachinePrimrec.lean`, `ParserPrimrec.lean` | `decode`, `step` and `run` are primitive recursive |
+| `Chaitin/Random/Chaitin.lean`, `Computable.lean` | `U` is partial computable, its domain is c.e., and `K(Ω↾n) ≥ n − c` |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -247,7 +250,11 @@ online.
 
 ## Next steps
 
-* Prove that Ω is Martin-Löf random (milestone 3 of `docs/universality-plan.md`).
+* Prove that Ω is Martin-Löf random (milestone 3 of `docs/universality-plan.md`). Proved so
+  far: `0 < Ω < 1`, `U` is partial computable with c.e. domain (`Uf_partrec'`, `halts_re`),
+  and Chaitin's bound `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ωpre n)) + c`, where `Ωpre n` is
+  the first `n` bits of the floor-based binary expansion. Left: Kraft–Chaitin and Schnorr's
+  direction of the Levin–Schnorr theorem.
 * The gap between the bounds is now almost all unfinished program text, whose halting mass no
   decider can know without reading more of it. More bits need deeper exploration, so speed is
   what matters: most nodes are partial characters inside program text; at 49 bits there are
