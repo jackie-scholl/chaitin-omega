@@ -8,6 +8,14 @@ Three milestones, each building on the one before:
    program text `t` with `U (t ++ x) = M x` for all `x`, so `K_U(y) ≤ K_M(y) + 7|t|`.
 3. **Ω_U is Martin-Löf random.**
 
+## Status
+
+**Milestone 1 is proved**: `Chaitin.Universal.U_turing_universal` and `U_computes`, with only
+`propext`, `Classical.choice` and `Quot.sound`. Components B (printer), the assembler, C (TM2
+compiler) and D (reader and `PartrecToTM2` instantiation) are done, with no `sorry`. The
+reader lives in `Partrec.lean` rather than a separate `Reader.lean`. Milestones 2 and 3 have not
+started; the plan for them below still stands.
+
 The route for milestone 1 reuses Mathlib's verified chain from `Partrec` to a 4-stack TM2
 machine and adds one generic compiler from TM2 to `U`. Each TM2 stack becomes a `U` register,
 used as a stack of base-128 digits.
@@ -68,21 +76,26 @@ Facts about the Mathlib machine that shape the design:
 ## Exact statements
 
 ```lean
-namespace Chaitin
+namespace Chaitin.Universal
 
 /-- `w` halts and, at the `%` that halts it, register `a` holds `y`. -/
 def HaltsWith (w : Word) (y : ℕ) : Prop :=
   ∃ P d, decode w = some (P, d) ∧ ∃ n c, run P n (P.start d) = .next c ∧
     step P c = .halt ∧ c.get 0 = y
 
--- Milestone 1
+-- Milestone 1 (proved)
 theorem U_turing_universal (g : ℕ →. ℕ) (hg : Partrec g) :
     ∃ t : Text, ∀ n : ℕ,
       (Halts (t.toBits ++ encIn n) ↔ (g n).Dom) ∧
       ∀ m ∈ g n, HaltsWith (t.toBits ++ encIn n) (outVal m)
 
--- Milestone 2. `Uf w` is the output of `U` on `w` (unique by determinism).
-noncomputable def Uf : Word →. ℕ := fun w => ⟨Halts w, fun h => outOf w h⟩
+-- `U` as a partial function (proved: `HaltsWith.unique`, `mem_Uf`)
+noncomputable def Uf (w : Word) : Part ℕ :=
+  ⟨∃ m, HaltsWith w (outVal m), fun h => Classical.choose h⟩
+theorem U_computes (g : ℕ →. ℕ) (hg : Partrec g) :
+    ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n
+
+-- Milestone 2
 
 theorem U_ait_universal (M : Word →. ℕ) (hM : Partrec M) (hpf : PrefixFree fun x => (M x).Dom) :
     ∃ t : Text, ∀ x : Word, Uf (t.toBits ++ x) = M x
@@ -118,8 +131,7 @@ Levin–Schnorr theorem or a direct Solovay-test argument, and needs the Kraft�
 | `Chaitin/Universal/Render.lean` | `Instr.render`, `Program.render`, `Program.WF` (decidable), `decode_render` | yes, once sorry-free |
 | `Chaitin/Universal/Asm.lean` | symbolic labels `Lbl`, `AInstr`, `Frag`, `assemble`, `addr`, the layout lemma `codeAt_assemble`, per-instruction step lemmas, `ustep` and `halts_iff_eval_dom` | yes |
 | `Chaitin/Universal/TM2.lean` | `StackEnc` (registers, `sym`), `enc`, `compileStmt`, `dispatch`, `compileTM2`, `stmt_sim`, `tm2_respects` | yes |
-| `Chaitin/Universal/Reader.lean` | `encIn`, the reader fragment and its proof | yes |
-| `Chaitin/Universal/Partrec.lean` | instantiation with `PartrecToTM2`, `U_turing_universal` | yes |
+| `Chaitin/Universal/Partrec.lean` | `encIn`, `outVal`, the reader and `reader_loop`, the instantiation with `PartrecToTM2`, `U_turing_universal`, `Uf`, `U_computes` | yes |
 | `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, a tiny assembled program run | yes |
 
 These import `Chaitin.Bounds` (for `decode_eq_decodeLazy`) and Mathlib. The core (`Syntax`,
@@ -207,6 +219,8 @@ the reader proof connects `P.start (encIn n)` to the `Rel`-image of `init c [n]`
 
 ## Order and checkpoints
 
+Steps 1–6 are done.
+
 1. Render + `decode_render`, with tests (`decide` on `WF` and on decoding rendered programs).
    *Checkpoint:* the round trip is proved and the tests pass.
 2. Asm: `Lbl`, `AInstr`, `assemble`, `codeAt_assemble`, `++ₗ`, step lemmas, `ustep`. Test:
@@ -224,12 +238,26 @@ the reader proof connects `P.start (encIn n)` to the `Rel`-image of `init c [n]`
 
 ## Estimates (full-time weeks)
 
-| part | estimate |
-|---|---|
-| B: render + round trip | 1 |
-| Asm + layout | 0.5 |
-| C: TM2 compiler + simulation | 2–3 |
-| D: reader + Partrec instantiation | 1 |
-| **Milestone 1 total** | **4.5–5.5** |
-| Milestone 2 (domain search `Partrec`, loop, invariance) | 3–4 |
-| Milestone 3 (Kraft–Chaitin, Chaitin's theorem, ML randomness) | 5–8 |
+The first estimates for milestone 1 were 4.5–5.5 weeks. It took one agent session, about 2,000
+lines of Lean. The friction points the risks section expected (label arithmetic, the `feed`
+round trip, `Stmt'` being a `def`) each cost a few iterations, not days. The revised estimates
+assume the same style of work.
+
+| part | first estimate | revised |
+|---|---|---|
+| B: render + round trip | 1 | done |
+| Asm + layout | 0.5 | done |
+| C: TM2 compiler + simulation | 2–3 | done |
+| D: reader + Partrec instantiation | 1 | done |
+| **Milestone 1 total** | **4.5–5.5** | **done** |
+| Milestone 2: the domain search `h` is `Partrec` (dovetailing over `Nat.Partrec.Code.evaln`) | | 1–2 |
+| Milestone 2: the outer loop in `U` (copy, call, test, read, push) and its proof | | 0.5–1 |
+| Milestone 2: `U_ait_universal`, `K` and the invariance theorem | | 0.5 |
+| **Milestone 2 total** | 3–4 | **2–3.5** |
+| Milestone 3: Kraft–Chaitin (machine existence) | | 2–3 |
+| Milestone 3: `K(Ω↾n) ≥ n − c`, using that the domain of `U` is c.e. | | 1–2 |
+| Milestone 3: ML randomness (Solovay tests or Levin–Schnorr) | | 1.5–3 |
+| **Milestone 3 total** | 5–8 | **4.5–8** |
+
+Milestone 3 is the least certain: none of its ingredients are in Mathlib, and measure on
+Cantor space has to be set up from scratch or adapted from `MeasureTheory`.

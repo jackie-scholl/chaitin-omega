@@ -378,4 +378,56 @@ theorem U_turing_universal (g : ℕ →. ℕ) (hg : Partrec g) :
   obtain ⟨k, u, hk, hs, hu⟩ := h2 [m] (by rw [hc' n]; exact Part.mem_map _ hm)
   exact ⟨prog c, encIn n, decode_prog c _, k, u, hk, hs, hu⟩
 
+/-! ## `U` as a partial function -/
+
+/-- A run has at most one configuration at which `step` halts. -/
+theorem halt_config_unique {P : Program} {c0 c c' : Config} {n n' : Nat}
+    (h : run P n c0 = .next c) (hs : Chaitin.step P c = .halt)
+    (h' : run P n' c0 = .next c') (hs' : Chaitin.step P c' = .halt) : c = c' := by
+  have hh : run P (n + 1) c0 = .halt := by rw [run_add, h]; simp [run, hs]
+  have hh' : run P (n' + 1) c0 = .halt := by rw [run_add, h']; simp [run, hs']
+  rcases Nat.lt_trichotomy n n' with hl | rfl | hl
+  · have := run_stopped (by simp) hh (show n + 1 ≤ n' by omega)
+    rw [h'] at this; cases this
+  · rw [h] at h'; cases h'; rfl
+  · have := run_stopped (by simp) hh' (show n' + 1 ≤ n by omega)
+    rw [h] at this; cases this
+
+theorem HaltsWith.unique {w : Word} {y y' : ℕ} (h : HaltsWith w y) (h' : HaltsWith w y') :
+    y = y' := by
+  obtain ⟨P, d, hd, n, c, hn, hs, rfl⟩ := h
+  obtain ⟨P', d', hd', n', c', hn', hs', rfl⟩ := h'
+  rw [hd] at hd'
+  cases hd'
+  rw [halt_config_unique hn hs hn' hs']
+
+/-- `U` as a partial function: its value on `w` is `m` when `w` halts with `outVal m` in
+register `a`. -/
+noncomputable def Uf (w : Word) : Part ℕ :=
+  ⟨∃ m, HaltsWith w (outVal m), fun h => Classical.choose h⟩
+
+theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ HaltsWith w (outVal m) := by
+  constructor
+  · rintro ⟨h, rfl⟩
+    exact Classical.choose_spec h
+  · intro h
+    refine ⟨⟨m, h⟩, ?_⟩
+    have hx : ∃ m, HaltsWith w (outVal m) := ⟨m, h⟩
+    exact outVal_injective (HaltsWith.unique (Classical.choose_spec hx) h)
+
+/-- Milestone 1 as an equation of partial functions. -/
+theorem U_computes (g : ℕ →. ℕ) (hg : Partrec g) :
+    ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n := by
+  obtain ⟨t, ht⟩ := U_turing_universal g hg
+  refine ⟨t, fun n => Part.ext fun m => ?_⟩
+  rw [mem_Uf]
+  constructor
+  · intro h
+    have hd : (g n).Dom := (ht n).1.1 (by
+      obtain ⟨P, d, hd, k, c, hk, hs, _⟩ := h
+      exact ⟨P, d, hd, k + 1, by rw [run_add, hk]; simp [run, hs]⟩)
+    obtain ⟨m', hm'⟩ := Part.dom_iff_mem.1 hd
+    rwa [outVal_injective (HaltsWith.unique h ((ht n).2 m' hm'))]
+  · exact (ht n).2 m
+
 end Chaitin.Universal
