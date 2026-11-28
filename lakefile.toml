@@ -31,7 +31,8 @@ roots = ["Chaitin.Examples", "Chaitin.Tests", "Chaitin.Universal.Tests"]
 name = "omega"
 root = "Main"
 
-# Certificates too slow for the default build: `lake build ChaitinDeep`.
+# Certificates too slow for the default build: `lake build ChaitinDeep`. One module per
+# certificate, so that Lake checks them in parallel.
 [[lean_lib]]
 name = "ChaitinDeep"
-roots = ["Chaitin.Deep"]
+globs = ["Chaitin.Deep.+"]
