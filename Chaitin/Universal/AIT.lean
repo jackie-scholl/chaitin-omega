@@ -113,30 +113,6 @@ theorem enc_num (p : Word) (b : Bool) :
     enc symΓ (trList [num (p ++ [b])]) = enc symΓ (trList [num p]) * 128 + symΓ (bitΓ b) % 128 := by
   rw [num_append, trList_push _ _ (one_le_num p)]
 
-/-! ## Not halting -/
-
-/-- The run from `c` never halts (it may diverge, read past the data, or fail). -/
-def NoHalt (P : Program) (c : Config) : Prop := ∀ n, run P n c ≠ .halt
-
-theorem NoHalt.of_reach {P : Program} {c c' : Config} (h : Reach P c c') (h' : NoHalt P c') :
-    NoHalt P c := by
-  obtain ⟨j, hj⟩ := h
-  intro n hn
-  by_cases hnj : n ≤ j
-  · have := run_stopped (by simp) hn hnj
-    rw [hj] at this; cases this
-  · obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le (Nat.le_of_not_le hnj)
-    rw [run_add, hj] at hn
-    exact h' i hn
-
-theorem Diverges.noHalt {P : Program} {c : Config} (h : Diverges P c) : NoHalt P c := h.not_halt
-
-theorem noHalt_of_step {P : Program} {c : Config} (h : Chaitin.step P c = .fatal ∨ Chaitin.step P c = .eof) :
-    NoHalt P c := by
-  rcases h with h | h
-  · exact never_halts_of_stop (by simp) (by simp) (show run P 1 c = .fatal by simp [run, h])
-  · exact never_halts_of_stop (by simp) (by simp) (show run P 1 c = .eof by simp [run, h])
-
 /-! ## The program -/
 
 /-- The number of blocks of the compiled machine for `c`. -/
@@ -308,7 +284,7 @@ variable {s : ℕ →. ℕ} {C : Word →. ℕ}
 with its result. -/
 theorem loop_search (h₁ : ∀ n, c₁.eval [n] = pure <$> s n) {u : Config} {p rest : Word}
     (hu : AtLoop (addr (aitFrags c₁ c₂)) u p rest) :
-    (¬ (s (num p)).Dom → NoHalt (aitProg c₁ c₂) u) ∧
+    (¬ (s (num p)).Dom → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
     ∀ m ∈ s (num p), ∃ u', Reach (aitProg c₁ c₂) u u' ∧
       AtTest (addr (aitFrags c₁ c₂)) u' p rest m := by
   obtain ⟨hpc, hin, hsz, h1, h2, h3, h4⟩ := hu
@@ -317,7 +293,7 @@ theorem loop_search (h₁ : ∀ n, c₁.eval [n] = pure <$> s n) {u : Config} {p
   obtain ⟨hd, hv⟩ := machine_run' h₁ (base := 4) (onHalt := 2) (compiled₁ c₁ c₂) (u := u1)
     (n := num p) pc1 (by omega) (by rw [g0, h4]) (by rw [gr 1 (by decide), h1])
     (by rw [gr 2 (by decide), h2]) (by rw [gr 3 (by decide), h3])
-  refine ⟨fun hnd => NoHalt.of_reach r1 (Diverges.noHalt (hd hnd)), fun m hm => ?_⟩
+  refine ⟨fun hnd => never_halts_of_reach r1.choose_spec (hd hnd).not_halt, fun m hm => ?_⟩
   obtain ⟨u2, r2, pc2, g0', g1', g2', g3', in2, sz2, gr'⟩ := hv m hm
   exact ⟨u2, r1.trans r2, pc2, by rw [in2, in1, hin], by rw [sz2, sz1, hsz], g1', g2', g3',
     by rw [gr' 4 le_rfl, gr 4 (by decide), h4], g0'⟩
@@ -325,7 +301,7 @@ theorem loop_search (h₁ : ∀ n, c₁.eval [n] = pure <$> s n) {u : Config} {p
 /-- The search returned `0`: run the machine for `C ∘ pre` on `num p`. -/
 theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config} {p rest : Word}
     (hu : AtTest (addr (aitFrags c₁ c₂)) u p rest 0) :
-    (¬ (C p).Dom → NoHalt (aitProg c₁ c₂) u) ∧
+    (¬ (C p).Dom → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
     ∀ v ∈ C p, ∃ u', Reach (aitProg c₁ c₂) u u' ∧
       u'.pc = addr (aitFrags c₁ c₂) (aitFrags c₁ c₂).length ∧ u'.input = rest ∧
       u'.get 0 = outVal v := by
@@ -345,14 +321,14 @@ theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config
     (by rw [gr 1 (by decide), h1]) (by rw [gr 2 (by decide), h2]) (by rw [gr 3 (by decide), h3])
   rw [pre_num] at hd hv
   have r0 : Reach (aitProg c₁ c₂) u u1 := Reach.step s0 r1
-  refine ⟨fun hnd => NoHalt.of_reach r0 (Diverges.noHalt (hd hnd)), fun v hv' => ?_⟩
+  refine ⟨fun hnd => never_halts_of_reach r0.choose_spec (hd hnd).not_halt, fun v hv' => ?_⟩
   obtain ⟨u2, r2, pc2, g0', -, -, -, in2, -, -⟩ := hv v hv'
   exact ⟨u2, r0.trans r2, by rw [pc2, length_aitFrags], by rw [in2, in1]; exact hin, g0'⟩
 
 /-- The search returned `m ≠ 0`: read one more bit. -/
 theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
     (hu : AtTest (addr (aitFrags c₁ c₂)) u p rest m) :
-    (rest = [] → NoHalt (aitProg c₁ c₂) u) ∧
+    (rest = [] → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
     ∀ b rest', rest = b :: rest' → ∃ u', Reach (aitProg c₁ c₂) u u' ∧
       AtLoop (addr (aitFrags c₁ c₂)) u' (p ++ [b]) rest' := by
   obtain ⟨hpc, hin, hsz, h1, h2, h3, h4, h0⟩ := hu
@@ -366,7 +342,8 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
   simp only [AInstr.resolve, exec, input_adv, hin] at s1
   refine ⟨fun hr => ?_, fun b rest' hr => ?_⟩
   · subst hr
-    exact NoHalt.of_reach (Reach.step s0 (Reach.refl _ _)) (noHalt_of_step (Or.inr s1))
+    exact never_halts_of_reach (j := 1) (d := u.adv) (by simp [run, s0])
+      (never_halts_of_step (by simp [s1]) (by simp [s1]))
   subst hr
   simp only at s1
   set u2 : Config := { (u.adv.put 5 (if b = true then 1 else 0)).adv with input := rest' }
@@ -427,7 +404,7 @@ theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
     ∀ rest p u, AtLoop (addr (aitFrags c₁ c₂)) u p rest →
       (∀ v ∈ C (p ++ rest), ∃ u', Reach (aitProg c₁ c₂) u u' ∧
         Chaitin.step (aitProg c₁ c₂) u' = .halt ∧ u'.get 0 = outVal v) ∧
-      (¬ (C (p ++ rest)).Dom → NoHalt (aitProg c₁ c₂) u) := by
+      (¬ (C (p ++ rest)).Dom → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) := by
   intro rest
   induction rest with
   | nil =>
@@ -446,7 +423,7 @@ theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
       · obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 hd
         obtain ⟨u1, r1, hu1⟩ := hsv m hm
         have hm0 : m ≠ 0 := fun h => hnd (by rw [← pre_num p]; exact (hs0 _ m hm).1 h)
-        exact NoHalt.of_reach r1 ((test_more hm0 hu1).1 rfl)
+        exact never_halts_of_reach r1.choose_spec ((test_more hm0 hu1).1 rfl)
       · exact hsd hd
   | cons b rest ih =>
     intro p u hu
@@ -467,17 +444,17 @@ theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
     · by_cases hd : (s (num p)).Dom
       · obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 hd
         obtain ⟨u1, r1, hu1⟩ := hsv m hm
-        refine NoHalt.of_reach r1 ?_
+        refine never_halts_of_reach r1.choose_spec ?_
         by_cases hm0 : m = 0
         · subst hm0
           have hpd := (hs0 _ 0 hm).1 rfl
           rw [pre_num] at hpd
           obtain ⟨v, hv⟩ := Part.dom_iff_mem.1 hpd
           obtain ⟨u2, r2, pc2, in2, -⟩ := (test_zero h₂ hu1).2 v hv
-          refine NoHalt.of_reach r2 (noHalt_of_step (Or.inl ?_))
-          rw [final_step pc2, in2]; rfl
+          exact never_halts_of_reach r2.choose_spec
+            (never_halts_of_step (by simp [final_step pc2, in2]) (by simp [final_step pc2, in2]))
         · obtain ⟨u2, r2, hu2⟩ := (test_more hm0 hu1).2 b rest rfl
-          exact NoHalt.of_reach r2 ((ih (p ++ [b]) u2 hu2).2 (by simpa using hnd))
+          exact never_halts_of_reach r2.choose_spec ((ih (p ++ [b]) u2 hu2).2 (by simpa using hnd))
       · exact hsd hd
 
 end Run
@@ -502,7 +479,7 @@ theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word �
     obtain ⟨P, d, hd, k, hk⟩ := hh
     rw [hdec] at hd
     cases hd
-    exact NoHalt.of_reach ⟨j, hj⟩ (hnd hnd') k hk
+    exact never_halts_of_reach hj (hnd hnd') k hk
   · obtain ⟨v, hvx⟩ := Part.dom_iff_mem.1 hd
     exact (hout v hvx).halts
 

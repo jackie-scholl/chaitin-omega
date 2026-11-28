@@ -63,15 +63,8 @@ theorem haltReg_unique {s s' : ℕ} {w : Word} {y y' : ℕ} (h : haltReg s w = s
   obtain ⟨P, d, hd, c, hc, hs, rfl⟩ := haltReg_eq_some.1 h
   obtain ⟨P', d', hd', c', hc', hs', rfl⟩ := haltReg_eq_some.1 h'
   rw [hd] at hd'; cases hd'
-  have hh : run P (s + 1) (P.start d) = .halt := by rw [run_add, hc]; simp [run, hs]
-  have hh' : run P (s' + 1) (P.start d) = .halt := by rw [run_add, hc']; simp [run, hs']
-  refine ⟨?_, by rw [halt_config_unique hc hs hc' hs']⟩
-  by_contra hne
-  rcases Nat.lt_or_gt_of_ne hne with hl | hl
-  · have := run_stopped (by simp) hh (show s + 1 ≤ s' by omega)
-    rw [hc'] at this; cases this
-  · have := run_stopped (by simp) hh' (show s' + 1 ≤ s by omega)
-    rw [hc] at this; cases this
+  obtain ⟨rfl, rfl⟩ := halt_config_unique hc hs hc' hs'
+  exact ⟨rfl, rfl⟩
 
 theorem halts_iff {w : Word} : Halts w ↔ ∃ s y, haltReg s w = some y := by
   simp only [halts_iff_haltsWith, haltsWith_iff]
