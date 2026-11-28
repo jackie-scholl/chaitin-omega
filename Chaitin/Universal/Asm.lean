@@ -113,10 +113,6 @@ theorem CodeAt.app_right {body : List Instr} {A : Nat → Nat} {p : Nat} {f g : 
   rw [← Nat.add_assoc] at this
   simpa [Frag.app, List.getElem_append_right, AInstr.resolve_shift] using this
 
-theorem CodeAt.cons {body : List Instr} {A : Nat → Nat} {p : Nat} {i : AInstr} {f : Frag}
-    (h : CodeAt body A p (i :: f)) : body[p]? = some (i.resolve A p) :=
-  h 0 (by simp)
-
 /-- Offsets of the fragments, relative to the first. -/
 def offset (fs : List Frag) (i : Nat) : Nat := ((fs.take i).map List.length).sum
 

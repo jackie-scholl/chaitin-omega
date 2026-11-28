@@ -292,20 +292,21 @@ bits it reads, so its length is `7k + m`. Every halting word of at most 29 bits:
 #guard haltingWords 28 100 == [")a/%", "/)a%", "///%", "/?2%", "?1/%", "?2/%"]
 #guard haltingWords 29 100 == ["!a/%0", "!a/%1", "/!a%0", "/!a%1"]
 
-#guard (countWords 29 100).halts.toList ==
-  [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 2, 0, 0, 0, 0, 0, 6, 4]
-#guard (countWords 29 100).unknown.all (· == 0)
+#guard let c := countWords 29 100
+  c.halts.toList ==
+    [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 2, 0, 0, 0, 0, 0, 6, 4] &&
+  c.unknown.all (· == 0)
 
 /-! ## Frozen regression values: 30–44 bits
 
 **Frozen from the implementation, not hand-checked.** These are the counts the enumerator gave
 when the raw-bit machine was introduced. -/
 
-#guard ((countWords 44 100).halts.toList.drop 30) ==
-  [0, 0, 0, 0, 0, 46, 18, 8, 0, 0, 0, 0, 293, 48, 24]
-#guard (countWords 44 100).unknown.all (· == 0)
+#guard let c := countWords 44 100
+  c.halts.toList.drop 30 == [0, 0, 0, 0, 0, 46, 18, 8, 0, 0, 0, 0, 293, 48, 24] &&
+  c.unknown.all (· == 0)
 
-/-! The frozen count at 49 bits is in `Chaitin/Deep.lean`. -/
+/-! The frozen count at 49 bits is in `Chaitin/Deep/Count49.lean`. -/
 
 /-! ## The potential bound on `tail`
 
