@@ -5,12 +5,13 @@ import Chaitin.Decide
 /-!
 # Certified bounds on Ω
 
-`explore C r p` walks the binary tree of words extending `p` down to `r` more bits, asking the
-classifier `C` about each node, and returns `(lo, hi)` with
-`lo · 2^{-(|p|+r)} ≤ tail p ≤ hi · 2^{-(|p|+r)}` (`explore_sound`). It re-parses every prefix,
-so it is only the specification: the computation that runs is `exploreS` (in
-`Chaitin.Decide`), which carries the parser state down the tree. `exploreS_eq` proves the two
-equal, and `omega_bounds` certifies `Ω`'s bounds from `exploreS`.
+`explore C pot r p` walks the binary tree of words extending `p` down to `r` more bits, asking
+the classifier `C` about each node, and returns `(h, q)`: the halting mass it found and a bound
+on the rest, where `pot` bounds `tail` at the prefixes it leaves open (`explore_sound`). It
+re-parses every prefix, so it is only the specification: the computation that runs is
+`exploreS` (in `Chaitin.Decide`), which carries the parser state down the tree. `exploreS_eq`
+proves the two equal. `omega_bounds_plain` certifies `Ω`'s bounds with `pot = 1`, that is
+`tail p ≤ 2^{-|p|}`; `omega_bounds` (in `Chaitin.Tail`) uses the potential bound.
 
 A `Classifier` is a verdict function bundled with a proof that every verdict is correct.
 `Classifier.cycle fuel` handles parser failure, runs to halt/error, and exact-cycle detection;
