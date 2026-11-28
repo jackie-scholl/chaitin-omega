@@ -248,10 +248,7 @@ theorem exists_mem_chaitinG_le_K (n : ℕ) :
   have hword : wordOf (Encodable.encode (Ωpre n)) = Ωpre n := by
     simp [wordOf, Encodable.encodek]
   obtain ⟨s0, hs0⟩ := exists_stage n
-  have hdom : (Nat.rfind fun s => Part.some (stageOK n (ΩA n) s)).Dom :=
-    Nat.rfind_dom.2 ⟨s0, by simpa using hs0, fun {_} _ => trivial⟩
-  obtain ⟨s, hs⟩ := Part.dom_iff_mem.1 hdom
-  have hspec : stageOK n (ΩA n) s = true := by simpa using Nat.rfind_spec hs
+  obtain ⟨s, hs, hspec⟩ := exists_mem_rfind_some hs0
   refine ⟨outs n s + 1, ?_, ?_⟩
   · rw [chaitinG, hword, show (Ωpre n).length = n from length_prefixOf _ _, val_Ωpre]
     exact Part.mem_map _ hs
@@ -264,7 +261,7 @@ theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.enc
   obtain ⟨σ, hσ⟩ := K_invariance chaitinM chaitinM_partrec chaitinM_prefixFree
   refine ⟨7 * σ.length, fun n => ?_⟩
   obtain ⟨z, hz, hK⟩ := exists_mem_chaitinG_le_K n
-  unfold Chaitin.Universal.K at ⊢
+  unfold Chaitin.Universal.K
   rw [ENat.iInf₂_add]
   refine le_iInf₂ fun x hx => ?_
   have hxz : z ∈ chaitinM x := Part.mem_bind_iff.2 ⟨_, hx, hz⟩
