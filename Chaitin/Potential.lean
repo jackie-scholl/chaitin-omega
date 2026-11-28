@@ -261,4 +261,139 @@ def tailBounds (C : List Bool → BState → Verdict) (keep : Bool) (r : Nat) : 
   let ok := tb.ok
   exploreBounds C (tb.potIf ok) tailE keep r
 
+/-! ## The parallel explorer
+
+`frontier C keep d r rev s` expands the first `d` characters of the tree that `exploreC` walks
+from `(r, rev, s)`, the same way `exploreC` does, and returns the subtrees below them as jobs
+`(r', rev', s')`. Nodes that `exploreC` would not split by characters stay jobs.
+`sumJobs_frontier` proves that the sum of `exploreC` over the jobs is `exploreC` at the root.
+
+`sumPar` runs each job in its own task. Objects shared between tasks have atomic reference
+counts, and `exploreC` touches its classifier and potential at every node, so
+`tailBoundsBasePar` builds a fresh classifier and a private copy of the tables in each task
+instead of sharing them. `tailBoundsBasePar_eq` proves it equal to `tailBounds`, so
+`omega_bounds_base` covers it.
+-/
+
+/-- A subtree for `exploreC`: the remaining bits, the reversed word and its parser state. -/
+abbrev Job := Nat × List Bool × BState
+
+/-- `sumChars`, collecting the jobs of each accepted character instead of adding results. -/
+def frontierChars (ps : PState) (keep : Bool) (rev : List Bool)
+    (k : PState → List Bool → List Job) : List (Code × List Bool) → List Job
+  | [] => []
+  | (c, bits) :: L =>
+    if ps.badLetter c then frontierChars ps keep rev k L
+    else match feed ps c with
+      | none => frontierChars ps keep rev k L
+      | some ps' => k ps' (if keep then pushBits bits rev else rev) ++ frontierChars ps keep rev k L
+
+def frontier (C : List Bool → BState → Verdict) (keep : Bool) :
+    Nat → Nat → List Bool → BState → List Job
+  | 0, r, rev, s => [(r, rev, s)]
+  | _ + 1, 0, rev, s => [(0, rev, s)]
+  | d + 1, r + 1, rev, s =>
+    match C rev s with
+    | .split =>
+      if 6 ≤ r ∧ s.atBoundary = true then
+        frontierChars s.ps keep rev (fun ps' rev' => frontier C keep d (r - 6) rev' ⟨ps', 0, 0⟩)
+          (charsFor s.ps)
+      else [(r + 1, rev, s)]
+    | _ => [(r + 1, rev, s)]
+
+def sumJobs (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool)
+    (L : List Job) : Nat × Nat :=
+  L.foldr (fun j acc => addPair (exploreC C pot keep j.1 j.2.1 j.2.2) acc) (0, 0)
+
+/-- The sum of `run` over the jobs, with each job in its own task. -/
+def sumPar (run : Job → Nat × Nat) (L : List Job) : Nat × Nat :=
+  (L.map fun j => Task.spawn fun _ => run j).foldr (fun t acc => addPair t.get acc) (0, 0)
+
+/-- A copy of the tables that no other task shares. -/
+def Tables.copy (tb : Tables) : Tables := ⟨tb.T.map id, tb.Q.map id⟩
+
+/-- One job of `tailBoundsBasePar`, with its own classifier and tables. Not inlined, so that the
+compiler doesn't merge its classifier with the one the caller shares. -/
+@[noinline] def exploreJobBase (fuel : Nat) (tb : Tables) (ok : Bool) (j : Job) : Nat × Nat :=
+  exploreC (baseVerdict fuel) (tb.copy.potIf ok) false j.1 j.2.1 j.2.2
+
+set_option compiler.extract_closed false in
+/-- `tailBounds (baseVerdict fuel) false r`, with the subtrees below the first `d` characters
+explored in parallel. -/
+def tailBoundsBasePar (fuel d r : Nat) : Nat × Nat :=
+  let tb := mkTables tailRounds
+  let ok := tb.ok
+  let x := sumPar (exploreJobBase fuel tb ok) (frontier (baseVerdict fuel) false d r [] BState.init)
+  (x.1, x.1 * tailE + x.2)
+
+theorem addPair_zero_left (x : Nat × Nat) : addPair (0, 0) x = x := by
+  simp [addPair]
+
+theorem addPair_zero_right (x : Nat × Nat) : addPair x (0, 0) = x := by
+  simp [addPair]
+
+theorem addPair_assoc (x y z : Nat × Nat) : addPair (addPair x y) z = addPair x (addPair y z) := by
+  simp [addPair, Nat.add_assoc]
+
+theorem sumPar_eq (run : Job → Nat × Nat) (L : List Job) :
+    sumPar run L = L.foldr (fun j acc => addPair (run j) acc) (0, 0) := by
+  unfold sumPar
+  rw [List.foldr_map]
+  rfl
+
+theorem Tables.copy_eq (tb : Tables) : tb.copy = tb := by
+  simp [Tables.copy]
+
+theorem sumJobs_append (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool)
+    (L M : List Job) :
+    sumJobs C pot keep (L ++ M) = addPair (sumJobs C pot keep L) (sumJobs C pot keep M) := by
+  induction L with
+  | nil => simp [sumJobs, addPair_zero_left]
+  | cons j L ih =>
+    simp only [sumJobs, List.cons_append, List.foldr_cons] at ih ⊢
+    rw [ih, addPair_assoc]
+
+theorem sumJobs_frontierChars (C : List Bool → BState → Verdict) (pot : BState → Nat)
+    (ps : PState) (keep : Bool) (rev : List Bool) (k : PState → List Bool → List Job)
+    (L : List (Code × List Bool)) :
+    sumJobs C pot keep (frontierChars ps keep rev k L) =
+      sumChars ps keep rev (fun ps' rev' => sumJobs C pot keep (k ps' rev')) L := by
+  induction L with
+  | nil => rfl
+  | cons cb L ih =>
+    obtain ⟨c, bits⟩ := cb
+    simp only [frontierChars, sumChars]
+    split
+    · exact ih
+    · split
+      · exact ih
+      · rw [sumJobs_append, ih]
+
+theorem sumJobs_frontier (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool)
+    (d r : Nat) (rev : List Bool) (s : BState) :
+    sumJobs C pot keep (frontier C keep d r rev s) = exploreC C pot keep r rev s := by
+  induction d generalizing r rev s with
+  | zero => simp [frontier, sumJobs, addPair_zero_right]
+  | succ d ih =>
+    cases r with
+    | zero => simp [frontier, sumJobs, addPair_zero_right]
+    | succ r =>
+      simp only [frontier]
+      cases hC : C rev s <;> simp only [sumJobs, List.foldr_cons, List.foldr_nil, addPair_zero_right]
+      split
+      · next h =>
+        rw [← sumJobs, sumJobs_frontierChars]
+        simp only [ih]
+        rw [exploreC, hC]
+        simp only [h, and_self, ↓reduceDIte]
+      · simp only [List.foldr_cons, List.foldr_nil, addPair_zero_right]
+
+theorem tailBoundsBasePar_eq (fuel d r : Nat) :
+    tailBoundsBasePar fuel d r = tailBounds (baseVerdict fuel) false r := by
+  have h := sumJobs_frontier (baseVerdict fuel) ((mkTables tailRounds).potIf (mkTables tailRounds).ok)
+    false d r [] BState.init
+  unfold sumJobs at h
+  simp only [tailBoundsBasePar, exploreJobBase, tailBounds, exploreBounds, sumPar_eq,
+    Tables.copy_eq, h]
+
 end Chaitin

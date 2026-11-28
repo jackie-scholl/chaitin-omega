@@ -4,11 +4,12 @@ import Chaitin.Potential
 /-!
 * `lake exe omega table [maxBits] [fuel]` enumerates every word of at most `maxBits` bits and
   prints, per length, how many halt and how many are still `unknown` after `fuel` steps.
-* `lake exe omega bounds [depth] [fuel]` runs `tailBounds (baseVerdict fuel) false depth`, the
-  computation `omega_bounds_base` certifies, and prints the interval and the binary digits of Ω
-  that it pins down.
-* `lake exe omega compare [depth] [fuel]` also runs the plain bound, which counts the full weight
-  of every open prefix (`omega_bounds_plain`).
+* `lake exe omega bounds [depth] [fuel] [chars]` runs `tailBoundsBasePar fuel chars depth`
+  (default `chars = 2`, as in `omega_bounds_base`), which explores the subtrees below the first
+  `chars` characters in parallel, and prints the interval and the binary digits of Ω that it pins
+  down. `chars = 0` runs a single task.
+* `lake exe omega compare [depth] [fuel] [chars]` also runs the plain bound, which counts the
+  full weight of every open prefix (`omega_bounds_plain`), sequentially.
 -/
 
 open Chaitin
@@ -35,9 +36,9 @@ def report (name : String) (depth lo hi den ms : Nat) : IO Unit := do
   IO.println s!"{name}: {lo / den} / 2^{depth} ≤ Ω ≤ {hi} / ({den}·2^{depth})   ({ms} ms)"
   IO.println s!"  gap {(hi - lo).toFloat / den.toFloat} / 2^{depth}; the endpoints share {k} leading bits: 0.{binDigits lo d k}"
 
-def bounds (depth fuel : Nat) (plain : Bool) : IO Unit := do
+def bounds (depth fuel chars : Nat) (plain : Bool) : IO Unit := do
   let t0 ← IO.monoMsNow
-  let (lo, hi) := tailBounds (baseVerdict fuel) false depth
+  let (lo, hi) := tailBoundsBasePar fuel chars depth
   let t1 ← IO.monoMsNow
   report "tail bound" depth lo hi tailE (t1 - t0)
   if plain then
@@ -49,8 +50,8 @@ def bounds (depth fuel : Nat) (plain : Bool) : IO Unit := do
 def main (args : List String) : IO Unit := do
   let num (i : Nat) (dflt : Nat) := (args[i]? >>= String.toNat?).getD dflt
   match args[0]? with
-  | some "bounds" => bounds (num 1 28) (num 2 100) false
-  | some "compare" => bounds (num 1 28) (num 2 100) true
+  | some "bounds" => bounds (num 1 28) (num 2 100) (num 3 2) false
+  | some "compare" => bounds (num 1 28) (num 2 100) (num 3 2) true
   | some "table" => table (num 1 42) (num 2 100)
   | _ =>
     IO.println "usage: omega (table [maxBits] [fuel] | bounds [depth] [fuel] | compare [depth] [fuel])"

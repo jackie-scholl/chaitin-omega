@@ -9,7 +9,6 @@ Not part of the default build: `lake build ChaitinDeep`. All use the per-charact
 * 51 and 52 bits gain nothing over 49: inside a character the potential already sums over the
   characters it can become. Below the last character boundary the explorer reads bit by bit,
   through the partial characters, so these cost more than 56 bits does.
-* 63 bits (9 characters) takes about 55 s natively and 85 s under `native_decide`.
 -/
 
 open scoped ENNReal

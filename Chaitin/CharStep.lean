@@ -449,10 +449,11 @@ theorem omega_bounds_char (C : Classifier) (keep : Bool) (r lo hi : Nat)
   omega_bounds_of C _ tailE (by simp [tailE, tailDt]) (fun _ _ hp => tail_le_pot _ hp) keep hkeep
     r lo hi h
 
-/-- `omega_bounds_char` for `Classifier.base fuel`. -/
-theorem omega_bounds_base (fuel r lo hi : Nat) (h : tailBounds (baseVerdict fuel) false r = (lo, hi)) :
+/-- `omega_bounds_char` for `Classifier.base fuel`, computed by the parallel explorer, which
+splits the tree after the first 2 characters (`tailBoundsBasePar_eq`). -/
+theorem omega_bounds_base (fuel r lo hi : Nat) (h : tailBoundsBasePar fuel 2 r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) :=
-  omega_bounds_char (.base fuel) false r lo hi h
+  omega_bounds_char (.base fuel) false r lo hi (tailBoundsBasePar_eq fuel 2 r ▸ h)
 
 /-- Certified bounds on Ω that count the full weight `2^{-|p|}` of every prefix `p` left open
 (Kraft's inequality on the prefix-free domain): `lo / 2^r ≤ Ω ≤ hi / 2^r`. `omega_bounds_char`
