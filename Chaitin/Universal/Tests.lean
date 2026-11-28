@@ -1,4 +1,4 @@
-import Chaitin.Universal.TM2
+import Chaitin.Universal.Partrec
 
 /-!
 # Tests for the universality construction
@@ -116,5 +116,39 @@ example : Halts (Asm.program 1 (spec1.blocks tm1)).render.toBits :=
 
 example : haltsWithin 14 (Asm.program 1 (spec1.blocks tm1)).render.toBits = false := by
   decide +kernel
+
+/-! ## Input, output and the reader -/
+
+open Universal in
+/-- `5 = 101₂`: the digits `1, 0, 1`, each after a `1` flag, then the `0` flag. -/
+example : encIn 5 = [true, true, true, false, true, true, false] := by decide
+
+open Universal in
+/-- `outVal 5` has digits (lowest first) `4 3 4` for `101₂` read from the lowest digit, then
+`2`: `4 + 3·128 + 4·128² + 2·128³`. -/
+example : outVal 5 = 4 + 3 * 128 + 4 * 128 ^ 2 + 2 * 128 ^ 3 := by decide
+
+open Universal in
+example : outVal 0 = 2 := by decide
+
+/- The reader on its own, jumping to the final `%` (fragment 1) when done. -/
+open Universal in
+#guard (Asm.program 5 [reader 1]).render.toString =
+  "&a,0&b,0&c,0&d,0&e,0(a,2!e=e,0,9!e=e,1,7(a,3?1(a,4?1%"
+
+open Universal in
+/-- On `encIn 5` the reader takes 21 steps (1 push, 6 per digit, the last flag and its test)
+and leaves `outVal 5`, the input stack `trList [5]`, in `a`. -/
+example : (match run (Asm.program 5 [reader 1]) 21 ((Asm.program 5 [reader 1]).start (encIn 5)) with
+    | .next c => c.pc == 9 && c.get 0 == outVal 5 && c.input.isEmpty
+    | _ => false) = true := by decide +kernel
+
+open Universal in
+example : Halts ((Asm.program 5 [reader 1]).render.toBits ++ encIn 5) :=
+  halts_of_haltsWithin (n := 22) (by decide +kernel)
+
+/-- info: 'Chaitin.Universal.U_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Universal.U_turing_universal
 
 end Chaitin.Universal.Tests

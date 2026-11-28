@@ -209,4 +209,173 @@ theorem reader_loop {P : Program} {A : Nat → Nat} {p t : Nat}
         Nat.zero_ne_one] at s4
       exact hfin _ 5 s4 (by simp [Config.adv, c3, c1, hc]) rfl rfl rfl rfl
 
+/-! ## The program for a `ToPartrec.Code` -/
+
+def statesΓ : List (Option Γ') := [none, some .consₗ, some .cons, some .bit0, some .bit1]
+
+/-- The compiler's data for code `c`: the blocks are fragments `1, 2, …`, after the reader, and
+halting goes to the final `%`. -/
+noncomputable def spec (c : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') where
+  reg := regK
+  syms := [.consₗ, .cons, .bit0, .bit1]
+  sym := symΓ
+  labels := (codeSupp c Cont'.halt).toList
+  states := statesΓ
+  base := 1
+  onHalt := 1 + (codeSupp c Cont'.halt).toList.length * statesΓ.length
+
+theorem spec_valid (c : ToPartrec.Code) : (spec c).Valid where
+  reg_inj := by intro a b h; cases a <;> cases b <;> simp_all [spec, regK]
+  syms_complete := by intro γ; cases γ <;> simp [spec]
+  sym_pos := by intro γ; cases γ <;> simp [spec, symΓ]
+  sym_lt := symΓ_lt
+  sym_inj := by intro a b h; cases a <;> cases b <;> simp_all [spec, symΓ]
+  states_complete := by intro v; rcases v with _ | γ <;> [simp [spec, statesΓ]; cases γ <;> simp [spec, statesΓ]]
+
+noncomputable def startFrag (c : ToPartrec.Code) : Frag :=
+  reader ((spec c).blk (trNormal c Cont'.halt) none)
+
+noncomputable def frags (c : ToPartrec.Code) : List Frag := startFrag c :: (spec c).blocks tr
+
+/-- The `U` program for code `c`. -/
+noncomputable def prog (c : ToPartrec.Code) : Program := Asm.program 5 (frags c)
+
+theorem length_frags (c : ToPartrec.Code) : (frags c).length = (spec c).onHalt := by
+  have := length_blocks (spec c) tr
+  simp only [frags, List.length_cons, this]
+  simp [spec, Nat.add_comm]
+
+theorem prog_WF (c : ToPartrec.Code) : (prog c).WF = true := by
+  have hnfr : (spec c).base + (spec c).labels.length * (spec c).states.length ≤
+      (frags c).length := by
+    rw [length_frags]; simp [spec]
+  refine Asm.program_WF (by decide) _ (fun f hf => ?_) (by simp [frags, startFrag, reader, AInstr.isSet])
+  simp only [frags, List.mem_cons] at hf
+  rcases hf with rfl | hf
+  · have ht := ((spec c).blk_le (trNormal c Cont'.halt) none).trans hnfr
+    simp [startFrag, reader, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, ht]
+  · exact (spec c).blocks_ok tr (fun k => by cases k <;> simp [spec, regK]) symΓ_lt hnfr
+      (by rw [length_frags]) f hf
+
+theorem prog_compiled (c : ToPartrec.Code) :
+    (spec c).Compiled tr (prog c) (addr (frags c)) := by
+  have hsupp : ∀ l ∈ (spec c).labels,
+      TM2.SupportsStmt (spec c).labels.toFinset (tr l) := by
+    intro l hl
+    simp only [spec, Finset.toList_toFinset, Finset.mem_toList] at hl ⊢
+    exact (tr_supports c Cont'.halt).2 l hl
+  have h := (spec c).compiled_program (spec_valid c) tr 5 [startFrag c] [] rfl hsupp
+  simpa [prog, frags] using h
+
+/-- The configuration the machine's stacks are compared against: input read, registers 0. -/
+def bg : Config := ⟨0, Array.replicate 5 0, []⟩
+
+/-- After the reader, `U` is at the start of the machine for `c` on input `[n]`. -/
+theorem prog_start (c : ToPartrec.Code) (n : ℕ) :
+    ∃ u, Reach (prog c) ((prog c).start (encIn n)) u ∧
+      (spec c).Rel (addr (frags c)) bg (PartrecToTM2.init c [n]) u := by
+  set P := prog c
+  have hcode : CodeAt P.body.toList (addr (frags c)) 0 (startFrag c) := by
+    have := codeAt_program 5 (frags c) 0 (by simp [frags])
+    simpa [P, prog, frags, addr, offset] using this
+  have s0 := step_frag hcode (j := 0) (c := P.start (encIn n)) rfl rfl
+  simp only [AInstr.resolve, exec, Config.val, Operand.eval] at s0
+  set c0 := ((P.start (encIn n)).put 0 ((P.start (encIn n)).get 0 * 128 + 2 % 128)).adv
+  have hinit : P.init = Array.replicate 5 0 := rfl
+  have hc00 : c0.get 0 = enc symΓ [.cons] := by
+    simp [c0, Config.get, Config.put, Config.adv, Program.start, hinit, enc, symΓ]
+  obtain ⟨u, hr, hpc, hin, h0, h4, hsz, hrest⟩ := reader_loop hcode [] (Nat.bits n).reverse
+    [.cons] c0 (by simp [c0, Config.adv, Program.start]) (by simp [c0, Config.adv,
+      Program.start, encIn]) hc00 (by simp [c0, Config.adv, Program.start, hinit])
+  have hsz5 : u.regs.size = 5 := by rw [hsz]; simp [c0, Config.adv, Program.start, hinit]
+  have hz : ∀ r, r ≠ 0 → r ≠ 4 → u.get r = 0 := by
+    intro r h0' h4'
+    rw [hrest r h0' h4']
+    simp [c0, Config.get, Config.put, Config.adv, Program.start, hinit,
+      Array.getElem?_setIfInBounds_ne (Ne.symm h0'), Array.getElem?_replicate]
+    split <;> rfl
+  refine ⟨u, Reach.step s0 hr, ?_, ?_, ?_, ?_⟩
+  · intro l hl
+    simp only [PartrecToTM2.init, Option.some.injEq] at hl
+    subst hl
+    simpa [spec] using codeSupp_self c Cont'.halt (trStmts₁_self _)
+  · simpa [PartrecToTM2.init, Spec.target] using hpc
+  · intro k
+    refine ⟨by cases k <;> simp [spec, regK, hsz5], ?_⟩
+    cases k with
+    | main =>
+      simp only [PartrecToTM2.init, K'.elim, spec, regK, h0, List.reverse_reverse]
+      simp [trList, trNat_eq]
+    | rev => simpa [PartrecToTM2.init, spec, regK, enc] using hz 1 (by decide) (by decide)
+    | aux => simpa [PartrecToTM2.init, spec, regK, enc] using hz 2 (by decide) (by decide)
+    | stack => simpa [PartrecToTM2.init, spec, regK, enc] using hz 3 (by decide) (by decide)
+  · refine ⟨by simpa [bg] using hin, by simpa [bg] using hsz5, fun r hr => ?_⟩
+    have hb : bg.get r = 0 := by
+      simp [bg, Config.get, Array.getElem?_replicate]
+      split <;> rfl
+    rw [hb]
+    have h0' : r ≠ 0 := fun e => hr .main (by simp [spec, regK, e])
+    by_cases h4' : r = 4
+    · subst h4'; exact h4
+    · exact hz r h0' h4'
+
+theorem decode_prog (c : ToPartrec.Code) (d : Word) :
+    decode ((prog c).render.toBits ++ d) = some (prog c, d) :=
+  decode_render _ (prog_WF c) d
+
+/-- Code `c` on input `[n]`: `U` halts on the text of `prog c` followed by `encIn n` exactly
+when `c.eval [n]` is defined, and then register `a` holds the result. -/
+theorem prog_eval (c : ToPartrec.Code) (n : ℕ) :
+    (Halts ((prog c).render.toBits ++ encIn n) ↔ (c.eval [n]).Dom) ∧
+      ∀ v ∈ c.eval [n], ∃ k u, run (prog c) k ((prog c).start (encIn n)) = .next u ∧
+        Chaitin.step (prog c) u = .halt ∧ u.get 0 = enc symΓ (trList v) := by
+  obtain ⟨u0, hr0, hrel0⟩ := prog_start c n
+  have hev := PartrecToTM2.tr_eval c [n]
+  have hdecode := decode_prog c (encIn n)
+  have hout : ∀ v ∈ c.eval [n], ∃ k u, run (prog c) k ((prog c).start (encIn n)) = .next u ∧
+      Chaitin.step (prog c) u = .halt ∧ u.get 0 = enc symΓ (trList v) := by
+    intro v hv
+    have hmem : PartrecToTM2.halt v ∈ StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n]) := by
+      rw [hev]; exact Part.mem_map _ hv
+    obtain ⟨u, ⟨k, hk⟩, hrel⟩ := (spec c).eval_sim (spec_valid c) (prog_compiled c) hmem hrel0
+    obtain ⟨j, hj⟩ := hr0
+    obtain ⟨_, hpc, hT, hF⟩ := hrel
+    refine ⟨j + k, u, by rw [run_add, hj]; exact hk, ?_, ?_⟩
+    · have hh := Asm.program_halt 5 (frags c)
+      have hpc' : u.pc = addr (frags c) (frags c).length := by
+        simpa [PartrecToTM2.halt, Spec.target, length_frags] using hpc
+      have hin : u.input = [] := by simpa [bg] using hF.1
+      simp [Chaitin.step, hpc', prog, hh, exec, hin]
+    · simpa [PartrecToTM2.halt, spec, regK] using (hT .main).2
+  refine ⟨⟨fun hh => ?_, fun hd => ?_⟩, hout⟩
+  · by_contra hnd
+    have hnd' : ¬ (StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n])).Dom := by
+      rw [hev]; exact hnd
+    have hdiv := (spec c).diverges_sim (spec_valid c) (prog_compiled c) hnd' hrel0
+    obtain ⟨j, hj⟩ := hr0
+    have hdiv0 := diverges_of_reach hj hdiv
+    obtain ⟨P, d, hd, k, hk⟩ := hh
+    rw [hdecode] at hd
+    cases hd
+    exact hdiv0.not_halt k hk
+  · obtain ⟨v, hv⟩ := Part.dom_iff_mem.1 hd
+    obtain ⟨k, u, hk, hs, _⟩ := hout v hv
+    exact ⟨prog c, encIn n, hdecode, k + 1, by rw [run_add, hk]; simp [run, hs]⟩
+
+/-- **`U` is Turing universal.** Every partial computable `g : ℕ →. ℕ` has a program text `t`
+such that `U` halts on `t` followed by the data `encIn n` exactly when `g n` is defined, and
+then register `a` holds `outVal (g n)`. -/
+theorem U_turing_universal (g : ℕ →. ℕ) (hg : Partrec g) :
+    ∃ t : Text, ∀ n : ℕ,
+      (Halts (t.toBits ++ encIn n) ↔ (g n).Dom) ∧
+      ∀ m ∈ g n, HaltsWith (t.toBits ++ encIn n) (outVal m) := by
+  obtain ⟨c, hc⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.part_iff₁.2 hg)
+  have hc' : ∀ n, c.eval [n] = pure <$> g n := fun n => by
+    exact hc ⟨[n], rfl⟩
+  refine ⟨(prog c).render, fun n => ?_⟩
+  obtain ⟨h1, h2⟩ := prog_eval c n
+  refine ⟨by rw [h1, hc' n]; rfl, fun m hm => ?_⟩
+  obtain ⟨k, u, hk, hs, hu⟩ := h2 [m] (by rw [hc' n]; exact Part.mem_map _ hm)
+  exact ⟨prog c, encIn n, decode_prog c _, k, u, hk, hs, hu⟩
+
 end Chaitin.Universal
