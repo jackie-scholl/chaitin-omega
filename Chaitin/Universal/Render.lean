@@ -203,7 +203,7 @@ theorem decDigits_eq (n : Nat) :
 theorem renderNat_digits {d : List Instr} {N : Nat} {op : Op} {args : List Arg} (n : Nat)
     (hs : slotAt op args ≠ .reg) (hc : slotAt op args = .regOrConst → n ≤ 127) :
     feedText ⟨d, N, .ops op args .none⟩ (renderNat n) =
-      some ⟨d, N, .ops op args (.num n (n == 0))⟩ := by
+      some ⟨d, N, .ops op args (.num n)⟩ := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     unfold renderNat
@@ -220,15 +220,14 @@ theorem renderNat_digits {d : List Instr} {N : Nat} {op : Op} {args : List Arg} 
       have := ih (n / 10) h10 (fun h => by have := hc h; omega)
       unfold renderNat at this
       rw [List.map_append, feedText_append, this]
-      have hz : (n / 10 == 0) = false := by simp; omega
+      have hz : n / 10 ≠ 0 := by omega
       have hd : n % 10 < 10 := Nat.mod_lt _ (by omega)
-      simp only [hz, Option.bind_some, List.map_cons, List.map_nil, feedText_cons, feedText_nil]
+      simp only [Option.bind_some, List.map_cons, List.map_nil, feedText_cons, feedText_nil]
       unfold feed
-      simp only [digitCode_isDigit, digitCode_val hd]
+      simp only [digitCode_isDigit, digitCode_val hd, hz, ↓reduceIte]
       have h48 : 48 + n % 10 - 48 = n % 10 := by omega
       have hn' : 10 * (n / 10) + n % 10 = n := by omega
-      have hnz : (n == 0) = false := by simp; omega
-      simp only [h48, hn', hnz]
+      simp only [h48, hn']
       simp only [slotAt] at hs hc
       by_cases hrc : (op.slots[args.length]?).getD .reg = .regOrConst
       · have := hc hrc; simp [hrc]; omega
@@ -236,7 +235,7 @@ theorem renderNat_digits {d : List Instr} {N : Nat} {op : Op} {args : List Arg} 
 
 def Operand.tok : Operand → Tok
   | .reg r => .reg r
-  | .const k => .num k (k == 0)
+  | .const k => .num k
 
 def Operand.arg : Operand → Arg
   | .reg r => .reg r
@@ -273,12 +272,12 @@ theorem feedText_instr {done : List Instr} {N : Nat} {s : PState} (hs : Ready do
     ∃ s', feedText s i.render = some s' ∧ Ready (i :: done) N s' := by
   cases i with
   | goto l =>
-    refine ⟨⟨done, N, .ops .goto [] (.num l (l == 0))⟩, ?_, rfl⟩
+    refine ⟨⟨done, N, .ops .goto [] (.num l)⟩, ?_, rfl⟩
     simp only [Instr.render, feedText_cons, feed_open hs (rfl : opOf 63 = _), Option.bind_some]
     exact renderNat_digits l (by decide) (fun h => absurd h (by decide))
   | jump r l =>
     simp only [Instr.ok, decide_eq_true_eq] at hi
-    refine ⟨⟨done, N, .ops .jump [.reg r] (.num l (l == 0))⟩, ?_, rfl⟩
+    refine ⟨⟨done, N, .ops .jump [.reg r] (.num l)⟩, ?_, rfl⟩
     simp only [Instr.render, List.cons_append, List.nil_append, feedText_cons,
       feed_open hs (rfl : opOf 94 = _), Option.bind_some,
       feed_reg (op := .jump) (args := []) (by decide) hi hN,
@@ -301,7 +300,7 @@ theorem feedText_instr {done : List Instr} {N : Nat} {s : PState} (hs : Ready do
       feed_reg (op := .read) (args := []) (by decide) hi hN, feedText_nil]
   | eq r x l =>
     simp only [Instr.ok, Bool.and_eq_true, decide_eq_true_eq] at hi
-    refine ⟨⟨done, N, .ops .eq [.reg r, x.arg] (.num l (l == 0))⟩, ?_,
+    refine ⟨⟨done, N, .ops .eq [.reg r, x.arg] (.num l)⟩, ?_,
       by simp [Ready, PState.close, Op.build, Tok.finish]⟩
     simp only [Instr.render, List.cons_append, List.nil_append, feedText_cons,
       feed_open hs (rfl : opOf 61 = _), Option.bind_some,
@@ -312,7 +311,7 @@ theorem feedText_instr {done : List Instr} {N : Nat} {s : PState} (hs : Ready do
     exact renderNat_digits l (by simp [slotAt, Op.slots]) (by simp [slotAt, Op.slots])
   | neq r x l =>
     simp only [Instr.ok, Bool.and_eq_true, decide_eq_true_eq] at hi
-    refine ⟨⟨done, N, .ops .neq [.reg r, x.arg] (.num l (l == 0))⟩, ?_,
+    refine ⟨⟨done, N, .ops .neq [.reg r, x.arg] (.num l)⟩, ?_,
       by simp [Ready, PState.close, Op.build, Tok.finish]⟩
     simp only [Instr.render, List.cons_append, List.nil_append, feedText_cons,
       feed_open hs (rfl : opOf 35 = _), Option.bind_some,
@@ -348,7 +347,7 @@ theorem feedText_set_new {done : List Instr} {k : Nat} {s : PState} (hs : Ready 
     (hk : k < 26) :
     ∃ s', feedText s (Instr.set k (.const 0)).render = some s' ∧
       Ready (.set k (.const 0) :: done) (k + 1) s' := by
-  refine ⟨⟨done, k + 1, .ops .set [.reg k] (.num 0 true)⟩, ?_, rfl⟩
+  refine ⟨⟨done, k + 1, .ops .set [.reg k] (.num 0)⟩, ?_, rfl⟩
   simp only [Instr.render, List.cons_append, List.nil_append, feedText_cons,
     feed_open hs (rfl : opOf 38 = _), Option.bind_some,
     feed_reg_new (op := .set) (args := []) (by decide) hk,

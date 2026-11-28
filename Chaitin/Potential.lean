@@ -13,8 +13,9 @@ captures this.
 The parser state is abstracted to a *key* `PState.norm`: the mode, with the finished
 instructions dropped, every register allowed, finished operands replaced by placeholders and
 numbers capped at 13 (any number of at least 13 already rejects another digit in a constant
-slot). There are 613 keys (`allKeys`). `Chaitin.feed_norm` proves that whenever `feed` accepts
-a character, it also accepts it on the key, with the same key afterwards.
+slot). A state has at most 2 finished operands, since `,` follows at most two. There are 433
+keys (`allKeys`). `Chaitin.feed_norm` proves that whenever `feed` accepts a character on a
+state reached by parsing, it also accepts it on the key, with the same key afterwards.
 
 `mkTables` computes, by value iteration, a table `T` with one entry per key, in units of
 `1 / tailDt`, and `Q`, the partial sums of `T` over the characters that start with given bits.
@@ -31,11 +32,11 @@ namespace Chaitin
 def Tok.norm : Tok → Tok
   | .none => .none
   | .reg _ => .reg 0
-  | .num n z => if z then .num 0 true else .num (min n 13) false
+  | .num n => .num (min n 13)
 
 def Mode.norm : Mode → Mode
   | .idle => .idle
-  | .ops op args tok => .ops op (List.replicate (min args.length 3) (.reg 0)) tok.norm
+  | .ops op args tok => .ops op (List.replicate (min args.length 2) (.reg 0)) tok.norm
   | .data _ => .data []
 
 /-- The key of a parser state. -/
@@ -48,20 +49,19 @@ def Op.idx : Op → Nat
 def Tok.idx : Tok → Nat
   | .none => 0
   | .reg _ => 1
-  | .num n z => if z then 2 else 3 + min n 13
+  | .num n => 2 + min n 13
 
 /-- The index of a key in `allKeys`. -/
 def Mode.idx : Mode → Nat
-  | .ops op args tok => 1 + (op.idx * 4 + min args.length 3) * 17 + tok.idx
+  | .ops op args tok => 1 + (op.idx * 3 + min args.length 2) * 16 + tok.idx
   | _ => 0
 
 def allOps : List Op := [.goto, .jump, .goback, .eq, .neq, .right, .left, .set, .read]
 
-def allToks : List Tok :=
-  .none :: .reg 0 :: .num 0 true :: (List.range 14).map (.num · false)
+def allToks : List Tok := .none :: .reg 0 :: (List.range 14).map .num
 
 def allModes : List Mode :=
-  .idle :: allOps.flatMap fun op => (List.range 4).flatMap fun n =>
+  .idle :: allOps.flatMap fun op => (List.range 3).flatMap fun n =>
     allToks.map (.ops op (List.replicate n (.reg 0)))
 
 /-- Every key of a state in program mode, in the order of `Mode.idx`. -/

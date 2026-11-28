@@ -65,29 +65,29 @@ theorem Primrec.arg_toOperand : Primrec Arg.toOperand :=
   (Primrec.arg_elim Primrec.id (Primrec.operand_reg.comp Primrec.snd).to₂
     (Primrec.operand_const.comp Primrec.snd).to₂).of_eq fun a => by cases a <;> rfl
 
-def tokEquiv : Tok ≃ Unit ⊕ (ℕ × Bool) ⊕ ℕ where
-  toFun | .none => .inl () | .num n z => .inr (.inl (n, z)) | .reg r => .inr (.inr r)
-  invFun | .inl _ => .none | .inr (.inl (n, z)) => .num n z | .inr (.inr r) => .reg r
+def tokEquiv : Tok ≃ Unit ⊕ ℕ ⊕ ℕ where
+  toFun | .none => .inl () | .num n => .inr (.inl n) | .reg r => .inr (.inr r)
+  invFun | .inl _ => .none | .inr (.inl n) => .num n | .inr (.inr r) => .reg r
   left_inv x := by cases x <;> rfl
   right_inv x := by rcases x with _ | _ | _ <;> rfl
 
 instance : Primcodable Tok := Primcodable.ofEquiv _ tokEquiv
 
-def Tok.elim {τ : Sort*} (none : τ) (num : ℕ → Bool → τ) (reg : ℕ → τ) : Tok → τ
+def Tok.elim {τ : Sort*} (none : τ) (num : ℕ → τ) (reg : ℕ → τ) : Tok → τ
   | .none => none
-  | .num n z => num n z
+  | .num n => num n
   | .reg r => reg r
 
-theorem Primrec.tok_elim {t : α → Tok} {none : α → σ} {num : α → ℕ → Bool → σ}
+theorem Primrec.tok_elim {t : α → Tok} {none : α → σ} {num : α → ℕ → σ}
     {reg : α → ℕ → σ} (ht : Primrec t) (hnone : Primrec none)
-    (hnum : Primrec₂ fun a (p : ℕ × Bool) => num a p.1 p.2) (hreg : Primrec₂ reg) :
+    (hnum : Primrec₂ num) (hreg : Primrec₂ reg) :
     Primrec fun a => (t a).elim (none a) (num a) (reg a) := by
   have hu : Primrec₂ fun a (_ : Unit) => none a := (hnone.comp Primrec.fst).to₂
   refine ((sum_elim₂ hu (sum_elim₂ hnum hreg)).comp Primrec.id
     ((Primrec.of_equiv (e := tokEquiv)).comp ht)).of_eq fun a => ?_
   cases t a <;> rfl
 
-theorem Primrec.tok_num : Primrec₂ Tok.num :=
+theorem Primrec.tok_num : Primrec Tok.num :=
   ((Primrec.of_equiv_symm (e := tokEquiv)).comp (Primrec.sumInr.comp Primrec.sumInl)).of_eq
     fun _ => rfl
 
@@ -262,8 +262,8 @@ theorem build_primrec : Primrec₂ Op.build :=
 /-! ## Reading characters -/
 
 theorem tok_finish_primrec : Primrec Tok.finish :=
-  (Primrec.tok_elim (num := fun _ n _ => some (Arg.num n)) Primrec.id (Primrec.const none)
-    (Primrec.option_some.comp (Primrec.arg_num.comp (Primrec.fst.comp Primrec.snd))).to₂
+  (Primrec.tok_elim (num := fun _ n => some (Arg.num n)) Primrec.id (Primrec.const none)
+    (Primrec.option_some.comp (Primrec.arg_num.comp Primrec.snd)).to₂
     (Primrec.option_some.comp (Primrec.arg_reg.comp Primrec.snd)).to₂).of_eq
     fun t => by cases t <;> rfl
 
@@ -331,11 +331,11 @@ def feedS (s : PState) (c : Code) : Option PState :=
       if c.isDigit then
         tok.elim
           (if (op.slots[args.length]?).getD .reg = .reg then none
-            else some ⟨s.done, s.nregs, .ops op args (.num (c.val - 48) (c.val - 48 == 0))⟩)
-          (fun n z => if z then none
+            else some ⟨s.done, s.nregs, .ops op args (.num (c.val - 48))⟩)
+          (fun n => if n = 0 then none
             else if (op.slots[args.length]?).getD .reg = .regOrConst ∧
                 127 < 10 * n + (c.val - 48) then none
-            else some ⟨s.done, s.nregs, .ops op args (.num (10 * n + (c.val - 48)) false)⟩)
+            else some ⟨s.done, s.nregs, .ops op args (.num (10 * n + (c.val - 48)))⟩)
           (fun _ => none)
       else if c.isLetter then
         tok.elim
@@ -345,7 +345,7 @@ def feedS (s : PState) (c : Code) : Option PState :=
             else if c.val - 97 = s.nregs then
               some ⟨s.done, s.nregs + 1, .ops op args (.reg (c.val - 97))⟩
             else none)
-          (fun _ _ => none) (fun _ => none)
+          (fun _ => none) (fun _ => none)
       else if c.val = 44 then
         Option.casesOn (motive := fun _ => Option PState) tok.finish none fun a =>
           if args.length + 1 < op.slots.length then
@@ -402,18 +402,18 @@ theorem feed_primrec : Primrec₂ feed := by
     · exact Primrec.ite (Primrec.eq.comp qslot (Primrec.const _)) (Primrec.const none)
         (Primrec.option_some.comp (Primrec.pstate_mk (Primrec.pstate_done.comp qS)
           (Primrec.pstate_nregs.comp qS) (Primrec.mode_ops.comp (Primrec.pair qO
-            (Primrec.pair qA (Primrec.code (f := fun c : Code => Tok.num (c.val - 48) (c.val - 48 == 0)) qC))))))
-    · refine Primrec.ite (Primrec.eq.comp (Primrec.snd.comp Primrec.snd) (Primrec.const true))
+            (Primrec.pair qA (Primrec.code (f := fun c : Code => Tok.num (c.val - 48)) qC))))))
+    · refine Primrec.ite (Primrec.eq.comp Primrec.snd (Primrec.const 0))
         (Primrec.const none) (Primrec.ite (PrimrecPred.and
           (Primrec.eq.comp (qslot.comp .fst) (Primrec.const _))
           (Primrec.nat_lt.comp (Primrec.const 127) (Primrec.nat_add.comp
-            (Primrec.nat_mul.comp (Primrec.const 10) (Primrec.fst.comp Primrec.snd))
+            (Primrec.nat_mul.comp (Primrec.const 10) Primrec.snd)
             (Primrec.code (f := fun c : Code => c.val - 48) (qC.comp .fst))))) (Primrec.const none) ?_)
       exact fsome (Primrec.pstate_done.comp (qS.comp .fst))
         (Primrec.pstate_nregs.comp (qS.comp .fst)) (qO.comp .fst) (qA.comp .fst)
         (Primrec.tok_num.comp (Primrec.nat_add.comp
-          (Primrec.nat_mul.comp (Primrec.const 10) (Primrec.fst.comp Primrec.snd))
-          (Primrec.code (f := fun c : Code => c.val - 48) (qC.comp .fst))) (Primrec.const false))
+          (Primrec.nat_mul.comp (Primrec.const 10) Primrec.snd)
+          (Primrec.code (f := fun c : Code => c.val - 48) (qC.comp .fst))))
   refine Primrec.ite (Primrec.eq.comp (Primrec.code (f := Code.isLetter) qC) (Primrec.const true)) ?_ ?_
   · refine Primrec.tok_elim qT ?_ (Primrec.const none).to₂ (Primrec.const none).to₂
     refine Primrec.ite (Primrec.eq.comp qslot (Primrec.const _)) (Primrec.const none) ?_

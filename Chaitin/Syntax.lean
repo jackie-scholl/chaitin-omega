@@ -174,7 +174,9 @@ def Op.build : Op → List Arg → Option Instr
 /-- The operand token currently being read. -/
 inductive Tok where
   | none
-  | num (n : Nat) (zero : Bool)
+  /-- A number. A leading `0` takes no more digits; `n = 0` only then, since a non-zero first
+  digit keeps `n` non-zero. -/
+  | num (n : Nat)
   | reg (r : Nat)
   deriving DecidableEq, Repr
 
@@ -216,7 +218,7 @@ def opOf (c : Code) : Option (Option Op) :=
 
 def Tok.finish : Tok → Option Arg
   | .none => Option.none
-  | .num n _ => some (.num n)
+  | .num n => some (.num n)
   | .reg r => some (.reg r)
 
 /-- Start an instruction from opcode character `c` (`%` is handled by `feed`). -/
@@ -251,13 +253,13 @@ def feed (s : PState) (c : Code) : Option PState :=
         match tok with
         | .none =>
             if slot = .reg then none
-            else some { s with mode := .ops op args (.num d (d == 0)) }
-        | .num n z =>
-            if z then none
+            else some { s with mode := .ops op args (.num d) }
+        | .num n =>
+            if n = 0 then none
             else
               let n' := 10 * n + d
               if slot = .regOrConst ∧ 127 < n' then none
-              else some { s with mode := .ops op args (.num n' false) }
+              else some { s with mode := .ops op args (.num n') }
         | .reg _ => none
       else if c.isLetter then
         let r := c.val - 97

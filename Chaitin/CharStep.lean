@@ -231,7 +231,7 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
           cases hf : feed s.ps x.1 with
           | none => rfl
           | some ps' =>
-            obtain ⟨t, ht, -⟩ := feed_norm hf
+            obtain ⟨t, ht, -⟩ := feed_norm (parse_fewArgs hp) hf
             simp [ht] at hx
       · have key : ∀ b, PB E (((s.feedBit b).map
             (exploreC C.f pot keep r (if keep then b :: rev else rev))).getD (0, 0))

@@ -285,7 +285,7 @@ at a time (`step_sim`, `reaches_sim`, `diverges_sim`), so `U` needs no `StateTra
 **(B) Printer.** `render P = prologue N ++ P.body.toList.flatMap Instr.render`, characters as
 `Code`. Character level: an invariant `s.close = some ⟨done, N, .idle⟩` is preserved by each
 instruction's text, and `%` enters `.data []`. Each operand is a letter or decimal digits:
-`decDigits n` (most significant first) feeds to `Tok.num n (n == 0)`, by strong induction on
+`decDigits n` (most significant first) feeds to `Tok.num n`, by strong induction on
 `n`. Bit level: `decode = decodeLazy` (`decode_eq_decodeLazy`), and the lazy reader turns each
 7-bit group back into its character (`decide` over `Fin 128`), so no `viable` reasoning is
 needed. Data bits follow `foldlM_feedBit_data`. Then `buildProgram` gives back `P`: the
