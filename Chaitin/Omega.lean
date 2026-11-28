@@ -92,18 +92,25 @@ theorem kraft_bounded {α : Type*} [Fintype α] (n : Nat) : ∀ S : List α → 
             exact ENNReal.mul_inv_le_one _
 
 open Classical in
-theorem kraft_list {α : Type*} [Fintype α] (S : List α → Prop) (hS : PrefixFree S) :
-    ∑' w, (if S w then lweight w else 0) ≤ 1 := by
+/-- A sum over strings that is bounded on the strings of length at most `n`, for every `n`, is
+bounded. -/
+theorem tsum_le_of_length_le {α : Type*} {S : List α → Prop} {g : List α → ℝ≥0∞} {x : ℝ≥0∞}
+    (h : ∀ n, ∑' w, (if S w ∧ w.length ≤ n then g w else 0) ≤ x) :
+    ∑' w, (if S w then g w else 0) ≤ x := by
   rw [tsum_eq_iSup_sum]
   refine iSup_le fun F => ?_
-  let n := F.sup List.length
-  calc ∑ w ∈ F, (if S w then lweight w else 0)
-      = ∑ w ∈ F, (if S w ∧ w.length ≤ n then lweight w else 0) := by
+  calc ∑ w ∈ F, (if S w then g w else 0)
+      = ∑ w ∈ F, (if S w ∧ w.length ≤ F.sup List.length then g w else 0) := by
         refine Finset.sum_congr rfl fun w hw => ?_
-        have : w.length ≤ n := Finset.le_sup (f := List.length) hw
+        have : w.length ≤ F.sup List.length := Finset.le_sup (f := List.length) hw
         simp [this]
-    _ ≤ ∑' w, (if S w ∧ w.length ≤ n then lweight w else 0) := sum_le_tsum _
-    _ ≤ 1 := kraft_bounded n S hS
+    _ ≤ _ := sum_le_tsum _
+    _ ≤ x := h _
+
+open Classical in
+theorem kraft_list {α : Type*} [Fintype α] (S : List α → Prop) (hS : PrefixFree S) :
+    ∑' w, (if S w then lweight w else 0) ≤ 1 :=
+  tsum_le_of_length_le fun n => kraft_bounded n S hS
 
 theorem lweight_bool (w : Word) : lweight w = weight w := by
   simp [lweight, weight]
@@ -120,6 +127,12 @@ theorem tsum_word (f : Word → ℝ≥0∞) :
 
 theorem weight_append (u v : Word) : weight (u ++ v) = weight u * weight v := by
   simp [weight, pow_add]
+
+theorem weight_snoc (p : Word) (a : Bool) : weight (p ++ [a]) = weight p * 2⁻¹ := by
+  simp [weight, pow_succ]
+
+theorem pow_mul_inv_pow (r : Nat) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
+  rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
 
 /-! ## The domain of `U` is prefix-free -/
 
@@ -286,6 +299,15 @@ theorem tail_of_halts {p : Word} (h : Halts p) : tail p = weight p := by
 theorem tail_of_dead {p : Word} (h : ∀ u, ¬ Halts (p ++ u)) : tail p = 0 := by
   classical
   simp [tail, h]
+
+/-- A lower bound from explicit halting words. -/
+theorem weight_le_omega_of_finset (F : Finset Word) (hF : ∀ w ∈ F, Halts w) :
+    ∑ w ∈ F, weight w ≤ Ω := by
+  classical
+  calc ∑ w ∈ F, weight w = ∑ w ∈ F, (if Halts w then weight w else 0) :=
+        Finset.sum_congr rfl fun w hw => by simp [hF w hw]
+    _ ≤ ∑' w, (if Halts w then weight w else 0) := sum_le_tsum _
+    _ = Ω := by simp [Ω, tail]
 
 end
 

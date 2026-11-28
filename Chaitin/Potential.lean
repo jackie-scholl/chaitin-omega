@@ -168,15 +168,23 @@ def tailRounds : Nat := 20
 
 /-! ## The per-character explorer
 
-`exploreC` is `exploreS`, except that at a character boundary in program text with at least 7
-bits of budget left it reads a whole character: it feeds the candidate characters to `feed` one
-by one, instead of walking the 7 levels of partial characters below the boundary bit by bit.
-The candidates are the characters that the state's key accepts (`charTable`), minus letters
-past the next new register, so by `feed_norm` no other character can be accepted. In data
-mode, and in program text with fewer than 7 bits left, it reads one bit at a time as
-`exploreS` does. The classifier is not asked about partial characters (none of them halts), so
-an override on a word that ends inside a character has no effect. `Chaitin.exploreC_sound`
-proves it sound.
+`exploreC C pot keep r rev s` explores the words extending `rev.reverse` (whose parser state is
+`s`) down to `r` more bits, carrying the parser state down the tree instead of re-parsing.
+`C rev s` is the verdict on the word `rev.reverse`; with `keep = false` the explorer doesn't
+build the words and passes `rev` unchanged, which is only sound for a classifier that ignores
+it. It returns `(h, q)`: `h` is the mass of the halting words found, in units of
+`2^{-(|rev|+r)}`, and `q` bounds the mass of the words it could not settle, in units of
+`2^{-(|rev|+r)} / E`, where `pot s` bounds the words extending a prefix with parser state `s`
+in units of `2^{-|prefix|} / E`.
+
+At a character boundary in program text with at least 7 bits of budget left it reads a whole
+character: it feeds the candidate characters to `feed` one by one, instead of walking the 7
+levels of partial characters below the boundary bit by bit. The candidates are the characters
+that the state's key accepts (`charTable`), minus letters past the next new register, so by
+`feed_norm` no other character can be accepted. In data mode, and in program text with fewer
+than 7 bits left, it reads one bit at a time. The classifier is not asked about partial
+characters at a boundary (none of them halts), so an override on a word that ends inside such
+a character has no effect. `Chaitin.exploreC_sound` proves it sound.
 -/
 
 /-- Each alphabet character with its 7 bits, reversed, ready to put in front of a reversed
@@ -243,22 +251,21 @@ def exploreC (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep
 termination_by r
 decreasing_by all_goals omega
 
-set_option compiler.extract_closed false in
-/-- The bounds that `omega_bounds` certifies: `(lo, hi)` with `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`.
-The tables are built and checked once per call. -/
-def tailBounds (C : List Bool → BState → Verdict) (r : Nat) : Nat × Nat :=
-  let tb := mkTables tailRounds
-  let ok := tb.ok
-  let x := exploreS C (tb.potIf ok) r [] BState.init
-  (x.1, x.1 * tailE + x.2)
+/-- `(lo, hi)` with `lo / 2^r ≤ Ω ≤ hi / (E · 2^r)`, if `pot` bounds `tail` in units of
+`2^{-|p|} / E` (`Chaitin.omega_bounds_of`). With `pot = fun _ => 1` and `E = 1` this is the
+plain bound, which counts the full weight `2^{-|p|}` of every prefix `p` left open. -/
+def exploreBounds (C : List Bool → BState → Verdict) (pot : BState → Nat) (E : Nat) (keep : Bool)
+    (r : Nat) : Nat × Nat :=
+  let x := exploreC C pot keep r [] BState.init
+  (x.1, x.1 * E + x.2)
 
 set_option compiler.extract_closed false in
-/-- `tailBounds` with the per-character explorer `exploreC`, which `omega_bounds_char`
-certifies. -/
-def tailBoundsC (C : List Bool → BState → Verdict) (keep : Bool) (r : Nat) : Nat × Nat :=
+/-- The bounds that `omega_bounds_char` certifies: `(lo, hi)` with
+`lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`, from the potential. The tables are built and checked once
+per call. -/
+def tailBounds (C : List Bool → BState → Verdict) (keep : Bool) (r : Nat) : Nat × Nat :=
   let tb := mkTables tailRounds
   let ok := tb.ok
-  let x := exploreC C (tb.potIf ok) keep r [] BState.init
-  (x.1, x.1 * tailE + x.2)
+  exploreBounds C (tb.potIf ok) tailE keep r
 
 end Chaitin

@@ -3,15 +3,10 @@ import Chaitin.Omega
 import Chaitin.Decide
 
 /-!
-# Certified bounds on Ω
+# Parser lemmas and classifiers
 
-`explore C pot r p` walks the binary tree of words extending `p` down to `r` more bits, asking
-the classifier `C` about each node, and returns `(h, q)`: the halting mass it found and a bound
-on the rest, where `pot` bounds `tail` at the prefixes it leaves open (`explore_sound`). It
-re-parses every prefix, so it is only the specification: the computation that runs is
-`exploreS` (in `Chaitin.Decide`), which carries the parser state down the tree. `exploreS_eq`
-proves the two equal. `omega_bounds_plain` certifies `Ω`'s bounds with `pot = 1`, that is
-`tail p ≤ 2^{-|p|}`; `omega_bounds` (in `Chaitin.Tail`) uses the potential bound.
+Facts about the bit parser (`parse_append`, early rejection `decode_eq_decodeLazy`), about `run`,
+and the soundness of `runCycle`, on which the certified bounds on Ω (`Chaitin.CharStep`) rest.
 
 A `Classifier` is a verdict function bundled with a proof that every verdict is correct.
 `Classifier.cycle fuel` handles parser failure, runs to halt/error, and exact-cycle detection;
@@ -36,6 +31,9 @@ theorem parse_append (p u : Word) :
 theorem parse_eq_none_append {p : Word} (h : parse p = none) (u : Word) :
     parse (p ++ u) = none := by
   simp [parse_append, h]
+
+theorem not_halts_of_parse_none {p : Word} (h : parse p = none) (u : Word) : ¬ Halts (p ++ u) :=
+  fun ⟨_, _, hd, _⟩ => by simp [decode, parse_append, h] at hd
 
 theorem Code.isAlpha_of_not (c : Code) (h : c.isAlpha = false) :
     opOf c = none ∧ c.isDigit = false ∧ c.isLetter = false ∧ c.val ≠ 44 ∧ c.val ≠ 37 := by
@@ -410,12 +408,20 @@ theorem decode_extend {p u : Word} {s : BState} {bits : List Bool} (hp : parse p
   obtain ⟨P', hP', rfl, rfl⟩ := h
   exact ⟨hP', rfl⟩
 
+/-- A complete program none of whose data extensions halts: no extension of the word halts. -/
+theorem dead_of_data_extension {p : Word} {s : BState} {bits : List Bool}
+    (hp : parse p = some s) (hb : s.ps.mode = .data bits) {P : Program}
+    (hP : buildProgram s.ps.done s.ps.nregs = some P)
+    (h : ∀ u m, run P m ((P.start bits).app u) ≠ .halt) : Dead p := by
+  intro u ⟨P', d, hd, m, hm⟩
+  obtain ⟨hP', rfl⟩ := decode_extend hp hb hd
+  rw [hP] at hP'; cases hP'
+  exact h u m (by rw [← start_app]; exact hm)
+
 theorem classify_sound (fuel : Nat) (p : Word) : (classify fuel p).Holds p := by
   unfold classify
   cases hp : parse p with
-  | none =>
-    intro u ⟨P, d, hd, _⟩
-    simp [decode, parse_append, hp] at hd
+  | none => exact not_halts_of_parse_none hp
   | some s =>
     simp only
     unfold classifyState
@@ -431,20 +437,16 @@ theorem classify_sound (fuel : Nat) (p : Word) : (classify fuel p).Holds p := by
         have hdec : decode p = some (P, bits) := by
           simp [decode, hp, BState.finish, PState.finish, hb, hP]
         have hstop := runCycle_stop P fuel [] (P.start bits)
-        have hdead : (∀ m, ∀ e, run P m ((P.start bits).app e) ≠ .halt) → Dead p := by
-          intro hne u ⟨P', d, hd, m, hm⟩
-          obtain ⟨hP', rfl⟩ := decode_extend hp hb hd
-          rw [hP] at hP'; cases hP'
-          exact hne m u (by rw [← start_app]; exact hm)
+        have hdead := dead_of_data_extension hp hb hP
         split
         · next h => exact ⟨P, bits, hdec, hstop.1 h⟩
         · next h =>
           obtain ⟨n, hn⟩ := hstop.2.1 h
-          exact hdead fun m e => never_halts_of_stop (by simp) (by simp)
+          exact hdead fun e m => never_halts_of_stop (by simp) (by simp)
             (run_app_fatal e n _ hn) m
         · next h =>
           have hdiv := runCycle_loops P fuel [] _ h (by simp)
-          exact hdead fun m e => (hdiv.app e).not_halt m
+          exact hdead fun e m => (hdiv.app e).not_halt m
         · next h =>
           obtain ⟨n, hn⟩ := hstop.2.2 h
           rintro ⟨P', d, hd, m, hm⟩
@@ -474,172 +476,8 @@ def Classifier.withFuel (C : Classifier) (p : Word) (fuel : Nat) : Classifier :=
 theorem Classifier.verdict_sound (C : Classifier) (p : Word) : (C.verdict p).Holds p := by
   unfold Classifier.verdict
   cases hs : parse p with
-  | none =>
-    intro u ⟨P, d, hd, _⟩
-    simp [decode, parse_append, hs] at hd
+  | none => exact not_halts_of_parse_none hs
   | some s => exact C.sound p s hs
-
-/-! ## The explorer
-
-`explore C pot r p` returns `(h, q)`: `h` is the mass of the halting words it finds, in units of
-`2^{-(|p|+r)}`, and `q` bounds the rest, in units of `2^{-(|p|+r)} / E`, given that `pot` bounds
-`tail` in units of `2^{-|p|} / E` (`explore_sound`). -/
-
-def explore (C : Word → Verdict) (pot : Word → Nat) : Nat → Word → Nat × Nat
-  | 0, p =>
-    match C p with
-    | .halts => (1, 0)
-    | .dead => (0, 0)
-    | _ => (0, pot p)
-  | r + 1, p =>
-    match C p with
-    | .halts => (2 ^ (r + 1), 0)
-    | .dead => (0, 0)
-    | .unknown => (0, 2 ^ (r + 1) * pot p)
-    | .split => addPair (explore C pot r (p ++ [false])) (explore C pot r (p ++ [true]))
-
-theorem weight_snoc (p : Word) (a : Bool) : weight (p ++ [a]) = weight p * 2⁻¹ := by
-  simp [weight, pow_succ]
-
-theorem pow_mul_inv_pow (r : Nat) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
-  rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
-
-/-- `pot` bounds `tail` in units of `2^{-|p|} / E`. -/
-def PotBound (pot : Word → Nat) (E : Nat) : Prop := ∀ p, tail p * E ≤ weight p * pot p
-
-theorem explore_sound (C : Classifier) {pot : Word → Nat} {E : Nat} (hpot : PotBound pot E) :
-    ∀ r p, ((explore C.verdict pot r p).1 : ℝ≥0∞) * (weight p * 2⁻¹ ^ r) ≤ tail p ∧
-      tail p * E ≤ (((explore C.verdict pot r p).1 * E + (explore C.verdict pot r p).2 : ℕ) :
-        ℝ≥0∞) * (weight p * 2⁻¹ ^ r) := by
-  intro r
-  induction r with
-  | zero =>
-    intro p
-    have hs := C.verdict_sound p
-    simp only [explore, pow_zero, mul_one]
-    split
-    · next h => rw [h] at hs; simp [tail_of_halts hs, mul_comm]
-    · next h => rw [h] at hs; simp [tail_of_dead hs]
-    · simpa [mul_comm] using hpot p
-  | succ r ih =>
-    intro p
-    have hs := C.verdict_sound p
-    simp only [explore]
-    split
-    · next h =>
-      rw [h] at hs
-      rw [tail_of_halts hs]
-      push_cast
-      refine ⟨?_, ?_⟩
-      · rw [mul_left_comm, pow_mul_inv_pow, mul_one]
-      · rw [add_zero, mul_comm (_ ^ _ : ℝ≥0∞), mul_assoc, mul_left_comm (_ ^ _ : ℝ≥0∞),
-          pow_mul_inv_pow, mul_one, mul_comm]
-    · next h => rw [h] at hs; simp [tail_of_dead hs]
-    · next h =>
-      refine ⟨by simp, (hpot p).trans_eq ?_⟩
-      push_cast
-      rw [zero_mul, zero_add, mul_comm (_ ^ _ : ℝ≥0∞), mul_assoc, mul_left_comm (_ ^ _ : ℝ≥0∞),
-        pow_mul_inv_pow, mul_one, mul_comm]
-    · next h =>
-      rw [h] at hs
-      have hnh : ¬ Halts p := hs
-      rw [tail_eq]
-      simp only [hnh, ↓reduceIte, zero_add, addPair]
-      have hw : ∀ a : Bool, weight p * 2⁻¹ ^ (r + 1) = weight (p ++ [a]) * 2⁻¹ ^ r := by
-        intro a; rw [weight_snoc, pow_succ']; ring
-      refine ⟨?_, ?_⟩
-      · push_cast
-        rw [add_mul]
-        refine add_le_add ?_ ?_
-        · rw [hw false]; exact (ih _).1
-        · rw [hw true]; exact (ih _).1
-      · have e : ∀ a b c d : Nat, (a + b) * E + (c + d) = (a * E + c) + (b * E + d) := by
-          intro a b c d; ring
-        rw [e, Nat.cast_add, add_mul, add_mul]
-        refine add_le_add ?_ ?_
-        · rw [hw false]; exact (ih _).2
-        · rw [hw true]; exact (ih _).2
-
-/-! ## The fast explorer equals `explore` -/
-
-/-- `pot` on parser states, as a function of words. -/
-def potW (pot : BState → Nat) (p : Word) : Nat :=
-  match parse p with
-  | none => 0
-  | some s => pot s
-
-theorem explore_dead (C : Word → Verdict) (pot : Word → Nat) (r : Nat) (p : Word)
-    (h : C p = .dead) : explore C pot r p = (0, 0) := by
-  cases r <;> simp [explore, h]
-
-/-- The fast explorer computes the same bounds as `explore`. -/
-theorem exploreS_eq (C : Classifier) (pot : BState → Nat) :
-    ∀ r p s, parse p = some s → exploreS C.f pot r p.reverse s = explore C.verdict (potW pot) r p := by
-  intro r
-  induction r with
-  | zero =>
-    intro p s hs
-    simp only [exploreS, explore, Classifier.verdict, potW, hs]
-    cases C.f p.reverse s <;> rfl
-  | succ r ih =>
-    intro p s hs
-    have key : ∀ b, ((s.feedBit b).map (exploreS C.f pot r (b :: p.reverse))).getD (0, 0) =
-        explore C.verdict (potW pot) r (p ++ [b]) := by
-      intro b
-      have hpb : parse (p ++ [b]) = s.feedBit b := by simp [parse_append, hs]
-      cases hf : s.feedBit b with
-      | none =>
-        rw [hf] at hpb
-        rw [explore_dead _ _ _ _ (by simp [Classifier.verdict, hpb])]
-        rfl
-      | some s' =>
-        rw [hf] at hpb
-        simp only [Option.map_some, Option.getD_some]
-        rw [← ih (p ++ [b]) s' hpb]
-        simp
-    simp only [exploreS, explore, Classifier.verdict, potW, hs]
-    cases C.f p.reverse s with
-    | split => simp only [key]
-    | _ => rfl
-
-/-- Bounds on Ω from exploring every word of at most `r` bits, for any `pot` that bounds `tail`
-in units of `2^{-|p|} / E`. -/
-theorem omega_bounds_of (C : Classifier) (pot : BState → Nat) (E : Nat)
-    (hpot : ∀ p s, parse p = some s → tail p * E ≤ weight p * pot s) (r : Nat) :
-    ((exploreS C.f pot r [] BState.init).1 : ℝ≥0∞) / 2 ^ r ≤ Ω ∧
-      Ω * E ≤ (((exploreS C.f pot r [] BState.init).1 * E +
-        (exploreS C.f pot r [] BState.init).2 : ℕ) : ℝ≥0∞) / 2 ^ r := by
-  have hp : PotBound (potW pot) E := by
-    intro p
-    unfold potW
-    cases hs : parse p with
-    | none =>
-      have : tail p = 0 := tail_of_dead fun u ⟨P, d, hd, _⟩ => by
-        simp [decode, parse_append, hs] at hd
-      simp [this]
-    | some s => exact hpot p s hs
-  have := explore_sound C hp r []
-  rw [← exploreS_eq C pot r [] BState.init rfl, List.reverse_nil] at this
-  simpa [weight, Ω, div_eq_mul_inv, ENNReal.inv_pow] using this
-
-/-- Certified bounds on Ω from exploring every word of at most `r` bits, counting the full
-weight `2^{-|p|}` of every prefix `p` left open. `omega_bounds` (in `Chaitin.Tail`) is tighter. -/
-theorem omega_bounds_plain (C : Classifier) (r lo hi : Nat) (h : plainBounds C.f r = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / 2 ^ r := by
-  have := omega_bounds_of C (fun _ => 1) 1 (fun p _ _ => by simpa using tail_le_weight p) r
-  simp only [plainBounds, Prod.mk.injEq] at h
-  rw [← h.1, ← h.2]
-  simpa using this
-
-/-! ## Lower bounds from explicit halting words -/
-
-theorem weight_le_omega_of_finset (F : Finset Word) (hF : ∀ w ∈ F, Halts w) :
-    ∑ w ∈ F, weight w ≤ Ω := by
-  classical
-  calc ∑ w ∈ F, weight w = ∑ w ∈ F, (if Halts w then weight w else 0) :=
-        Finset.sum_congr rfl fun w hw => by simp [hF w hw]
-    _ ≤ ∑' w, (if Halts w then weight w else 0) := sum_le_tsum _
-    _ = Ω := by simp [Ω, tail]
 
 /-! ## Hand proofs of non-halting -/
 
