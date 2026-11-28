@@ -77,6 +77,14 @@ theorem execS_primrec : Primrec fun p : Program × Instr × Config => execS p.1 
   unfold execS
   have nxt := Primrec.result_next
   have mk := @Primrec.config_mk
+  have hcmp : PrimrecPred fun p : Ctx × (ℕ × Operand × ℕ) =>
+      p.1.2.2.regs.getD p.2.1 0 % 128 = p.2.2.1.eval p.1.2.2.regs % 128 :=
+    Primrec.eq.comp (Primrec.nat_mod.comp (hget (Primrec.fst.comp Primrec.snd)) (Primrec.const 128))
+      (Primrec.nat_mod.comp (Primrec.operand_eval.comp hR
+        (Primrec.fst.comp (Primrec.snd.comp Primrec.snd))) (Primrec.const 128))
+  have hjmp := nxt.comp (mk (Primrec.snd.comp (Primrec.snd.comp Primrec.snd)) hR
+    (hI (β := ℕ × Operand × ℕ)))
+  have hnxt := nxt.comp (mk hPC1 hR (hI (β := ℕ × Operand × ℕ)))
   refine Primrec.instr_elim (Primrec.fst.comp Primrec.snd) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · exact nxt.comp (mk Primrec.snd hR hI)
   · exact nxt.comp (mk (Primrec.snd.comp Primrec.snd)
@@ -84,27 +92,18 @@ theorem execS_primrec : Primrec fun p : Program × Instr × Config => execS p.1 
   · exact Primrec.ite (Primrec.nat_lt.comp (hget Primrec.snd)
         (Primrec.array_size.comp (Primrec.program_body.comp hP)))
       (nxt.comp (mk (hget Primrec.snd) hR hI)) (Primrec.const _)
-  · exact Primrec.ite (Primrec.eq.comp
-        (Primrec.nat_mod.comp (hget (Primrec.fst.comp Primrec.snd)) (Primrec.const 128))
-        (Primrec.nat_mod.comp (Primrec.operand_eval.comp hR
-          (Primrec.fst.comp (Primrec.snd.comp Primrec.snd))) (Primrec.const 128)))
-      (nxt.comp (mk (Primrec.snd.comp (Primrec.snd.comp Primrec.snd)) hR hI))
-      (nxt.comp (mk hPC1 hR hI))
-  · exact Primrec.ite (Primrec.eq.comp
-        (Primrec.nat_mod.comp (hget (Primrec.fst.comp Primrec.snd)) (Primrec.const 128))
-        (Primrec.nat_mod.comp (Primrec.operand_eval.comp hR
-          (Primrec.fst.comp (Primrec.snd.comp Primrec.snd))) (Primrec.const 128)))
-      (nxt.comp (mk hPC1 hR hI))
-      (nxt.comp (mk (Primrec.snd.comp (Primrec.snd.comp Primrec.snd)) hR hI))
+  · exact Primrec.ite hcmp hjmp hnxt
+  · exact Primrec.ite hcmp hnxt hjmp
   · exact nxt.comp (mk hPC1 (hset hR Primrec.snd
       (Primrec.nat_div.comp (hget Primrec.snd) (Primrec.const 128))) hI)
   · refine Primrec.operand_elim (Primrec.snd.comp Primrec.snd) ?_ ?_
-    · have c' : Primrec fun p : (Ctx × (ℕ × Operand)) × ℕ => p.1.1.2.2 :=
+    all_goals
+      have c' : Primrec fun p : (Ctx × (ℕ × Operand)) × ℕ => p.1.1.2.2 :=
         Primrec.snd.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))
       have regs := Primrec.config_regs.comp c'
       have r := Primrec.fst.comp (Primrec.snd.comp (Primrec.fst (α := Ctx × (ℕ × Operand))
         (β := ℕ)))
-      have g := fun {f : (Ctx × (ℕ × Operand)) × ℕ → ℕ} (hf : Primrec f) =>
+    · have g := fun {f : (Ctx × (ℕ × Operand)) × ℕ → ℕ} (hf : Primrec f) =>
         (Primrec.array_getD 0).comp regs hf
       have regs1 := Primrec.array_setIfInBounds.comp regs (Primrec.pair r
         (Primrec.nat_add.comp (Primrec.nat_mul.comp (g r) (Primrec.const 128))
@@ -114,12 +113,7 @@ theorem execS_primrec : Primrec fun p : Program × Instr × Config => execS p.1 
           (Primrec.nat_div.comp ((Primrec.array_getD 0).comp regs1 Primrec.snd)
             (Primrec.const 128))))
         (Primrec.config_input.comp c'))
-    · have c' : Primrec fun p : (Ctx × (ℕ × Operand)) × ℕ => p.1.1.2.2 :=
-        Primrec.snd.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))
-      have regs := Primrec.config_regs.comp c'
-      have r := Primrec.fst.comp (Primrec.snd.comp (Primrec.fst (α := Ctx × (ℕ × Operand))
-        (β := ℕ)))
-      exact nxt.comp (mk (Primrec.succ.comp (Primrec.config_pc.comp c'))
+    · exact nxt.comp (mk (Primrec.succ.comp (Primrec.config_pc.comp c'))
         (Primrec.array_setIfInBounds.comp regs (Primrec.pair r
           (Primrec.nat_add.comp (Primrec.nat_mul.comp ((Primrec.array_getD 0).comp regs r)
             (Primrec.const 128)) (Primrec.nat_mod.comp Primrec.snd (Primrec.const 128)))))

@@ -13,30 +13,36 @@ namespace Chaitin.Random
 
 open Chaitin Chaitin.Universal
 
+/-- `haltReg` with eliminators. -/
+def haltRegS (s : ℕ) (w : Word) : Option ℕ :=
+  Option.casesOn (motive := fun _ => Option ℕ) (decode w) none fun x =>
+    (run x.1 s (x.1.start x.2)).elim
+      (fun c => if Chaitin.step x.1 c = .halt then some (c.get 0) else none) none none none
+
+theorem haltReg_eq (s : ℕ) (w : Word) : haltReg s w = haltRegS s w := by
+  unfold haltReg haltRegS
+  rcases decode w with _ | ⟨P, d⟩
+  · rfl
+  · simp only
+    cases run P s (P.start d) <;> rfl
+
 theorem haltReg_primrec : Primrec₂ haltReg := by
-  refine Primrec₂.of_eq (f := fun (s : ℕ) (w : Word) => Option.casesOn (motive := fun _ => Option ℕ)
-    (decode w) none fun x => (run x.1 s (x.1.start x.2)).elim
-      (fun c => if Chaitin.step x.1 c = .halt then some (c.get 0) else none) none none none) ?_
-    fun s w => ?_
-  · refine Primrec.option_casesOn (decode_primrec.comp Primrec.snd) (Primrec.const none) ?_
-    have hP : Primrec fun q : (ℕ × Word) × (Program × List Bool) => q.2.1 :=
-      Primrec.fst.comp Primrec.snd
-    refine Primrec.result_elim (run_primrec.comp (Primrec.pair hP (Primrec.pair
-      (Primrec.fst.comp Primrec.fst) (start_primrec.comp hP (Primrec.snd.comp Primrec.snd)))))
-      ?_ (Primrec.const none) (Primrec.const none) (Primrec.const none)
-    exact Primrec.ite (Primrec.eq.comp (step_primrec.comp (hP.comp Primrec.fst) Primrec.snd)
-        (Primrec.const Result.halt))
-      (Primrec.option_some.comp ((Primrec.array_getD 0).comp
-        (Primrec.config_regs.comp Primrec.snd) (Primrec.const 0)))
-      (Primrec.const none)
-  · unfold haltReg
-    rcases decode w with _ | ⟨P, d⟩
-    · rfl
-    · simp only
-      cases run P s (P.start d) <;> rfl
+  refine Primrec₂.of_eq (f := haltRegS) ?_ fun s w => (haltReg_eq s w).symm
+  unfold haltRegS
+  refine Primrec.option_casesOn (decode_primrec.comp Primrec.snd) (Primrec.const none) ?_
+  have hP : Primrec fun q : (ℕ × Word) × (Program × List Bool) => q.2.1 :=
+    Primrec.fst.comp Primrec.snd
+  refine Primrec.result_elim (run_primrec.comp (Primrec.pair hP (Primrec.pair
+    (Primrec.fst.comp Primrec.fst) (start_primrec.comp hP (Primrec.snd.comp Primrec.snd)))))
+    ?_ (Primrec.const none) (Primrec.const none) (Primrec.const none)
+  exact Primrec.ite (Primrec.eq.comp (step_primrec.comp (hP.comp Primrec.fst) Primrec.snd)
+      (Primrec.const Result.halt))
+    (Primrec.option_some.comp ((Primrec.array_getD 0).comp
+      (Primrec.config_regs.comp Primrec.snd) (Primrec.const 0)))
+    (Primrec.const none)
 
 /-- `U` is a partial computable function. -/
-theorem Uf_partrec' : Partrec Uf := Uf_partrec haltReg_primrec.to_comp
+theorem Uf_partrec : Partrec Uf := Uf_partrec_of haltReg_primrec
 
 /-- The domain of `U` is computably enumerable. -/
 theorem halts_re : REPred Halts := by

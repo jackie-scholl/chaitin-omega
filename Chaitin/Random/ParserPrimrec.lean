@@ -87,8 +87,6 @@ theorem Primrec.tok_elim {t : α → Tok} {none : α → σ} {num : α → ℕ �
     ((Primrec.of_equiv (e := tokEquiv)).comp ht)).of_eq fun a => ?_
   cases t a <;> rfl
 
-theorem Primrec.tok_none : Primrec fun (_ : α) => Tok.none := Primrec.const _
-
 theorem Primrec.tok_num : Primrec₂ Tok.num :=
   ((Primrec.of_equiv_symm (e := tokEquiv)).comp (Primrec.sumInr.comp Primrec.sumInl)).of_eq
     fun _ => rfl
@@ -254,6 +252,22 @@ private theorem hgetβ (i : ℕ) : Primrec fun q : (Op × List Arg) × β => q.1
 
 end Build
 
+/-- The `eq` and `neq` cases of `buildS`. -/
+private theorem buildS_cmp_primrec {f : ℕ → Operand → ℕ → Instr}
+    (hf : Primrec fun p : ℕ × Operand × ℕ => f p.1 p.2.1 p.2.2) :
+    Primrec fun p : Op × List Arg => if p.2.length = 3 then
+      (p.2[0]?.bind argReg).bind fun r => p.2[1]?.bind fun x =>
+        (p.2[2]?.bind argNum).map fun n => f r x.toOperand n else none := by
+  have hn : Primrec fun q : ((Op × List Arg) × ℕ) × Arg => q.1.1.2[2]?.bind argNum :=
+    ((hget 2).comp (Primrec.fst.comp Primrec.fst)).option_bind
+      (Primrec.argNum.comp Primrec.snd).to₂
+  have hm : Primrec₂ fun (q : ((Op × List Arg) × ℕ) × Arg) (n : ℕ) => f q.1.2 q.2.toOperand n :=
+    hf.comp (Primrec.pair (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))
+      (Primrec.pair (Primrec.arg_toOperand.comp (Primrec.snd.comp Primrec.fst)) Primrec.snd))
+  exact Primrec.ite (hlen 3) (Primrec.option_bind
+    (Primrec.option_bind (hget 0) (Primrec.argReg.comp Primrec.snd).to₂)
+    (Primrec.option_bind (hgetβ 1) (Primrec.option_map hn hm).to₂).to₂) (Primrec.const none)
+
 theorem buildS_primrec : Primrec fun p : Op × List Arg => buildS p.1 p.2 := by
   refine Primrec.finite_cases (F := fun o p => buildS o p.2) Primrec.fst fun o => ?_
   have reg := fun i => Primrec.option_bind (hget i) (Primrec.argReg.comp Primrec.snd).to₂
@@ -268,24 +282,8 @@ theorem buildS_primrec : Primrec fun p : Op × List Arg => buildS p.1 p.2 := by
       (Primrec.const none)
   · exact Primrec.ite (hlen 1) (Primrec.option_map (reg 0)
       (Primrec.instr_goback.comp Primrec.snd).to₂) (Primrec.const none)
-  · have hn : Primrec fun q : ((Op × List Arg) × ℕ) × Arg => q.1.1.2[2]?.bind argNum :=
-      ((hget 2).comp (Primrec.fst.comp Primrec.fst)).option_bind
-        (Primrec.argNum.comp Primrec.snd).to₂
-    have hm : Primrec₂ fun (q : ((Op × List Arg) × ℕ) × Arg) (n : ℕ) =>
-        Instr.eq q.1.2 q.2.toOperand n :=
-      Primrec.instr_eq.comp (Primrec.pair (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))
-        (Primrec.pair (Primrec.arg_toOperand.comp (Primrec.snd.comp Primrec.fst)) Primrec.snd))
-    exact Primrec.ite (hlen 3) (Primrec.option_bind (reg 0) (Primrec.option_bind
-      (hgetβ 1) (Primrec.option_map hn hm).to₂).to₂) (Primrec.const none)
-  · have hn : Primrec fun q : ((Op × List Arg) × ℕ) × Arg => q.1.1.2[2]?.bind argNum :=
-      ((hget 2).comp (Primrec.fst.comp Primrec.fst)).option_bind
-        (Primrec.argNum.comp Primrec.snd).to₂
-    have hm : Primrec₂ fun (q : ((Op × List Arg) × ℕ) × Arg) (n : ℕ) =>
-        Instr.neq q.1.2 q.2.toOperand n :=
-      Primrec.instr_neq.comp (Primrec.pair (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))
-        (Primrec.pair (Primrec.arg_toOperand.comp (Primrec.snd.comp Primrec.fst)) Primrec.snd))
-    exact Primrec.ite (hlen 3) (Primrec.option_bind (reg 0) (Primrec.option_bind
-      (hgetβ 1) (Primrec.option_map hn hm).to₂).to₂) (Primrec.const none)
+  · exact buildS_cmp_primrec Primrec.instr_eq
+  · exact buildS_cmp_primrec Primrec.instr_neq
   · exact Primrec.ite (hlen 1) (Primrec.option_map (reg 0)
       (Primrec.instr_right.comp Primrec.snd).to₂) (Primrec.const none)
   · exact Primrec.ite (hlen 2) (Primrec.option_bind (reg 0) (Primrec.option_map (hgetβ 1)
@@ -410,16 +408,6 @@ section Feed
 
 variable {β : Type*} [Primcodable β]
 
-private theorem fS : Primrec fun q : FCtx × β => q.1.1.1 := Primrec.fst.comp (Primrec.fst.comp Primrec.fst)
-private theorem fC : Primrec fun q : FCtx × β => q.1.1.2 := Primrec.snd.comp (Primrec.fst.comp Primrec.fst)
-private theorem fO : Primrec fun q : FCtx × β => q.1.2.1 := Primrec.fst.comp (Primrec.snd.comp Primrec.fst)
-private theorem fA : Primrec fun q : FCtx × β => q.1.2.2.1 :=
-  Primrec.fst.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.fst))
-private theorem fT : Primrec fun q : FCtx × β => q.1.2.2.2 :=
-  Primrec.snd.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.fst))
-private theorem fslot : Primrec fun q : FCtx × β => (q.1.2.1.slots[q.1.2.2.1.length]?).getD .reg :=
-  Primrec.option_getD.comp (Primrec.list_getElem?.comp (Primrec.op (f := Op.slots) fO)
-    (Primrec.list_length.comp fA)) (Primrec.const _)
 private theorem fsome {f : FCtx × β → List Instr} {g : FCtx × β → ℕ} {o : FCtx × β → Op}
     {a : FCtx × β → List Arg} {t : FCtx × β → Tok} (hf : Primrec f) (hg : Primrec g)
     (ho : Primrec o) (ha : Primrec a) (ht : Primrec t) :
@@ -456,14 +444,15 @@ theorem feed_primrec : Primrec₂ feed := by
             (Primrec.pair qA (Primrec.code (f := fun c : Code => Tok.num (c.val - 48) (c.val - 48 == 0)) qC))))))
     · refine Primrec.ite (Primrec.eq.comp (Primrec.snd.comp Primrec.snd) (Primrec.const true))
         (Primrec.const none) (Primrec.ite (PrimrecPred.and
-          (Primrec.eq.comp fslot (Primrec.const _))
+          (Primrec.eq.comp (qslot.comp .fst) (Primrec.const _))
           (Primrec.nat_lt.comp (Primrec.const 127) (Primrec.nat_add.comp
             (Primrec.nat_mul.comp (Primrec.const 10) (Primrec.fst.comp Primrec.snd))
-            (Primrec.code (f := fun c : Code => c.val - 48) fC)))) (Primrec.const none) ?_)
-      exact fsome (Primrec.pstate_done.comp fS) (Primrec.pstate_nregs.comp fS) fO fA
+            (Primrec.code (f := fun c : Code => c.val - 48) (qC.comp .fst))))) (Primrec.const none) ?_)
+      exact fsome (Primrec.pstate_done.comp (qS.comp .fst))
+        (Primrec.pstate_nregs.comp (qS.comp .fst)) (qO.comp .fst) (qA.comp .fst)
         (Primrec.tok_num.comp (Primrec.nat_add.comp
           (Primrec.nat_mul.comp (Primrec.const 10) (Primrec.fst.comp Primrec.snd))
-          (Primrec.code (f := fun c : Code => c.val - 48) fC)) (Primrec.const false))
+          (Primrec.code (f := fun c : Code => c.val - 48) (qC.comp .fst))) (Primrec.const false))
   refine Primrec.ite (Primrec.eq.comp (Primrec.code (f := Code.isLetter) qC) (Primrec.const true)) ?_ ?_
   · refine Primrec.tok_elim qT ?_ (Primrec.const none).to₂ (Primrec.const none).to₂
     refine Primrec.ite (Primrec.eq.comp qslot (Primrec.const _)) (Primrec.const none) ?_
@@ -479,10 +468,12 @@ theorem feed_primrec : Primrec₂ feed := by
         (Primrec.const none)
   refine Primrec.ite (Primrec.eq.comp (Primrec.code (f := fun c : Code => c.val) qC) (Primrec.const 44)) ?_ ?_
   · refine Primrec.option_casesOn (tok_finish_primrec.comp qT) (Primrec.const none) ?_
-    exact Primrec.ite (Primrec.nat_lt.comp (Primrec.succ.comp (Primrec.list_length.comp fA))
-        (Primrec.list_length.comp (Primrec.op (f := Op.slots) fO)))
-      (fsome (Primrec.pstate_done.comp fS) (Primrec.pstate_nregs.comp fS) fO
-        (Primrec.list_append.comp fA (Primrec.list_cons.comp Primrec.snd (Primrec.const [])))
+    exact Primrec.ite (Primrec.nat_lt.comp
+        (Primrec.succ.comp (Primrec.list_length.comp (qA.comp .fst)))
+        (Primrec.list_length.comp (Primrec.op (f := Op.slots) (qO.comp .fst))))
+      (fsome (Primrec.pstate_done.comp (qS.comp .fst)) (Primrec.pstate_nregs.comp (qS.comp .fst))
+        (qO.comp .fst) (Primrec.list_append.comp (qA.comp .fst)
+          (Primrec.list_cons.comp Primrec.snd (Primrec.const [])))
         (Primrec.const _))
       (Primrec.const none)
   · refine Primrec.option_bind (close_primrec.comp (Primrec.pstate_mk
@@ -497,12 +488,10 @@ theorem feed_primrec : Primrec₂ feed := by
 
 /-! ## Reading bits -/
 
-theorem pow_primrec : Primrec₂ ((· ^ ·) : ℕ → ℕ → ℕ) := Primrec₂.unpaired'.1 Nat.Primrec.pow
-
 theorem viable_primrec : Primrec₂ viable := by
   have h : Primrec₂ fun (p : ℕ × ℕ) (c : Code) => c.val / 2 ^ (7 - p.1) == p.2 :=
     Primrec.beq.comp (Primrec.nat_div.comp (Primrec.code (f := fun c : Code => c.val)
-      Primrec.snd) (pow_primrec.comp (Primrec.const 2) (Primrec.nat_sub.comp (Primrec.const 7)
+      Primrec.snd) (Primrec.nat_pow.comp (Primrec.const 2) (Primrec.nat_sub.comp (Primrec.const 7)
         (Primrec.fst.comp Primrec.fst)))) (Primrec.snd.comp Primrec.fst)
   exact (Primrec.list_any (Primrec.const alphabet) h).of_eq fun p => by
     simp [viable, Nat.shiftRight_eq_div_pow]

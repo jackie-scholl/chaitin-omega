@@ -1,5 +1,6 @@
 import Mathlib.Computability.Primrec.List
 import Mathlib.Data.Fintype.EquivFin
+import Mathlib.Logic.Equiv.Array
 import Chaitin.Machine
 
 /-!
@@ -11,6 +12,42 @@ lists and finite types. For each type with data, `T.elim` is a non-dependent eli
 branches is primitive recursive. Constructors and projections get their own lemmas.
 `Primrec.finite_cases` handles a primitive recursive choice among finitely many cases.
 -/
+
+/-! ## Arrays and powers, independent of this project -/
+
+section Upstream
+
+variable {β : Type*} [Primcodable β]
+
+instance : Primcodable (Array β) := Primcodable.ofEquiv _ (Equiv.arrayEquivList β)
+
+theorem Primrec.array_toList : Primrec (@Array.toList β) :=
+  Primrec.of_equiv (e := Equiv.arrayEquivList β)
+
+theorem Primrec.list_toArray : Primrec (@List.toArray β) :=
+  Primrec.of_equiv_symm (e := Equiv.arrayEquivList β)
+
+theorem Primrec.array_getD (d : β) : Primrec₂ fun (a : Array β) (i : ℕ) => a.getD i d :=
+  ((Primrec.list_getD d).comp (Primrec.array_toList.comp Primrec.fst) Primrec.snd).of_eq
+    fun p => by simp [List.getD_eq_getElem?_getD]
+
+theorem Primrec.array_getElem? : Primrec₂ fun (a : Array β) (i : ℕ) => a[i]? :=
+  (Primrec.list_getElem?.comp (Primrec.array_toList.comp Primrec.fst) Primrec.snd).of_eq
+    fun p => by simp
+
+theorem Primrec.array_size : Primrec (@Array.size β) :=
+  (Primrec.list_length.comp Primrec.array_toList).of_eq fun _ => rfl
+
+theorem Primrec.array_setIfInBounds :
+    Primrec₂ fun (a : Array β) (p : ℕ × β) => a.setIfInBounds p.1 p.2 :=
+  (Primrec.list_toArray.comp (Primrec.list_set.comp (Primrec.array_toList.comp Primrec.fst)
+    Primrec.snd)).of_eq fun p => by
+      apply Array.toList_inj.1
+      simp
+
+theorem Primrec.nat_pow : Primrec₂ ((· ^ ·) : ℕ → ℕ → ℕ) := Primrec₂.unpaired'.1 Nat.Primrec.pow
+
+end Upstream
 
 namespace Chaitin
 
@@ -51,38 +88,6 @@ theorem Primrec.finite_cases {β : Type*} [Primcodable β] [Fintype β] [Decidab
       · rw [hb]
       · exact ih ((List.mem_cons.1 h).resolve_left hb)
   exact this _ (Finset.mem_toList.2 (Finset.mem_univ _))
-
-/-! ## Arrays -/
-
-def arrayEquiv (β : Type*) : Array β ≃ List β := ⟨Array.toList, List.toArray, fun _ => rfl, fun _ => rfl⟩
-
-instance {β : Type*} [Primcodable β] : Primcodable (Array β) := Primcodable.ofEquiv _ (arrayEquiv β)
-
-theorem Primrec.array_toList {β : Type*} [Primcodable β] : Primrec (@Array.toList β) :=
-  Primrec.of_equiv (e := arrayEquiv β)
-
-theorem Primrec.list_toArray {β : Type*} [Primcodable β] : Primrec (@List.toArray β) :=
-  Primrec.of_equiv_symm (e := arrayEquiv β)
-
-theorem Primrec.array_getD {β : Type*} [Primcodable β] (d : β) :
-    Primrec₂ fun (a : Array β) (i : ℕ) => a.getD i d :=
-  ((Primrec.list_getD d).comp (Primrec.array_toList.comp Primrec.fst) Primrec.snd).of_eq
-    fun p => by simp [List.getD_eq_getElem?_getD]
-
-theorem Primrec.array_getElem? {β : Type*} [Primcodable β] :
-    Primrec₂ fun (a : Array β) (i : ℕ) => a[i]? :=
-  (Primrec.list_getElem?.comp (Primrec.array_toList.comp Primrec.fst) Primrec.snd).of_eq
-    fun p => by simp
-
-theorem Primrec.array_size {β : Type*} [Primcodable β] : Primrec (@Array.size β) :=
-  (Primrec.list_length.comp Primrec.array_toList).of_eq fun _ => rfl
-
-theorem Primrec.array_setIfInBounds {β : Type*} [Primcodable β] :
-    Primrec₂ fun (a : Array β) (p : ℕ × β) => a.setIfInBounds p.1 p.2 :=
-  (Primrec.list_toArray.comp (Primrec.list_set.comp (Primrec.array_toList.comp Primrec.fst)
-    Primrec.snd)).of_eq fun p => by
-      apply Array.toList_inj.1
-      simp
 
 /-! ## Operands -/
 

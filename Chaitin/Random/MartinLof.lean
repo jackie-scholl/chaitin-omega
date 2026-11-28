@@ -85,13 +85,6 @@ theorem WB_iff {j : ℕ} {τ : Word} :
     WB T j τ = true ↔ covB T j τ = true ∧ ∀ m < τ.length, covB T j (τ.take m) = false := by
   simp [WB]
 
-theorem covB_append {j : ℕ} {τ : Word} (h : covB T j τ = true) (u : Word) :
-    covB T j (τ ++ u) = true := by
-  obtain ⟨m, hm, hin⟩ := (covB_iff T).1 h
-  refine (covB_iff T).2 ⟨m, by simp; omega, ?_⟩
-  rw [List.take_append_of_le_length hm]
-  exact inV_mono T (by simp) hin
-
 theorem WB_prefixFree (j : ℕ) : PrefixFree fun τ => WB T j τ = true := by
   intro u v hu huv
   by_contra hv
@@ -231,10 +224,8 @@ theorem mlReq_primrec : Primrec (mlReq T) :=
 
 theorem inv_pow_sub_le (a k : ℕ) : (2 : ℝ≥0∞)⁻¹ ^ (a - k) ≤ 2 ^ k * 2⁻¹ ^ a := by
   rcases le_or_gt k a with h | h
-  · rw [show a = (a - k) + k by omega, pow_add, Nat.add_sub_cancel, mul_comm, mul_assoc,
-      mul_comm (2⁻¹ ^ k), pow_mul_inv_pow, mul_one]
-  · rw [show a - k = 0 by omega, pow_zero, show k = (k - a) + a by omega, pow_add, mul_assoc,
-      pow_mul_inv_pow, mul_one]
+  · rw [two_pow_mul_inv_pow' h]
+  · rw [two_pow_mul_inv_pow h.le, show a - k = 0 by omega, pow_zero]
     exact one_le_pow₀ (by norm_num)
 
 open Classical in
@@ -261,8 +252,7 @@ theorem tsum_reqW_le : ∑' p, reqW T p ≤ 1 := by
             _ ≤ 2 ^ k * 2⁻¹ ^ (2 * k) := by
                 gcongr
                 exact (weight_WB_le T _).trans (T.small _)
-            _ = 2⁻¹ ^ k := by
-                rw [two_mul, pow_add, ← mul_assoc, pow_mul_inv_pow, one_mul]
+            _ = 2⁻¹ ^ k := by rw [two_pow_mul_inv_pow' (by omega), show 2 * k - k = k by omega]
         · simp [reqW, hk]
     _ = ∑' k : ℕ, (2⁻¹ : ℝ≥0∞) ^ (k + 1) := by
         rw [tsum_eq_zero_add' CompleteLattice.summable]
@@ -271,55 +261,27 @@ theorem tsum_reqW_le : ∑' p, reqW T p ≤ 1 := by
         rw [ENNReal.tsum_geometric_add_one, ENNReal.one_sub_inv_two, inv_inv,
           ENNReal.inv_mul_cancel (by norm_num) (by norm_num)]
 
-theorem ofReal_wt (i : ℕ) :
-    ENNReal.ofReal (wt (mlReq T) i) = (Encodable.decode₂ (ℕ × Word) i).elim 0 (reqW T) := by
+theorem mlReq_weight (i : ℕ) : (mlReq T i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) =
+    (Encodable.decode₂ (ℕ × Word) i).elim 0 (reqW T) := by
   classical
-  unfold wt dOf mlReq
+  unfold mlReq
   rcases Encodable.decode₂ (ℕ × Word) i with _ | ⟨k, τ⟩
-  · simp
-  · simp only [Option.bind_some, Option.elim_some]
-    cases hb : (decide (1 ≤ k) && WB T (2 * k) τ)
-    · have hn : ¬ (1 ≤ k ∧ WB T (2 * k) τ = true) := by
-        intro hc; simp [hc.1, hc.2] at hb
-      simp [reqW, hn]
-    · have hy : 1 ≤ k ∧ WB T (2 * k) τ = true := by simpa using hb
-      simp only [Bool.cond_true, Option.isSome_some, ↓reduceIte, Option.map_some,
-        Option.getD_some, reqW, hy, and_self]
-      rw [ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_inv_of_pos (by norm_num)]
-      norm_num
+  · rfl
+  · by_cases h : 1 ≤ k ∧ WB T (2 * k) τ = true <;> simp [reqW, h]
 
-theorem S_mlReq_le (n : ℕ) : S (mlReq T) n ≤ 1 := by
-  have hnn : ∀ i ∈ Finset.range n, 0 ≤ wt (mlReq T) i := fun i _ => wt_nonneg _ i
-  have h : ENNReal.ofReal (S (mlReq T) n) ≤ 1 := by
-    rw [S, ENNReal.ofReal_sum_of_nonneg hnn]
-    calc ∑ i ∈ Finset.range n, ENNReal.ofReal (wt (mlReq T) i)
-        ≤ ∑' i, ENNReal.ofReal (wt (mlReq T) i) := sum_le_tsum _
-      _ = ∑' i, (Encodable.decode₂ (ℕ × Word) i).elim 0 (reqW T) := tsum_congr (ofReal_wt T)
-      _ = ∑' p, reqW T p := by
-          rw [← Function.Injective.tsum_eq (Encodable.encode_injective (α := ℕ × Word)) (f := fun i =>
-            (Encodable.decode₂ (ℕ × Word) i).elim 0 (reqW T))]
-          · simp
-          · intro i hi
-            rcases hd : Encodable.decode₂ (ℕ × Word) i with _ | p
-            · simp [hd] at hi
-            · exact ⟨p, Encodable.mem_decode₂.1 hd⟩
-      _ ≤ 1 := tsum_reqW_le T
-  exact ENNReal.ofReal_le_one.1 h
+theorem tsum_mlReq_le : ∑' i, (mlReq T i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
+  rw [tsum_congr (mlReq_weight T), ← Function.Injective.tsum_eq
+    (Encodable.encode_injective (α := ℕ × Word))
+    (f := fun i => (Encodable.decode₂ (ℕ × Word) i).elim 0 (reqW T))]
+  · simpa using tsum_reqW_le T
+  · intro i hi
+    rcases hd : Encodable.decode₂ (ℕ × Word) i with _ | p
+    · simp [hd] at hi
+    · exact ⟨p, Encodable.mem_decode₂.1 hd⟩
 
 theorem le_of_inv_pow_le {a b : ℕ} (h : (2 : ℝ≥0∞)⁻¹ ^ a ≤ 2⁻¹ ^ b) : b ≤ a := by
-  by_contra hlt
-  push Not at hlt
-  have h2 : (2 : ℝ≥0∞) ^ b * 2⁻¹ ^ a ≤ 1 :=
-    calc (2 : ℝ≥0∞) ^ b * 2⁻¹ ^ a ≤ 2 ^ b * 2⁻¹ ^ b := by gcongr
-      _ = 1 := pow_mul_inv_pow b
-  have h3 : (2 : ℝ≥0∞) ^ b * 2⁻¹ ^ a = 2 ^ (b - a) := by
-    conv_lhs => rw [show b = (b - a) + a by omega]
-    rw [pow_add, mul_assoc, pow_mul_inv_pow, mul_one]
-  have h4 : (2 : ℝ≥0∞) ≤ 2 ^ (b - a) :=
-    calc (2 : ℝ≥0∞) = 2 ^ 1 := (pow_one 2).symm
-      _ ≤ 2 ^ (b - a) := pow_le_pow_right₀ (by norm_num) (by omega)
-  rw [h3] at h2
-  exact absurd (h4.trans h2) (by norm_num)
+  rw [← ENNReal.inv_pow, ← ENNReal.inv_pow, ENNReal.inv_le_inv] at h
+  exact (Nat.pow_le_pow_iff_right (show 1 < 2 by norm_num)).1 (by exact_mod_cast h)
 
 theorem length_of_WB {k : ℕ} {τ : Word} (h : WB T k τ = true) : k ≤ τ.length := by
   classical
@@ -336,22 +298,22 @@ theorem omega_mlRandom : MLRandom Ωbit := by
   by_contra hT
   push Not at hT
   obtain ⟨c₀, hc₀⟩ := chaitin
-  obtain ⟨c₁, hc₁⟩ := kraft_chaitin (mlReq_primrec T) (S_mlReq_le T)
-  obtain ⟨n, hn⟩ := hT (2 * (c₀ + c₁ + 2))
-  obtain ⟨m, hm⟩ := exists_WB_Ωpre T (j := 2 * (c₀ + c₁ + 2)) hn
+  obtain ⟨c₁, hc₁⟩ := kraft_chaitin (mlReq_primrec T) (tsum_mlReq_le T)
+  obtain ⟨n, hn⟩ := hT (2 * (c₀ + c₁ + 1))
+  obtain ⟨m, hm⟩ := exists_WB_Ωpre T (j := 2 * (c₀ + c₁ + 1)) hn
   have hlen := length_of_WB T hm
   rw [Ωpre, length_prefixOf] at hlen
-  have hreq : mlReq T (Encodable.encode (c₀ + c₁ + 2, Ωpre m)) =
-      some (m - (c₀ + c₁ + 2), Encodable.encode (Ωpre m)) := by
-    have h' : (decide (1 ≤ c₀ + c₁ + 2) && WB T (2 * (c₀ + c₁ + 2)) (Ωpre m)) = true := by
+  have hreq : mlReq T (Encodable.encode (c₀ + c₁ + 1, Ωpre m)) =
+      some (m - (c₀ + c₁ + 1), Encodable.encode (Ωpre m)) := by
+    have h' : (decide (1 ≤ c₀ + c₁ + 1) && WB T (2 * (c₀ + c₁ + 1)) (Ωpre m)) = true := by
       simp [hm]
     simp only [mlReq, Encodable.encodek₂, Option.bind_some, h', Bool.cond_true]
     rw [Ωpre, length_prefixOf]
   have hK := hc₁ _ _ _ hreq
   have hC := hc₀ m
-  have : (m : ℕ∞) ≤ ((m - (c₀ + c₁ + 2) + 1 + c₁ + c₀ : ℕ) : ℕ∞) := by
+  have : (m : ℕ∞) ≤ ((m - (c₀ + c₁ + 1) + c₁ + c₀ : ℕ) : ℕ∞) := by
     calc (m : ℕ∞) ≤ K Uf (Encodable.encode (Ωpre m)) + c₀ := hC
-      _ ≤ ((m - (c₀ + c₁ + 2) + 1 + c₁ : ℕ) : ℕ∞) + c₀ := by gcongr
+      _ ≤ ((m - (c₀ + c₁ + 1) + c₁ : ℕ) : ℕ∞) + c₀ := by gcongr
       _ = _ := by push_cast; ring
   have := Nat.cast_le.1 this
   omega
