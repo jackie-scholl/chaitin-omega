@@ -276,14 +276,17 @@ theorem omega_bounds_of (C : Classifier) (pot : BState → Nat) (E : Nat) (hE : 
     (Or.inl (ENNReal.mul_ne_top (ENNReal.natCast_ne_top _) h2')), ← mul_assoc]
   exact (ENNReal.le_div_iff_mul_le (Or.inl h2) (Or.inl h2')).mp hx'.2
 
+/-- Proves `keep = false → C.StateOnly` for a literal `keep = true`, or for a classifier whose
+verdict ignores the word by definition. -/
+macro "keep_tac" : tactic =>
+  `(tactic| first | (intro h; exact absurd h (by decide)) | exact fun _ _ _ _ => rfl)
+
 /-- **Certified bounds on Ω**, from the per-character explorer with the potential bound on the
 prefixes it leaves open: `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`. With `keep = true` it works for any
 classifier (overrides included); with `keep = false` the explorer skips building the words, which
 needs a classifier that ignores them, such as `Classifier.base`. -/
 theorem omega_bounds_char (C : Classifier) (keep : Bool) (r lo hi : Nat)
-    (h : tailBounds C.f keep r = (lo, hi))
-    (hkeep : keep = false → C.StateOnly := by
-      first | (intro h; exact absurd h (by decide)) | exact fun _ _ _ _ => rfl) :
+    (h : tailBounds C.f keep r = (lo, hi)) (hkeep : keep = false → C.StateOnly := by keep_tac) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) :=
   omega_bounds_of C _ tailE (by simp [tailE, tailDt]) (fun _ _ hp => tail_le_pot _ hp) keep hkeep
     r lo hi h
@@ -306,8 +309,7 @@ theorem omega_bounds_chunked (fuel d r lo q hi : Nat) (h : jobsFrom fuel d r 0 =
 is tighter. -/
 theorem omega_bounds_plain (C : Classifier) (keep : Bool) (r lo hi : Nat)
     (h : exploreBounds C.f (fun _ => 1) 1 keep r = (lo, hi))
-    (hkeep : keep = false → C.StateOnly := by
-      first | (intro h; exact absurd h (by decide)) | exact fun _ _ _ _ => rfl) :
+    (hkeep : keep = false → C.StateOnly := by keep_tac) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / 2 ^ r := by
   simpa using omega_bounds_of C (fun _ => 1) 1 one_ne_zero
     (fun p _ _ => by simpa using tail_le_weight p) keep hkeep r lo hi h

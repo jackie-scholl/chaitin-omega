@@ -345,20 +345,19 @@ theorem foldlM_eager_of_lazy : ∀ (w : Word) (s t : BState),
       · rw [he]; exact ih s1 t h hd
       · exact absurd (hs1.foldlM w t h) hd
 
-/-- The value of a bit string, most significant bit first. -/
-def bitsVal (v : Word) : Nat := v.foldl (fun a b => 2 * a + b.toNat) 0
+/-- The value of the bits of `acc` followed by `v`, most significant bit first. -/
+def bitsVal (v : Word) (acc : Nat := 0) : Nat := v.foldl (fun a b => 2 * a + b.toNat) acc
 
 theorem foldlM_lazy_prog : ∀ (v : Word) (ps : PState) (n acc : Nat),
     (∀ bits, ps.mode ≠ .data bits) → n + v.length < 7 →
-    v.foldlM BState.feedBitLazy ⟨ps, n, acc⟩ =
-      some ⟨ps, n + v.length, v.foldl (fun a b => 2 * a + b.toNat) acc⟩ := by
+    v.foldlM BState.feedBitLazy ⟨ps, n, acc⟩ = some ⟨ps, n + v.length, bitsVal v acc⟩ := by
   intro v
   induction v with
-  | nil => intro ps n acc _ _; simp
+  | nil => intro ps n acc _ _; simp [bitsVal]
   | cons b v ih =>
     intro ps n acc hp hn
     simp only [List.length_cons] at hn
-    simp only [List.foldlM_cons, List.length_cons, List.foldl_cons]
+    simp only [List.foldlM_cons, List.length_cons, bitsVal, List.foldl_cons]
     rw [BState.feedBitLazy_prog (s := ⟨ps, n, acc⟩) hp]
     simp only [show n + 1 < 7 by omega, ↓reduceIte, Option.bind_eq_bind, Option.bind_some]
     rw [ih ps (n + 1) _ hp (by omega)]
@@ -374,8 +373,8 @@ theorem foldlM_lazy_char (ps : PState) (hp : ∀ bits, ps.mode ≠ .data bits) (
   obtain ⟨u, b, hu⟩ : ∃ u b, c.toBits = u ++ [b] :=
     ⟨_, _, (List.dropLast_append_getLast hne).symm⟩
   have hul : u.length = 6 := by rw [hu] at hl; simpa using hl
-  have hval : 2 * u.foldl (fun a b => 2 * a + b.toNat) 0 + b.toNat = c.val := by
-    rw [← hv, bitsVal, hu, List.foldl_append]; rfl
+  have hval : 2 * bitsVal u + b.toNat = c.val := by
+    rw [← hv, hu]; simp [bitsVal]
   rw [hu, List.foldlM_append, foldlM_lazy_prog u ps 0 0 hp (by omega)]
   simp only [Option.bind_eq_bind, Option.bind_some, List.foldlM_cons, List.foldlM_nil, hul,
     zero_add]
