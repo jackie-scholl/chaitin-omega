@@ -13,12 +13,17 @@ resumes an interrupted build where it stopped.
 below the first `chars` characters) are cut into about `slices` slices of similar cost,
 and slice `i` goes to the module `Chaitin.Chunks.D<depth>.C<i>`, which holds only
 
+    theorem chunk : Chaitin.chunkSum fuel chars depth a n = (h, q) := by native_decide
+
+with the value `(h, q)` of the jobs `a, …, a + n - 1` that the generator computed, so the build
+evaluates each slice once. The generator first writes every slice as
+
     chunk_cert chunk : fuel chars depth a n
 
-This evaluates `chunkSum fuel chars depth a n` (the jobs `a, …, a + n - 1`) to some `(h, q)` and
-proves `chunk : chunkSum fuel chars depth a n = (h, q)` by `native_decide`, so the work is done
-twice: once to find the value and once to check it. The module `Chaitin.Chunks.D<depth>` imports
-every slice and holds
+which evaluates `chunkSum fuel chars depth a n` to some `(h, q)` and then proves the same
+statement by `native_decide`, doing the work twice; it replaces each one with the literal form
+when its value is done. Running it again with the same arguments resumes: it keeps the cuts and
+the values already written. The module `Chaitin.Chunks.D<depth>` imports every slice and holds
 
     chunked_bounds omega_bounds_<depth> : fuel chars depth [C000.chunk, C001.chunk, …]
 
@@ -31,8 +36,10 @@ one native axiom per slice, plus one for the length.
 Build one depth with `LEAN_NUM_THREADS=N lake build Chaitin.Chunks.D<depth>`, or every depth
 written so far with `lake build ChaitinChunks`. A slice is rebuilt only when its file, a module
 it imports (`Chaitin.Chunked`, `Chaitin.Explore` and the core below it) or the toolchain
-changes. The cuts come from timing the jobs at a smaller depth, so running the generator again
-usually moves them, which rebuilds every slice.
+changes. The cuts come from timing the jobs at a smaller depth; the generator cuts again (which
+rebuilds every slice whose cut moved) only when the slices on disk were written by different
+arguments. After a change to the core, delete `Chaitin/Chunks/D<depth>/` before regenerating,
+since the values on disk would be stale.
 -/
 
 namespace Chaitin

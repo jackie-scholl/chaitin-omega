@@ -97,11 +97,12 @@ theorem omega_bounds_28 :
   omega_bounds_base 100 28 2114054 283745378741120 (by native_decide)
 
 /-! The 28-bit certificate again, in three slices of the 30 jobs below the first 2 characters,
-as `omega chunks` writes them one per module (`Chaitin.Chunked`). -/
+as `omega chunks` writes them one per module (`Chaitin.Chunked`): two with their values, and one
+in the `chunk_cert` form that computes its value first. -/
 namespace ChunkTest
 
-chunk_cert c0 : 100 2 28 0 7
-chunk_cert c1 : 100 2 28 7 20
+theorem c0 : Chaitin.chunkSum 100 2 28 0 7 = (2097409, 336502272) := by native_decide
+theorem c1 : Chaitin.chunkSum 100 2 28 7 20 = (16645, 1336700800) := by native_decide
 chunk_cert c2 : 100 2 28 27 3
 chunked_bounds omega_bounds_28 : 100 2 28 [c0, c1, c2]
 
