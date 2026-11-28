@@ -213,24 +213,32 @@ theorem reader_loop {P : Program} {A : Nat → Nat} {p t : Nat}
 
 def statesΓ : List (Option Γ') := [none, some .consₗ, some .cons, some .bit0, some .bit1]
 
-/-- The compiler's data for code `c`: the blocks are fragments `1, 2, …`, after the reader, and
-halting goes to the final `%`. -/
-noncomputable def spec (c : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') where
+/-- The compiler's data for code `c`, with block 0 at fragment `base` and halting going to
+fragment `onHalt`. -/
+noncomputable def specAt (c : ToPartrec.Code) (base onHalt : ℕ) : Spec K' Γ' Λ' (Option Γ') where
   reg := regK
   syms := [.consₗ, .cons, .bit0, .bit1]
   sym := symΓ
   labels := (codeSupp c Cont'.halt).toList
   states := statesΓ
-  base := 1
-  onHalt := 1 + (codeSupp c Cont'.halt).toList.length * statesΓ.length
+  base := base
+  onHalt := onHalt
 
-theorem spec_valid (c : ToPartrec.Code) : (spec c).Valid where
-  reg_inj := by intro a b h; cases a <;> cases b <;> simp_all [spec, regK]
-  syms_complete := by intro γ; cases γ <;> simp [spec]
-  sym_pos := by intro γ; cases γ <;> simp [spec, symΓ]
+/-- The compiler's data for code `c`: the blocks are fragments `1, 2, …`, after the reader, and
+halting goes to the final `%`. -/
+noncomputable def spec (c : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') :=
+  specAt c 1 (1 + (codeSupp c Cont'.halt).toList.length * statesΓ.length)
+
+theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base onHalt).Valid where
+  reg_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, regK]
+  syms_complete := by intro γ; cases γ <;> simp [specAt]
+  sym_pos := by intro γ; cases γ <;> simp [specAt, symΓ]
   sym_lt := symΓ_lt
-  sym_inj := by intro a b h; cases a <;> cases b <;> simp_all [spec, symΓ]
-  states_complete := by intro v; rcases v with _ | γ <;> [simp [spec, statesΓ]; cases γ <;> simp [spec, statesΓ]]
+  sym_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, symΓ]
+  states_complete := by
+    intro v; rcases v with _ | γ <;> [simp [specAt, statesΓ]; cases γ <;> simp [specAt, statesΓ]]
+
+theorem spec_valid (c : ToPartrec.Code) : (spec c).Valid := specAt_valid c _ _
 
 noncomputable def startFrag (c : ToPartrec.Code) : Frag :=
   reader ((spec c).blk (trNormal c Cont'.halt) none)
@@ -243,18 +251,18 @@ noncomputable def prog (c : ToPartrec.Code) : Program := Asm.program 5 (frags c)
 theorem length_frags (c : ToPartrec.Code) : (frags c).length = (spec c).onHalt := by
   have := length_blocks (spec c) tr
   simp only [frags, List.length_cons, this]
-  simp [spec, Nat.add_comm]
+  simp [spec, specAt, Nat.add_comm]
 
 theorem prog_WF (c : ToPartrec.Code) : (prog c).WF = true := by
   have hnfr : (spec c).base + (spec c).labels.length * (spec c).states.length ≤
       (frags c).length := by
-    rw [length_frags]; simp [spec]
+    rw [length_frags]; simp [spec, specAt]
   refine Asm.program_WF (by decide) _ (fun f hf => ?_) (by simp [frags, startFrag, reader, AInstr.isSet])
   simp only [frags, List.mem_cons] at hf
   rcases hf with rfl | hf
   · have ht := ((spec c).blk_le (trNormal c Cont'.halt) none).trans hnfr
     simp [startFrag, reader, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, ht]
-  · exact (spec c).blocks_ok tr (fun k => by cases k <;> simp [spec, regK]) symΓ_lt hnfr
+  · exact (spec c).blocks_ok tr (fun k => by cases k <;> simp [spec, specAt, regK]) symΓ_lt hnfr
       (by rw [length_frags]) f hf
 
 theorem prog_compiled (c : ToPartrec.Code) :
@@ -262,7 +270,7 @@ theorem prog_compiled (c : ToPartrec.Code) :
   have hsupp : ∀ l ∈ (spec c).labels,
       TM2.SupportsStmt (spec c).labels.toFinset (tr l) := by
     intro l hl
-    simp only [spec, Finset.toList_toFinset, Finset.mem_toList] at hl ⊢
+    simp only [spec, specAt, Finset.toList_toFinset, Finset.mem_toList] at hl ⊢
     exact (tr_supports c Cont'.halt).2 l hl
   have h := (spec c).compiled_program (spec_valid c) tr 5 [startFrag c] [] rfl hsupp
   simpa [prog, frags] using h
@@ -298,23 +306,23 @@ theorem prog_start (c : ToPartrec.Code) (n : ℕ) :
   · intro l hl
     simp only [PartrecToTM2.init, Option.some.injEq] at hl
     subst hl
-    simpa [spec] using codeSupp_self c Cont'.halt (trStmts₁_self _)
+    simpa [spec, specAt] using codeSupp_self c Cont'.halt (trStmts₁_self _)
   · simpa [PartrecToTM2.init, Spec.target] using hpc
   · intro k
-    refine ⟨by cases k <;> simp [spec, regK, hsz5], ?_⟩
+    refine ⟨by cases k <;> simp [spec, specAt, regK, hsz5], ?_⟩
     cases k with
     | main =>
-      simp only [PartrecToTM2.init, K'.elim, spec, regK, h0, List.reverse_reverse]
+      simp only [PartrecToTM2.init, K'.elim, spec, specAt, regK, h0, List.reverse_reverse]
       simp [trList, trNat_eq]
-    | rev => simpa [PartrecToTM2.init, spec, regK, enc] using hz 1 (by decide) (by decide)
-    | aux => simpa [PartrecToTM2.init, spec, regK, enc] using hz 2 (by decide) (by decide)
-    | stack => simpa [PartrecToTM2.init, spec, regK, enc] using hz 3 (by decide) (by decide)
+    | rev => simpa [PartrecToTM2.init, spec, specAt, regK, enc] using hz 1 (by decide) (by decide)
+    | aux => simpa [PartrecToTM2.init, spec, specAt, regK, enc] using hz 2 (by decide) (by decide)
+    | stack => simpa [PartrecToTM2.init, spec, specAt, regK, enc] using hz 3 (by decide) (by decide)
   · refine ⟨by simpa [bg] using hin, by simpa [bg] using hsz5, fun r hr => ?_⟩
     have hb : bg.get r = 0 := by
       simp [bg, Config.get, Array.getElem?_replicate]
       split <;> rfl
     rw [hb]
-    have h0' : r ≠ 0 := fun e => hr .main (by simp [spec, regK, e])
+    have h0' : r ≠ 0 := fun e => hr .main (by simp [spec, specAt, regK, e])
     by_cases h4' : r = 4
     · subst h4'; exact h4
     · exact hz r h0' h4'
@@ -346,7 +354,7 @@ theorem prog_eval (c : ToPartrec.Code) (n : ℕ) :
         simpa [PartrecToTM2.halt, Spec.target, length_frags] using hpc
       have hin : u.input = [] := by simpa [bg] using hF.1
       simp [Chaitin.step, hpc', prog, hh, exec, hin]
-    · simpa [PartrecToTM2.halt, spec, regK] using (hT .main).2
+    · simpa [PartrecToTM2.halt, spec, specAt, regK] using (hT .main).2
   refine ⟨⟨fun hh => ?_, fun hd => ?_⟩, hout⟩
   · by_contra hnd
     have hnd' : ¬ (StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n])).Dom := by
