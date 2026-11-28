@@ -4,13 +4,13 @@ import Chaitin.Omega
 /-!
 # Searching the domain of a partial computable machine
 
-For a partial computable `C : Word →. ℕ`, `domSearch` finds, by dovetailing over
+For a partial computable `C : Word →. ℕ`, `search` finds, by dovetailing over
 `Nat.Partrec.Code.evaln`, some extension `p ++ u` of a prefix `p` on which `C` halts, and returns
 `u.length`. A prefix `p` is passed as the number `num p`: the binary digits `1`, then `p`, so
 appending a bit `b` is `N ↦ 2N + b` and `pre` reads `p` back.
 
 When the domain of `C` is prefix-free, the search on `p` returns `0` exactly when `C` halts on
-`p` itself (`domSearch_zero_iff`). This is the test that lets `U` read its input one bit at a
+`p` itself (`exists_domSearch`). This is the test that lets `U` read its input one bit at a
 time and stop exactly at the end of a word in the domain of `C`.
 -/
 

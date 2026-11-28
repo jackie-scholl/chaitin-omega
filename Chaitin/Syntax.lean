@@ -44,8 +44,11 @@ Table 1 for 7–42 bits. `Chaitin.Tests` checks each of them.
 * Registers start at `0`; reading a register before writing it is allowed.
 * Canonical register names: the `k`-th distinct register to appear (textually) is the
   `k`-th letter. Multi-character register names are never canonical.
-* Numbers have no leading zeros. Labels must name an instruction of the program, else the
-  string is not a program at all.
+* Numbers have no leading zeros, and constants are at most `127`.
+* Labels must name an instruction of the program, else the string is not a program at all.
+  Label `0` is the first instruction after the leading run of static `&` instructions.
+* `(R,R` is a no-op: the shift-in `R := 128 R + R mod 128` runs first, then the shift-out
+  `R := R / 128`.
 * The data bits follow `%` as raw bits, one bit each (this departs from the paper), and a run
   must read them exactly.
 
