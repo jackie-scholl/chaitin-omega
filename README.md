@@ -52,7 +52,8 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Chunked.lean` | the commands `chunk_cert` and `chunked_bounds` for certificates split over many modules, written by `omega chunks` |
 | `Chaitin/Examples.lean` | worked examples and the certified bounds |
 | `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
-| `Chaitin/Deep.lean` | the 51-, 52- and 63-bit certificates, in the non-default target `ChaitinDeep` |
+| `Chaitin/Deep/*` | in the non-default target `ChaitinDeep`, one module each: the 51-, 52- and 63-bit certificates (`omega_bounds_51`, `omega_bounds_52`, `omega_bounds_63`), the 49-bit halting counts, and the check of the chunked 56-bit demo |
+| `Chaitin/Chunks/D56.lean`, `Chaitin/Chunks/D56/*` | the chunked 56-bit demo written by `omega chunks`, in the non-default target `ChaitinChunks` |
 | `Chaitin/Universal/Render.lean` | `Program.render`, `Program.WF`, and the round trip `decode_render` |
 | `Chaitin/Universal/Asm.lean` | `Chaitin.Universal.Asm`: fragments with symbolic labels, `assemble`, the layout lemma `codeAt_assemble`, `step_frag`, `Reach`, `program_WF` |
 | `Chaitin/Universal/TM2.lean` | `Chaitin.Universal.TM2C`: a compiler from Mathlib's TM2 machines to `U`, with its simulation proof (`eval_sim`, `diverges_sim`) |
@@ -153,7 +154,7 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
     (`aexec`) and that none of them is at `%` with no known data left. `AConf.Rel` relates
     abstract and concrete configurations, and `aexec_sound` shows that the abstract step covers
     the concrete one. So `(a,1?0%` is `dead`: `a` goes 0, 1, 129, then "1 mod 128".
-* **Speed:** `Syntax`, `Machine`, `Decide` and `Potential` form the library `ChaitinCore`, which is compiled
+* **Speed:** `Syntax`, `Machine`, `Decide`, `Count`, `Potential` and `Explore` form the library `ChaitinCore`, which is compiled
   with `precompileModules`, so `native_decide` in modules built by `lake build` runs the
   explorer as native code instead of in the interpreter. A scratch file checked with
   `lake env lean` gets this only with
