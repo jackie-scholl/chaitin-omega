@@ -6,4 +6,5 @@ import Chaitin.Bounds
 import Chaitin.Examples
 import Chaitin.Tests
 import Chaitin.Universal.Render
+import Chaitin.Universal.Asm
 import Chaitin.Universal.Tests

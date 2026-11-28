@@ -1,4 +1,4 @@
-import Chaitin.Universal.Render
+import Chaitin.Universal.Asm
 
 /-!
 # Tests for the universality construction
@@ -45,5 +45,40 @@ example : (⟨#[0], #[.right 1, .halt]⟩ : Program).WF = false := by decide
 /-- info: 'Chaitin.decode_render' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms decode_render
+
+/-! ## The assembler -/
+
+open Asm in
+/-- Read one bit into `a`; halt if it is `1`, else loop at `loc 2`. The final `halt` is
+fragment 1. -/
+def a1 : List Frag := [[.read 0, .eq 0 (.const 1) (.ext 1), .goto (.loc 2)]]
+
+#guard (Asm.program 1 a1).render.toString = "&a,0!a=a,1,3?2%"
+
+example : (Asm.program 1 a1).WF = true :=
+  Asm.program_WF (by decide) a1 (by decide) (by decide)
+
+example : Halts ((Asm.program 1 a1).render.toBits ++ [true]) :=
+  halts_of_haltsWithin (n := 3) (by decide +kernel)
+
+example : haltsWithin 50 ((Asm.program 1 a1).render.toBits ++ [false]) = false := by
+  decide +kernel
+
+open Asm in
+/-- Three fragments: push 5 and 6 onto `b`, jump to fragment 1; fragment 1 checks the top is 6,
+pops, checks 5 and jumps to the final `halt` (fragment 2). Local labels in fragment 1 are
+offsets from its own start. -/
+def a2 : List Frag :=
+  [[.dump, .left 1 (.const 5), .left 1 (.const 6), .goto (.ext 1)],
+   [.neq 1 (.const 6) (.loc 4), .right 1, .eq 1 (.const 5) (.ext 2), .goto (.loc 4),
+    .goto (.loc 4)]]
+
+#guard (Asm.program 2 a2).render.toString = "&a,0&b,0/(b,5(b,6?4#b,6,8)b=b,5,9?8?8%"
+
+example : (Asm.program 2 a2).WF = true :=
+  Asm.program_WF (by decide) a2 (by decide) (by decide)
+
+example : Halts (Asm.program 2 a2).render.toBits :=
+  halts_of_haltsWithin (n := 8) (by decide +kernel)
 
 end Chaitin.Universal.Tests
