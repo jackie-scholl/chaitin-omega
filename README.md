@@ -116,7 +116,7 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
   `omega_bounds_char` works for any classifier; with `keep = false` it skips that, which needs a
   classifier that ignores the word (`Classifier.StateOnly`, which `base` is). The classifier is
   never asked about a partial character, so an override on a word that ends inside one has no
-  effect. `tailBoundsBasePar` runs the subtrees below the first 2 characters in parallel, and
+  effect. `tailBoundsBasePar` runs the subtrees below the first 3 characters in parallel, and
   `tailBoundsBasePar_eq` proves it equal to `tailBounds`.
 * **The potential bound** (`tail_le_pot`, the technique of the paper's §7): a halting word must
   finish its program text, so the words extending an unfinished text weigh much less than

@@ -6,7 +6,7 @@ import Chaitin.Count
 * `lake exe omega table [maxBits] [fuel]` enumerates every word of at most `maxBits` bits and
   prints, per length, how many halt and how many are still `unknown` after `fuel` steps.
 * `lake exe omega bounds [depth] [fuel] [chars]` runs `tailBoundsBasePar fuel chars depth`
-  (default `chars = 2`, as in `omega_bounds_base`), which explores the subtrees below the first
+  (default `chars = 3`, as in `omega_bounds_base`), which explores the subtrees below the first
   `chars` characters in parallel, and prints the interval and the binary digits of Ω that it pins
   down, with how many come after the leading zeros. `chars = 0` runs a single task.
 * `lake exe omega compare [depth] [fuel] [chars]` also runs the plain bound, which counts the
@@ -227,8 +227,8 @@ def chunks (depth chars : Nat) (root : System.FilePath) (k fuel : Nat) : IO Unit
 def main (args : List String) : IO Unit := do
   let num (i : Nat) (dflt : Nat) := (args[i]? >>= String.toNat?).getD dflt
   match args[0]? with
-  | some "bounds" => bounds (num 1 28) (num 2 100) (num 3 2) false
-  | some "compare" => bounds (num 1 28) (num 2 100) (num 3 2) true
+  | some "bounds" => bounds (num 1 28) (num 2 100) (num 3 3) false
+  | some "compare" => bounds (num 1 28) (num 2 100) (num 3 3) true
   | some "table" => table (num 1 42) (num 2 100)
   | some "chunks" =>
     match (args[3]? : Option String) with
