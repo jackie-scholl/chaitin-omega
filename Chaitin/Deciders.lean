@@ -79,17 +79,9 @@ theorem BState.feedBit_extends {s t : BState} {b : Bool} (h : s.feedBit b = some
       · simp at h
 
 theorem foldlM_feedBit_extends (u : Word) : ∀ {s t : BState},
-    u.foldlM BState.feedBit s = some t → t.ps.Extends s.ps := by
-  induction u with
-  | nil => intro s t h; simp at h; cases h; exact PState.Extends.refl _
-  | cons b u ih =>
-    intro s t h
-    simp only [List.foldlM_cons] at h
-    cases h1 : s.feedBit b with
-    | none => simp [h1] at h
-    | some s1 =>
-      rw [h1] at h
-      exact (ih h).trans (BState.feedBit_extends h1)
+    u.foldlM BState.feedBit s = some t → t.ps.Extends s.ps := fun {s _} h =>
+  List.foldlM_option_inv (fun x : BState => x.ps.Extends s.ps)
+    (fun _ _ _ hx h => (BState.feedBit_extends h).trans hx) u (PState.Extends.refl _) h
 
 /-- Once the known body is nonempty, it is a prefix of the body of every program extending the
 word. -/
@@ -447,13 +439,15 @@ def Classifier.base (fuel : Nat) : Classifier where
   f := baseVerdict fuel
   sound _ _ hs := stateVerdict_sound fuel hs
 
-/-- The verdict of `Classifier.base` on a word, parsing it first. -/
-def classifyFull (fuel : Nat) (p : Word) : Verdict :=
-  match parse p with
-  | none => .dead
-  | some s => stateVerdict fuel s
-
+/-- `classifyFull` is the verdict of `Classifier.base`. -/
 theorem classifyFull_sound (fuel : Nat) (p : Word) : (classifyFull fuel p).Holds p :=
   (Classifier.base fuel).verdict_sound p
+
+theorem classifyFull_dead {fuel : Nat} {p : Word} (h : classifyFull fuel p = .dead) : Dead p := by
+  simpa [h] using classifyFull_sound fuel p
+
+theorem classifyFull_split {fuel : Nat} {p : Word} (h : classifyFull fuel p = .split) :
+    ¬ Halts p := by
+  simpa [h] using classifyFull_sound fuel p
 
 end Chaitin

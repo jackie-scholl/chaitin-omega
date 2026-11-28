@@ -282,4 +282,10 @@ def stateVerdict (fuel : Nat) (s : BState) : Verdict :=
 /-- The base verdict, which ignores the word and looks only at its parser state. -/
 def baseVerdict (fuel : Nat) (_ : List Bool) (s : BState) : Verdict := stateVerdict fuel s
 
+/-- `classify` with the combined verdict. -/
+def classifyFull (fuel : Nat) (p : Word) : Verdict :=
+  match parse p with
+  | none => .dead
+  | some s => stateVerdict fuel s
+
 end Chaitin

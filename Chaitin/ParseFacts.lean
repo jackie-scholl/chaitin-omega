@@ -14,6 +14,32 @@ program text, `parse` reads the 7 bits of a character exactly as `feed` reads th
 
 namespace Chaitin
 
+/-! ## `foldlM` over `Option` -/
+
+theorem List.foldlM_option_inv {σ α : Type _} {f : σ → α → Option σ} (I : σ → Prop)
+    (hf : ∀ s a t, I s → f s a = some t → I t) :
+    ∀ (w : List α) {s t}, I s → w.foldlM f s = some t → I t := by
+  intro w
+  induction w with
+  | nil => intro s t hs h; simp at h; exact h ▸ hs
+  | cons a w ih =>
+    intro s t hs h
+    simp only [List.foldlM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨s1, h1, h⟩ := h
+    exact ih (hf s a s1 hs h1) h
+
+theorem List.foldlM_option_mono {σ α : Type _} {f g : σ → α → Option σ}
+    (hfg : ∀ s a t, f s a = some t → g s a = some t) :
+    ∀ (w : List α) {s t}, w.foldlM f s = some t → w.foldlM g s = some t := by
+  intro w
+  induction w with
+  | nil => intro s t h; simpa using h
+  | cons a w ih =>
+    intro s t h
+    simp only [List.foldlM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff] at h ⊢
+    obtain ⟨s1, h1, h⟩ := h
+    exact ⟨s1, hfg _ _ _ h1, ih h⟩
+
 /-! ## The parser
 
 `parse` fails on a prefix only if it fails on every extension (`parse_append`), and its early
@@ -119,18 +145,8 @@ theorem BState.Doomed.feedBitLazy {s : BState} (h : s.Doomed) (b : Bool) :
     · simp at ht
 
 theorem BState.Doomed.foldlM {s : BState} (h : s.Doomed) :
-    ∀ (w : Word) t, w.foldlM BState.feedBitLazy s = some t → t.Doomed := by
-  intro w
-  induction w generalizing s with
-  | nil => intro t ht; simp at ht; exact ht ▸ h
-  | cons b w ih =>
-    intro t ht
-    simp only [List.foldlM_cons] at ht
-    cases h1 : s.feedBitLazy b with
-    | none => simp [h1] at ht
-    | some s1 =>
-      rw [h1] at ht
-      exact ih (h.feedBitLazy b s1 h1) t ht
+    ∀ (w : Word) t, w.foldlM BState.feedBitLazy s = some t → t.Doomed :=
+  fun w _ ht => List.foldlM_option_inv BState.Doomed (fun _ b _ hs h => hs.feedBitLazy b _ h) w h ht
 
 theorem BState.Doomed.finish {s : BState} (h : s.Doomed) : s.finish = none := by
   unfold BState.finish PState.finish
@@ -223,30 +239,6 @@ theorem foldlM_feedBit_data (s : BState) (bits : List Bool) (hs : s.ps.mode = .d
     rw [ih _ (bits ++ [b]) rfl]
     simp
 
-theorem decode_app {w v : Word} {P : Program} {d : List Bool}
-    (hw : decode w = some (P, d)) {P' : Program} {d' : List Bool}
-    (hwv : decode (w ++ v) = some (P', d')) : P' = P ∧ d' = d ++ v := by
-  unfold decode parse at hw hwv
-  cases hs : w.foldlM BState.feedBit BState.init with
-  | none => simp [hs] at hw
-  | some s =>
-    rw [hs] at hw
-    simp only [Option.bind_some] at hw
-    rw [List.foldlM_append, hs] at hwv
-    simp only [Option.bind_eq_bind, Option.bind_some] at hwv
-    unfold BState.finish PState.finish at hw
-    split at hw
-    · next bits hbits =>
-      rw [foldlM_feedBit_data s bits hbits v] at hwv
-      simp only [Option.bind_some, BState.finish, PState.finish, Option.map_eq_some_iff] at hw hwv
-      obtain ⟨P1, h1, h1'⟩ := hw
-      obtain ⟨P2, h2, h2'⟩ := hwv
-      simp only [Prod.mk.injEq] at h1' h2'
-      refine ⟨?_, ?_⟩
-      · rw [← h2'.1, ← h1'.1]; simpa [h1] using h2.symm
-      · rw [← h2'.2, ← h1'.2]
-    · simp at hw
-
 /-- Words extending a word whose program part is complete share its program, and the extra
 bits are data. -/
 theorem decode_extend {p u : Word} {s : BState} {bits : List Bool} (hp : parse p = some s)
@@ -261,6 +253,20 @@ theorem decode_extend {p u : Word} {s : BState} {bits : List Bool} (hp : parse p
     Prod.mk.injEq] at h
   obtain ⟨P', hP', rfl, rfl⟩ := h
   exact ⟨hP', rfl⟩
+
+theorem decode_app {w v : Word} {P : Program} {d : List Bool}
+    (hw : decode w = some (P, d)) {P' : Program} {d' : List Bool}
+    (hwv : decode (w ++ v) = some (P', d')) : P' = P ∧ d' = d ++ v := by
+  simp only [decode, Option.bind_eq_some_iff] at hw
+  obtain ⟨s, hs, hfin⟩ := hw
+  unfold BState.finish PState.finish at hfin
+  split at hfin
+  · next bits hb =>
+    obtain ⟨hP', rfl⟩ := decode_extend hs hb hwv
+    simp only [Option.map_eq_some_iff, Prod.mk.injEq] at hfin
+    obtain ⟨_, hP, rfl, rfl⟩ := hfin
+    exact ⟨Option.some.inj (hP'.symm.trans hP), rfl⟩
+  · simp at hfin
 
 /-! ## Well-formed bit states -/
 
@@ -292,16 +298,8 @@ theorem BState.feedBit_wf {s t : BState} {b : Bool} (hs : s.WF) (h : s.feedBit b
     exact hs
 
 theorem foldlM_wf : ∀ (w : Word) (s t : BState), s.WF → w.foldlM BState.feedBit s = some t →
-    t.WF := by
-  intro w
-  induction w with
-  | nil => intro s t hs h; simp at h; exact h ▸ hs
-  | cons b w ih =>
-    intro s t hs h
-    simp only [List.foldlM_cons] at h
-    cases h1 : s.feedBit b with
-    | none => simp [h1] at h
-    | some s1 => rw [h1] at h; exact ih s1 t (BState.feedBit_wf hs h1) h
+    t.WF :=
+  fun w _ _ hs h => List.foldlM_option_inv BState.WF (fun _ _ _ hs h => BState.feedBit_wf hs h) w hs h
 
 theorem parse_wf {p : Word} {s : BState} (h : parse p = some s) : s.WF :=
   foldlM_wf p _ _ ⟨by decide, by decide⟩ h
@@ -328,19 +326,8 @@ theorem BState.feedBitLazy_of_feedBit {s t : BState} {b : Bool} (h : s.feedBit b
     exact h
 
 theorem foldlM_lazy_of_eager : ∀ (w : Word) (s t : BState),
-    w.foldlM BState.feedBit s = some t → w.foldlM BState.feedBitLazy s = some t := by
-  intro w
-  induction w with
-  | nil => intro s t h; simpa using h
-  | cons b w ih =>
-    intro s t h
-    simp only [List.foldlM_cons] at h ⊢
-    cases h1 : s.feedBit b with
-    | none => simp [h1] at h
-    | some s1 =>
-      rw [h1] at h
-      rw [BState.feedBitLazy_of_feedBit h1]
-      exact ih s1 t h
+    w.foldlM BState.feedBit s = some t → w.foldlM BState.feedBitLazy s = some t :=
+  fun w _ _ h => List.foldlM_option_mono (fun _ _ _ h => BState.feedBitLazy_of_feedBit h) w h
 
 theorem foldlM_eager_of_lazy : ∀ (w : Word) (s t : BState),
     w.foldlM BState.feedBitLazy s = some t → ¬ t.Doomed → w.foldlM BState.feedBit s = some t := by
@@ -358,20 +345,19 @@ theorem foldlM_eager_of_lazy : ∀ (w : Word) (s t : BState),
       · rw [he]; exact ih s1 t h hd
       · exact absurd (hs1.foldlM w t h) hd
 
-/-- The value of a bit string, most significant bit first. -/
-def bitsVal (v : Word) : Nat := v.foldl (fun a b => 2 * a + b.toNat) 0
+/-- The value of the bits of `acc` followed by `v`, most significant bit first. -/
+def bitsVal (v : Word) (acc : Nat := 0) : Nat := v.foldl (fun a b => 2 * a + b.toNat) acc
 
 theorem foldlM_lazy_prog : ∀ (v : Word) (ps : PState) (n acc : Nat),
     (∀ bits, ps.mode ≠ .data bits) → n + v.length < 7 →
-    v.foldlM BState.feedBitLazy ⟨ps, n, acc⟩ =
-      some ⟨ps, n + v.length, v.foldl (fun a b => 2 * a + b.toNat) acc⟩ := by
+    v.foldlM BState.feedBitLazy ⟨ps, n, acc⟩ = some ⟨ps, n + v.length, bitsVal v acc⟩ := by
   intro v
   induction v with
-  | nil => intro ps n acc _ _; simp
+  | nil => intro ps n acc _ _; simp [bitsVal]
   | cons b v ih =>
     intro ps n acc hp hn
     simp only [List.length_cons] at hn
-    simp only [List.foldlM_cons, List.length_cons, List.foldl_cons]
+    simp only [List.foldlM_cons, List.length_cons, bitsVal, List.foldl_cons]
     rw [BState.feedBitLazy_prog (s := ⟨ps, n, acc⟩) hp]
     simp only [show n + 1 < 7 by omega, ↓reduceIte, Option.bind_eq_bind, Option.bind_some]
     rw [ih ps (n + 1) _ hp (by omega)]
@@ -387,8 +373,8 @@ theorem foldlM_lazy_char (ps : PState) (hp : ∀ bits, ps.mode ≠ .data bits) (
   obtain ⟨u, b, hu⟩ : ∃ u b, c.toBits = u ++ [b] :=
     ⟨_, _, (List.dropLast_append_getLast hne).symm⟩
   have hul : u.length = 6 := by rw [hu] at hl; simpa using hl
-  have hval : 2 * u.foldl (fun a b => 2 * a + b.toNat) 0 + b.toNat = c.val := by
-    rw [← hv, bitsVal, hu, List.foldl_append]; rfl
+  have hval : 2 * bitsVal u + b.toNat = c.val := by
+    rw [← hv, hu]; simp [bitsVal]
   rw [hu, List.foldlM_append, foldlM_lazy_prog u ps 0 0 hp (by omega)]
   simp only [Option.bind_eq_bind, Option.bind_some, List.foldlM_cons, List.foldlM_nil, hul,
     zero_add]

@@ -32,21 +32,15 @@ theorem halts_read : Halts (prog!"!a%" ++ [true]) := halts_of_haltsWithin (n := 
 /-- `?0…`: whatever follows, the first instruction jumps to itself. Proved for the word
 itself, by exact-cycle detection. -/
 theorem not_halts_goto_self : ¬ Halts prog!"?0%" := by
-  have := classify_sound 10 prog!"?0%"
-  rw [show classify 10 prog!"?0%" = .dead by decide] at this
-  simpa using this []
+  simpa using classify_dead (fuel := 10) (p := prog!"?0%") (by decide) []
 
 /-- `%` with data `0`: halts with data left unread, and so does every extension. Used by
 `omega_bounds_21_override` below. -/
-theorem dead_unread : Dead (prog!"%" ++ [false]) := by
-  have := classify_sound 10 (prog!"%" ++ [false])
-  rwa [show classify 10 (prog!"%" ++ [false]) = .dead by decide] at this
+theorem dead_unread : Dead (prog!"%" ++ [false]) := classify_dead (fuel := 10) (by decide)
 
 /-- `0000`: no alphabet character starts with these bits (the smallest, `!`, is `0100001`), so
 the parser rejects every extension after 4 bits. -/
-theorem dead_no_char : Dead [false, false, false, false] := by
-  have := classify_sound 10 [false, false, false, false]
-  rwa [show classify 10 [false, false, false, false] = .dead by decide] at this
+theorem dead_no_char : Dead [false, false, false, false] := classify_dead (fuel := 10) (by decide)
 
 /-- A hand proof with an invariant (cycle detection also catches this one): labels 0 and 1
 jump to each other. -/

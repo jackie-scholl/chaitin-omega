@@ -97,24 +97,16 @@ example : Halts (prog!"!a^b,4!c?11=a,0,8&c,110(c,101@b&c,101(c,113@b%" ++ [true,
 
 /-- eof: `!a` reads past the end of the (empty) data. Appending a bit would rescue it, so the
 verdict is `split`, not `dead`. -/
-example : ¬ Halts prog!"!a%" := by
-  have := classify_sound 10 prog!"!a%"
-  rwa [show classify 10 prog!"!a%" = .split by decide] at this
+example : ¬ Halts prog!"!a%" := classify_split (fuel := 10) (by decide)
 
 /-- Unread data: `%` is reached with the data bit `0` unread. More data can't help. -/
-example : Dead (prog!"%" ++ [false]) := by
-  have := classify_sound 10 (prog!"%" ++ [false])
-  rwa [show classify 10 (prog!"%" ++ [false]) = .dead by decide] at this
+example : Dead (prog!"%" ++ [false]) := classify_dead (fuel := 10) (by decide)
 
 /-- Bad `@` target: `a = 5` but the body has only labels 0 and 1. -/
-example : Dead prog!"&a,5@a%" := by
-  have := classify_sound 10 prog!"&a,5@a%"
-  rwa [show classify 10 prog!"&a,5@a%" = .dead by decide] at this
+example : Dead prog!"&a,5@a%" := classify_dead (fuel := 10) (by decide)
 
 /-- An exact cycle: `/` then `?0` returns to the start with the same registers and input. -/
-example : Dead prog!"/?0%" := by
-  have := classify_sound 10 prog!"/?0%"
-  rwa [show classify 10 prog!"/?0%" = .dead by decide] at this
+example : Dead prog!"/?0%" := classify_dead (fuel := 10) (by decide)
 
 /-- A counter, which no exact cycle catches: `(a,1` grows `a` forever. The invariant is that
 the run stays at labels 0 and 1 with no data. -/
@@ -139,30 +131,23 @@ counter deciders. The tests use fuel 5 so that the run alone settles nothing. -/
 /-- `(a,1?0%`: `a` goes 0, 1, 129, 16513, …, always `1 mod 128`. Exact cycle detection never
 sees a repeat; the abstract values `a = 0`, `1`, `129`, then "`1 mod 128`" (16513 is above
 `wideBound`) at labels 0 and 1 form a closed set with no `%` in it. -/
-example : Dead prog!"(a,1?0%" := by
-  have := classifyFull_sound 5 prog!"(a,1?0%"
-  rwa [show classifyFull 5 prog!"(a,1?0%" = .dead by decide] at this
+example : Dead prog!"(a,1?0%" := classifyFull_dead (fuel := 5) (by decide)
 
 #guard classifyFull 200 prog!"(a,1?0%" == .dead
 
 /-- `(a,1@b%`: `b` stays 0, so `@b` always returns to label 0. The abstract value of `b` is
 exact, so `@b` has one target. -/
-example : Dead prog!"(a,1@b%" := by
-  have := classifyFull_sound 5 prog!"(a,1@b%"
-  rwa [show classifyFull 5 prog!"(a,1@b%" = .dead by decide +kernel] at this
+example : Dead prog!"(a,1@b%" := classifyFull_dead (fuel := 5) (by decide +kernel)
 
 /-- A counter with a test on the low bits: `a mod 128` is always 1, so `=a,1,0` always jumps
 back. -/
-example : Dead prog!"(a,1=a,1,0%" := by
-  have := classifyFull_sound 5 prog!"(a,1=a,1,0%"
-  rwa [show classifyFull 5 prog!"(a,1=a,1,0%" = .dead by decide +kernel] at this
+example : Dead prog!"(a,1=a,1,0%" := classifyFull_dead (fuel := 5) (by decide +kernel)
 
 /-- Data decides: `!a` reads the bit, `=a,0,4` jumps to the `%` if it is 0, and otherwise the
 run falls into the counter `(b,1?2`. With data `1` no extension halts: the known bit sends the
 abstract run into the counter, and more data would be unread. -/
-example : Dead (prog!"!a=a,0,4(b,1?2%" ++ [true]) := by
-  have := classifyFull_sound 5 (prog!"!a=a,0,4(b,1?2%" ++ [true])
-  rwa [show classifyFull 5 (prog!"!a=a,0,4(b,1?2%" ++ [true]) = .dead by decide +kernel] at this
+example : Dead (prog!"!a=a,0,4(b,1?2%" ++ [true]) :=
+  classifyFull_dead (fuel := 5) (by decide +kernel)
 
 /-- Must not claim `dead`: with no data the same text reads past the end (`split`), and the
 extension by `0` halts. -/
@@ -180,22 +165,16 @@ example : Halts prog!"(a,1)a=a,0,4?0%" := halts_of_haltsWithin (n := 4) (by deci
 /-- `!a?0%` reads a bit forever: from label 0 the control flow only reaches labels 0 and 1. The
 run reads past the end of every data string, so the exact-cycle classifier says only `split`,
 and with raw data bits that left the whole mass of the word in the upper bound. -/
-example : Dead prog!"!a?0%" := by
-  have := classifyFull_sound 5 prog!"!a?0%"
-  rwa [show classifyFull 5 prog!"!a?0%" = .dead by decide] at this
+example : Dead prog!"!a?0%" := classifyFull_dead (fuel := 5) (by decide)
 
 example : classify 5 prog!"!a?0%" = .split := by decide
 
 /-- Incomplete text: after `?0/` the first instruction is a jump to itself, so whatever comes
 next, `%` is unreachable. -/
-example : Dead prog!"?0/" := by
-  have := classifyFull_sound 5 prog!"?0/"
-  rwa [show classifyFull 5 prog!"?0/" = .dead by decide] at this
+example : Dead prog!"?0/" := classifyFull_dead (fuel := 5) (by decide)
 
 /-- Incomplete text: `!a?0` is finished when the `(` arrives; the loop reads forever. -/
-example : Dead prog!"!a?0(" := by
-  have := classifyFull_sound 5 prog!"!a?0("
-  rwa [show classifyFull 5 prog!"!a?0(" = .dead by decide] at this
+example : Dead prog!"!a?0(" := classifyFull_dead (fuel := 5) (by decide)
 
 /-- Must not claim `dead`: after `?1/` the jump leaves the known instructions (label 1 is the
 `/`, which falls through to label 2, not yet written), and `?1/%` halts. -/
@@ -210,36 +189,24 @@ example : Halts prog!"&a,2@a?1/%" := halts_of_haltsWithin (n := 3) (by decide)
 
 /-- Label out of range: the body `?2`, `%` has labels 0 and 1 only. The text parses, but it
 is not a program, and every extension only adds data. -/
-example : Dead prog!"?2%" := by
-  have := classify_sound 10 prog!"?2%"
-  rwa [show classify 10 prog!"?2%" = .dead by decide] at this
+example : Dead prog!"?2%" := classify_dead (fuel := 10) (by decide)
 
 /-- Non-canonical register order: the first register must be `a`. -/
-example : Dead prog!")b" := by
-  have := classify_sound 10 prog!")b"
-  rwa [show classify 10 prog!")b" = .dead by decide] at this
+example : Dead prog!")b" := classify_dead (fuel := 10) (by decide)
 
 /-- A leading zero: `?0` followed by another digit. -/
-example : Dead prog!"?01" := by
-  have := classify_sound 10 prog!"?01"
-  rwa [show classify 10 prog!"?01" = .dead by decide] at this
+example : Dead prog!"?01" := classify_dead (fuel := 10) (by decide)
 
 /-- A constant above 127. (Labels may be larger; they are only bounded by the program.) -/
-example : Dead prog!"&a,128" := by
-  have := classify_sound 10 prog!"&a,128"
-  rwa [show classify 10 prog!"&a,128" = .dead by decide] at this
+example : Dead prog!"&a,128" := classify_dead (fuel := 10) (by decide)
 
 /-- A character outside the alphabet: `A` is `1000001`. Its first 6 bits start `@`
 (`1000000`), so it is only rejected once all 7 bits are read. -/
-example : Dead prog!"/A" := by
-  have := classify_sound 10 prog!"/A"
-  rwa [show classify 10 prog!"/A" = .dead by decide] at this
+example : Dead prog!"/A" := classify_dead (fuel := 10) (by decide)
 
 /-- A partial character that no alphabet character extends: `1001` starts only the codes
 72–79 (`H`–`O`), none of which is in the alphabet, so the parser rejects it after 4 bits. -/
-example : Dead [true, false, false, true] := by
-  have := classify_sound 10 [true, false, false, true]
-  rwa [show classify 10 [true, false, false, true] = .dead by decide] at this
+example : Dead [true, false, false, true] := classify_dead (fuel := 10) (by decide)
 
 /-! ## The bit-level parser -/
 

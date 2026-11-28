@@ -4,9 +4,9 @@ import Chaitin.Machine
 /-!
 # Facts about `run`
 
-Appending data to the input (`Config.app`, `step_app`, `run_app_not_halt`), splitting and
-stopping runs (`run_add`, `run_stopped`), divergence (`Diverges`, `diverges_of_period`), and
-runs that never halt (`never_halts_of_reach`, `never_halts_of_step`, `never_halts_of_inv`).
+Appending data to the input (`Config.app`, `step_app`, `run_app`, `run_app_not_halt`),
+splitting and stopping runs (`run_add`, `run_stopped`), divergence (`Diverges`,
+`diverges_of_period`), and runs that never halt (`never_halts_of_reach`, `never_halts_of_step`, `never_halts_of_inv`).
 -/
 
 namespace Chaitin
@@ -63,35 +63,19 @@ theorem step_app_next {P : Program} {c c' : Config} (v : List Bool)
     (h : step P c = .next c') : step P (c.app v) = .next (c'.app v) := by
   rw [step_app P c v (by simp [h]), h, Result.app]
 
-theorem step_app_fatal {P : Program} {c : Config} (v : List Bool)
-    (h : step P c = .fatal) : step P (c.app v) = .fatal := by
-  rw [step_app P c v (by simp [h]), h, Result.app]
-
-theorem step_app_halt {P : Program} {c : Config} {v : List Bool} (hv : v ≠ [])
-    (h : step P c = .halt) : step P (c.app v) = .fatal := by
-  rw [step_app P c v (by simp [h]), h]
-  simp [Result.app, hv]
-
-/-- Appending data never turns a halting run into another halting run. -/
-theorem run_app_not_halt {P : Program} {v : List Bool} (hv : v ≠ []) :
-    ∀ n c, run P n c = .halt → ∀ m, run P m (c.app v) ≠ .halt := by
+theorem run_app {P : Program} (v : List Bool) :
+    ∀ n c, run P n c ≠ .eof → run P n (c.app v) = (run P n c).app v := by
   intro n
   induction n with
-  | zero => intro c h; simp [run] at h
+  | zero => intro c _; rfl
   | succ n ih =>
-    intro c h m
-    cases m with
-    | zero => simp [run]
-    | succ m =>
-      simp only [run] at h ⊢
-      cases hs : step P c with
-      | next c' =>
-        rw [hs] at h
-        rw [step_app_next v hs]
-        exact ih c' h m
-      | halt => rw [step_app_halt hv hs]; simp
-      | fatal => rw [hs] at h; simp at h
-      | eof => rw [hs] at h; simp at h
+    intro c h
+    simp only [run] at h ⊢
+    cases hs : step P c with
+    | next c1 => rw [hs] at h; rw [step_app_next v hs]; exact ih c1 h
+    | eof => rw [hs] at h; exact absurd rfl h
+    | halt => rw [step_app P c v (by simp [hs]), hs]; by_cases hv : v = [] <;> simp [Result.app, hv]
+    | fatal => rw [step_app P c v (by simp [hs]), hs]; rfl
 
 /-! ## Facts about `run` -/
 
@@ -125,6 +109,12 @@ theorem run_stop_unique {P : Program} {c : Config} {n m : Nat} {r s : Result}
 theorem never_halts_of_stop {P : Program} {c : Config} {n : Nat} {r : Result}
     (hr : ∀ c', r ≠ .next c') (hrh : r ≠ .halt) (h : run P n c = r) : ∀ m, run P m c ≠ .halt :=
   fun m hm => hrh (run_stop_unique hr (by simp) h hm)
+
+/-- Appending data never turns a halting run into another halting run. -/
+theorem run_app_not_halt {P : Program} {v : List Bool} (hv : v ≠ []) :
+    ∀ n c, run P n c = .halt → ∀ m, run P m (c.app v) ≠ .halt := fun n c h =>
+  never_halts_of_stop (r := .fatal) (by simp) (by simp)
+    (by rw [run_app v n c (by simp [h]), h]; simp [Result.app, hv])
 
 /-- The run never stops. -/
 def Diverges (P : Program) (c : Config) : Prop := ∀ m, ∃ c', run P m c = .next c'
@@ -213,36 +203,11 @@ theorem diverges_of_frequently {P : Program} {c : Config}
   | next d => exact ⟨d, rfl⟩
   | _ => simpa [hc'] using run_stopped (by simp) hn hm
 
-theorem run_app_next {P : Program} (v : List Bool) :
-    ∀ n c c', run P n c = .next c' → run P n (c.app v) = .next (c'.app v) := by
-  intro n
-  induction n with
-  | zero => intro c c' h; simp [run] at h ⊢; exact congrArg (·.app v) h
-  | succ n ih =>
-    intro c c' h
-    simp only [run] at h ⊢
-    cases hs : step P c with
-    | next c1 => rw [hs] at h; rw [step_app_next v hs]; exact ih c1 c' h
-    | _ => rw [hs] at h; simp at h
-
-theorem run_app_fatal {P : Program} (v : List Bool) :
-    ∀ n c, run P n c = .fatal → run P n (c.app v) = .fatal := by
-  intro n
-  induction n with
-  | zero => intro c h; simp [run] at h
-  | succ n ih =>
-    intro c h
-    simp only [run] at h ⊢
-    cases hs : step P c with
-    | next c1 => rw [hs] at h; rw [step_app_next v hs]; exact ih c1 h
-    | fatal => rw [step_app_fatal v hs]
-    | _ => rw [hs] at h; simp at h
-
 theorem Diverges.app {P : Program} {c : Config} (h : Diverges P c) (v : List Bool) :
     Diverges P (c.app v) := by
   intro m
   obtain ⟨c', hc'⟩ := h m
-  exact ⟨c'.app v, run_app_next v m c c' hc'⟩
+  exact ⟨c'.app v, by rw [run_app v m c (by simp [hc']), hc']; rfl⟩
 
 /-- A run that stays in a set of configurations where `step` never halts never halts. -/
 theorem never_halts_of_inv {P : Program} (I : Config → Prop)
