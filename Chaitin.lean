@@ -13,3 +13,5 @@ import Chaitin.Universal.Partrec
 import Chaitin.Universal.Search
 import Chaitin.Universal.AIT
 import Chaitin.Universal.Tests
+import Chaitin.Random.Defs
+import Chaitin.Random.Chaitin
