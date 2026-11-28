@@ -305,9 +305,7 @@ when the raw-bit machine was introduced. -/
   [0, 0, 0, 0, 0, 46, 18, 8, 0, 0, 0, 0, 293, 48, 24]
 #guard (countWords 44 100).unknown.all (· == 0)
 
-/-! Frozen at 49 bits when the counter decider was added: the halting count is unchanged, and
-the 18 counters such as `(a,1?0%` that the exact-cycle classifier left unknown are now `dead`. -/
-#guard (countWords 49 100).halts[49]! == 978 && (countWords 49 100).unknown.all (· == 0)
+/-! The frozen count at 49 bits is in `Chaitin/Deep.lean`. -/
 
 /-! ## The potential bound on `tail`
 
@@ -362,7 +360,7 @@ the exhaustive count finds, as it must be, and within 0.6% of it. -/
 #guard
   let tb := mkTables tailRounds
   let s := (parse prog!")a").getD BState.init
-  let x := exploreS (baseVerdict 100) (fun _ => 1) 28 (prog!")a").reverse s
+  let x := exploreC (baseVerdict 100) (fun _ => 1) false 28 [] s
   x == (2114312, 2718) && tb.pot s * 2 ^ 28 == 2125312 * tailE &&
     x.1 * tailE ≤ tb.pot s * 2 ^ 28
 
@@ -381,42 +379,37 @@ all 26, but `sumChars` tries only `a` when no register has been seen yet (`badLe
 
 /- Lower bounds by hand: within 7 bits only `%` halts, so `lo = 1` in units of `2^{-7}`; within
 14 bits `%` (worth `2^7` units of `2^{-14}`) and `/%` halt, so `lo = 129`. -/
-#guard (tailBoundsC (baseVerdict 100) false 7).1 == 1 &&
-  (tailBoundsC (baseVerdict 100) false 14).1 == 129
+#guard (tailBounds (baseVerdict 100) false 7).1 == 1 &&
+  (tailBounds (baseVerdict 100) false 14).1 == 129
 
-/- The per-character and per-bit explorers agree at every depth up to 35, whole characters or
-not, keeping the words or not, with the potential and with the plain `pot = 1`. They must:
-`Classifier.base` calls every partial character `split`, so the per-bit explorer goes through
-them, and below a boundary with fewer than 7 bits left both read bit by bit. -/
+/- At every depth up to 35, keeping the words or not gives the same bounds for `base`, which
+ignores the words, and the plain `pot = 1` finds the same halting mass as the potential: `pot`
+only enters the open part. -/
 #guard
   let tb := mkTables tailRounds
   (List.range 36).all fun r =>
-    let x := exploreS (baseVerdict 100) tb.pot r [] BState.init
-    exploreC (baseVerdict 100) tb.pot false r [] BState.init == x &&
-      exploreC (baseVerdict 100) tb.pot true r [] BState.init == x &&
-      exploreC (baseVerdict 100) (fun _ => 1) false r [] BState.init ==
-        exploreS (baseVerdict 100) (fun _ => 1) r [] BState.init
+    let x := exploreC (baseVerdict 100) tb.pot false r [] BState.init
+    exploreC (baseVerdict 100) tb.pot true r [] BState.init == x &&
+      (exploreC (baseVerdict 100) (fun _ => 1) false r [] BState.init).1 == x.1
 
-/- An override at a character boundary works in both explorers. Calling `/` `unknown` (always a
-valid verdict) makes both stop there and count the potential of `/` instead of exploring below
-it. That loosens both bounds: the upper one grows, and the lower one loses the halting words
-below `/` within 21 bits, `/%` (14 bits, worth `2^7` units of `2^{-21}`) and `//%` (1 unit).
-With `keep = false` the explorer doesn't build the words, so the override never fires; that is
-why `omega_bounds_state` needs a classifier that ignores the word. -/
+/- An override at a character boundary. Calling `/` `unknown` (always a valid verdict) makes
+the explorer stop there and count the potential of `/` instead of exploring below it. That
+loosens both bounds: the upper one grows, and the lower one loses the halting words below `/`
+within 21 bits, `/%` (14 bits, worth `2^7` units of `2^{-21}`) and `//%` (1 unit). With
+`keep = false` the explorer doesn't build the words, so the override never fires; that is why
+`omega_bounds_char` with `keep = false` needs a classifier that ignores the word. -/
 #guard
   let tb := mkTables tailRounds
   let C := ((Classifier.base 100).override prog!"/" .unknown trivial).f
-  let x := exploreS C tb.pot 21 [] BState.init
-  let base := exploreS (baseVerdict 100) tb.pot 21 [] BState.init
-  base.1 - x.1 == 129 && x.2 > base.2 && exploreC C tb.pot true 21 [] BState.init == x &&
-    exploreC C tb.pot false 21 [] BState.init == base
+  let x := exploreC C tb.pot true 21 [] BState.init
+  let base := exploreC (baseVerdict 100) tb.pot false 21 [] BState.init
+  base.1 - x.1 == 129 && x.2 > base.2 && exploreC C tb.pot false 21 [] BState.init == base
 
-/- An override on a partial character (the 2 bits `01`) changes what the per-bit explorer does,
-but the per-character explorer never asks about partial characters. -/
+/- An override on a partial character at a boundary (the 2 bits `01`) has no effect: the
+explorer reads whole characters there and never asks about partial ones. -/
 #guard
   let tb := mkTables tailRounds
   let C := ((Classifier.base 100).override [false, true] .unknown trivial).f
-  let base := exploreS (baseVerdict 100) tb.pot 21 [] BState.init
-  exploreS C tb.pot 21 [] BState.init != base && exploreC C tb.pot true 21 [] BState.init == base
+  exploreC C tb.pot true 21 [] BState.init == exploreC (baseVerdict 100) tb.pot false 21 [] BState.init
 
 end Chaitin.Tests

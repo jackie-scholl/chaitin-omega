@@ -2,7 +2,7 @@ import Chaitin.Deciders
 import Chaitin.Tail
 
 /-!
-# Soundness of the per-character explorer
+# Soundness of the explorer, and the certified bounds on Ω
 
 `exploreC` (in `Chaitin.Potential`) reads a whole character at a boundary in program text. Its
 soundness rests on splitting `tail p` over the next 7 bits (`tail_eq_chars`): at a character
@@ -10,11 +10,15 @@ boundary in program text, `tail p` is the sum of `tail (p ++ c.toBits)` over the
 characters `c`, because no word that ends inside the character halts and the other 80
 characters are rejected. `parse_char` shows that `parse` reads the 7 bits of `c` exactly as
 `feed` reads `c`, and `charsFor_eq` that the candidates the explorer tries include every
-character the parser accepts. `exploreC_sound` is then an induction on the bit budget, like
-`explore_sound`.
+character the parser accepts. `exploreC_sound` is then an induction on the bit budget; between
+boundaries, and in data mode, it splits `tail p` over the next bit (`tail_eq`).
 
 With `keep = false` the explorer doesn't build the words, only the parser states; that is sound
 for classifiers that ignore the word (`Classifier.StateOnly`), such as `Classifier.base`.
+
+`omega_bounds_of` turns the explorer's result into bounds on Ω for any potential;
+`omega_bounds_char` (and `omega_bounds_base` for `Classifier.base`) uses the potential of
+`Chaitin.Tail`, and `omega_bounds_plain` the full weight `2^{-|p|}` of every open prefix.
 -/
 
 open scoped ENNReal
@@ -226,16 +230,15 @@ theorem feed_badLetter {ps : PState} {c : Code} (h : ps.badLetter c = true) : fe
          · rfl
          · rw [ite_eq_right (by omega), ite_eq_right (by omega)])
 
-theorem allModes_idx_ok :
-    (List.range allModes.length).all (fun i => (allModes[i]?.map Mode.idx) == some i) = true := by
+theorem allModes_idx_ok : (allModes.zipIdx.all fun (m, i) => m.idx == i) = true := by
   decide +kernel
 
 theorem allModes_getElem_idx (m : Mode) (hm : ∀ b, m ≠ .data b) : allModes[m.idx]? = some m.norm := by
   obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp (m.norm_mem_allModes hm)
-  have := List.all_eq_true.mp allModes_idx_ok i (List.mem_range.mpr hi)
-  rw [List.getElem?_eq_getElem hi, hget] at this
-  simp only [Option.map_some, beq_iff_eq, Option.some.injEq, Mode.idx_norm] at this
-  rw [this, List.getElem?_eq_getElem hi, hget]
+  have := List.all_eq_true.mp allModes_idx_ok (m.norm, i) (List.mem_zipIdx_iff_getElem?.mpr ?_)
+  · simp only [beq_iff_eq, Mode.idx_norm] at this
+    rw [this, List.getElem?_eq_getElem hi, hget]
+  · simp [List.getElem?_eq_getElem hi, hget]
 
 /-- The candidates are the alphabet minus characters that the parser rejects. -/
 theorem charsFor_eq (ps : PState) (hp : ∀ b, ps.mode ≠ .data b) :
@@ -313,7 +316,7 @@ theorem weight_mul_pow_char (p : Word) (c : Code) {r : Nat} (hr : 6 ≤ r) :
   congr 1
   omega
 
-/-- `exploreC` bounds `tail p` from both sides, like `explore_sound`. With `keep = false` it
+/-- `exploreC` bounds `tail p` from both sides. With `keep = false` it
 needs a classifier that ignores the word; with `keep = true`, `rev` is the reversed word. -/
 theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
     (hpot : ∀ p s, parse p = some s → tail p * E ≤ weight p * pot s) {keep : Bool}
@@ -412,48 +415,54 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
         rw [tail_eq, ite_eq_right hnh, zero_add]
         exact PB.add (key false) (key true)
 
-/-- Bounds on Ω from the per-character explorer, for any `pot` that bounds `tail`. -/
-theorem omega_bounds_ofC (C : Classifier) (pot : BState → Nat) (E : Nat)
+/-- Bounds on Ω from the explorer, for any `pot` that bounds `tail` in units of
+`2^{-|p|} / E`. -/
+theorem omega_bounds_of (C : Classifier) (pot : BState → Nat) (E : Nat) (hE : E ≠ 0)
     (hpot : ∀ p s, parse p = some s → tail p * E ≤ weight p * pot s) (keep : Bool)
-    (hkeep : keep = false → C.StateOnly) (r : Nat) :
-    ((exploreC C.f pot keep r [] BState.init).1 : ℝ≥0∞) / 2 ^ r ≤ Ω ∧
+    (hkeep : keep = false → C.StateOnly) (r lo hi : Nat)
+    (h : exploreBounds C.f pot E keep r = (lo, hi)) :
+    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (E * 2 ^ r) := by
+  have hx := exploreC_sound C hpot hkeep r [] BState.init [] rfl (by simp)
+  simp only [exploreBounds, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  have hx' : ((exploreC C.f pot keep r [] BState.init).1 : ℝ≥0∞) / 2 ^ r ≤ Ω ∧
       Ω * E ≤ (((exploreC C.f pot keep r [] BState.init).1 * E +
         (exploreC C.f pot keep r [] BState.init).2 : ℕ) : ℝ≥0∞) / 2 ^ r := by
-  have := exploreC_sound C hpot hkeep r [] BState.init [] rfl (by simp)
-  unfold PB at this
-  simpa [weight, Ω, div_eq_mul_inv, ENNReal.inv_pow] using this
-
-theorem omega_bounds_charK (C : Classifier) (keep : Bool) (hkeep : keep = false → C.StateOnly)
-    (r lo hi : Nat) (h : tailBoundsC C.f keep r = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) := by
-  have := omega_bounds_ofC C ((mkTables tailRounds).potIf (mkTables tailRounds).ok) tailE
-    (fun p s hp => tail_le_pot _ hp) keep hkeep r
-  simp only [tailBoundsC, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  refine ⟨this.1, ?_⟩
+    unfold PB at hx
+    simpa [weight, Ω, div_eq_mul_inv, ENNReal.inv_pow] using hx
+  refine ⟨hx'.1, ?_⟩
   have h2 : (2 : ℝ≥0∞) ^ r ≠ 0 := by simp
   have h2' : (2 : ℝ≥0∞) ^ r ≠ ⊤ := by simp
-  have hm := (ENNReal.le_div_iff_mul_le (Or.inl h2) (Or.inl h2')).mp this.2
-  rw [ENNReal.le_div_iff_mul_le (Or.inl (mul_ne_zero tailE_ne_zero h2))
+  rw [ENNReal.le_div_iff_mul_le (Or.inl (mul_ne_zero (by exact_mod_cast hE) h2))
     (Or.inl (ENNReal.mul_ne_top (ENNReal.natCast_ne_top _) h2')), ← mul_assoc]
-  exact hm
+  exact (ENNReal.le_div_iff_mul_le (Or.inl h2) (Or.inl h2')).mp hx'.2
 
-/-- **Certified bounds from the per-character explorer**, for any classifier (overrides
-included): `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`. -/
-theorem omega_bounds_char (C : Classifier) (r lo hi : Nat) (h : tailBoundsC C.f true r = (lo, hi)) :
+/-- **Certified bounds on Ω**, from the per-character explorer with the potential bound on the
+prefixes it leaves open: `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`. With `keep = true` it works for any
+classifier (overrides included); with `keep = false` the explorer skips building the words, which
+needs a classifier that ignores them, such as `Classifier.base`. -/
+theorem omega_bounds_char (C : Classifier) (keep : Bool) (r lo hi : Nat)
+    (h : tailBounds C.f keep r = (lo, hi))
+    (hkeep : keep = false → C.StateOnly := by
+      first | (intro h; exact absurd h (by decide)) | exact fun _ _ _ _ => rfl) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) :=
-  omega_bounds_charK C true (by simp) r lo hi h
+  omega_bounds_of C _ tailE (by simp [tailE, tailDt]) (fun _ _ hp => tail_le_pot _ hp) keep hkeep
+    r lo hi h
 
-/-- `omega_bounds_char` for a classifier that ignores the word, such as `Classifier.base`; the
-explorer then skips building the words. -/
-theorem omega_bounds_state (C : Classifier) (hC : C.StateOnly) (r lo hi : Nat)
-    (h : tailBoundsC C.f false r = (lo, hi)) :
+/-- `omega_bounds_char` for `Classifier.base fuel`. -/
+theorem omega_bounds_base (fuel r lo hi : Nat) (h : tailBounds (baseVerdict fuel) false r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) :=
-  omega_bounds_charK C false (fun _ => hC) r lo hi h
+  omega_bounds_char (.base fuel) false r lo hi h
 
-/-- `omega_bounds_state` for `Classifier.base fuel`. -/
-theorem omega_bounds_base (fuel r lo hi : Nat) (h : tailBoundsC (baseVerdict fuel) false r = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) :=
-  omega_bounds_state (.base fuel) (Classifier.base_stateOnly fuel) r lo hi h
+/-- Certified bounds on Ω that count the full weight `2^{-|p|}` of every prefix `p` left open
+(Kraft's inequality on the prefix-free domain): `lo / 2^r ≤ Ω ≤ hi / 2^r`. `omega_bounds_char`
+is tighter. -/
+theorem omega_bounds_plain (C : Classifier) (keep : Bool) (r lo hi : Nat)
+    (h : exploreBounds C.f (fun _ => 1) 1 keep r = (lo, hi))
+    (hkeep : keep = false → C.StateOnly := by
+      first | (intro h; exact absurd h (by decide)) | exact fun _ _ _ _ => rfl) :
+    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / 2 ^ r := by
+  simpa using omega_bounds_of C (fun _ => 1) 1 one_ne_zero
+    (fun p _ _ => by simpa using tail_le_weight p) keep hkeep r lo hi h
 
 end Chaitin

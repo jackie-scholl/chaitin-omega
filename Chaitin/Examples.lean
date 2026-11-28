@@ -7,8 +7,8 @@ import Chaitin.CharStep
 
 Individual words, then bounds on Ω. A word is a bit string: `prog!"…"` is the 7-bit encoding
 of a program text, and the data bits follow with `++`. `decide` checks in the kernel;
-`native_decide` trusts the compiler (axiom `Lean.ofReduceBool`) and is what large certificates
-need.
+`native_decide` trusts the compiler (it adds an axiom `<theorem>._native.native_decide.ax_1_1`
+per theorem) and is what large certificates need.
 -/
 
 open scoped ENNReal
@@ -70,61 +70,48 @@ theorem not_halts_ping_pong : ¬ Halts prog!"?1?0%" :=
 
 /-! ## Bounds on Ω
 
-`omega_bounds C r lo hi` gives `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`, with `tailE = 2^27`. Every
-prefix the explorer leaves open adds the potential bound of `Chaitin.Tail` (its share of the
-upper bound), not its full weight. `omega_bounds_plain` adds the full weight `2^{-|p|}`, and
-gives `lo / 2^r ≤ Ω ≤ hi / 2^r`; the lower bounds of the two agree. -/
+`omega_bounds_base fuel r lo hi` gives `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`, with `tailE = 2^27`,
+for `Classifier.base fuel`. Every prefix the explorer leaves open adds the potential bound of
+`Chaitin.Tail` (its share of the upper bound), not its full weight. `omega_bounds_char` does the
+same for any classifier. `omega_bounds_plain` adds the full weight `2^{-|p|}`, and gives
+`lo / 2^r ≤ Ω ≤ hi / 2^r`; the lower bounds of the two agree. -/
 
 /-- Exploring every word of at most 21 bits. The plain bound at this depth is
 `16759 / 2^21` (12 bits); this one fixes 18 bits. -/
 theorem omega_bounds_21 : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 2216882494848 / (tailE * 2 ^ 21) :=
-  omega_bounds (.base 100) 21 16515 2216882494848 (by native_decide)
+  omega_bounds_base 100 21 16515 2216882494848 (by native_decide)
 
-/-- The plain bound at 21 bits. -/
+/-- The plain bound at 21 bits, checked by the kernel. -/
 theorem omega_bounds_21_plain : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 16759 / 2 ^ 21 :=
-  omega_bounds_plain (.base 100) 21 16515 16759 (by native_decide)
+  omega_bounds_plain (.base 100) false 21 16515 16759 (by decide +kernel)
 
-/-- Overrides work with the explorer: a hand-proved `dead` verdict and a re-run with more fuel
-(neither changes the bounds here, since `base` already settles both words). -/
+/-- Overrides work with the explorer, which keeps the words for them (`keep = true`): a
+hand-proved `dead` verdict and a re-run with more fuel (neither changes the bounds here, since
+`base` already settles both words). -/
 theorem omega_bounds_21_override :
     (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 2216882494848 / (tailE * 2 ^ 21) :=
-  omega_bounds (((Classifier.base 100).override (prog!"%" ++ [false]) .dead dead_unread).withFuel
-    prog!"%" 10) 21 16515 2216882494848 (by native_decide)
-
-/-- The same overrides with the per-character explorer, which keeps the words for them. -/
-theorem omega_bounds_21_override_char :
-    (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 2216882494848 / (tailE * 2 ^ 21) :=
   omega_bounds_char (((Classifier.base 100).override (prog!"%" ++ [false]) .dead
-    dead_unread).withFuel prog!"%" 10) 21 16515 2216882494848 (by native_decide)
+    dead_unread).withFuel prog!"%" 10) true 21 16515 2216882494848 (by native_decide)
 
 /-- The exact-cycle classifier alone gives a looser plain upper bound at 21 bits. The
 difference, 10, is the ten texts `?0` followed by an opcode other than `%` (`?0/`, `?0?`, …):
-`base` sees that `?0` jumps to itself whatever follows. -/
+`base` sees that `?0` jumps to itself whatever follows. Checked by the kernel. -/
 theorem omega_bounds_21_cycle : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 16769 / 2 ^ 21 :=
-  omega_bounds_plain (.cycle 100) 21 16515 16769 (by native_decide)
+  omega_bounds_plain (.cycle 100) false 21 16515 16769 (by decide +kernel)
 
 /-- Every word of at most 28 bits: 23 bits of `Ω` (the plain bound fixes 16). -/
 theorem omega_bounds_28 :
     (2114054 : ℝ≥0∞) / 2 ^ 28 ≤ Ω ∧ Ω ≤ 283745378741120 / (tailE * 2 ^ 28) :=
-  omega_bounds (.base 100) 28 2114054 283745378741120 (by native_decide)
+  omega_bounds_base 100 28 2114054 283745378741120 (by native_decide)
 
 /-- Every word of at most 42 bits: 28 bits of `Ω` (the plain bound fixes 23). -/
 theorem omega_bounds_42 :
     (34636701093 : ℝ≥0∞) / 2 ^ 42 ≤ Ω ∧ Ω ≤ 4648859516974925312 / (tailE * 2 ^ 42) :=
-  omega_bounds (.base 100) 42 34636701093 4648859516974925312 (by native_decide)
+  omega_bounds_base 100 42 34636701093 4648859516974925312 (by native_decide)
 
-/-- Every word of at most 49 bits (about 3 s). The interval fixes the first 32 bits of `Ω`:
-`0.00000010000001000010000010000111`. The plain bound fixed 27. -/
+/-- Every word of at most 49 bits (about 0.5 s natively). The interval fixes the first 32 bits
+of `Ω`: `0.00000010000001000010000010000111`. The plain bound fixed 27. -/
 theorem omega_bounds_49 :
-    (4433497744722 : ℝ≥0∞) / 2 ^ 49 ≤ Ω ∧ Ω ≤ 595053996467295808768 / (tailE * 2 ^ 49) :=
-  omega_bounds (.base 100) 49 4433497744722 595053996467295808768 (by native_decide)
-
-/-! The per-character explorer (`omega_bounds_base`, from `Chaitin.CharStep`) gives the same
-bounds as the per-bit one, about 4 times faster at 49 bits, since it doesn't visit the partial
-characters. -/
-
-/-- Every word of at most 49 bits again, with the per-character explorer (about 0.5 s natively). -/
-theorem omega_bounds_49_char :
     (4433497744722 : ℝ≥0∞) / 2 ^ 49 ≤ Ω ∧ Ω ≤ 595053996467295808768 / (tailE * 2 ^ 49) :=
   omega_bounds_base 100 49 4433497744722 595053996467295808768 (by native_decide)
 
@@ -135,18 +122,34 @@ theorem omega_bounds_56 :
       Ω ≤ 76166911309161889361792 / (tailE * 2 ^ 56) :=
   omega_bounds_base 100 56 567487711359294 76166911309161889361792 (by native_decide)
 
-/-! The axioms behind the headline results: `omega_bounds` uses only the standard ones, and each
-certificate adds the one axiom its `native_decide` call introduces. -/
+/-! The axioms behind the headline results: the bound theorems use only the standard ones, each
+`native_decide` certificate adds the one axiom its call introduces, and the kernel-checked
+plain certificates add none. -/
 
 /--
-info: 'Chaitin.omega_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.omega_bounds_char' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega_bounds
+#guard_msgs in #print axioms omega_bounds_char
+
+/--
+info: 'Chaitin.omega_bounds_base' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega_bounds_base
 
 /--
 info: 'Chaitin.omega_bounds_plain' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms omega_bounds_plain
+
+/--
+info: 'Chaitin.omega_bounds_21_plain' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega_bounds_21_plain
+
+/--
+info: 'Chaitin.omega_bounds_21_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega_bounds_21_cycle
 
 /--
 info: 'Chaitin.tail_le_pot' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -160,16 +163,6 @@ info: 'Chaitin.omega_bounds_56' depends on axioms: [propext,
  omega_bounds_56._native.native_decide.ax_1_1]
 -/
 #guard_msgs in #print axioms omega_bounds_56
-
-/--
-info: 'Chaitin.omega_bounds_char' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms omega_bounds_char
-
-/--
-info: 'Chaitin.omega_bounds_base' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms omega_bounds_base
 
 /--
 info: 'Chaitin.tail_eq_chars' depends on axioms: [propext, Classical.choice, Quot.sound]

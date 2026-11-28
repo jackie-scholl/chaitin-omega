@@ -187,10 +187,6 @@ theorem feed_norm {s s' : PState} {c : Code} (h : feed s c = some s') :
           · rw [h1]
   · simp [feed, hm] at h
 
-end Chaitin
-
-namespace Chaitin
-
 theorem Mode.norm_mem_allModes (m : Mode) (hm : ∀ b, m ≠ .data b) : m.norm ∈ allModes := by
   cases m with
   | idle => simp [allModes, Mode.norm]
@@ -277,29 +273,32 @@ theorem Tables.keyOk_of_ok (tb : Tables) (hok : tb.ok = true) {s : BState} (hs :
     decide_eq_true_eq] at hk
   exact hk
 
+theorem succVal_key (T : Array Nat) (i : Nat) : succVal T (2 + i) = T.getD i tailDt := by
+  simp [succVal, show 2 + i ≠ 1 by omega]
+
 /-- At the last bit of a character, the potential after it is `128` times the table entry the
 check used. -/
 theorem Tables.pot_after_char (tb : Tables) {ps ps' : PState} {c : Code}
     (h : feed ps c = some ps') : tb.pot ⟨ps', 0, 0⟩ = 128 * tb.tf ps.norm c.val := by
   obtain ⟨t, ht, htn⟩ := feed_norm h
-  simp only [Tables.tf, c.isLt, ↓reduceDIte, Fin.eta, ht]
+  simp only [Tables.tf, succCode, c.isLt, ↓reduceDIte, Fin.eta, ht]
   rcases hm : ps'.mode with _ | ⟨op, args, tok⟩ | bits
   · have : t.mode = .idle := by
       rw [hm] at htn; cases h' : t.mode <;> simp_all [Mode.norm]
     have hi := Mode.idx_norm t.mode
     rw [htn, hm, ← hm, Mode.idx_norm] at hi
-    simp [Tables.pot, hm, this, Tables.q, pow2]
+    simp [Tables.pot, hm, this, Tables.q, pow2, succVal_key, Tables.t]
   · have : ∃ op' args' tok', t.mode = .ops op' args' tok' := by
       rw [hm] at htn; cases h' : t.mode <;> simp_all [Mode.norm]
     obtain ⟨op', args', tok', ht'⟩ := this
     have hi := Mode.idx_norm t.mode
     rw [htn, hm, ← hm, Mode.idx_norm] at hi
-    simp [Tables.pot, hm, ht', Tables.q, pow2]
+    simp [Tables.pot, hm, ht', Tables.q, pow2, succVal_key, Tables.t]
     rw [← hm, ← ht', hi]
   · have : ∃ b, t.mode = .data b := by
       rw [hm] at htn; cases h' : t.mode <;> simp_all [Mode.norm]
     obtain ⟨b, hb⟩ := this
-    simp [Tables.pot, hm, hb, tailE]
+    simp [Tables.pot, hm, hb, tailE, succVal]
 
 def potOpt (tb : Tables) (o : Option BState) : Nat := (o.map tb.pot).getD 0
 
@@ -365,21 +364,8 @@ theorem tailN_succ (n : Nat) (p : Word) :
   rw [tailN, tsum_word]
   simp [tailN]
 
-theorem tail_le_of_tailN {p : Word} {x : ℝ≥0∞} (h : ∀ n, tailN n p ≤ x) : tail p ≤ x := by
-  classical
-  rw [tail, tsum_eq_iSup_sum]
-  refine iSup_le fun F => ?_
-  calc ∑ u ∈ F, (if Halts (p ++ u) then weight (p ++ u) else 0)
-      = ∑ u ∈ F, (if Halts (p ++ u) ∧ u.length ≤ F.sup List.length then weight (p ++ u)
-          else 0) := by
-        refine Finset.sum_congr rfl fun u hu => ?_
-        have : u.length ≤ F.sup List.length := Finset.le_sup (f := List.length) hu
-        simp [this]
-    _ ≤ tailN (F.sup List.length) p := sum_le_tsum _
-    _ ≤ x := h _
-
-theorem not_halts_of_parse_none {p : Word} (h : parse p = none) (u : Word) : ¬ Halts (p ++ u) :=
-  fun ⟨_, _, hd, _⟩ => by simp [decode, parse_append, h] at hd
+theorem tail_le_of_tailN {p : Word} {x : ℝ≥0∞} (h : ∀ n, tailN n p ≤ x) : tail p ≤ x :=
+  tsum_le_of_length_le h
 
 theorem not_halts_of_prog {p : Word} {s : BState} (hp : parse p = some s) (hs : s.InProgram) :
     ¬ Halts p := by
@@ -388,6 +374,12 @@ theorem not_halts_of_prog {p : Word} {s : BState} (hp : parse p = some s) (hs : 
   split at hd
   · next b hb => exact hs b hb
   · simp at hd
+
+theorem tailN_le_pot_data (tb : Tables) {s : BState} (hd : ¬ s.InProgram) (n : Nat) (p : Word) :
+    tailN n p * tailE ≤ weight p * tb.pot s := by
+  rw [tb.pot_data hd]
+  gcongr
+  exact (tailN_le_tail _ _).trans (tail_le_weight p)
 
 theorem tailN_le_pot (tb : Tables) (hok : tb.ok = true) :
     ∀ n p s, parse p = some s → s.WF → tailN n p * tailE ≤ weight p * tb.pot s := by
@@ -401,9 +393,7 @@ theorem tailN_le_pot (tb : Tables) (hok : tb.ok = true) :
         · simp [not_halts_of_prog hp hd]
         · simp
       simp [this]
-    · rw [tb.pot_data hd]
-      gcongr
-      exact (tailN_le_tail _ _).trans (tail_le_weight p)
+    · exact tailN_le_pot_data tb hd _ _
   | succ n ih =>
     intro p s hp hwf
     by_cases hd : s.InProgram
@@ -434,9 +424,7 @@ theorem tailN_le_pot (tb : Tables) (hok : tb.ok = true) :
         _ ≤ weight p * (2⁻¹ * (2 * tb.pot s)) := by gcongr
         _ = weight p * tb.pot s := by
             rw [← mul_assoc 2⁻¹, ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top, one_mul]
-    · rw [tb.pot_data hd]
-      gcongr
-      exact (tailN_le_tail _ _).trans (tail_le_weight p)
+    · exact tailN_le_pot_data tb hd _ _
 
 theorem tailE_ne_zero : (tailE : ℝ≥0∞) ≠ 0 := by simp [tailE, tailDt]
 
@@ -454,21 +442,5 @@ theorem tail_le_pot (tb : Tables) {p : Word} {s : BState} (hp : parse p = some s
     exact (ENNReal.le_div_iff_mul_le (Or.inl tailE_ne_zero) (Or.inl hne)).mp this
   · gcongr
     exact tail_le_weight p
-
-/-- Certified bounds on Ω from exploring every word of at most `r` bits, with the potential bound
-on the prefixes left open. -/
-theorem omega_bounds (C : Classifier) (r lo hi : Nat) (h : tailBounds C.f r = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) := by
-  have := omega_bounds_of C ((mkTables tailRounds).potIf (mkTables tailRounds).ok) tailE
-    (fun p s hp => tail_le_pot _ hp) r
-  simp only [tailBounds, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  refine ⟨this.1, ?_⟩
-  have h2 : (2 : ℝ≥0∞) ^ r ≠ 0 := by simp
-  have h2' : (2 : ℝ≥0∞) ^ r ≠ ⊤ := by simp
-  have hm := (ENNReal.le_div_iff_mul_le (Or.inl h2) (Or.inl h2')).mp this.2
-  rw [ENNReal.le_div_iff_mul_le (Or.inl (mul_ne_zero tailE_ne_zero h2))
-    (Or.inl (ENNReal.mul_ne_top (ENNReal.natCast_ne_top _) h2')), ← mul_assoc]
-  exact hm
 
 end Chaitin

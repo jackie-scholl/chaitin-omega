@@ -92,22 +92,29 @@ theorem pow2_eq (n : Nat) : pow2 n = 2 ^ n := by
   | zero => rfl
   | succ n ih => rw [pow2, ih, Nat.pow_succ, Nat.mul_comm]
 
+/-- What reading character `c` from key `k` gives: `0` rejected, `1` data mode, `i + 2` the
+key with index `i`. -/
+def succCode (k : PState) (c : Nat) : Nat :=
+  if h : c < 128 then
+    match feed k ⟨c, h⟩ with
+    | none => 0
+    | some k' => match k'.mode with
+      | .data _ => 1
+      | m => 2 + m.idx
+  else 0
+
+def succVal (T : Array Nat) (code : Nat) : Nat :=
+  if code = 0 then 0 else if code = 1 then tailDt else T.getD (code - 2) tailDt
+
 namespace Tables
 
 def t (tb : Tables) (i : Nat) : Nat := tb.T.getD i tailDt
 
 def q (tb : Tables) (i n acc : Nat) : Nat :=
-  if n = 0 then 128 * tb.t i else tb.Q.getD (128 * i + 2 ^ n + acc) 0
+  if n = 0 then 128 * tb.t i else tb.Q.getD (128 * i + pow2 n + acc) 0
 
 /-- The table entry for the state after reading character `c` from key `k`. -/
-def tf (tb : Tables) (k : PState) (c : Nat) : Nat :=
-  if h : c < 128 then
-    match feed k ⟨c, h⟩ with
-    | none => 0
-    | some k' => match k'.mode with
-      | .data _ => tailDt
-      | _ => tb.t k'.mode.idx
-  else 0
+def tf (tb : Tables) (k : PState) (c : Nat) : Nat := succVal tb.T (succCode k c)
 
 def keyOk (tb : Tables) (k : PState) : Bool :=
   let i := k.mode.idx
@@ -126,20 +133,6 @@ def pot (tb : Tables) (s : BState) : Nat :=
   | m => pow2 s.n * tb.q m.idx s.n s.acc
 
 end Tables
-
-/-- What reading character `c` from key `k` gives: `0` rejected, `1` data mode, `i + 2` the
-key with index `i`. -/
-def succCode (k : PState) (c : Nat) : Nat :=
-  if h : c < 128 then
-    match feed k ⟨c, h⟩ with
-    | none => 0
-    | some k' => match k'.mode with
-      | .data _ => 1
-      | m => 2 + m.idx
-  else 0
-
-def succVal (T : Array Nat) (code : Nat) : Nat :=
-  if code = 0 then 0 else if code = 1 then tailDt else T.getD (code - 2) tailDt
 
 /-- Value iteration, starting from `tailDt` everywhere. Every iterate is a super-solution (the
 sums only go down), so the number of rounds only affects how tight the table is. -/
@@ -168,15 +161,23 @@ def tailRounds : Nat := 20
 
 /-! ## The per-character explorer
 
-`exploreC` is `exploreS`, except that at a character boundary in program text with at least 7
-bits of budget left it reads a whole character: it feeds the candidate characters to `feed` one
-by one, instead of walking the 7 levels of partial characters below the boundary bit by bit.
-The candidates are the characters that the state's key accepts (`charTable`), minus letters
-past the next new register, so by `feed_norm` no other character can be accepted. In data
-mode, and in program text with fewer than 7 bits left, it reads one bit at a time as
-`exploreS` does. The classifier is not asked about partial characters (none of them halts), so
-an override on a word that ends inside a character has no effect. `Chaitin.exploreC_sound`
-proves it sound.
+`exploreC C pot keep r rev s` explores the words extending `rev.reverse` (whose parser state is
+`s`) down to `r` more bits, carrying the parser state down the tree instead of re-parsing.
+`C rev s` is the verdict on the word `rev.reverse`; with `keep = false` the explorer doesn't
+build the words and passes `rev` unchanged, which is only sound for a classifier that ignores
+it. It returns `(h, q)`: `h` is the mass of the halting words found, in units of
+`2^{-(|rev|+r)}`, and `q` bounds the mass of the words it could not settle, in units of
+`2^{-(|rev|+r)} / E`, where `pot s` bounds the words extending a prefix with parser state `s`
+in units of `2^{-|prefix|} / E`.
+
+At a character boundary in program text with at least 7 bits of budget left it reads a whole
+character: it feeds the candidate characters to `feed` one by one, instead of walking the 7
+levels of partial characters below the boundary bit by bit. The candidates are the characters
+that the state's key accepts (`charTable`), minus letters past the next new register, so by
+`feed_norm` no other character can be accepted. In data mode, and in program text with fewer
+than 7 bits left, it reads one bit at a time. The classifier is not asked about partial
+characters at a boundary (none of them halts), so an override on a word that ends inside such
+a character has no effect. `Chaitin.exploreC_sound` proves it sound.
 -/
 
 /-- Each alphabet character with its 7 bits, reversed, ready to put in front of a reversed
@@ -243,22 +244,21 @@ def exploreC (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep
 termination_by r
 decreasing_by all_goals omega
 
-set_option compiler.extract_closed false in
-/-- The bounds that `omega_bounds` certifies: `(lo, hi)` with `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`.
-The tables are built and checked once per call. -/
-def tailBounds (C : List Bool → BState → Verdict) (r : Nat) : Nat × Nat :=
-  let tb := mkTables tailRounds
-  let ok := tb.ok
-  let x := exploreS C (tb.potIf ok) r [] BState.init
-  (x.1, x.1 * tailE + x.2)
+/-- `(lo, hi)` with `lo / 2^r ≤ Ω ≤ hi / (E · 2^r)`, if `pot` bounds `tail` in units of
+`2^{-|p|} / E` (`Chaitin.omega_bounds_of`). With `pot = fun _ => 1` and `E = 1` this is the
+plain bound, which counts the full weight `2^{-|p|}` of every prefix `p` left open. -/
+def exploreBounds (C : List Bool → BState → Verdict) (pot : BState → Nat) (E : Nat) (keep : Bool)
+    (r : Nat) : Nat × Nat :=
+  let x := exploreC C pot keep r [] BState.init
+  (x.1, x.1 * E + x.2)
 
 set_option compiler.extract_closed false in
-/-- `tailBounds` with the per-character explorer `exploreC`, which `omega_bounds_char`
-certifies. -/
-def tailBoundsC (C : List Bool → BState → Verdict) (keep : Bool) (r : Nat) : Nat × Nat :=
+/-- The bounds that `omega_bounds_char` certifies: `(lo, hi)` with
+`lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`, from the potential. The tables are built and checked once
+per call. -/
+def tailBounds (C : List Bool → BState → Verdict) (keep : Bool) (r : Nat) : Nat × Nat :=
   let tb := mkTables tailRounds
   let ok := tb.ok
-  let x := exploreC C (tb.potIf ok) keep r [] BState.init
-  (x.1, x.1 * tailE + x.2)
+  exploreBounds C (tb.potIf ok) tailE keep r
 
 end Chaitin

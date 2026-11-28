@@ -9,12 +9,17 @@ Not part of the default build: `lake build ChaitinDeep`. All use the per-charact
 * 51 and 52 bits gain nothing over 49: inside a character the potential already sums over the
   characters it can become. Below the last character boundary the explorer reads bit by bit,
   through the partial characters, so these cost more than 56 bits does.
-* 63 bits (9 characters) takes about 55 s natively.
+* 63 bits (9 characters) takes about 55 s natively and 85 s under `native_decide`.
 -/
 
 open scoped ENNReal
 
 namespace Chaitin
+
+/-! Frozen at 49 bits when the counter decider was added, not hand-checked: the halting count is
+unchanged, and the 18 counters such as `(a,1?0%` that the exact-cycle classifier left unknown
+are now `dead`. -/
+#guard let c := countWords 49 100; c.halts[49]! == 978 && c.unknown.all (· == 0)
 
 /-- Every word of at most 51 bits. Still the 32 bits of depth 49. -/
 theorem omega_bounds_51 :
