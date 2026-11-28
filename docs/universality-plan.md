@@ -17,9 +17,9 @@ Three milestones, each building on the one before:
 the assembler, C (TM2 compiler) and D (reader and `PartrecToTM2` instantiation) are done, with
 no `sorry`. The reader lives in `Partrec.lean` rather than a separate `Reader.lean`.
 
-**Milestone 3** (`Chaitin/Random/`): the statements are fixed (below), and `0 < Ω < 1`,
-`U` is effective (`haltReg_primrec`, `Uf_partrec'`, `halts_re`) and Chaitin's incompressibility
-bound `chaitin` are proved, with the same three axioms. Martin-Löf randomness is not proved yet.
+**Milestone 3 is proved** (`Chaitin/Random/`), with the same three axioms: `0 < Ω < 1`, `U` is
+effective (`haltReg_primrec`, `Uf_partrec'`, `halts_re`), Chaitin's incompressibility bound
+`chaitin`, Kraft–Chaitin (`kraft_chaitin`), and `omega_mlRandom : MLRandom Ωbit`.
 
 The route for milestone 1 reuses Mathlib's verified chain from `Partrec` to a 4-stack TM2
 machine and adds one generic compiler from TM2 to `U`. Each TM2 stack becomes a `U` register,
@@ -133,7 +133,11 @@ structure MLTest where
   re : REPred fun p : ℕ × Word => V p.1 p.2
   small : ∀ k, coverMeasure (V k) ≤ 2⁻¹ ^ k
 def MLRandom (x : ℕ → Bool) : Prop := ∀ T : MLTest, ∃ k, ∀ n, ¬ T.V k (prefixOf x n)
-theorem omega_mlRandom : MLRandom Ωbit         -- not yet
+theorem omega_mlRandom : MLRandom Ωbit         -- proved
+
+-- requests `req i = some (d, y)`; `S req n` is the real sum of `2^{-dᵢ}` over `i < n`
+theorem kraft_chaitin {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req) (hS : ∀ n, S req n ≤ 1) :
+    ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K Uf y ≤ (d + 1 + c : ℕ)   -- proved
 ```
 
 **Milestone 3: choices.** The expansion is read with floors, so it is the one ending in zeros
@@ -196,19 +200,21 @@ machine leaves its other three stacks empty, so it can be called again (`machine
 undefined. Prefix-freeness is used twice: the search on a proper prefix of a word in the domain
 never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the final `%` fail.
 
-**Milestone 3: the remaining step**, from `chaitin` to `MLRandom Ωbit` (Schnorr's direction of
-Levin–Schnorr). Given a test covering `Ω`:
-1. *Disjoint generators.* `W k` = the words `τ` with a prefix in `V k` enumerated within
-   `|τ|` steps, none of whose proper prefixes has that property. `W k` is decidable, prefix-free,
-   covers the same sequences, and has weight at most `coverMeasure (V k)` (group `W k` by the
-   minimal element of `V k` below each word and apply Kraft under it).
-2. *Kraft–Chaitin with one bit of slack.* For a primitive recursive list of requests
-   `(dᵢ, yᵢ)` with `∑ 2^{-dᵢ} ≤ 1`, the codeword for request `i` is the `(dᵢ+1)`-bit numeral of
-   `⌈Sᵢ 2^{dᵢ+1}⌉`, with `Sᵢ = ∑_{j<i} 2^{-dⱼ}`: its dyadic interval lies in
-   `[Sᵢ, Sᵢ₊₁)`, so the codewords are prefix-free, and the machine that searches for `i` with
-   codeword `x` is partial computable. No online interval bookkeeping is needed.
-3. Request `(|τ| − k, encode τ)` for `τ ∈ W (2k)`, `k ≥ 1`: total weight `≤ ∑ 2^{-k} = 1`. Then
-   `K(Ω↾m) ≤ m − k + c'` for some `m`, for every `k`, against `chaitin`.
+**Milestone 3: from `chaitin` to `MLRandom Ωbit`** (Schnorr's direction of Levin–Schnorr,
+`KraftChaitin.lean`, `MartinLof.lean`). Given a test covering `Ω`:
+1. *Disjoint generators.* `WB T j τ`: some prefix of `τ` is enumerated into `V j` within `|τ|`
+   steps (by `evaln` on a code for the test), and no proper prefix of `τ` has that property.
+   It is decidable and prefix-free, its weight is at most `coverMeasure (V j)`
+   (`weight_WB_le`: map each word to the shortest prefix in `V j`, a minimal element, and apply
+   Kraft under it), and it holds of some prefix of `Ω` when `V j` does (`exists_WB_Ωpre`).
+2. *Kraft–Chaitin with one bit of slack.* The codeword for request `i` is the `(dᵢ+1)`-bit
+   numeral of `⌈Sᵢ 2^{dᵢ+1}⌉`, with `Sᵢ = ∑_{j<i} 2^{-dⱼ}` (computed in `ℕ` over a common
+   denominator): its dyadic interval lies in `[Sᵢ, Sᵢ₊₁)`, so no codeword is a prefix of another
+   (`cw_prefix`), and the machine that searches for the request with codeword `x` is partial
+   computable. No online interval bookkeeping is needed.
+3. Request `(|τ| − k, encode τ)` for `WB T (2k) τ`, `k ≥ 1`: total weight at most
+   `∑_{k≥1} 2^k 2^{-2k} = 1`. With `k = c₀ + c₁ + 2` and `τ = Ω↾m` (so `m ≥ 2k`),
+   `m ≤ K(Ω↾m) + c₀ ≤ m − k + 1 + c₁ + c₀ < m`.
 
 ## Module layout
 
@@ -227,6 +233,8 @@ Levin–Schnorr). Given a test covering `Ω`:
 | `Chaitin/Random/MachinePrimrec.lean` | `exec`, `step`, `run` primitive recursive | yes |
 | `Chaitin/Random/ParserPrimrec.lean` | `Op.build`, `feed`, `feedBit`, `parse`, `buildProgram`, `decode` primitive recursive | yes |
 | `Chaitin/Random/Computable.lean` | `haltReg_primrec`, `Uf_partrec'`, `halts_re`, `chaitin` | yes |
+| `Chaitin/Random/KraftChaitin.lean` | numerals, codewords `cw`, `cw_prefix`, the machine `kcM`, `kraft_chaitin` | yes |
+| `Chaitin/Random/MartinLof.lean` | enumerating a test, `WB`, `weight_WB_le`, the requests `mlReq`, `omega_mlRandom` | yes |
 
 These import `Chaitin.Bounds` (for `decode_eq_decodeLazy`) and Mathlib. The core (`Syntax`,
 `Machine`, `Decide`) is not changed.
@@ -308,11 +316,12 @@ the reader proof connects `P.start (encIn n)` to the `Rel`-image of `init c [n]`
   `show` where needed.
 * **`Finset.toList`** is noncomputable, so the program for a given `g` can't be evaluated. That
   is fine for existence; tests use small hand-written TM2 machines.
-* Milestone 3 needs Kraft–Chaitin, which is the largest unknown.
+* Milestone 3 needed Kraft–Chaitin; the version with one bit of slack (Shannon–Fano–Elias
+  intervals) avoids the online bookkeeping of the exact theorem.
 
 ## Order and checkpoints
 
-Steps 1–7 are done.
+All steps are done.
 
 1. Render + `decode_render`, with tests (`decide` on `WF` and on decoding rendered programs).
    *Checkpoint:* the round trip is proved and the tests pass.
@@ -352,9 +361,7 @@ assume the same style of work.
 | Milestone 3: statements, `0 < Ω < 1`, floor-based expansion | | done |
 | Milestone 3: `U` effective (`decode`, `run` primitive recursive) | 2–3 | done |
 | Milestone 3: `K(Ω↾n) ≥ n − c` | 1–2 | done |
-| Milestone 3: Kraft–Chaitin with one bit of slack | 2–3 | 0.5 |
-| Milestone 3: disjoint generators of a test and Schnorr's direction | 1.5–3 | 0.5–1 |
-| **Milestone 3 total** | 5–8 | **1–1.5 left** |
+| Milestone 3: Kraft–Chaitin with one bit of slack | 2–3 | done |
+| Milestone 3: disjoint generators of a test and Schnorr's direction | 1.5–3 | done |
+| **Milestone 3 total** | 5–8 | **done** (one session, about 2,300 lines) |
 
-Milestone 3 is the least certain: none of its ingredients are in Mathlib, and measure on
-Cantor space has to be set up from scratch or adapted from `MeasureTheory`.

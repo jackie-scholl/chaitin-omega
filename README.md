@@ -54,6 +54,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, the binary expansion `Ωbit`/`Ωpre`, Martin-Löf tests and randomness |
 | `Chaitin/Random/Primcodable.lean`, `MachinePrimrec.lean`, `ParserPrimrec.lean` | `decode`, `step` and `run` are primitive recursive |
 | `Chaitin/Random/Chaitin.lean`, `Computable.lean` | `U` is partial computable, its domain is c.e., and `K(Ω↾n) ≥ n − c` |
+| `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin with one bit of slack, and `Ω` is Martin-Löf random |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -161,6 +162,22 @@ Prefix-freeness means that on a proper prefix of a word in the domain the search
 answers `0`, so `σ` reads exactly that word. No blocking-read characterization of prefix-free
 machines is needed.
 
+## Ω is Martin-Löf random
+
+`Ωpre n` is the first `n` bits of `Ω`, read with floors (`val (Ωpre n) = ⌊2ⁿ Ω⌋`), so no
+dyadic case split is needed. A Martin-Löf test is a uniformly c.e. family `V k` of sets of
+words whose open sets have measure at most `2^{-k}`, the measure being the weight of the
+minimal elements. Proved, in `Chaitin.Random`:
+
+* `omega_pos`, `omega_lt_one`: `0 < Ω < 1`.
+* `Uf_partrec'`, `halts_re`: `U` is partial computable and its domain is c.e., because
+  `decode` and `run` are primitive recursive.
+* `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ωpre n)) + c`: from `Ω↾n` a machine finds every
+  halting word shorter than `n` and outputs a number with no shorter program.
+* `kraft_chaitin`: requests `(dᵢ, yᵢ)` of total weight `≤ 1` are met with `K(yᵢ) ≤ dᵢ + 1 + c`.
+* `omega_mlRandom : MLRandom Ωbit`: a test covering `Ω` would compress `Ω↾m` by any
+  constant.
+
 ## Current results
 
 ```
@@ -250,11 +267,10 @@ online.
 
 ## Next steps
 
-* Prove that Ω is Martin-Löf random (milestone 3 of `docs/universality-plan.md`). Proved so
-  far: `0 < Ω < 1`, `U` is partial computable with c.e. domain (`Uf_partrec'`, `halts_re`),
-  and Chaitin's bound `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ωpre n)) + c`, where `Ωpre n` is
-  the first `n` bits of the floor-based binary expansion. Left: Kraft–Chaitin and Schnorr's
-  direction of the Levin–Schnorr theorem.
+* Milestone 3 of `docs/universality-plan.md` is proved: `Ω` is Martin-Löf random
+  (`Chaitin.Random.omega_mlRandom`). Possible follow-ups: the converse direction of
+  Levin–Schnorr (needs the exact Kraft–Chaitin theorem), `Ω` not dyadic as a corollary, and a
+  bridge from `coverMeasure` to Mathlib's product measure on `ℕ → Bool`.
 * The gap between the bounds is now almost all unfinished program text, whose halting mass no
   decider can know without reading more of it. More bits need deeper exploration, so speed is
   what matters: most nodes are partial characters inside program text; at 49 bits there are
