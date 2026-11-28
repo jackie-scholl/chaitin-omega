@@ -4,17 +4,19 @@ Three milestones, each building on the one before:
 
 1. **Turing universality.** Every partial computable `g : ℕ →. ℕ` is computed by some program
    text of `U`, on a self-delimiting encoding of the argument.
-2. **AIT universality.** For every partial computable prefix-free machine `M`, there is a
-   program text `t` with `U (t ++ x) = M x` for all `x`, so `K_U(y) ≤ K_M(y) + 7|t|`.
+2. **AIT universality.** For every partial computable `C : Word →. ℕ` with a prefix-free
+   domain, there is a program text `σ` with `U (σ ++ x) = C x` for all `x`, so
+   `K_U(y) ≤ K_C(y) + 7|σ|`.
 3. **Ω_U is Martin-Löf random.**
 
 ## Status
 
-**Milestone 1 is proved**: `Chaitin.Universal.U_turing_universal` and `U_computes`, with only
-`propext`, `Classical.choice` and `Quot.sound`. Components B (printer), the assembler, C (TM2
-compiler) and D (reader and `PartrecToTM2` instantiation) are done, with no `sorry`. The
-reader lives in `Partrec.lean` rather than a separate `Reader.lean`. Milestones 2 and 3 have not
-started; the plan for them below still stands.
+**Milestones 1 and 2 are proved**, with only `propext`, `Classical.choice` and `Quot.sound`:
+`Chaitin.Universal.U_turing_universal` and `U_computes` (milestone 1), and
+`U_ait_universal`, `U_ait_computes` and `K_invariance` (milestone 2). Components B (printer),
+the assembler, C (TM2 compiler) and D (reader and `PartrecToTM2` instantiation) are done, with
+no `sorry`. The reader lives in `Partrec.lean` rather than a separate `Reader.lean`.
+Milestone 3 has not started.
 
 The route for milestone 1 reuses Mathlib's verified chain from `Partrec` to a 4-stack TM2
 machine and adds one generic compiler from TM2 to `U`. Each TM2 stack becomes a `U` register,
@@ -95,13 +97,14 @@ noncomputable def Uf (w : Word) : Part ℕ :=
 theorem U_computes (g : ℕ →. ℕ) (hg : Partrec g) :
     ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n
 
--- Milestone 2
+-- Milestone 2 (proved)
+theorem U_ait_universal (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
+    ∃ σ : Text, ∀ x : Word,
+      (Halts (σ.toBits ++ x) ↔ (C x).Dom) ∧ ∀ m ∈ C x, HaltsWith (σ.toBits ++ x) (outVal m)
+theorem U_ait_computes (C) (hC) (hpf) : ∃ σ : Text, ∀ x : Word, Uf (σ.toBits ++ x) = C x
 
-theorem U_ait_universal (M : Word →. ℕ) (hM : Partrec M) (hpf : PrefixFree fun x => (M x).Dom) :
-    ∃ t : Text, ∀ x : Word, Uf (t.toBits ++ x) = M x
-
--- Corollary, with K_V(y) = min {|w| : y ∈ V w}:
-theorem K_invariance (M) (hM) (hpf) : ∃ c, ∀ y, K Uf y ≤ K M y + c
+noncomputable def K (V : Word →. ℕ) (y : ℕ) : ℕ∞ := ⨅ (w : Word) (_ : y ∈ V w), (w.length : ℕ∞)
+theorem K_invariance (C) (hC) (hpf) : ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 7 * σ.length
 
 -- Milestone 3
 def MLTest (V : ℕ → Set Word) : Prop :=
@@ -111,13 +114,39 @@ def MLRandom (x : ℕ → Bool) : Prop :=
 theorem omega_mlRandom : MLRandom Ω.bits
 ```
 
-Milestone 2's `t` is a loop around one compiled TM2 machine for `h : ℕ →. ℕ`, where the
-argument `N` holds the bits read so far (newest lowest) under a sentinel `1`. Pushing a bit on
-`main` is `N ↦ 2N + b`, so no arithmetic is needed in `U`. `h N` searches the domain of `M` by
-dovetailing for some `q` extending the prefix `p` that `N` encodes: `q = p` means halt with
-`M p`, `q ≠ p` means read one more bit. Prefix-freeness makes this read exactly `x`. The prefix
-is kept in a fifth register and copied to `main` with `&a,e` before each call. So the TM2
-compiler takes the address to jump to when the machine halts as a parameter.
+**Milestone 2: the class of machines.** `C : Word →. ℕ` is `Partrec` (with Mathlib's
+`Primcodable` structure on `List Bool`) and its domain is prefix-free. Outputs are natural
+numbers, read from register `a` through `outVal`, as in milestone 1; a machine with outputs in
+another `Primcodable` type can be composed with `encode`. This is the usual class of prefix-free
+machines: no "blocking-read" (self-delimiting) characterization is needed, because the domain
+search below turns any prefix-free partial computable function into a machine that reads its
+input on demand. `K` takes values in `ℕ∞`, with `⊤` for outputs that have no program.
+
+**Milestone 2: the construction** (`Search.lean`, `AIT.lean`). A prefix `p` is the number
+`num p`, the binary digits `1` then `p`, so appending a bit is `N ↦ 2N + b`, which is a push of
+`bit0`/`bit1` on the stack `trList [N]`; `pre` reads `p` back (`pre_num`, `pre_computable`).
+`exists_domSearch` gives a partial computable `s` with `(s N).Dom ↔ ∃ u, (C (pre N ++ u)).Dom`
+and, for `m ∈ s N`, `m = 0 ↔ (C (pre N)).Dom`: it is `Nat.rfindOpt` over pairs `(u, k)`,
+succeeding with `u.length` when `evaln k c (encode (pre N ++ u))` is defined, for a code `c` of
+`C`. Both `s` and `C ∘ pre` go through `PartrecToTM2` and are compiled with `specAt c base
+onHalt`, so each machine halts by jumping to a chosen fragment rather than to `%`. The
+fragments are:
+
+| fragment | code | role |
+|---|---|---|
+| 0 | `(e,2(e,4?⟨1⟩` | `e := trList [num []]` |
+| 1 | `&a,e`, jump to the search | loop head |
+| 2 | `=a,2,⟨3⟩!f=f,1,+5(e,3?⟨1⟩(e,4?⟨1⟩` | test: `outVal m` has lowest digit `2` iff `m = 0`; else read a bit and push it (`⟨i⟩` is fragment `i`, `+5` offset 5) |
+| 3 | `&a,e`, jump to the output machine | `p` is in the domain |
+| 4… | the search's blocks, halting to fragment 2 | |
+| … | the output machine's blocks, halting to the final `%` | |
+
+Registers `a b c d` are the machines' stacks, `e` the prefix and `f` the bit read. A compiled
+machine leaves its other three stacks empty, so it can be called again (`machine_run`).
+`from_loop` is an induction on the unread data: from the loop with `p` read and `rest` left,
+`U` halts with `outVal v` when `v ∈ C (p ++ rest)`, and never halts when `C (p ++ rest)` is
+undefined. Prefix-freeness is used twice: the search on a proper prefix of a word in the domain
+never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the final `%` fail.
 
 Milestone 3 is stated as `MLRandom` of the binary expansion (`Ω < 1` and Ω is irrational, so the
 expansion is unique). The proof goes through Chaitin's `K_U(Ω↾n) ≥ n − c` plus either the
@@ -132,7 +161,9 @@ Levin–Schnorr theorem or a direct Solovay-test argument, and needs the Kraft�
 | `Chaitin/Universal/Asm.lean` | symbolic labels `Lbl`, `AInstr`, `Frag`, `assemble`, `addr`, the layout lemma `codeAt_assemble`, per-instruction step lemmas, `Reach`/`Reach1` | yes |
 | `Chaitin/Universal/TM2.lean` | `StackEnc` (registers, `sym`), `enc`, `compileStmt`, `dispatch`, `compileTM2`, `stmt_sim`, `tm2_respects` | yes |
 | `Chaitin/Universal/Partrec.lean` | `encIn`, `outVal`, the reader and `reader_loop`, the instantiation with `PartrecToTM2`, `U_turing_universal`, `Uf`, `U_computes` | yes |
-| `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, a tiny assembled program run | yes |
+| `Chaitin/Universal/Search.lean` | `num`, `pre`, `pre_computable`, `search` over `evaln`, `exists_domSearch` | yes |
+| `Chaitin/Universal/AIT.lean` | `specAt`-placed machines (`machine_run`), the loop program `aitProg`, `from_loop`, `U_ait_universal`, `U_ait_computes`, `K`, `K_invariance` | yes |
+| `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, a tiny assembled program run, the loop with stub machines | yes |
 
 These import `Chaitin.Bounds` (for `decode_eq_decodeLazy`) and Mathlib. The core (`Syntax`,
 `Machine`, `Decide`) is not changed.
@@ -214,12 +245,11 @@ the reader proof connects `P.start (encIn n)` to the `Rel`-image of `init c [n]`
   `show` where needed.
 * **`Finset.toList`** is noncomputable, so the program for a given `g` can't be evaluated. That
   is fine for existence; tests use small hand-written TM2 machines.
-* Milestone 2 needs `h` (dovetailed domain search) to be `Partrec`, which goes through
-  `Nat.Partrec.Code.evaln`. Milestone 3 needs Kraft–Chaitin, which is the largest unknown.
+* Milestone 3 needs Kraft–Chaitin, which is the largest unknown.
 
 ## Order and checkpoints
 
-Steps 1–6 are done.
+Steps 1–7 are done.
 
 1. Render + `decode_render`, with tests (`decide` on `WF` and on decoding rendered programs).
    *Checkpoint:* the round trip is proved and the tests pass.
@@ -232,14 +262,16 @@ Steps 1–6 are done.
 5. Reader and its proof; `trNat`/`Nat.bits` lemma.
 6. `PartrecToTM2` instantiation and `U_turing_universal`. *Checkpoint:* milestone 1, checked
    with `#print axioms`.
-7. Milestone 2: the domain-search function `h` and its `Partrec` proof, the outer loop, and
+7. Milestone 2: the domain search and its `Partrec` proof, the outer loop, and
    `U_ait_universal`, `K_invariance`.
 8. Milestone 3: Kraft–Chaitin, Chaitin's lower bound on `K(Ω↾n)`, and ML randomness.
 
 ## Estimates (full-time weeks)
 
 The first estimates for milestone 1 were 4.5–5.5 weeks. It took one agent session, about 2,000
-lines of Lean. The friction points the risks section expected (label arithmetic, the `feed`
+lines of Lean. Milestone 2 took part of one session, about 750 lines: the domain search was
+small (about 150 lines, since Mathlib has `primrec_evaln`, `Partrec.rfindOpt` and
+`Computable.nat_strong_rec`), and the loop proof reused the step-by-step style of the reader. The friction points the risks section expected (label arithmetic, the `feed`
 round trip, `Stmt'` being a `def`) each cost a few iterations, not days. The revised estimates
 assume the same style of work.
 
@@ -250,10 +282,10 @@ assume the same style of work.
 | C: TM2 compiler + simulation | 2–3 | done |
 | D: reader + Partrec instantiation | 1 | done |
 | **Milestone 1 total** | **4.5–5.5** | **done** |
-| Milestone 2: the domain search `h` is `Partrec` (dovetailing over `Nat.Partrec.Code.evaln`) | | 1–2 |
-| Milestone 2: the outer loop in `U` (copy, call, test, read, push) and its proof | | 0.5–1 |
-| Milestone 2: `U_ait_universal`, `K` and the invariance theorem | | 0.5 |
-| **Milestone 2 total** | 3–4 | **2–3.5** |
+| Milestone 2: the domain search is `Partrec` (dovetailing over `Nat.Partrec.Code.evaln`) | | done |
+| Milestone 2: the outer loop in `U` (copy, call, test, read, push) and its proof | | done |
+| Milestone 2: `U_ait_universal`, `K` and the invariance theorem | | done |
+| **Milestone 2 total** | 3–4 | **done** |
 | Milestone 3: Kraft–Chaitin (machine existence) | | 2–3 |
 | Milestone 3: `K(Ω↾n) ≥ n − c`, using that the domain of `U` is c.e. | | 1–2 |
 | Milestone 3: ML randomness (Solovay tests or Levin–Schnorr) | | 1.5–3 |

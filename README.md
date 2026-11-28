@@ -24,9 +24,10 @@ Chaitin Ω (a halting probability of a universal machine, which is random).
 
 With raw data bits, a fixed program text can read any self-delimiting input bit by bit and
 simulate any prefix-free machine on it. That is the argument that this `U` is universal, so
-that its Ω is a Chaitin Ω. **Turing universality is proved in Lean** (`U_turing_universal`,
-below). Universality for prefix-free machines, and the randomness of Ω that follows from it,
-are not proved yet; `docs/universality-plan.md` has the plan.
+that its Ω is a Chaitin Ω. **Both Turing universality and universality for prefix-free
+machines are proved in Lean** (`U_turing_universal` and `U_ait_universal`, below). The
+randomness of Ω that follows from it is not proved yet; `docs/universality-plan.md` has the
+plan.
 
 Everything else is as before: the instructions, canonical form, labels, the static `&`
 prefix, `eof`/`fatal`, and exact data consumption.
@@ -47,7 +48,9 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Universal/Asm.lean` | fragments with symbolic labels, `assemble`, the layout lemma `codeAt_assemble`, `program_WF` |
 | `Chaitin/Universal/TM2.lean` | a compiler from Mathlib's TM2 machines to `U`, with its simulation proof |
 | `Chaitin/Universal/Partrec.lean` | the input reader, `U_turing_universal`, `Uf`, `U_computes` |
-| `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler and the reader |
+| `Chaitin/Universal/Search.lean` | prefixes as numbers (`num`, `pre`) and the dovetailed domain search `exists_domSearch` |
+| `Chaitin/Universal/AIT.lean` | the read-on-demand loop, `U_ait_universal`, `U_ait_computes`, `K`, `K_invariance` |
+| `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler, the reader and the loop |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -114,7 +117,7 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
 Everything is proved; there is no `sorry`. `#print axioms` (checked with `#guard_msgs` in
 `Examples.lean` and `Universal/Tests.lean`) shows only `propext`, `Classical.choice` and
 `Quot.sound` for `omega_bounds`, `halts_prefixFree`, `decode_eq_decodeLazy`, `decode_render`,
-`stateVerdict_sound` and `U_turing_universal`. Each `native_decide` certificate adds one compiler-trust axiom,
+`stateVerdict_sound`, `U_turing_universal`, `U_ait_universal` and `K_invariance`. Each `native_decide` certificate adds one compiler-trust axiom,
 `<theorem>._native.native_decide.ax_1_1`.
 
 ## Turing universality
@@ -137,6 +140,23 @@ base-128 numeral, top symbol lowest, so push is `(R,s`, pop is `)R` and peek is 
 `decode_render` proves the parser reads the printed program back. The program for `g` is
 noncomputable (it enumerates a `Finset` of labels), so it can't be printed; the tests compile
 small hand-written TM2 machines instead.
+
+## Universality for prefix-free machines
+
+`U_ait_universal`: for every partial computable `C : Word →. ℕ` whose domain is prefix-free
+there is a program text `σ` such that for every `x`, `U` halts on `σ.toBits ++ x` exactly when
+`C x` is defined, and then register `a` holds `outVal (C x)`. Equivalently (`U_ait_computes`),
+`Uf (σ.toBits ++ x) = C x`. With `K V y` the length of a shortest `w` with `y ∈ V w` (in `ℕ∞`),
+`K_invariance` gives `K Uf y ≤ K C y + 7·|σ|` for every `y`.
+
+The program `σ` keeps the prefix `p` read so far in a register, as the number `num p` (the
+binary digits `1`, then `p`), and loops: it runs a compiled domain search on `p`, which looks
+by dovetailing over `Nat.Partrec.Code.evaln` for an extension of `p` in the domain of `C` and
+returns how many bits it adds. If that is `0`, `p` is in the domain, and `σ` runs a compiled
+machine for `C` on `p` and stops at its `%`; otherwise it reads one more bit and loops.
+Prefix-freeness means that on a proper prefix of a word in the domain the search never
+answers `0`, so `σ` reads exactly that word. No blocking-read characterization of prefix-free
+machines is needed.
 
 ## Current results
 
@@ -227,8 +247,7 @@ online.
 
 ## Next steps
 
-* Prove universality of `U` for prefix-free machines, and that Ω is Martin-Löf random
-  (milestones 2 and 3 of `docs/universality-plan.md`).
+* Prove that Ω is Martin-Löf random (milestone 3 of `docs/universality-plan.md`).
 * The gap between the bounds is now almost all unfinished program text, whose halting mass no
   decider can know without reading more of it. More bits need deeper exploration, so speed is
   what matters: most nodes are partial characters inside program text; at 49 bits there are
