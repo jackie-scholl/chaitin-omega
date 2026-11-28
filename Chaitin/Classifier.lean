@@ -111,8 +111,6 @@ theorem runCycle_loops (P : Program) :
 
 /-! ## Soundness of the base classifier -/
 
-theorem start_app (P : Program) (d e : List Bool) : P.start (d ++ e) = (P.start d).app e := rfl
-
 /-- A complete program none of whose data extensions halts: no extension of the word halts. -/
 theorem dead_of_data_extension {p : Word} {s : BState} {bits : List Bool}
     (hp : parse p = some s) (hb : s.ps.mode = .data bits) {P : Program}
@@ -121,52 +119,40 @@ theorem dead_of_data_extension {p : Word} {s : BState} {bits : List Bool}
   intro u ⟨P', d, hd, m, hm⟩
   obtain ⟨hP', rfl⟩ := decode_extend hp hb hd
   rw [hP] at hP'; cases hP'
-  exact h u m (by rw [← start_app]; exact hm)
+  exact h u m hm
 
-theorem classify_sound (fuel : Nat) (p : Word) : (classify fuel p).Holds p := by
-  unfold classify
-  cases hp : parse p with
-  | none => exact not_halts_of_parse_none hp
-  | some s =>
-    simp only
-    unfold classifyState
-    split
-    · next bits hb =>
-      cases hP : buildProgram s.ps.done s.ps.nregs with
-      | none =>
-        intro u ⟨P, d, hd, _⟩
-        have := (decode_extend hp hb hd).1
-        simp [hP] at this
-      | some P =>
-        simp only
-        have hdec : decode p = some (P, bits) := by
-          simp [decode, hp, BState.finish, PState.finish, hb, hP]
-        have hstop := runCycle_stop P fuel [] (P.start bits)
-        have hdead := dead_of_data_extension hp hb hP
-        split
-        · next h => exact ⟨P, bits, hdec, hstop.1 h⟩
-        · next h =>
-          obtain ⟨n, hn⟩ := hstop.2.1 h
-          exact hdead fun e m => never_halts_of_stop (r := .fatal) (by simp) (by simp)
-            (by rw [run_app e n _ (by simp [hn]), hn]; rfl) m
-        · next h =>
-          have hdiv := runCycle_loops P fuel [] _ h (by simp)
-          exact hdead fun e m => (hdiv.app e).not_halt m
-        · next h =>
-          obtain ⟨n, hn⟩ := hstop.2.2 h
-          rintro ⟨P', d, hd, m, hm⟩
-          rw [hdec] at hd; cases hd
-          exact never_halts_of_stop (by simp) (by simp) hn m hm
-        · trivial
-    · next hm =>
-      rintro ⟨P, d, hd, _⟩
-      simp only [decode, hp, Option.bind_some, BState.finish, PState.finish] at hd
-      simp at hd
-
-theorem classifyState_sound (fuel : Nat) {p : Word} {s : BState} (hs : parse p = some s) :
+theorem classifyState_sound (fuel : Nat) {p : Word} {s : BState} (hp : parse p = some s) :
     (classifyState fuel s).Holds p := by
-  have := classify_sound fuel p
-  rwa [classify, hs] at this
+  unfold classifyState
+  split
+  · next bits hb =>
+    cases hP : buildProgram s.ps.done s.ps.nregs with
+    | none =>
+      intro u ⟨P, d, hd, _⟩
+      have := (decode_extend hp hb hd).1
+      simp [hP] at this
+    | some P =>
+      simp only
+      have hdec : decode p = some (P, bits) := by
+        simp [decode, hp, BState.finish, PState.finish, hb, hP]
+      have hstop := runCycle_stop P fuel [] (P.start bits)
+      have hdead := dead_of_data_extension hp hb hP
+      split
+      · next h => exact ⟨P, bits, hdec, hstop.1 h⟩
+      · next h =>
+        obtain ⟨n, hn⟩ := hstop.2.1 h
+        exact hdead fun e m => never_halts_of_stop (r := .fatal) (by simp) (by simp)
+          (by rw [run_app e n _ (by simp [hn]), hn]; rfl) m
+      · next h =>
+        have hdiv := runCycle_loops P fuel [] _ h (by simp)
+        exact hdead fun e m => (hdiv.app e).not_halt m
+      · next h =>
+        obtain ⟨n, hn⟩ := hstop.2.2 h
+        rintro ⟨P', d, hd, m, hm⟩
+        rw [hdec] at hd; cases hd
+        exact never_halts_of_stop (by simp) (by simp) hn m hm
+      · trivial
+  · next hm => exact not_halts_of_prog hp hm
 
 /-- Parser failures, completed runs, and exact repeats, each run for at most `fuel` steps.
 `Classifier.base` (in `Chaitin.Deciders`) adds the unreachable-`%` and counter deciders. -/
@@ -174,15 +160,18 @@ def Classifier.cycle (fuel : Nat) : Classifier where
   f _ s := classifyState fuel s
   sound _ _ hs := classifyState_sound fuel hs
 
-/-- Re-run one word with more fuel. -/
-def Classifier.withFuel (C : Classifier) (p : Word) (fuel : Nat) : Classifier :=
-  C.override p (classify fuel p) (classify_sound fuel p)
-
 theorem Classifier.verdict_sound (C : Classifier) (p : Word) : (C.verdict p).Holds p := by
   unfold Classifier.verdict
   cases hs : parse p with
   | none => exact not_halts_of_parse_none hs
   | some s => exact C.sound p s hs
+
+theorem classify_sound (fuel : Nat) (p : Word) : (classify fuel p).Holds p :=
+  (Classifier.cycle fuel).verdict_sound p
+
+/-- Re-run one word with more fuel. -/
+def Classifier.withFuel (C : Classifier) (p : Word) (fuel : Nat) : Classifier :=
+  C.override p (classify fuel p) (classify_sound fuel p)
 
 /-! ## Hand proofs of non-halting -/
 
@@ -192,16 +181,8 @@ theorem not_halts_of_closed {w : Word} {P : Program} {d : List Bool}
     (hI : ∀ c, I c → ∃ c', step P c = .next c' ∧ I c') : ¬ Halts w := by
   rintro ⟨P', d', hd', m, hm⟩
   rw [hd] at hd'; cases hd'
-  have : ∀ m c, I c → ∃ c', run P m c = .next c' ∧ I c' := by
-    intro m
-    induction m with
-    | zero => intro c hc; exact ⟨c, rfl, hc⟩
-    | succ m ih =>
-      intro c hc
-      obtain ⟨c1, h1, hc1⟩ := hI c hc
-      simp only [run, h1]
-      exact ih c1 hc1
-  obtain ⟨c', hc', -⟩ := this m _ h0
-  simp [hc'] at hm
+  refine never_halts_of_inv I (fun c hc => ?_) m _ h0 hm
+  obtain ⟨c', h1, h2⟩ := hI c hc
+  exact ⟨by simp [h1], fun c'' h => by rw [h1] at h; cases h; exact h2⟩
 
 end Chaitin

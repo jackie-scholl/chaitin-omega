@@ -239,30 +239,6 @@ theorem foldlM_feedBit_data (s : BState) (bits : List Bool) (hs : s.ps.mode = .d
     rw [ih _ (bits ++ [b]) rfl]
     simp
 
-theorem decode_app {w v : Word} {P : Program} {d : List Bool}
-    (hw : decode w = some (P, d)) {P' : Program} {d' : List Bool}
-    (hwv : decode (w ++ v) = some (P', d')) : P' = P ∧ d' = d ++ v := by
-  unfold decode parse at hw hwv
-  cases hs : w.foldlM BState.feedBit BState.init with
-  | none => simp [hs] at hw
-  | some s =>
-    rw [hs] at hw
-    simp only [Option.bind_some] at hw
-    rw [List.foldlM_append, hs] at hwv
-    simp only [Option.bind_eq_bind, Option.bind_some] at hwv
-    unfold BState.finish PState.finish at hw
-    split at hw
-    · next bits hbits =>
-      rw [foldlM_feedBit_data s bits hbits v] at hwv
-      simp only [Option.bind_some, BState.finish, PState.finish, Option.map_eq_some_iff] at hw hwv
-      obtain ⟨P1, h1, h1'⟩ := hw
-      obtain ⟨P2, h2, h2'⟩ := hwv
-      simp only [Prod.mk.injEq] at h1' h2'
-      refine ⟨?_, ?_⟩
-      · rw [← h2'.1, ← h1'.1]; simpa [h1] using h2.symm
-      · rw [← h2'.2, ← h1'.2]
-    · simp at hw
-
 /-- Words extending a word whose program part is complete share its program, and the extra
 bits are data. -/
 theorem decode_extend {p u : Word} {s : BState} {bits : List Bool} (hp : parse p = some s)
@@ -277,6 +253,20 @@ theorem decode_extend {p u : Word} {s : BState} {bits : List Bool} (hp : parse p
     Prod.mk.injEq] at h
   obtain ⟨P', hP', rfl, rfl⟩ := h
   exact ⟨hP', rfl⟩
+
+theorem decode_app {w v : Word} {P : Program} {d : List Bool}
+    (hw : decode w = some (P, d)) {P' : Program} {d' : List Bool}
+    (hwv : decode (w ++ v) = some (P', d')) : P' = P ∧ d' = d ++ v := by
+  simp only [decode, Option.bind_eq_some_iff] at hw
+  obtain ⟨s, hs, hfin⟩ := hw
+  unfold BState.finish PState.finish at hfin
+  split at hfin
+  · next bits hb =>
+    obtain ⟨hP', rfl⟩ := decode_extend hs hb hwv
+    simp only [Option.map_eq_some_iff, Prod.mk.injEq] at hfin
+    obtain ⟨_, hP, rfl, rfl⟩ := hfin
+    exact ⟨Option.some.inj (hP'.symm.trans hP), rfl⟩
+  · simp at hfin
 
 /-! ## Well-formed bit states -/
 
