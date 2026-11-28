@@ -2,6 +2,9 @@ import Chaitin.Syntax
 import Chaitin.Machine
 import Chaitin.Decide
 import Chaitin.Potential
+import Chaitin.U2.Syntax
+import Chaitin.U2.Machine
+import Chaitin.U2.Count
 import Chaitin.Omega
 import Chaitin.Bounds
 import Chaitin.Deciders

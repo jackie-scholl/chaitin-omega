@@ -1,0 +1,278 @@
+/-!
+# Syntax of the machine U2 of Calude & Dinneen (2007)
+
+C. S. Calude, M. J. Dinneen, *Exact Approximations of Omega Numbers*, Int. J. Bifurcation and
+Chaos 17(6) (2007); CDMTCS report 293 (2006), §3 and §6. The machine is separate from `U`
+(`Chaitin.Syntax`) and shares no code with it.
+
+The alphabet has 16 symbols, 4 bits each:
+
+  `a b c d e f g h + , = & ! % 0 1`
+
+(the paper's list prints `i` where `+` belongs). Every 4-bit code is a symbol, so the choice of
+codes does not affect counts or Ω; here code `i` is the `i`-th symbol of that list. A word is a
+program text, up to and including its only `%`, followed by raw data bits, so a text of `k`
+symbols with `m` data bits is a word of `4k + m` bits.
+
+| text        | meaning                                                                  |
+|-------------|--------------------------------------------------------------------------|
+| `=R1,X,R3`  | if `R1 = X` (full values) go to the instruction whose label is the value of `R3`, else to the next one. A label past the `%` is an illegal branch, which is final and not a halt |
+| `&R1,X`     | `R1 := X`                                                                |
+| `+R1,X`     | `R1 := R1 + X`                                                           |
+| `!R1`       | `R1 :=` the next data bit; reading past the data is `eof`                |
+| `%`         | halt; it is the last instruction, and halting with unread data is `fatal` |
+
+`R1`, `R3` are registers and `X` is a register or a binary constant `0` or `1(0|1)*`.
+Instructions are labelled `0, 1, …` in order, `%` included, and there are no separators between
+instructions.
+
+Decisions on points the paper leaves open, with the evidence from Table 2 (lengths in bits;
+the derivations are in `Chaitin.U2.Tests`):
+* Registers start at `0`, and a register may be read before it is written. Evidence: 20 bits
+  has 8 halting words only if `&a,b%` and `+a,b%` are programs.
+* A register name is a nonempty string over `a`–`h`, and the `k`-th distinct register to appear
+  (textually, operands left to right) must be the `k`-th name in *shortlex* order `a, …, h, aa,
+  ab, …, hh, aaa, …`. The paper says "lexicographic", but read literally `b` would need `aa,
+  aaa, …` first. Evidence: 24 bits has 4 (`&a,10% &a,11% +a,10% +a,11%`) only if `&a,aa%` is
+  illegal. Only single letters (8 registers) gives the same counts far beyond 61 bits: a ninth
+  register needs at least 20 symbols.
+* `R3` is a register, not a constant, although the paper's example program contains
+  `=a,a,10`. Evidence: 28 bits has 10; with constant targets `=a,1,0% =a,0,1% =a,a,1% =a,b,1%`
+  and `=a,1,1%` would halt as well, giving 15. The paper's list of the ten prefixes of 61 bits
+  (`!a=a,0,a%0…` and so on) also only makes sense with `R3` a register.
+* Jumping to the label of `%` halts (it is an instruction); a larger label is an illegal branch.
+* Constants have no leading zeros (`0` alone is allowed), and have no upper bound.
+* The data must be read exactly: halting with unread data is not a halt.
+
+The parser is a symbol-at-a-time state machine (`feed`) under a bit-at-a-time one
+(`BState.feedBit`). A register name is rejected as soon as it can no longer become an allowed
+name, and a partial symbol as soon as no symbol with those leading bits is accepted, so "no
+extension of this prefix parses" follows from the parser failing on the prefix.
+-/
+
+namespace Chaitin.U2
+
+/-- A 4-bit symbol. -/
+abbrev Code := Fin 16
+
+/-- Program text. -/
+abbrev Text := List Code
+
+/-- An input to U2: a bit string. -/
+abbrev Word := List Bool
+
+/-- The symbols, in code order. -/
+def symbols : List Char := "abcdefgh+,=&!%01".toList
+
+def Code.toChar (c : Code) : Char := symbols.getD c.val '?'
+
+def Code.ofChar (c : Char) : Code :=
+  match symbols.idxOf? c with
+  | some i => ⟨i % 16, Nat.mod_lt _ (by decide)⟩
+  | none => 0
+
+def Text.ofString (s : String) : Text := s.toList.map Code.ofChar
+
+def Text.toString (t : Text) : String := String.ofList (t.map Code.toChar)
+
+/-- The 4 bits of a symbol, most significant first. -/
+def Code.toBits (c : Code) : Word := (List.range 4).reverse.map fun i => c.val.testBit i
+
+def Text.toBits (t : Text) : Word := t.flatMap Code.toBits
+
+/-- `u2!"…"` is the bit string of the U2 text spelled by a string. Append data bits with `++`. -/
+macro:max "u2!" s:str : term => `(Text.toBits (Text.ofString $s))
+
+/-- Renders a word as its text up to the first `%`, then its data bits as `0`/`1`. A trailing
+partial symbol is shown in brackets. -/
+def Word.toString (w : Word) : String := Id.run do
+  let mut out := ""
+  let mut acc := 0
+  let mut n := 0
+  let mut data := false
+  for b in w do
+    if data then
+      out := out.push (if b then '1' else '0')
+    else
+      acc := 2 * acc + (if b then 1 else 0)
+      n := n + 1
+      if n = 4 then
+        out := out.push (symbols.getD acc '?')
+        if acc = 13 then data := true
+        acc := 0
+        n := 0
+  if n = 0 then return out
+  return out ++ "[" ++ String.ofList ((List.range n).reverse.map fun i =>
+    if acc.testBit i then '1' else '0') ++ "]"
+
+inductive Arg where
+  | reg (r : Nat)
+  | const (k : Nat)
+  deriving DecidableEq, Repr, Hashable
+
+inductive Instr where
+  /-- `=R1,X,R3` -/
+  | eq (r : Nat) (x : Arg) (t : Nat)
+  /-- `&R1,X` -/
+  | set (r : Nat) (x : Arg)
+  /-- `+R1,X` -/
+  | add (r : Nat) (x : Arg)
+  /-- `!R1` -/
+  | read (r : Nat)
+  | halt
+  deriving DecidableEq, Repr
+
+inductive Op where
+  | eq | set | add | read
+  deriving DecidableEq, Repr
+
+/-- `true` for a slot that also takes a constant. -/
+def Op.slots : Op → List Bool
+  | .eq => [false, true, false]
+  | .set | .add => [false, true]
+  | .read => [false]
+
+def Op.build : Op → List Arg → Option Instr
+  | .eq, [.reg r, x, .reg t] => some (.eq r x t)
+  | .set, [.reg r, x] => some (.set r x)
+  | .add, [.reg r, x] => some (.add r x)
+  | .read, [.reg r] => some (.read r)
+  | _, _ => none
+
+/-- The operand being read. A name is kept as its shortlex rank plus one, `v`, which is its
+value as a bijective base-8 numeral (`a = 1`, …, `h = 8`, `aa = 9`); a constant as its value and
+whether it is the single digit `0`. -/
+inductive Tok where
+  | none
+  | name (v : Nat)
+  | num (n : Nat) (zero : Bool)
+  deriving DecidableEq, Repr
+
+inductive Mode where
+  /-- Expecting an opcode or `%`. -/
+  | idle
+  /-- Reading the operands of `op`: `args` are finished, `tok` is in progress. -/
+  | ops (op : Op) (args : List Arg) (tok : Tok)
+  /-- After `%`: the data bits read so far. -/
+  | data (bits : List Bool)
+  deriving DecidableEq, Repr
+
+structure PState where
+  /-- Finished instructions, most recent first. -/
+  done : List Instr
+  /-- Number of distinct registers so far; they are the first `nregs` names in shortlex order. -/
+  nregs : Nat
+  mode : Mode
+  deriving DecidableEq, Repr
+
+def PState.init : PState := ⟨[], 0, .idle⟩
+
+def opOf (c : Code) : Option Op :=
+  match c.val with
+  | 10 => some .eq
+  | 11 => some .set
+  | 8 => some .add
+  | 12 => some .read
+  | _ => none
+
+/-- Finish the token: a register (registering it if it is the next new name) or a constant. -/
+def finishTok (nregs : Nat) : Tok → Option (Arg × Nat)
+  | .none => none
+  | .name v => some (.reg (v - 1), if v = nregs + 1 then nregs + 1 else nregs)
+  | .num n _ => some (.const n, nregs)
+
+/-- Finish the instruction in progress (`s.mode` must be `ops`), returning to `idle`. -/
+def PState.close (s : PState) : Option PState :=
+  match s.mode with
+  | .ops op args tok => do
+      let (a, n) ← finishTok s.nregs tok
+      let i ← op.build (args ++ [a])
+      some { done := i :: s.done, nregs := n, mode := .idle }
+  | _ => none
+
+/-- An opcode or `%` in `idle`. -/
+def PState.start (s : PState) (c : Code) : Option PState :=
+  if c.val = 13 then some { s with done := .halt :: s.done, mode := .data [] }
+  else (opOf c).map fun op => { s with mode := .ops op [] .none }
+
+/-- Feed one symbol of program text. `none` means no extension parses. -/
+def feed (s : PState) (c : Code) : Option PState :=
+  match s.mode with
+  | .data _ => none
+  | .idle => s.start c
+  | .ops op args tok =>
+      let constOk := (op.slots[args.length]?).getD false
+      if c.val < 8 then
+        -- A letter. A name `p` can still become an allowed name iff `p` itself is one (in
+        -- shortlex order `p` comes before its extensions), that is iff its rank is at most
+        -- `nregs`.
+        let v := match tok with
+          | .none => some (c.val + 1)
+          | .name v => some (8 * v + c.val + 1)
+          | .num _ _ => none
+        match v with
+        | some v => if v ≤ s.nregs + 1 then some { s with mode := .ops op args (.name v) }
+                    else none
+        | none => none
+      else if c.val = 14 ∨ c.val = 15 then
+        let d := c.val - 14
+        if !constOk then none
+        else match tok with
+          | .none => some { s with mode := .ops op args (.num d (d == 0)) }
+          | .num n z => if z then none else some { s with mode := .ops op args (.num (2 * n + d) false) }
+          | .name _ => none
+      else if c.val = 9 then
+        match finishTok s.nregs tok with
+        | some (a, n) =>
+            if args.length + 1 < op.slots.length then
+              some { s with nregs := n, mode := .ops op (args ++ [a]) .none }
+            else none
+        | none => none
+      else do
+        let s' ← s.close
+        s'.start c
+
+structure Program where
+  /-- Label `i` is `body[i]`; the last instruction is `halt`. -/
+  body : Array Instr
+  nregs : Nat
+  deriving DecidableEq, Repr
+
+def PState.finish (s : PState) : Option (Program × List Bool) :=
+  match s.mode with
+  | .data bits => some (⟨s.done.reverse.toArray, s.nregs⟩, bits)
+  | _ => none
+
+/-! ## Reading bits -/
+
+structure BState where
+  ps : PState
+  /-- In program mode: how many bits of the current symbol have been read (`0`–`3`). -/
+  n : Nat
+  /-- Their value. -/
+  acc : Nat
+  deriving DecidableEq, Repr
+
+def BState.init : BState := ⟨PState.init, 0, 0⟩
+
+/-- Some symbol whose first `n` bits have value `acc` is accepted by `feed s`. -/
+def viable (s : PState) (n acc : Nat) : Bool :=
+  (List.finRange 16).any fun c => c.val >>> (4 - n) == acc && (feed s c).isSome
+
+/-- Read one bit. `none` means no extension parses. -/
+def BState.feedBit (s : BState) (b : Bool) : Option BState :=
+  match s.ps.mode with
+  | .data bits => some { s with ps := { s.ps with mode := .data (bits ++ [b]) } }
+  | _ =>
+    let acc := 2 * s.acc + b.toNat
+    if s.n + 1 < 4 then
+      if viable s.ps (s.n + 1) acc then some ⟨s.ps, s.n + 1, acc⟩ else none
+    else if h : acc < 16 then (feed s.ps ⟨acc, h⟩).map (⟨·, 0, 0⟩)
+    else none
+
+def parse (w : Word) : Option BState := w.foldlM BState.feedBit BState.init
+
+/-- Split a word into a program and its data, if it is a U2 program followed by data bits. -/
+def decode (w : Word) : Option (Program × List Bool) := (parse w).bind (·.ps.finish)
+
+end Chaitin.U2
