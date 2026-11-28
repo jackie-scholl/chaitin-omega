@@ -54,11 +54,13 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
 | `Chaitin/Deep.lean` | the 51-, 52- and 63-bit certificates, in the non-default target `ChaitinDeep` |
 | `Chaitin/Universal/Render.lean` | `Program.render`, `Program.WF`, and the round trip `decode_render` |
-| `Chaitin/Universal/Asm.lean` | fragments with symbolic labels, `assemble`, the layout lemma `codeAt_assemble`, `program_WF` |
-| `Chaitin/Universal/TM2.lean` | a compiler from Mathlib's TM2 machines to `U`, with its simulation proof |
-| `Chaitin/Universal/Partrec.lean` | the input reader, `U_turing_universal`, `Uf`, `U_computes` |
-| `Chaitin/Universal/Search.lean` | prefixes as numbers (`num`, `pre`) and the dovetailed domain search `exists_domSearch` |
-| `Chaitin/Universal/AIT.lean` | the read-on-demand loop, `U_ait_universal`, `U_ait_computes`, `K`, `K_invariance` |
+| `Chaitin/Universal/Asm.lean` | `Chaitin.Universal.Asm`: fragments with symbolic labels, `assemble`, the layout lemma `codeAt_assemble`, `step_frag`, `Reach`, `program_WF` |
+| `Chaitin/Universal/TM2.lean` | `Chaitin.Universal.TM2C`: a compiler from Mathlib's TM2 machines to `U`, with its simulation proof (`eval_sim`, `diverges_sim`) |
+| `Chaitin/Universal/Uf.lean` | `HaltsWith`, the output decoder `outDec`, `U` as a partial function `Uf`, `mem_Uf`, the prefix complexity `K` |
+| `Chaitin/Universal/Partrec.lean` | the layout `specAt` for a `ToPartrec.Code`, `machine_run`, the output encoding `outVal` with `outDec_outVal`, `Uf_eq_of` |
+| `Chaitin/Universal/Search.lean` | prefixes as numbers (`num`, `pre`, `bits_reverse_pre`) and the dovetailed domain search `exists_domSearch` |
+| `Chaitin/Universal/AIT.lean` | the read-on-demand loop `aitProg`, `U_ait_universal`, `U_ait_computes`, `K_invariance` |
+| `Chaitin/Universal/Turing.lean` | the input reader `encIn`, `onEncIn`, `U_turing_universal`, `U_computes` |
 | `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler, the reader and the loop |
 | `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, the binary expansion `Ωbit`/`Ωpre`, Martin-Löf tests and randomness |
 | `Chaitin/Random/Primcodable.lean`, `MachinePrimrec.lean`, `ParserPrimrec.lean` | `decode`, `step` and `run` are primitive recursive |

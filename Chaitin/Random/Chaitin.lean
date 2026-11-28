@@ -1,5 +1,6 @@
 import Chaitin.Random.Defs
 import Chaitin.Random.Primcodable
+import Chaitin.Universal.AIT
 
 /-!
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`

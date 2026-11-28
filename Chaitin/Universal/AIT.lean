@@ -1,6 +1,5 @@
 import Chaitin.Universal.Partrec
 import Chaitin.Universal.Search
-import Mathlib.Data.ENat.Lattice
 
 /-!
 # `U` is universal for prefix-free machines
@@ -27,87 +26,7 @@ namespace Chaitin.Universal
 
 open Turing PartrecToTM2 Chaitin Asm TM2C
 
-/-! ## Running a compiled machine -/
-
-/-- The machine for code `c`, laid out by `specAt c base onHalt`, started at its first block
-with input `[n]` and the other stacks empty: it diverges when `c.eval [n]` is undefined, and
-otherwise reaches fragment `onHalt` with the result on `a`, the other stacks empty, and the
-input and registers from `e` on unchanged. -/
-theorem machine_run {c : ToPartrec.Code} {base onHalt : ℕ} {P : Program} {A : ℕ → ℕ}
-    (hC : (specAt c base onHalt).Compiled tr P A) {u : Config} {n : ℕ}
-    (hpc : u.pc = A ((specAt c base onHalt).blk (trNormal c Cont'.halt) none))
-    (hsz : 4 ≤ u.regs.size) (h0 : u.get 0 = enc symΓ (trList [n]))
-    (h1 : u.get 1 = 0) (h2 : u.get 2 = 0) (h3 : u.get 3 = 0) :
-    (¬ (c.eval [n]).Dom → Diverges P u) ∧
-    ∀ v ∈ c.eval [n], ∃ u', Reach P u u' ∧ u'.pc = A onHalt ∧
-      u'.get 0 = enc symΓ (trList v) ∧ u'.get 1 = 0 ∧ u'.get 2 = 0 ∧ u'.get 3 = 0 ∧
-      u'.input = u.input ∧ u'.regs.size = u.regs.size ∧ ∀ r, 4 ≤ r → u'.get r = u.get r := by
-  set S := specAt c base onHalt
-  have hrel : S.Rel A u (PartrecToTM2.init c [n]) u := by
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro l hl
-      simp only [PartrecToTM2.init, Option.some.injEq] at hl
-      subst hl
-      simpa [S, specAt] using codeSupp_self c Cont'.halt (trStmts₁_self _)
-    · simpa [PartrecToTM2.init, Spec.target] using hpc
-    · intro k
-      refine ⟨by cases k <;> simp [S, specAt, regK] <;> omega, ?_⟩
-      cases k <;> simp [PartrecToTM2.init, K'.elim, S, specAt, regK, enc, h0, h1, h2, h3]
-    · exact ⟨rfl, rfl, fun _ _ => rfl⟩
-  have hev := PartrecToTM2.tr_eval c [n]
-  refine ⟨fun hnd => ?_, fun v hv => ?_⟩
-  · have hnd' : ¬ (StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n])).Dom := by
-      rw [hev]; exact hnd
-    exact S.diverges_sim (specAt_valid c _ _) hC hnd' hrel
-  · have hmem : PartrecToTM2.halt v ∈
-        StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n]) := by
-      rw [hev]; exact Part.mem_map _ hv
-    obtain ⟨u', hr, _, hpc', hT, hF⟩ := S.eval_sim (specAt_valid c _ _) hC hmem hrel
-    refine ⟨u', hr, by simpa [PartrecToTM2.halt, Spec.target, S, specAt] using hpc', ?_, ?_, ?_, ?_,
-      hF.1, hF.2.1, fun r hr4 => hF.2.2 r ?_⟩
-    · simpa [PartrecToTM2.halt, S, specAt, regK] using (hT .main).2
-    · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .rev).2
-    · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .aux).2
-    · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .stack).2
-    · intro k; cases k <;> simp [S, specAt, regK] <;> omega
-
-/-- `machine_run` for a code computing `g : ℕ →. ℕ`. -/
-theorem machine_run' {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n] = pure <$> g n)
-    {base onHalt : ℕ} {P : Program} {A : ℕ → ℕ}
-    (hC : (specAt c base onHalt).Compiled tr P A) {u : Config} {n : ℕ}
-    (hpc : u.pc = A ((specAt c base onHalt).blk (trNormal c Cont'.halt) none))
-    (hsz : 4 ≤ u.regs.size) (h0 : u.get 0 = enc symΓ (trList [n]))
-    (h1 : u.get 1 = 0) (h2 : u.get 2 = 0) (h3 : u.get 3 = 0) :
-    (¬ (g n).Dom → Diverges P u) ∧
-    ∀ m ∈ g n, ∃ u', Reach P u u' ∧ u'.pc = A onHalt ∧
-      u'.get 0 = outVal m ∧ u'.get 1 = 0 ∧ u'.get 2 = 0 ∧ u'.get 3 = 0 ∧
-      u'.input = u.input ∧ u'.regs.size = u.regs.size ∧ ∀ r, 4 ≤ r → u'.get r = u.get r := by
-  obtain ⟨hd, hv⟩ := machine_run hC hpc hsz h0 h1 h2 h3
-  refine ⟨fun hnd => hd (by rw [hc]; exact hnd), fun m hm => ?_⟩
-  exact hv [m] (by rw [hc]; exact Part.mem_map _ hm)
-
 /-! ## Encodings -/
-
-theorem outVal_mod (m : ℕ) : outVal m % 128 = 2 ↔ m = 0 := by
-  rw [outVal, enc_mod symΓ_lt, trList, trNat_eq]
-  rcases m with _ | m
-  · simp [topCode, symΓ]
-  · have hb : (m + 1).bits ≠ [] := by
-      intro h
-      have := Nat.eq_of_testBit_eq (x := m + 1) (y := 0) fun i => by
-        rw [Nat.testBit_eq_inth, h]; simp [List.getI]
-      omega
-    obtain ⟨b, l, hbl⟩ := List.exists_cons_of_ne_nil hb
-    rw [hbl]
-    cases b <;> simp [topCode, symΓ, bitΓ]
-
-theorem trList_push (N : ℕ) (b : Bool) (hN : 1 ≤ N) :
-    enc symΓ (trList [2 * N + b.toNat]) = enc symΓ (trList [N]) * 128 + symΓ (bitΓ b) % 128 := by
-  rw [enc_cons symΓ_lt]
-  simp only [trList, trNat_eq]
-  cases b
-  · simp [Nat.bit0_bits N (by omega), bitΓ]
-  · simp [bitΓ]
 
 theorem enc_num (p : Word) (b : Bool) :
     enc symΓ (trList [num (p ++ [b])]) = enc symΓ (trList [num p]) * 128 + symΓ (bitΓ b) % 128 := by
@@ -505,114 +424,7 @@ theorem U_ait_computes (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fu
   obtain ⟨σ, hσ⟩ := U_ait_universal C hC hpf
   exact ⟨σ, fun x => Uf_eq_of (hσ x).1 (hσ x).2⟩
 
-/-! ## Turing universality
-
-A partial computable `g : ℕ →. ℕ` read from the data `encIn n` is a partial computable
-function with a prefix-free domain, so `U_ait_universal` gives a program for it. -/
-
-/-- The words `encIn n` are `pairs` of the digits of `n`. -/
-def pairs (L : Word) : Word := L.flatMap (fun b => [true, b]) ++ [false]
-
-theorem pairs_append_inj : ∀ {L L' u u' : Word}, pairs L ++ u = pairs L' ++ u' → L = L' ∧ u = u'
-  | [], [], _, _, h => by simpa [pairs] using h
-  | [], _ :: _, _, _, h => by simp [pairs] at h
-  | _ :: _, [], _, _, h => by simp [pairs] at h
-  | b :: L, b' :: L', u, u', h => by
-    simp only [pairs, List.flatMap_cons, List.cons_append, List.nil_append, List.append_assoc,
-      List.cons.injEq, true_and] at h
-    obtain ⟨rfl, h⟩ := h
-    have := pairs_append_inj (L := L) (L' := L') (u := u) (u' := u') (by simpa [pairs] using h)
-    exact ⟨by rw [this.1], this.2⟩
-
-theorem encIn_eq (n : ℕ) : encIn n = pairs (Nat.bits n).reverse := by simp [encIn, pairs]
-
-theorem bits_reverse_pre : ∀ N, 1 ≤ N → (Nat.bits N).reverse = true :: pre N := by
-  intro N
-  induction N using Nat.strong_induction_on with
-  | _ N ih =>
-    intro hN
-    rcases Nat.lt_or_ge 1 N with h1 | h1
-    · have hd : 1 ≤ N.div2 := by rw [Nat.div2_val]; omega
-      have hb : N.bits = N.bodd :: N.div2.bits := by
-        conv_lhs => rw [← Nat.bit_bodd_div2 N]
-        exact Nat.bits_append_bit _ _ (by omega)
-      rw [pre, hb, List.reverse_cons, ih _ (by rw [Nat.div2_val]; omega) hd]
-      simp [show ¬ N ≤ 1 by omega]
-    · obtain rfl : N = 1 := by omega
-      simp [pre]
-
-theorem encIn_computable : Computable encIn := by
-  have hb : Computable fun n : ℕ => (Nat.bits n).reverse := by
-    have : (fun n : ℕ => (Nat.bits n).reverse) = fun n => bif n == 0 then [] else true :: pre n := by
-      funext n
-      rcases Nat.eq_zero_or_pos n with rfl | hn
-      · rfl
-      · simp [bits_reverse_pre n hn, Nat.ne_of_gt hn]
-    rw [this]
-    exact Computable.cond (Primrec.beq.comp Primrec.id (Primrec.const 0)).to_comp
-      (Computable.const []) (Computable.list_cons.comp (Computable.const true) pre_computable)
-  have hp : Primrec pairs :=
-    Primrec.list_append.comp (Primrec.list_flatMap Primrec.id
-      (Primrec.list_cons.comp (Primrec.const true)
-        (Primrec.list_cons.comp Primrec.snd (Primrec.const []))).to₂)
-      (Primrec.const [false])
-  simpa [Function.comp_def, ← encIn_eq] using hp.to_comp.comp hb
-
-theorem encIn_injective : Function.Injective encIn := by
-  intro n m h
-  rw [encIn_eq, encIn_eq] at h
-  have h' := List.reverse_injective (pairs_append_inj (u := []) (u' := []) (by simpa using h)).1
-  exact Nat.eq_of_testBit_eq fun i => by rw [Nat.testBit_eq_inth, Nat.testBit_eq_inth, h']
-
-/-- `g` read from the data `encIn n`; undefined on other words. -/
-noncomputable def onEncIn (g : ℕ →. ℕ) (x : Word) : Part ℕ :=
-  (Nat.rfind fun n => Part.some (decide (encIn n = x))).bind g
-
-theorem onEncIn_encIn (g : ℕ →. ℕ) (n : ℕ) : onEncIn g (encIn n) = g n := by
-  have : Nat.rfind (fun k => Part.some (decide (encIn k = encIn n))) = Part.some n := by
-    refine Part.eq_some_iff.2 (Nat.mem_rfind.2 ⟨by simp, fun {k} hk => ?_⟩)
-    simpa using fun h => (Nat.ne_of_lt hk) (encIn_injective h)
-  rw [onEncIn, this]
-  exact Part.bind_some _ _
-
-theorem onEncIn_dom {g : ℕ →. ℕ} {x : Word} (h : (onEncIn g x).Dom) : ∃ n, x = encIn n := by
-  obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 h
-  obtain ⟨n, hn, -⟩ := Part.mem_bind_iff.1 hm
-  exact ⟨n, (by simpa using (Nat.mem_rfind.1 hn).1 : encIn n = x).symm⟩
-
-theorem onEncIn_partrec {g : ℕ →. ℕ} (hg : Partrec g) : Partrec (onEncIn g) := by
-  have hp : Computable₂ fun (x : Word) (n : ℕ) => decide (encIn n = x) :=
-    (Primrec.eq.decide.to_comp.comp (encIn_computable.comp Computable.snd) Computable.fst).to₂
-  exact (Partrec.rfind hp.partrec₂).bind (hg.comp Computable.snd).to₂
-
-theorem onEncIn_prefixFree (g : ℕ →. ℕ) : PrefixFree fun x => (onEncIn g x).Dom := by
-  intro u v hu huv
-  obtain ⟨n, rfl⟩ := onEncIn_dom hu
-  obtain ⟨m, hm⟩ := onEncIn_dom huv
-  rw [encIn_eq, encIn_eq] at hm
-  exact (pairs_append_inj (hm.trans (List.append_nil _).symm)).2
-
-/-- **`U` is Turing universal.** Every partial computable `g : ℕ →. ℕ` has a program text `t`
-such that `U` halts on `t` followed by the data `encIn n` exactly when `g n` is defined, and
-then register `a` holds `outVal (g n)`. -/
-theorem U_turing_universal (g : ℕ →. ℕ) (hg : Partrec g) :
-    ∃ t : Text, ∀ n : ℕ,
-      (Halts (t.toBits ++ encIn n) ↔ (g n).Dom) ∧
-      ∀ m ∈ g n, HaltsWith (t.toBits ++ encIn n) (outVal m) := by
-  obtain ⟨σ, hσ⟩ := U_ait_universal _ (onEncIn_partrec hg) (onEncIn_prefixFree g)
-  exact ⟨σ, fun n => by simpa [onEncIn_encIn] using hσ (encIn n)⟩
-
-/-- Milestone 1 as an equation of partial functions. -/
-theorem U_computes (g : ℕ →. ℕ) (hg : Partrec g) :
-    ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n := by
-  obtain ⟨σ, hσ⟩ := U_ait_computes _ (onEncIn_partrec hg) (onEncIn_prefixFree g)
-  exact ⟨σ, fun n => by rw [hσ, onEncIn_encIn]⟩
-
 /-! ## Complexity -/
-
-/-- The prefix complexity of `y` for the machine `V`: the length of a shortest `w` with
-`V w = y`, and `⊤` when there is none. -/
-noncomputable def K (V : Word →. ℕ) (y : ℕ) : ℕ∞ := ⨅ (w : Word) (_ : y ∈ V w), (w.length : ℕ∞)
 
 /-- **Invariance.** For every partial computable `C` with a prefix-free domain, there is a
 program text `σ` with `K_U(y) ≤ K_C(y) + 7·|σ|` for every `y`. -/

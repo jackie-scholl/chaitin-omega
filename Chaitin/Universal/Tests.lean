@@ -1,4 +1,4 @@
-import Chaitin.Universal.AIT
+import Chaitin.Universal.Turing
 
 /-!
 # Tests for the universality construction

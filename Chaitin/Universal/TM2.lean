@@ -19,7 +19,7 @@ top symbol to code compiled for each possible new state.
 blocks: it only assumes `CodeAt` facts.
 -/
 
-namespace Chaitin.TM2C
+namespace Chaitin.Universal.TM2C
 
 open Turing Chaitin Asm
 
@@ -503,4 +503,4 @@ theorem Spec.blocks_ok (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => 
   obtain ⟨l, _, v, _, rfl⟩ := hf
   exact Frag.ok_iff.2 (S.compile_ok hreg hsym (fun l v => (S.blk_le l v).trans hnfr) hhalt _ v)
 
-end Chaitin.TM2C
+end Chaitin.Universal.TM2C

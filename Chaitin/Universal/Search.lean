@@ -50,6 +50,21 @@ theorem pre_num (p : Word) : pre (num p) = p := by
   | nil => simp [num, pre]
   | append_singleton p b ih => rw [num_append, pre_bit _ _ (one_le_num p), ih]
 
+theorem bits_reverse_pre : ∀ N, 1 ≤ N → (Nat.bits N).reverse = true :: pre N := by
+  intro N
+  induction N using Nat.strong_induction_on with
+  | _ N ih =>
+    intro hN
+    rcases Nat.lt_or_ge 1 N with h1 | h1
+    · have hd : 1 ≤ N.div2 := by rw [Nat.div2_val]; omega
+      have hb : N.bits = N.bodd :: N.div2.bits := by
+        conv_lhs => rw [← Nat.bit_bodd_div2 N]
+        exact Nat.bits_append_bit _ _ (by omega)
+      rw [pre, hb, List.reverse_cons, ih _ (by rw [Nat.div2_val]; omega) hd]
+      simp [show ¬ N ≤ 1 by omega]
+    · obtain rfl : N = 1 := by omega
+      simp [pre]
+
 theorem pre_computable : Computable pre := by
   let g : Unit → List Word → Option Word := fun _ l =>
     some (if l.length ≤ 1 then [] else (l[l.length.div2]?.getD []) ++ [l.length.bodd])

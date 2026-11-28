@@ -14,7 +14,7 @@ programs, while a universal prefix-free machine must give each of the `2^n` stri
 `n` a halting program of length `n + O(log n)`. So its `Ω` need not be a Chaitin `Ω`. With raw
 data bits, a fixed program text can read any self-delimiting input bit by bit and simulate any
 prefix-free machine on it, which is the argument that this `U` is universal. Turing
-universality is proved in `Chaitin.Universal.Partrec`, and universality for prefix-free
+universality is proved in `Chaitin.Universal.Turing`, and universality for prefix-free
 machines in `Chaitin.Universal.AIT`.
 
 Compressed form: no labels, spaces or colons; operands separated by `,`; constants written

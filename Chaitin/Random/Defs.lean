@@ -1,7 +1,8 @@
 import Mathlib.Computability.RE
 import Mathlib.Algebra.Order.Floor.Semifield
 import Mathlib.Basic.Real.Basic
-import Chaitin.Universal.AIT
+import Chaitin.Omega
+import Chaitin.Universal.Uf
 
 /-!
 # Milestone 3: the statements
