@@ -122,8 +122,8 @@ from `(r, rev, s)`, the same way `exploreC` does, and returns the subtrees below
 
 `sumPar` runs each job in its own task. Objects shared between tasks have atomic reference
 counts, and `exploreC` touches its classifier and potential at every node, so
-`tailBoundsBasePar` builds a fresh classifier and a private copy of the tables in each task
-instead of sharing them. `tailBoundsBasePar_eq` proves it equal to `tailBounds`, so
+`tailBoundsBasePar` builds a fresh classifier and private copies of the tables and of the job
+in each task instead of sharing them. `tailBoundsBasePar_eq` proves it equal to `tailBounds`, so
 `omega_bounds_base` covers it.
 -/
 
@@ -164,9 +164,46 @@ def sumPar (run : Job → Nat × Nat) (L : List Job) : Nat × Nat :=
 /-- A copy of the tables that no other task shares. -/
 def Tables.copy (tb : Tables) : Tables := ⟨tb.T.map id, tb.Q.map id⟩
 
-/-- One job of `tailBoundsBasePar`, with its own classifier and tables. Not inlined, so that the
-compiler doesn't merge its classifier with the one the caller shares. -/
+/-- The identity. Not inlined, so that the compiler doesn't see that `Instr.copy` rebuilds its
+argument from its own fields and turn it into the identity. -/
+@[noinline] def keepNat (n : Nat) : Nat := n
+
+def Operand.copy : Operand → Operand
+  | .reg r => .reg (keepNat r)
+  | .const k => .const (keepNat k)
+
+def Instr.copy : Instr → Instr
+  | .goto l => .goto (keepNat l)
+  | .jump r l => .jump (keepNat r) l
+  | .goback r => .goback (keepNat r)
+  | .eq r x l => .eq (keepNat r) x.copy l
+  | .neq r x l => .neq (keepNat r) x.copy l
+  | .right r => .right (keepNat r)
+  | .left r x => .left (keepNat r) x.copy
+  | .set r x => .set (keepNat r) x.copy
+  | .read r => .read (keepNat r)
+  | .dump => .dump
+  | .halt => .halt
+
+def Arg.copy : Arg → Arg
+  | .reg r => .reg (keepNat r)
+  | .num n => .num (keepNat n)
+
+def Mode.copy : Mode → Mode
+  | .idle => .idle
+  | .ops op args tok => .ops op (args.map Arg.copy) tok
+  | .data bits => .data (bits.map id)
+
+/-- A copy of a job that shares no list or instruction with the original, so that the subtrees
+below it, which keep the finished instructions, don't share them with other tasks. -/
+@[noinline] def Job.copy (j : Job) : Job :=
+  (j.1, j.2.1.map id,
+    ⟨⟨j.2.2.ps.done.map Instr.copy, j.2.2.ps.nregs, j.2.2.ps.mode.copy⟩, j.2.2.n, j.2.2.acc⟩)
+
+/-- One job of `tailBoundsBasePar`, with its own classifier, tables and copy of the job. Not
+inlined, so that the compiler doesn't merge its classifier with the one the caller shares. -/
 @[noinline] def exploreJobBase (fuel : Nat) (tb : Tables) (ok : Bool) (j : Job) : Nat × Nat :=
+  let j := j.copy
   exploreC (baseVerdict fuel) (tb.copy.potIf ok) false j.1 j.2.1 j.2.2
 
 set_option compiler.extract_closed false in
@@ -195,6 +232,21 @@ theorem sumPar_eq (run : Job → Nat × Nat) (L : List Job) :
 
 theorem Tables.copy_eq (tb : Tables) : tb.copy = tb := by
   simp [Tables.copy]
+
+theorem Operand.copy_eq (x : Operand) : x.copy = x := by
+  cases x <;> rfl
+
+theorem Instr.copy_eq (i : Instr) : i.copy = i := by
+  cases i <;> simp [Instr.copy, Operand.copy_eq, keepNat]
+
+theorem Arg.copy_eq (a : Arg) : a.copy = a := by
+  cases a <;> rfl
+
+theorem Mode.copy_eq (m : Mode) : m.copy = m := by
+  cases m <;> simp [Mode.copy, show Arg.copy = id from funext Arg.copy_eq]
+
+theorem Job.copy_eq (j : Job) : j.copy = j := by
+  simp [Job.copy, show Instr.copy = id from funext Instr.copy_eq, Mode.copy_eq]
 
 theorem sumJobs_append (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool)
     (L M : List Job) :
@@ -246,7 +298,7 @@ theorem tailBoundsBasePar_eq (fuel d r : Nat) :
     false d r [] BState.init
   unfold sumJobs at h
   simp only [tailBoundsBasePar, exploreJobBase, tailBounds, exploreBounds, sumPar_eq,
-    Tables.copy_eq, h]
+    Tables.copy_eq, Job.copy_eq, h]
 
 /-! ## Chunked certificates
 
