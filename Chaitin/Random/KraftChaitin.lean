@@ -183,37 +183,27 @@ theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ} (hi 
   have hdj : reqLen req j = dj := by simp [reqLen, hj]
   have hlen := congrArg List.length h
   rw [List.length_append, length_cw, length_cw, hdi, hdj] at hlen
-  have hval := congrArg val h
-  rw [val_append, val_cw req hS hi, val_cw req hS hj] at hval
-  have hv := val_lt v
-  set m := v.length
-  set A := codeT req i
-  set B := codeT req j
-  have hX : (2 : ℝ) ^ (dj + 1) = 2 ^ (di + 1) * 2 ^ m := by rw [← pow_add, hlen]
-  have hB : (B : ℝ) = A * 2 ^ m + val v := by exact_mod_cast hval.symm
-  have hv' : (val v : ℝ) + 1 ≤ 2 ^ m := by exact_mod_cast hv
-  have hv0 : (0 : ℝ) ≤ val v := Nat.cast_nonneg _
-  have hXpos : (0 : ℝ) < 2 ^ m := by positivity
-  have hP : (0 : ℝ) < 2 ^ (di + 1) := by positivity
-  have hAi := (codeT_bounds req i).1
-  have hAi' := codeT_succ_le req hi
-  have hBj := (codeT_bounds req j).1
-  have hBj' := codeT_succ_le req hj
-  rw [hdi] at hAi
-  rw [hdj] at hBj
+  have hX : (2 : ℝ) ^ (dj + 1) = 2 ^ (di + 1) * 2 ^ v.length := by rw [← pow_add, hlen]
+  obtain ⟨hlo, hhi⟩ := val_append_mem (cw req i) v
+  rw [h, val_cw req hS hi, val_cw req hS hj] at hlo hhi
   rcases Nat.lt_or_gt_of_ne hne with hl | hl
-  · -- `i < j`: `B ≥ S_j 2^{lj} ≥ S_{i+1} 2^{li} 2^m ≥ (A + 1) 2^m > B`
-    have hmono := reqMass_mono req (show i + 1 ≤ j by omega)
-    have : reqMass req (i + 1) * 2 ^ (di + 1) * 2 ^ m ≤ reqMass req j * 2 ^ (dj + 1) := by
-      rw [hX, ← mul_assoc]; gcongr
-    have : ((A : ℝ) + 1) * 2 ^ m ≤ reqMass req (i + 1) * 2 ^ (di + 1) * 2 ^ m := by gcongr
-    nlinarith
-  · -- `j < i`: `B + 1 ≤ S_{j+1} 2^{lj} ≤ S_i 2^{li} 2^m ≤ A 2^m ≤ B`
-    have hmono := reqMass_mono req (show j + 1 ≤ i by omega)
-    have : reqMass req (j + 1) * 2 ^ (dj + 1) ≤ reqMass req i * 2 ^ (di + 1) * 2 ^ m := by
-      rw [hX, ← mul_assoc]; gcongr
-    have : reqMass req i * 2 ^ (di + 1) * 2 ^ m ≤ (A : ℝ) * 2 ^ m := by gcongr
-    nlinarith
+  · -- `i < j`: `(Aᵢ + 1) 2^m ≤ Sᵢ₊₁ 2^{lᵢ} 2^m ≤ Sⱼ 2^{lⱼ} ≤ Aⱼ < (Aᵢ + 1) 2^m`
+    have : ((codeT req i : ℝ) + 1) * 2 ^ v.length ≤ codeT req j :=
+      calc _ ≤ reqMass req (i + 1) * 2 ^ (di + 1) * 2 ^ v.length := by
+            gcongr; exact codeT_succ_le req hi
+        _ ≤ reqMass req j * 2 ^ (dj + 1) := by
+            rw [hX, ← mul_assoc]; gcongr; exact reqMass_mono req hl
+        _ ≤ codeT req j := hdj ▸ (codeT_bounds req j).1
+    have : (codeT req j : ℝ) < (codeT req i + 1) * 2 ^ v.length := by exact_mod_cast hhi
+    linarith
+  · -- `j < i`: `Aⱼ + 1 ≤ Sⱼ₊₁ 2^{lⱼ} ≤ Sᵢ 2^{lᵢ} 2^m ≤ Aᵢ 2^m ≤ Aⱼ`
+    have : (codeT req j : ℝ) + 1 ≤ codeT req i * 2 ^ v.length :=
+      calc _ ≤ reqMass req (j + 1) * 2 ^ (dj + 1) := codeT_succ_le req hj
+        _ ≤ reqMass req i * 2 ^ (di + 1) * 2 ^ v.length := by
+            rw [hX, ← mul_assoc]; gcongr; exact reqMass_mono req hl
+        _ ≤ codeT req i * 2 ^ v.length := by gcongr; exact hdi ▸ (codeT_bounds req i).1
+    have : (codeT req i : ℝ) * 2 ^ v.length ≤ codeT req j := by exact_mod_cast hlo
+    linarith
 
 /-! ## The machine -/
 
@@ -224,10 +214,8 @@ noncomputable def kcM (x : Word) : Part ℕ :=
 
 theorem mem_kcM (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (hi : req i = some (d, y)) :
     y ∈ kcM req (cw req i) := by
-  have hdom : (Nat.rfind fun k => Part.some ((req k).isSome && decide (cw req k = cw req i))).Dom :=
-    Nat.rfind_dom.2 ⟨i, by simp [hi], fun {_} _ => trivial⟩
-  obtain ⟨k, hk⟩ := Part.dom_iff_mem.1 hdom
-  have hspec := (Part.mem_some_iff.1 (Nat.rfind_spec hk)).symm
+  obtain ⟨k, hk, hspec⟩ := exists_mem_rfind_some
+    (b := fun k => (req k).isSome && decide (cw req k = cw req i)) (i := i) (by simp [hi])
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hspec
   obtain ⟨⟨⟨dk, yk⟩, hk'⟩, hcw⟩ := hspec
   obtain rfl := cw_prefix req hS hk' hi (v := []) (by simpa using hcw)
@@ -238,7 +226,7 @@ theorem mem_kcM (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (hi : req i = so
 theorem kcM_dom {x : Word} (h : (kcM req x).Dom) :
     ∃ i d y, req i = some (d, y) ∧ cw req i = x := by
   obtain ⟨k, hk⟩ := Part.dom_iff_mem.1 (show (Nat.rfind _).Dom from h)
-  have hspec := (Part.mem_some_iff.1 (Nat.rfind_spec hk)).symm
+  have hspec := rfind_some_spec hk
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hspec
   obtain ⟨⟨⟨d, y⟩, hk'⟩, hcw⟩ := hspec
   exact ⟨k, d, y, hk', hcw⟩
@@ -293,7 +281,12 @@ end Computability
 end Requests
 
 /-- **Kraft–Chaitin**: primitive recursive requests of total weight at most `1` are met by `U`
-up to a constant. -/
+up to a constant.
+
+The textbook version takes a c.e. set of requests. Asking for `Primrec req` loses nothing: a c.e.
+set is enumerated with `none` at the stages where nothing new appears, and that padded
+enumeration is primitive recursive. `mlReq` is built this way, running the test's enumeration
+for a bounded number of steps. -/
 theorem kraft_chaitin {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
     (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
     ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K Uf y ≤ (d + c : ℕ) := by

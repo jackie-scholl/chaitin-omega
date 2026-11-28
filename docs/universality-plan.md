@@ -209,7 +209,7 @@ never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the fi
    steps (by `evaln` on a code for the test), and no proper prefix of `τ` has that property.
    It is decidable and prefix-free, its weight is at most `coverMeasure (V j)`
    (`weight_WB_le`: map each word to the shortest prefix in `V j`, a minimal element, and apply
-   Kraft under it), and it holds of some prefix of `Ω` when `V j` does (`exists_WB_Ωpre`).
+   Kraft under it), and it holds of some prefix of `Ω` when `V j` does (`exists_WB_prefixOf`).
 2. *Kraft–Chaitin with one bit of slack.* The codeword for request `i` is the `(dᵢ+1)`-bit
    numeral of `⌈Sᵢ 2^{dᵢ+1}⌉`, with `Sᵢ = ∑_{j<i} 2^{-dⱼ}` (computed in `ℕ` over a common
    denominator): its dyadic interval lies in `[Sᵢ, Sᵢ₊₁)`, so no codeword is a prefix of another

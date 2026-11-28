@@ -17,12 +17,9 @@ open Chaitin Chaitin.Universal
 
 /-- Register `a`, if `w` halts at step `s + 1`. -/
 def haltReg (s : ℕ) (w : Word) : Option ℕ :=
-  match decode w with
-  | some (P, d) =>
-    match run P s (P.start d) with
-    | .next c => if Chaitin.step P c = .halt then some (c.get 0) else none
-    | _ => none
-  | none => none
+  (decode w).bind fun x =>
+    (run x.1 s (x.1.start x.2)).elim
+      (fun c => if Chaitin.step x.1 c = .halt then some (c.get 0) else none) none none none
 
 theorem haltReg_eq_some {s : ℕ} {w : Word} {y : ℕ} : haltReg s w = some y ↔
     ∃ P d, decode w = some (P, d) ∧ ∃ c, run P s (P.start d) = .next c ∧
@@ -30,17 +27,18 @@ theorem haltReg_eq_some {s : ℕ} {w : Word} {y : ℕ} : haltReg s w = some y �
   unfold haltReg
   constructor
   · intro h
-    split at h
-    · next P d hd =>
+    obtain ⟨⟨P, d⟩, hd, h⟩ := Option.bind_eq_some_iff.1 h
+    refine ⟨P, d, hd, ?_⟩
+    cases hc : run P s (P.start d) with
+    | next c =>
+      rw [hc] at h
+      simp only [Result.elim] at h
       split at h
-      · next c hc =>
-        split at h
-        · next hs => exact ⟨P, d, hd, c, hc, hs, Option.some.inj h⟩
-        · cases h
+      · next hs => exact ⟨c, rfl, hs, Option.some.inj h⟩
       · cases h
-    · cases h
+    | _ => rw [hc] at h; cases h
   · rintro ⟨P, d, hd, c, hc, hs, rfl⟩
-    simp [hd, hc, hs]
+    simp [hd, hc, hs, Result.elim]
 
 theorem haltsWith_iff {w : Word} {y : ℕ} : HaltsWith w y ↔ ∃ s, haltReg s w = some y := by
   simp only [HaltsWith, haltReg_eq_some]
@@ -62,23 +60,8 @@ theorem halts_iff {w : Word} : Halts w ↔ ∃ s y, haltReg s w = some y := by
 
 /-! ## `haltReg` is primitive recursive -/
 
-/-- `haltReg` with eliminators. -/
-def haltRegS (s : ℕ) (w : Word) : Option ℕ :=
-  Option.casesOn (motive := fun _ => Option ℕ) (decode w) none fun x =>
-    (run x.1 s (x.1.start x.2)).elim
-      (fun c => if Chaitin.step x.1 c = .halt then some (c.get 0) else none) none none none
-
-theorem haltReg_eq (s : ℕ) (w : Word) : haltReg s w = haltRegS s w := by
-  unfold haltReg haltRegS
-  rcases decode w with _ | ⟨P, d⟩
-  · rfl
-  · simp only
-    cases run P s (P.start d) <;> rfl
-
 theorem haltReg_primrec : Primrec₂ haltReg := by
-  refine Primrec₂.of_eq (f := haltRegS) ?_ fun s w => (haltReg_eq s w).symm
-  unfold haltRegS
-  refine Primrec.option_casesOn (decode_primrec.comp Primrec.snd) (Primrec.const none) ?_
+  refine Primrec.option_bind (decode_primrec.comp Primrec.snd) ?_
   have hP : Primrec fun q : (ℕ × Word) × (Program × List Bool) => q.2.1 :=
     Primrec.fst.comp Primrec.snd
   refine Primrec.result_elim (run_primrec.comp (Primrec.pair hP (Primrec.pair
@@ -138,21 +121,6 @@ theorem Uf_partrec : Partrec Uf := by
     (outDec_primrec.to_comp.comp Computable.snd).to₂
 
 /-- The domain of `U` is computably enumerable. -/
-theorem halts_re : REPred Halts := by
-  have h : Partrec fun w => (Nat.rfindOpt fun s => haltReg s w).map fun _ => () :=
-    (Partrec.rfindOpt (haltReg_primrec.to_comp.comp Computable.snd Computable.fst).to₂).map
-      (Computable.const ()).to₂
-  refine h.of_eq fun w => ?_
-  refine Part.ext fun u => ?_
-  simp only [Part.mem_map_iff, Part.mem_assert_iff, Part.mem_some_iff]
-  constructor
-  · rintro ⟨r, hr, -⟩
-    obtain ⟨s, hs⟩ := Nat.rfindOpt_spec hr
-    exact ⟨halts_iff.2 ⟨s, r, hs⟩, trivial⟩
-  · rintro ⟨hw, -⟩
-    obtain ⟨s, y, hs⟩ := halts_iff.1 hw
-    obtain ⟨r, hr⟩ := Part.dom_iff_mem.1
-      ((Nat.rfindOpt_dom (f := fun s => haltReg s w)).2 ⟨s, y, hs⟩)
-    exact ⟨r, hr, trivial⟩
+theorem halts_re : REPred Halts := Uf_partrec.dom_re.of_eq fun _ => Uf_dom
 
 end Chaitin.Random

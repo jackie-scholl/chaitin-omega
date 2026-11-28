@@ -129,6 +129,24 @@ theorem val_lt (w : Word) : val w < 2 ^ w.length := by
     rw [val_cons, List.length_cons, pow_succ]
     cases b <;> grind
 
+/-- The dyadic interval of `u` contains that of `u ++ v`. -/
+theorem val_append_mem (u v : Word) :
+    val u * 2 ^ v.length ≤ val (u ++ v) ∧ val (u ++ v) < (val u + 1) * 2 ^ v.length := by
+  rw [val_append, add_one_mul]
+  exact ⟨Nat.le_add_right _ _, Nat.add_lt_add_left (val_lt v) _⟩
+
+/-! ## Unbounded search for a total test -/
+
+theorem rfind_some_spec {b : ℕ → Bool} {k : ℕ} (h : k ∈ Nat.rfind fun n => Part.some (b n)) :
+    b k = true :=
+  (Part.mem_some_iff.1 (Nat.rfind_spec h)).symm
+
+theorem exists_mem_rfind_some {b : ℕ → Bool} {i : ℕ} (h : b i = true) :
+    ∃ k ∈ Nat.rfind (fun n => Part.some (b n)), b k = true := by
+  obtain ⟨k, hk⟩ := Part.dom_iff_mem.1
+    ((Nat.rfind_dom (p := fun n => Part.some (b n))).2 ⟨i, by simpa using h, fun _ => trivial⟩)
+  exact ⟨k, hk, rfind_some_spec hk⟩
+
 /-! ## The binary expansion of `Ω` -/
 
 noncomputable def ΩR : ℝ := Ω.toReal
