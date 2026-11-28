@@ -1,11 +1,12 @@
 import Chaitin.Random.Defs
+import Chaitin.Random.Primcodable
 
 /-!
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`
 
 `haltReg s w` is register `a` when `w` halts at step `s + 1`, and `none` otherwise. Everything
-in this file assumes only that `haltReg` is computable (`hU : Computable₂ haltReg`); that is
-proved in `Chaitin.Random.Computable`.
+in this file assumes only that `haltReg` is primitive recursive (`hU : Primrec₂ haltReg`); that
+is proved in `Chaitin.Random.Computable`.
 
 The machine `chaitinM` reads a program `x` for `U` and runs it. When `U x = encode p`, with
 `n = |p|` and `A = val p`, it enumerates the halting words until their mass reaches
@@ -193,11 +194,11 @@ theorem Uf_eq (w : Word) : Uf w = (Nat.rfindOpt fun s => haltReg s w).bind
     rw [outVal_eq_ov, hspec]
     exact haltsWith_iff.2 ⟨s, hs⟩
 
-theorem Uf_partrec (hU : Computable₂ haltReg) : Partrec Uf := by
+theorem Uf_partrec_of (hU : Primrec₂ haltReg) : Partrec Uf := by
   have hfun : Uf = fun w => (Nat.rfindOpt fun s => haltReg s w).bind
       fun r => Nat.rfind fun m => Part.some (decide (ov m = r)) := funext Uf_eq
   rw [hfun]
-  refine (Partrec.rfindOpt (hU.comp Computable.snd Computable.fst).to₂).bind ?_
+  refine (Partrec.rfindOpt (hU.to_comp.comp Computable.snd Computable.fst).to₂).bind ?_
   refine Partrec.rfind ?_
   have h : Computable₂ fun (a : Word × ℕ) (m : ℕ) => decide (ov m = a.2) :=
     (Primrec.eq.comp (ov_primrec.comp Primrec.snd) (Primrec.snd.comp Primrec.fst)).decide.to_comp
@@ -259,29 +260,12 @@ theorem massN_eq (s : ℕ) :
   refine List.map_congr_left fun w hw => ?_
   have hl := length_lt_of_mem_found hw
   simp only [Function.comp_apply, Nat.cast_pow, Nat.cast_ofNat, weight]
-  rw [show s = (s - w.length) + w.length by omega, pow_add, Nat.add_sub_cancel, mul_assoc,
-    pow_mul_inv_pow, mul_one]
-
-theorem mass_le_omega (s : ℕ) : ∑ w ∈ (found s).toFinset, weight w ≤ Ω :=
-  weight_le_omega_of_finset _ fun _ hw => halts_of_mem_found (List.mem_toFinset.1 hw)
+  exact (two_pow_mul_inv_pow hl.le).symm
 
 theorem mem_found_of_halts {w : Word} (h : Halts w) : ∃ t, ∀ s ≥ t, w ∈ found s := by
   obtain ⟨j, y, hj⟩ := halts_iff.1 h
   refine ⟨Encodable.encode w + j + 1, fun s hs => mem_found.2 ⟨by omega, j, by omega, ?_⟩⟩
   simp [hj]
-
-theorem exists_bound {α : Type*} (G : Finset α) (P : α → ℕ → Prop)
-    (h : ∀ a ∈ G, ∃ t, ∀ s ≥ t, P a s) : ∃ t, ∀ a ∈ G, ∀ s ≥ t, P a s := by
-  classical
-  induction G using Finset.induction_on with
-  | empty => exact ⟨0, by simp⟩
-  | insert a G _ ih =>
-    obtain ⟨t, ht⟩ := ih fun b hb => h b (Finset.mem_insert_of_mem hb)
-    obtain ⟨t', ht'⟩ := h a (Finset.mem_insert_self a G)
-    refine ⟨max t t', fun b hb s hs => ?_⟩
-    rcases Finset.mem_insert.1 hb with rfl | hb
-    · exact ht' s (le_of_max_le_right hs)
-    · exact ht b hb s (le_of_max_le_left hs)
 
 /-! ## The machine -/
 
@@ -310,9 +294,6 @@ theorem val_primrec : Primrec val :=
     (Primrec.nat_add.comp (Primrec.nat_mul.comp (Primrec.const 2) (Primrec.fst.comp Primrec.snd))
       ((Primrec.dom_bool Bool.toNat).comp (Primrec.snd.comp Primrec.snd))).to₂
 
-theorem nat_pow_primrec : Primrec₂ ((· ^ ·) : ℕ → ℕ → ℕ) :=
-  Primrec₂.unpaired'.1 Nat.Primrec.pow
-
 theorem chaitinM_prefixFree : PrefixFree fun x => (chaitinM x).Dom := by
   intro u v hu huv
   exact halts_prefixFree u v (Uf_dom_halts (Part.Dom.of_bind hu))
@@ -335,7 +316,7 @@ theorem found_primrec : Primrec found := by
 
 theorem massN_primrec : Primrec massN :=
   Primrec.list_sum (Primrec.list_map (found_primrec hU)
-    (nat_pow_primrec.comp (Primrec.const 2)
+    (Primrec.nat_pow.comp (Primrec.const 2)
       (Primrec.nat_sub.comp Primrec.fst (Primrec.list_length.comp Primrec.snd))).to₂)
 
 theorem stageOK_primrec : Primrec fun p : (ℕ × ℕ) × ℕ => stageOK p.1.1 p.1.2 p.2 := by
@@ -344,9 +325,9 @@ theorem stageOK_primrec : Primrec fun p : (ℕ × ℕ) × ℕ => stageOK p.1.1 p
     (Primrec.nat_le.comp (Primrec.fst.comp Primrec.fst) Primrec.snd).decide
     (Primrec.nat_le.comp
       (Primrec.nat_mul.comp (Primrec.nat_sub.comp (Primrec.snd.comp Primrec.fst) (Primrec.const 1))
-        (nat_pow_primrec.comp (Primrec.const 2) Primrec.snd))
+        (Primrec.nat_pow.comp (Primrec.const 2) Primrec.snd))
       (Primrec.nat_mul.comp ((massN_primrec hU).comp Primrec.snd)
-        (nat_pow_primrec.comp (Primrec.const 2) (Primrec.fst.comp Primrec.fst)))).decide
+        (Primrec.nat_pow.comp (Primrec.const 2) (Primrec.fst.comp Primrec.fst)))).decide
 
 theorem outs_primrec : Primrec₂ outs := by
   refine Primrec.list_sum (Primrec.list_map ((found_primrec hU).comp Primrec.snd) ?_)
@@ -369,14 +350,11 @@ theorem chaitinG_partrec : Partrec chaitinG := by
       (Primrec.list_length.comp (hw.comp Primrec.fst)) Primrec.snd)).to_comp.to₂
 
 theorem chaitinM_partrec : Partrec chaitinM :=
-  (Uf_partrec hU.to_comp).bind ((chaitinG_partrec hU).comp Computable.snd).to₂
+  (Uf_partrec_of hU).bind ((chaitinG_partrec hU).comp Computable.snd).to₂
 
 end Computability
 
 /-! ## The argument -/
-
-theorem two_pow_ne_zero (n : ℕ) : (2 : ℝ≥0∞) ^ n ≠ 0 := pow_ne_zero _ (by norm_num)
-theorem two_pow_ne_top (n : ℕ) : (2 : ℝ≥0∞) ^ n ≠ ⊤ := ENNReal.pow_ne_top (by norm_num)
 
 /-- The stage test in `ℝ≥0∞`. -/
 theorem stageOK_iff {n A s : ℕ} : stageOK n A s = true ↔
@@ -385,10 +363,10 @@ theorem stageOK_iff {n A s : ℕ} : stageOK n A s = true ↔
   refine and_congr Iff.rfl ?_
   rw [← Nat.cast_le (α := ℝ≥0∞), Nat.cast_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_pow,
     Nat.cast_ofNat, massN_eq, mul_assoc, mul_comm ((A - 1 : ℕ) : ℝ≥0∞),
-    ENNReal.mul_le_mul_iff_right (two_pow_ne_zero s) (two_pow_ne_top s)]
+    ENNReal.mul_le_mul_iff_right (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)]
 
 /-- At a late enough stage for `Ω↾n`, every halting word shorter than `n` has been found. -/
-theorem complete {n s : ℕ} (hs : stageOK n (ΩA n) s = true) {w : Word} (hw : Halts w)
+theorem mem_found_of_stageOK {n s : ℕ} (hs : stageOK n (ΩA n) s = true) {w : Word} (hw : Halts w)
     (hlen : w.length < n) : w ∈ found s := by
   classical
   by_contra hnot
@@ -400,10 +378,8 @@ theorem complete {n s : ℕ} (hs : stageOK n (ΩA n) s = true) {w : Word} (hw : 
       · exact halts_of_mem_found (List.mem_toFinset.1 hv)
   rw [Finset.sum_insert (by simpa using hnot)] at hF
   have hww : (2 : ℝ≥0∞) ≤ weight w * 2 ^ n := by
-    rw [weight, show n = (n - w.length) + w.length by omega, pow_add, mul_comm, mul_assoc,
-      pow_mul_inv_pow, mul_one]
-    calc (2 : ℝ≥0∞) = 2 ^ 1 := (pow_one 2).symm
-      _ ≤ 2 ^ (n - w.length) := pow_le_pow_right₀ (by norm_num) (by omega)
+    rw [weight, mul_comm, two_pow_mul_inv_pow hlen.le]
+    exact le_self_pow₀ (by norm_num) (by omega)
   have h1 : (((ΩA n - 1 : ℕ) : ℝ≥0∞)) + 2 ≤ Ω * 2 ^ n :=
     calc _ ≤ (∑ v ∈ (found s).toFinset, weight v) * 2 ^ n + weight w * 2 ^ n := add_le_add hmass hww
       _ = (weight w + ∑ v ∈ (found s).toFinset, weight v) * 2 ^ n := by ring
@@ -431,14 +407,15 @@ theorem exists_stage (n : ℕ) : ∃ s, stageOK n (ΩA n) s = true := by
       _ = Ω := by rw [mul_assoc, pow_mul_inv_pow, mul_one]
   rw [tsum_eq_iSup_sum, lt_iSup_iff] at hlt
   obtain ⟨G, hG⟩ := hlt
-  obtain ⟨t, ht⟩ := exists_bound (G.filter Halts) (fun w s => w ∈ found s)
-    fun w hw => mem_found_of_halts (Finset.mem_filter.1 hw).2
+  obtain ⟨t, ht⟩ := Filter.eventually_atTop.1 <|
+    (Filter.eventually_all_finset (G.filter Halts) (l := Filter.atTop)).2
+      fun w hw => Filter.eventually_atTop.2 (mem_found_of_halts (Finset.mem_filter.1 hw).2)
   refine ⟨max n t, stageOK_iff.2 ⟨le_max_left _ _, ?_⟩⟩
   have hsub : ∑ w ∈ G, (if Halts w then weight w else 0) ≤
       ∑ w ∈ (found (max n t)).toFinset, weight w := by
     rw [← Finset.sum_filter]
-    refine Finset.sum_le_sum_of_subset fun w hw => List.mem_toFinset.2 ?_
-    exact ht w hw _ (le_max_right _ _)
+    exact Finset.sum_le_sum_of_subset fun w hw =>
+      List.mem_toFinset.2 (ht _ (le_max_right _ _) w hw)
   have := hG.le.trans hsub
   calc ((ΩA n - 1 : ℕ) : ℝ≥0∞) = ((ΩA n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n * 2 ^ n := by
         rw [mul_assoc, mul_comm (2⁻¹ ^ n), pow_mul_inv_pow, mul_one]
@@ -450,7 +427,7 @@ theorem le_length_of_mem {n s : ℕ} (hs : stageOK n (ΩA n) s = true) {w : Word
   by_contra hlen
   push Not at hlen
   have hwith := mem_Uf.1 hw
-  have hfound := complete hs hwith.halts hlen
+  have hfound := mem_found_of_stageOK hs hwith.halts hlen
   obtain ⟨j, hj⟩ := haltsWith_iff.1 hwith
   obtain ⟨-, j', hj', hsome⟩ := mem_found.1 hfound
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 hsome
@@ -464,7 +441,7 @@ theorem le_length_of_mem {n s : ℕ} (hs : stageOK n (ΩA n) s = true) {w : Word
   rw [← outVal_eq_ov] at this
   omega
 
-theorem n_le_K (n : ℕ) : ∃ z, z ∈ chaitinG (Encodable.encode (Ωpre n)) ∧ (n : ℕ∞) ≤ K Uf z := by
+theorem exists_mem_chaitinG_le_K (n : ℕ) : ∃ z, z ∈ chaitinG (Encodable.encode (Ωpre n)) ∧ (n : ℕ∞) ≤ K Uf z := by
   have hword : wordOf (Encodable.encode (Ωpre n)) = Ωpre n := by
     simp [wordOf, Encodable.encodek]
   obtain ⟨s0, hs0⟩ := exists_stage n
@@ -484,7 +461,7 @@ theorem chaitin_of (hU : Primrec₂ haltReg) :
     ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (Ωpre n)) + c := by
   obtain ⟨σ, hσ⟩ := K_invariance chaitinM (chaitinM_partrec hU) chaitinM_prefixFree
   refine ⟨7 * σ.length, fun n => ?_⟩
-  obtain ⟨z, hz, hK⟩ := n_le_K n
+  obtain ⟨z, hz, hK⟩ := exists_mem_chaitinG_le_K n
   unfold Chaitin.Universal.K at ⊢
   rw [ENat.iInf₂_add]
   refine le_iInf₂ fun x hx => ?_
