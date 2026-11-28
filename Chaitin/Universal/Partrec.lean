@@ -66,6 +66,27 @@ theorem trNat_eq (n : ℕ) : trNat n = n.bits.map bitΓ := by
 
 theorem symΓ_lt (x : Γ') : symΓ x < 128 := by cases x <;> decide
 
+theorem outVal_mod (m : ℕ) : outVal m % 128 = 2 ↔ m = 0 := by
+  rw [outVal, enc_mod symΓ_lt, trList, trNat_eq]
+  rcases m with _ | m
+  · simp [topCode, symΓ]
+  · have hb : (m + 1).bits ≠ [] := by
+      intro h
+      have := Nat.eq_of_testBit_eq (x := m + 1) (y := 0) fun i => by
+        rw [Nat.testBit_eq_inth, h]; simp [List.getI]
+      omega
+    obtain ⟨b, l, hbl⟩ := List.exists_cons_of_ne_nil hb
+    rw [hbl]
+    cases b <;> simp [topCode, symΓ, bitΓ]
+
+theorem trList_push (N : ℕ) (b : Bool) (hN : 1 ≤ N) :
+    enc symΓ (trList [2 * N + b.toNat]) = enc symΓ (trList [N]) * 128 + symΓ (bitΓ b) % 128 := by
+  rw [enc_cons symΓ_lt]
+  simp only [trList, trNat_eq]
+  cases b
+  · simp [Nat.bit0_bits N (by omega), bitΓ]
+  · simp [bitΓ]
+
 /-! ## The layout for a `ToPartrec.Code` -/
 
 def statesΓ : List (Option Γ') := [none, some .consₗ, some .cons, some .bit0, some .bit1]
@@ -89,6 +110,65 @@ theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base o
   sym_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, symΓ]
   states_complete := by
     intro v; rcases v with _ | γ <;> [simp [specAt, statesΓ]; cases γ <;> simp [specAt, statesΓ]]
+
+/-! ## Running a compiled machine -/
+
+/-- The machine for code `c`, laid out by `specAt c base onHalt`, started at its first block
+with input `[n]` and the other stacks empty: it diverges when `c.eval [n]` is undefined, and
+otherwise reaches fragment `onHalt` with the result on `a`, the other stacks empty, and the
+input and registers from `e` on unchanged. -/
+theorem machine_run {c : ToPartrec.Code} {base onHalt : ℕ} {P : Program} {A : ℕ → ℕ}
+    (hC : (specAt c base onHalt).Compiled tr P A) {u : Config} {n : ℕ}
+    (hpc : u.pc = A ((specAt c base onHalt).blk (trNormal c Cont'.halt) none))
+    (hsz : 4 ≤ u.regs.size) (h0 : u.get 0 = enc symΓ (trList [n]))
+    (h1 : u.get 1 = 0) (h2 : u.get 2 = 0) (h3 : u.get 3 = 0) :
+    (¬ (c.eval [n]).Dom → Diverges P u) ∧
+    ∀ v ∈ c.eval [n], ∃ u', Reach P u u' ∧ u'.pc = A onHalt ∧
+      u'.get 0 = enc symΓ (trList v) ∧ u'.get 1 = 0 ∧ u'.get 2 = 0 ∧ u'.get 3 = 0 ∧
+      u'.input = u.input ∧ u'.regs.size = u.regs.size ∧ ∀ r, 4 ≤ r → u'.get r = u.get r := by
+  set S := specAt c base onHalt
+  have hrel : S.Rel A u (PartrecToTM2.init c [n]) u := by
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro l hl
+      simp only [PartrecToTM2.init, Option.some.injEq] at hl
+      subst hl
+      simpa [S, specAt] using codeSupp_self c Cont'.halt (trStmts₁_self _)
+    · simpa [PartrecToTM2.init, Spec.target] using hpc
+    · intro k
+      refine ⟨by cases k <;> simp [S, specAt, regK] <;> omega, ?_⟩
+      cases k <;> simp [PartrecToTM2.init, K'.elim, S, specAt, regK, enc, h0, h1, h2, h3]
+    · exact ⟨rfl, rfl, fun _ _ => rfl⟩
+  have hev := PartrecToTM2.tr_eval c [n]
+  refine ⟨fun hnd => ?_, fun v hv => ?_⟩
+  · have hnd' : ¬ (StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n])).Dom := by
+      rw [hev]; exact hnd
+    exact S.diverges_sim (specAt_valid c _ _) hC hnd' hrel
+  · have hmem : PartrecToTM2.halt v ∈
+        StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n]) := by
+      rw [hev]; exact Part.mem_map _ hv
+    obtain ⟨u', hr, _, hpc', hT, hF⟩ := S.eval_sim (specAt_valid c _ _) hC hmem hrel
+    refine ⟨u', hr, by simpa [PartrecToTM2.halt, Spec.target, S, specAt] using hpc', ?_, ?_, ?_, ?_,
+      hF.1, hF.2.1, fun r hr4 => hF.2.2 r ?_⟩
+    · simpa [PartrecToTM2.halt, S, specAt, regK] using (hT .main).2
+    · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .rev).2
+    · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .aux).2
+    · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .stack).2
+    · intro k; cases k <;> simp [S, specAt, regK] <;> omega
+
+/-- `machine_run` for a code computing `g : ℕ →. ℕ`. -/
+theorem machine_run' {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n] = pure <$> g n)
+    {base onHalt : ℕ} {P : Program} {A : ℕ → ℕ}
+    (hC : (specAt c base onHalt).Compiled tr P A) {u : Config} {n : ℕ}
+    (hpc : u.pc = A ((specAt c base onHalt).blk (trNormal c Cont'.halt) none))
+    (hsz : 4 ≤ u.regs.size) (h0 : u.get 0 = enc symΓ (trList [n]))
+    (h1 : u.get 1 = 0) (h2 : u.get 2 = 0) (h3 : u.get 3 = 0) :
+    (¬ (g n).Dom → Diverges P u) ∧
+    ∀ m ∈ g n, ∃ u', Reach P u u' ∧ u'.pc = A onHalt ∧
+      u'.get 0 = outVal m ∧ u'.get 1 = 0 ∧ u'.get 2 = 0 ∧ u'.get 3 = 0 ∧
+      u'.input = u.input ∧ u'.regs.size = u.regs.size ∧ ∀ r, 4 ≤ r → u'.get r = u.get r := by
+  obtain ⟨hd, hv⟩ := machine_run hC hpc hsz h0 h1 h2 h3
+  refine ⟨fun hnd => hd (by rw [hc]; exact hnd), fun m hm => ?_⟩
+  exact hv [m] (by rw [hc]; exact Part.mem_map _ hm)
 
 /-! ## Reading the output -/
 
