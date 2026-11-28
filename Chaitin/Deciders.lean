@@ -439,13 +439,15 @@ def Classifier.base (fuel : Nat) : Classifier where
   f := baseVerdict fuel
   sound _ _ hs := stateVerdict_sound fuel hs
 
-/-- The verdict of `Classifier.base` on a word, parsing it first. -/
-def classifyFull (fuel : Nat) (p : Word) : Verdict :=
-  match parse p with
-  | none => .dead
-  | some s => stateVerdict fuel s
-
+/-- `classifyFull` is the verdict of `Classifier.base`. -/
 theorem classifyFull_sound (fuel : Nat) (p : Word) : (classifyFull fuel p).Holds p :=
   (Classifier.base fuel).verdict_sound p
+
+theorem classifyFull_dead {fuel : Nat} {p : Word} (h : classifyFull fuel p = .dead) : Dead p := by
+  simpa [h] using classifyFull_sound fuel p
+
+theorem classifyFull_split {fuel : Nat} {p : Word} (h : classifyFull fuel p = .split) :
+    ¬ Halts p := by
+  simpa [h] using classifyFull_sound fuel p
 
 end Chaitin

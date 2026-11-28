@@ -38,7 +38,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 |---|---|
 | `Chaitin/Syntax.lean` | the 48-symbol alphabet, instructions, the character parser `feed`, the bit parsers `BState.feedBit` and `BState.feedBitLazy`, `parse`, `decode`, `decodeLazy` |
 | `Chaitin/Machine.lean` | `step`, `run`, `Halts`, `haltsWithin` |
-| `Chaitin/Decide.lean` | the deciders: `runCycle` (exact-repeat detection), `classify`, the unreachable-`%` decider `cfgDead`, the counter decider `counterDead`, their combination `stateVerdict` and `baseVerdict` |
+| `Chaitin/Decide.lean` | the deciders: `runCycle` (exact-repeat detection), `classify`, the unreachable-`%` decider `cfgDead`, the counter decider `counterDead`, their combination `stateVerdict` and `baseVerdict`, and `classifyFull` |
 | `Chaitin/Count.lean` | halting and unknown counts per bit length: `Counts`, `countFrom`, `countWords`, `haltingWords` |
 | `Chaitin/Potential.lean` | parser keys (`PState.norm`, `allKeys`), the per-key tables `mkTables`, their check `Tables.ok`, the potential `Tables.pot` and `Tables.potIf` |
 | `Chaitin/Explore.lean` | the per-character explorer `exploreC` (`charTable`, `sumChars`, `addPair`), `tailBounds`, the parallel explorer (`frontier`, `sumPar`, `tailBoundsBasePar`, `tailBoundsBasePar_eq`), and the chunk sums `baseJobs`, `chunkSum`, `jobsFrom` with `jobsFrom_step` and `tailBounds_of_jobsFrom` |
@@ -48,7 +48,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Classifier.lean` | `Dead`, `Verdict.Holds`, `Classifier`, `Classifier.override`, soundness of `runCycle` and `classify`, `Classifier.cycle`, `Classifier.withFuel`, the hand-proof lemma `not_halts_of_closed` |
 | `Chaitin/Tail.lean` | `feed_norm`, `pot_step`, the cutoff sum `tailN`, and the potential bound `tail_le_pot` |
 | `Chaitin/CharStep.lean` | splitting `tail` over a character (`tail_eq_chars`), `charsFor_eq`, `exploreC_sound`, `omega_bounds_of`, `omega_bounds_char`, `omega_bounds_base`, `omega_bounds_chunked`, `omega_bounds_plain` |
-| `Chaitin/Deciders.lean` | soundness of the unreachable-`%` and counter deciders (`dead_of_cfgDead`, `counterDead_sound`, `stateVerdict_sound`), `Classifier.base`, `classifyFull` |
+| `Chaitin/Deciders.lean` | soundness of the unreachable-`%` and counter deciders (`dead_of_cfgDead`, `counterDead_sound`, `stateVerdict_sound`), `Classifier.base`, `classifyFull_sound` |
 | `Chaitin/Chunked.lean` | the commands `chunk_cert` and `chunked_bounds` for certificates split over many modules, written by `omega chunks` |
 | `Chaitin/Examples.lean` | worked examples and the certified bounds |
 | `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
@@ -89,10 +89,11 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
 
 * **A word halts:** `halts_of_haltsWithin (n := steps) (by decide)`. Long words may need
   `decide +kernel`.
-* **A word doesn't halt, or no extension of it halts:** take `classifyFull_sound fuel w` and
-  rewrite with `classifyFull fuel w = .split` (the word itself doesn't halt) or `= .dead` (no
-  extension halts), proved by `decide` (or `decide +kernel`). `classify` and `classify_sound`
-  are the same for the exact-cycle classifier alone.
+* **A word doesn't halt, or no extension of it halts:**
+  `classifyFull_split (fuel := n) (by decide)` proves `¬ Halts w` from
+  `classifyFull n w = .split`, and `classifyFull_dead` proves `Dead w` from `= .dead`. Long
+  words may need `decide +kernel`. `classify_split` and `classify_dead` are the same for the
+  exact-cycle classifier alone.
 * **Hand proofs:** `not_halts_of_closed` takes an invariant on configurations that is closed under
   `step`. For "no extension halts", prove `Dead w` and add it to a classifier with
   `Classifier.override`. `Classifier.withFuel` re-runs one word with more fuel.

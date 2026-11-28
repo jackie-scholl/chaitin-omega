@@ -22,7 +22,7 @@ namespace Chaitin
 def Dead (p : Word) : Prop := ∀ u, ¬ Halts (p ++ u)
 
 /-- What a verdict claims about `p`. -/
-def Verdict.Holds (p : Word) : Verdict → Prop
+@[simp] def Verdict.Holds (p : Word) : Verdict → Prop
   | .halts => Halts p
   | .dead => Dead p
   | .split => ¬ Halts p
@@ -168,6 +168,12 @@ theorem Classifier.verdict_sound (C : Classifier) (p : Word) : (C.verdict p).Hol
 
 theorem classify_sound (fuel : Nat) (p : Word) : (classify fuel p).Holds p :=
   (Classifier.cycle fuel).verdict_sound p
+
+theorem classify_dead {fuel : Nat} {p : Word} (h : classify fuel p = .dead) : Dead p := by
+  simpa [h] using classify_sound fuel p
+
+theorem classify_split {fuel : Nat} {p : Word} (h : classify fuel p = .split) : ¬ Halts p := by
+  simpa [h] using classify_sound fuel p
 
 /-- Re-run one word with more fuel. -/
 def Classifier.withFuel (C : Classifier) (p : Word) (fuel : Nat) : Classifier :=
