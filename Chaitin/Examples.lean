@@ -1,4 +1,4 @@
-import Chaitin.Bounds
+import Chaitin.Deciders
 
 /-!
 # Examples
@@ -69,33 +69,44 @@ theorem not_halts_ping_pong : ¬ Halts prog!"?1?0%" :=
 /-! ## Bounds on Ω -/
 
 /-- Exploring every word of at most 21 bits. -/
-theorem omega_bounds_21 : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 16769 / 2 ^ 21 :=
-  omega_bounds (.base 100) 21 16515 16769 (by native_decide)
+theorem omega_bounds_21 : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 16759 / 2 ^ 21 :=
+  omega_bounds (.base 100) 21 16515 16759 (by native_decide)
 
 /-- Overrides work with the explorer: a hand-proved `dead` verdict and a re-run with more fuel
 (neither changes the bounds here, since `base` already settles both words). -/
-theorem omega_bounds_21_override : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 16769 / 2 ^ 21 :=
+theorem omega_bounds_21_override : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 16759 / 2 ^ 21 :=
   omega_bounds (((Classifier.base 100).override (prog!"%" ++ [false]) .dead dead_unread).withFuel
-    prog!"%" 10) 21 16515 16769 (by native_decide)
+    prog!"%" 10) 21 16515 16759 (by native_decide)
+
+/-- The exact-cycle classifier alone gives a looser upper bound at 21 bits. The difference, 10,
+is the ten texts `?0` followed by an opcode other than `%` (`?0/`, `?0?`, …): `base` sees that
+`?0` jumps to itself whatever follows. -/
+theorem omega_bounds_21_cycle : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 16769 / 2 ^ 21 :=
+  omega_bounds (.cycle 100) 21 16515 16769 (by native_decide)
 
 /-- Every word of at most 28 bits. -/
-theorem omega_bounds_28 : (2114054 : ℝ≥0∞) / 2 ^ 28 ≤ Ω ∧ Ω ≤ 2116555 / 2 ^ 28 :=
-  omega_bounds (.base 100) 28 2114054 2116555 (by native_decide)
+theorem omega_bounds_28 : (2114054 : ℝ≥0∞) / 2 ^ 28 ≤ Ω ∧ Ω ≤ 2116507 / 2 ^ 28 :=
+  omega_bounds (.base 100) 28 2114054 2116507 (by native_decide)
 
 /-- Every word of at most 42 bits. -/
-theorem omega_bounds_42 : (34636701093 : ℝ≥0∞) / 2 ^ 42 ≤ Ω ∧ Ω ≤ 34636995425 / 2 ^ 42 :=
-  omega_bounds (.base 100) 42 34636701093 34636995425 (by native_decide)
+theorem omega_bounds_42 : (34636701093 : ℝ≥0∞) / 2 ^ 42 ≤ Ω ∧ Ω ≤ 34636991559 / 2 ^ 42 :=
+  omega_bounds (.base 100) 42 34636701093 34636991559 (by native_decide)
 
-/-- Every word of at most 49 bits. The interval fixes the first 26 bits of `Ω`. -/
+/-- Every word of at most 49 bits. The interval fixes the first 27 bits of `Ω`. -/
 theorem omega_bounds_49 :
-    (4433497744722 : ℝ≥0∞) / 2 ^ 49 ≤ Ω ∧ Ω ≤ 4433500986609 / 2 ^ 49 :=
-  omega_bounds (.base 100) 49 4433497744722 4433500986609 (by native_decide)
+    (4433497744722 : ℝ≥0∞) / 2 ^ 49 ≤ Ω ∧ Ω ≤ 4433500915071 / 2 ^ 49 :=
+  omega_bounds (.base 100) 49 4433497744722 4433500915071 (by native_decide)
 
-/-- Every word of at most 51 bits (about 7 s). The interval fixes the first 27 bits of `Ω`:
+/-- Every word of at most 51 bits (about 6 s). The interval fixes the first 27 bits of `Ω`:
 `0.000000100000010000100000100…`. -/
 theorem omega_bounds_51 :
-    (17733990979832 : ℝ≥0∞) / 2 ^ 51 ≤ Ω ∧ Ω ≤ 17734000738540 / 2 ^ 51 :=
-  omega_bounds (.base 100) 51 17733990979832 17734000738540 (by native_decide)
+    (17733990979832 : ℝ≥0∞) / 2 ^ 51 ≤ Ω ∧ Ω ≤ 17734000490176 / 2 ^ 51 :=
+  omega_bounds (.base 100) 51 17733990979832 17734000490176 (by native_decide)
+
+/-- Every word of at most 52 bits (about 8 s). Still 27 bits. -/
+theorem omega_bounds_52 :
+    (35467981959704 : ℝ≥0∞) / 2 ^ 52 ≤ Ω ∧ Ω ≤ 35468000980352 / 2 ^ 52 :=
+  omega_bounds (.base 100) 52 35467981959704 35468000980352 (by native_decide)
 
 /-! The axioms behind the headline results: `omega_bounds` uses only the standard ones, and each
 certificate adds the one axiom its `native_decide` call introduces. -/
@@ -117,6 +128,11 @@ info: 'Chaitin.omega_bounds_51' depends on axioms: [propext,
 info: 'Chaitin.decode_eq_decodeLazy' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms decode_eq_decodeLazy
+
+/--
+info: 'Chaitin.stateVerdict_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms stateVerdict_sound
 
 /--
 info: 'Chaitin.halts_prefixFree' depends on axioms: [propext, Quot.sound]

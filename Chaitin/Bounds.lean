@@ -12,8 +12,9 @@ so it is only the specification: the computation that runs is `exploreS` (in
 `Chaitin.Decide`), which carries the parser state down the tree. `exploreS_eq` proves the two
 equal, and `omega_bounds` certifies `Ω`'s bounds from `exploreS`.
 
-A `Classifier` is a verdict function bundled with a proof that every verdict is correct. The
-base one is `Classifier.base fuel` (parser failure, run to halt/error, exact-cycle detection).
+A `Classifier` is a verdict function bundled with a proof that every verdict is correct.
+`Classifier.cycle fuel` handles parser failure, runs to halt/error, and exact-cycle detection;
+`Classifier.base fuel` (in `Chaitin.Deciders`) adds unreachable `%` and counters.
 Programs it can't settle are patched with `Classifier.override`, which takes a hand-written
 proof for one word, in the style of the per-machine certificates in the BB(5) proof.
 -/
@@ -465,13 +466,14 @@ theorem classifyState_sound (fuel : Nat) {p : Word} {s : BState} (hs : parse p =
   have := classify_sound fuel p
   rwa [classify, hs] at this
 
-/-- Parser failures, completed runs, and exact repeats, each run for at most `fuel` steps. -/
-def Classifier.base (fuel : Nat) : Classifier where
-  f := baseVerdict fuel
+/-- Parser failures, completed runs, and exact repeats, each run for at most `fuel` steps.
+`Classifier.base` (in `Chaitin.Deciders`) adds the unreachable-`%` and counter deciders. -/
+def Classifier.cycle (fuel : Nat) : Classifier where
+  f _ s := classifyState fuel s
   sound _ _ hs := classifyState_sound fuel hs
 
-theorem Classifier.verdict_base (fuel : Nat) (p : Word) :
-    (Classifier.base fuel).verdict p = classify fuel p := by
+theorem Classifier.verdict_cycle (fuel : Nat) (p : Word) :
+    (Classifier.cycle fuel).verdict p = classify fuel p := by
   unfold Classifier.verdict classify
   cases parse p <;> rfl
 

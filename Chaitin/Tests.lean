@@ -1,4 +1,4 @@
-import Chaitin.Bounds
+import Chaitin.Deciders
 
 /-!
 # Tests
@@ -120,6 +120,83 @@ example : ¬ Halts prog!"(a,1?0%" :=
 
 #guard classify 200 prog!"(a,1?0%" == .unknown
 
+/-! ## The counter decider
+
+`classifyFull` is the verdict of `Classifier.base`: `classify`, then the unreachable-`%` and
+counter deciders. The tests use fuel 5 so that the run alone settles nothing. -/
+
+/-- `(a,1?0%`: `a` goes 0, 1, 129, 16513, …, always `1 mod 128`. Exact cycle detection never
+sees a repeat; the abstract values `a = 0`, `1`, `129`, then "`1 mod 128`" (16513 is above
+`wideBound`) at labels 0 and 1 form a closed set with no `%` in it. -/
+example : Dead prog!"(a,1?0%" := by
+  have := classifyFull_sound 5 prog!"(a,1?0%"
+  rwa [show classifyFull 5 prog!"(a,1?0%" = .dead by decide] at this
+
+#guard classifyFull 200 prog!"(a,1?0%" == .dead
+
+/-- `(a,1@b%`: `b` stays 0, so `@b` always returns to label 0. The abstract value of `b` is
+exact, so `@b` has one target. -/
+example : Dead prog!"(a,1@b%" := by
+  have := classifyFull_sound 5 prog!"(a,1@b%"
+  rwa [show classifyFull 5 prog!"(a,1@b%" = .dead by decide +kernel] at this
+
+/-- A counter with a test on the low bits: `a mod 128` is always 1, so `=a,1,0` always jumps
+back. -/
+example : Dead prog!"(a,1=a,1,0%" := by
+  have := classifyFull_sound 5 prog!"(a,1=a,1,0%"
+  rwa [show classifyFull 5 prog!"(a,1=a,1,0%" = .dead by decide +kernel] at this
+
+/-- Data decides: `!a` reads the bit, `=a,0,4` jumps to the `%` if it is 0, and otherwise the
+run falls into the counter `(b,1?2`. With data `1` no extension halts: the known bit sends the
+abstract run into the counter, and more data would be unread. -/
+example : Dead (prog!"!a=a,0,4(b,1?2%" ++ [true]) := by
+  have := classifyFull_sound 5 (prog!"!a=a,0,4(b,1?2%" ++ [true])
+  rwa [show classifyFull 5 (prog!"!a=a,0,4(b,1?2%" ++ [true]) = .dead by decide +kernel] at this
+
+/-- Must not claim `dead`: with no data the same text reads past the end (`split`), and the
+extension by `0` halts. -/
+example : classifyFull 5 prog!"!a=a,0,4(b,1?2%" = .split := by decide +kernel
+example : Halts (prog!"!a=a,0,4(b,1?2%" ++ [false]) := halts_of_haltsWithin (n := 3) (by decide)
+
+/-- Must not claim `dead`: `(a,1` makes `a = 1`, `)a` makes it 0, and `=a,0,4` jumps to the `%`
+after 4 steps. With fuel 1 the run is unknown, and the abstract run, whose values stay exact,
+reaches the `%`. -/
+example : classifyFull 1 prog!"(a,1)a=a,0,4?0%" = .unknown := by decide +kernel
+example : Halts prog!"(a,1)a=a,0,4?0%" := halts_of_haltsWithin (n := 4) (by decide)
+
+/-! ## The unreachable-`%` decider -/
+
+/-- `!a?0%` reads a bit forever: from label 0 the control flow only reaches labels 0 and 1. The
+run reads past the end of every data string, so the exact-cycle classifier says only `split`,
+and with raw data bits that left the whole mass of the word in the upper bound. -/
+example : Dead prog!"!a?0%" := by
+  have := classifyFull_sound 5 prog!"!a?0%"
+  rwa [show classifyFull 5 prog!"!a?0%" = .dead by decide] at this
+
+example : classify 5 prog!"!a?0%" = .split := by decide
+
+/-- Incomplete text: after `?0/` the first instruction is a jump to itself, so whatever comes
+next, `%` is unreachable. -/
+example : Dead prog!"?0/" := by
+  have := classifyFull_sound 5 prog!"?0/"
+  rwa [show classifyFull 5 prog!"?0/" = .dead by decide] at this
+
+/-- Incomplete text: `!a?0` is finished when the `(` arrives; the loop reads forever. -/
+example : Dead prog!"!a?0(" := by
+  have := classifyFull_sound 5 prog!"!a?0("
+  rwa [show classifyFull 5 prog!"!a?0(" = .dead by decide] at this
+
+/-- Must not claim `dead`: after `?1/` the jump leaves the known instructions (label 1 is the
+`/`, which falls through to label 2, not yet written), and `?1/%` halts. -/
+example : classifyFull 5 prog!"?1/" = .split := by decide
+example : Halts prog!"?1/%" := halts_of_haltsWithin (n := 3) (by decide)
+
+/-- Must not claim `dead`: `@a` may jump anywhere, including labels not yet written. Here the
+static prefix makes `a = 2`, so `@a` skips the self-loop `?1` and lands on the `/` at label 2,
+and `&a,2@a?1/%` halts at label 3. -/
+example : classifyFull 5 prog!"&a,2@a?1/" = .split := by decide
+example : Halts prog!"&a,2@a?1/%" := halts_of_haltsWithin (n := 3) (by decide)
+
 /-- Label out of range: the body `?2`, `%` has labels 0 and 1 only. The text parses, but it
 is not a program, and every extension only adds data. -/
 example : Dead prog!"?2%" := by
@@ -226,5 +303,9 @@ when the raw-bit machine was introduced. -/
 #guard ((countWords 44 100).halts.toList.drop 30) ==
   [0, 0, 0, 0, 0, 46, 18, 8, 0, 0, 0, 0, 293, 48, 24]
 #guard (countWords 44 100).unknown.all (· == 0)
+
+/-! Frozen at 49 bits when the counter decider was added: the halting count is unchanged, and
+the 18 counters such as `(a,1?0%` that the exact-cycle classifier left unknown are now `dead`. -/
+#guard (countWords 49 100).halts[49]! == 978 && (countWords 49 100).unknown.all (· == 0)
 
 end Chaitin.Tests
