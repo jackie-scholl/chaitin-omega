@@ -18,11 +18,6 @@ def table1 : List (Nat × Nat) :=
   [(7, 1), (14, 1), (21, 3), (28, 8), (35, 50), (42, 311), (49, 1012), (56, 4382),
    (63, 19164), (70, 99785), (77, 515279), (84, 2559837)]
 
-structure Counts where
-  halts : Array Nat
-  unknown : Array Nat
-  samples : Array String
-
 /-- Walk the words extending `rev.reverse` (parser state `s`). `size rev s` is the length a
 word is counted under; words longer than `maxLen` are not visited. -/
 partial def dfs (size : List Bool → BState → Nat) (maxLen fuel : Nat) (s : BState)
@@ -47,9 +42,6 @@ def dataLen (s : BState) : Nat :=
   | .data bits => bits.length
   | _ => 0
 
-/-- Bit length. -/
-def bitSize (rev : List Bool) (_ : BState) : Nat := rev.length
-
 /-- Length in the old accounting: program characters plus data bits, rounding a partial
 character up. -/
 def oldSize (rev : List Bool) (s : BState) : Nat :=
@@ -61,8 +53,7 @@ def printSamples (r : Counts) : IO Unit :=
     IO.println s!"unknown samples: {r.samples}"
 
 def table (maxLen fuel : Nat) : IO Unit := do
-  let z := Array.replicate (maxLen + 1) 0
-  let r := dfs bitSize maxLen fuel BState.init [] ⟨z, z, #[]⟩
+  let r := countWords maxLen fuel
   IO.println s!"bits  halting  unknown(fuel {fuel})"
   for k in [1:maxLen + 1] do
     IO.println s!"{k}  {r.halts[k]!}  {r.unknown[k]!}"
