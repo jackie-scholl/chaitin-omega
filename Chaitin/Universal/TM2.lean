@@ -79,15 +79,6 @@ structure Spec.Valid (S : Spec K Γ Λ σ) : Prop where
   sym_inj : Function.Injective S.sym
   states_complete : ∀ v, v ∈ S.states
 
-variable [DecidableEq K] [DecidableEq Λ] [DecidableEq σ]
-
-/-- The fragment index of the block for `(l, v)`. Pairs without a block go to block 0, so
-every label is in range. -/
-def Spec.blk (S : Spec K Γ Λ σ) (l : Λ) (v : σ) : Nat :=
-  if l ∈ S.labels ∧ v ∈ S.states then
-    S.base + S.labels.idxOf l * S.states.length + S.states.idxOf v
-  else S.base
-
 /-- Jump to `F o`, where `o` is the top of the stack in register `r`, assuming the top is
 `none` or in `gs`. -/
 def Spec.dispatch (S : Spec K Γ Λ σ) (r : Nat) (F : Option Γ → Frag) : List Γ → Frag
@@ -96,22 +87,7 @@ def Spec.dispatch (S : Spec K Γ Λ σ) (r : Nat) (F : Option Γ → Frag) : Lis
     [.eq r (.const (S.sym γ)) (.loc (1 + (S.dispatch r F gs).length))] ++ₗ
       S.dispatch r F gs ++ₗ F (some γ)
 
-/-- The code for statement `Q` in local state `v`. -/
-def Spec.compile (S : Spec K Γ Λ σ) : TM2.Stmt (fun _ : K => Γ) Λ σ → σ → Frag
-  | .push k f q, v => [.left (S.reg k) (.const (S.sym (f v)))] ++ₗ S.compile q v
-  | .peek k f q, v => S.dispatch (S.reg k) (fun o => S.compile q (f v o)) S.syms
-  | .pop k f q, v =>
-    S.dispatch (S.reg k) (fun o => [.right (S.reg k)] ++ₗ S.compile q (f v o)) S.syms
-  | .load a q, v => S.compile q (a v)
-  | .branch f q₁ q₂, v => if f v then S.compile q₁ v else S.compile q₂ v
-  | .goto f, v => [.goto (.ext (S.blk (f v) v))]
-  | .halt, _ => [.goto (.ext S.onHalt)]
-
-/-- The blocks, in the order `Spec.blk` numbers them. -/
-def Spec.blocks (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ) : List Frag :=
-  S.labels.flatMap fun l => S.states.map fun v => S.compile (M l) v
-
-/-! ## Simulation -/
+/-! ## Registers and dispatch -/
 
 /-- The stacks `T` are in their registers. -/
 def Spec.StkOK (S : Spec K Γ Λ σ) (c : Config) (T : K → List Γ) : Prop :=
@@ -121,19 +97,8 @@ def Spec.StkOK (S : Spec K Γ Λ σ) (c : Config) (T : K → List Γ) : Prop :=
 def Spec.Frame (S : Spec K Γ Λ σ) (bg c : Config) : Prop :=
   c.input = bg.input ∧ c.regs.size = bg.regs.size ∧ ∀ r, (∀ k, S.reg k ≠ r) → c.get r = bg.get r
 
-/-- Where the code for a TM2 configuration starts. -/
-def Spec.target (S : Spec K Γ Λ σ) (A : Nat → Nat) : Option Λ → σ → Nat
-  | some l, v => A (S.blk l v)
-  | none, _ => A S.onHalt
-
-/-- `c` is at the code for `a`, with `a`'s stacks. -/
-def Spec.Out (S : Spec K Γ Λ σ) (A : Nat → Nat) (bg : Config)
-    (a : TM2.Cfg (fun _ : K => Γ) Λ σ) (c : Config) : Prop :=
-  c.pc = S.target A a.l a.var ∧ S.StkOK c a.stk ∧ S.Frame bg c
-
-omit [DecidableEq Λ] [DecidableEq σ] in
-theorem Spec.stkOK_put (S : Spec K Γ Λ σ) (hS : S.Valid) {c : Config} {T : K → List Γ}
-    (h : S.StkOK c T) (k : K) (l : List Γ) :
+theorem Spec.stkOK_put [DecidableEq K] (S : Spec K Γ Λ σ) (hS : S.Valid) {c : Config}
+    {T : K → List Γ} (h : S.StkOK c T) (k : K) (l : List Γ) :
     S.StkOK (c.put (S.reg k) (enc S.sym l)) (Function.update T k l) := by
   intro k'
   refine ⟨by simpa using (h k').1, ?_⟩
@@ -142,14 +107,12 @@ theorem Spec.stkOK_put (S : Spec K Γ Λ σ) (hS : S.Valid) {c : Config} {T : K 
   · rw [Config.get_put_ne (fun e => hk (hS.reg_inj e).symm), Function.update_of_ne hk]
     exact (h k').2
 
-omit [DecidableEq K] [DecidableEq Λ] [DecidableEq σ] in
 theorem Spec.frame_put (S : Spec K Γ Λ σ) {bg c : Config} (h : S.Frame bg c) (k : K) (v : Nat) :
     S.Frame bg (c.put (S.reg k) v) := by
   refine ⟨h.1, by simpa using h.2.1, fun r hr => ?_⟩
   rw [Config.get_put_ne (hr k)]
   exact h.2.2 r hr
 
-omit [DecidableEq K] [DecidableEq Λ] [DecidableEq σ] in
 theorem topCode_ne {S : Spec K Γ Λ σ} (hS : S.Valid) {o : Option Γ} {γ : Γ} (h : o ≠ some γ) :
     topCode S.sym o ≠ S.sym γ := by
   cases o with
@@ -159,7 +122,6 @@ theorem topCode_ne {S : Spec K Γ Λ σ} (hS : S.Valid) {o : Option Γ} {γ : Γ
     intro e
     exact h (by rw [hS.sym_inj e])
 
-omit [DecidableEq K] [DecidableEq Λ] [DecidableEq σ] in
 /-- Dispatch on the top of the stack in register `r`. -/
 theorem Spec.dispatch_spec (S : Spec K Γ Λ σ) (hS : S.Valid) {P : Program} {A : Nat → Nat}
     {r : Nat} {F : Option Γ → Frag} (o : Option Γ) :
@@ -198,6 +160,183 @@ theorem Spec.dispatch_spec (S : Spec K Γ Λ σ) (hS : S.Valid) {P : Program} {A
           · exact absurd hγ' hoγ
           · exact h')
       exact ⟨q, Reach.step hs (by simpa [Config.adv] using hr), hq⟩
+
+theorem Spec.dispatch_ok (S : Spec K Γ Λ σ) {N nfr r : Nat} (hr : r < N)
+    (hsym : ∀ γ, S.sym γ < 128) {F : Option Γ → Frag}
+    (hF : ∀ o, F o ≠ [] ∧ OkAt N nfr (F o) (F o).length) :
+    ∀ gs, S.dispatch r F gs ≠ [] ∧ OkAt N nfr (S.dispatch r F gs) (S.dispatch r F gs).length
+  | [] => hF none
+  | γ :: gs => by
+    obtain ⟨_, hrest⟩ := S.dispatch_ok hr hsym hF gs
+    obtain ⟨hne, hFo⟩ := hF (some γ)
+    have hpos : 0 < (F (some γ)).length := List.length_pos_iff.mpr hne
+    simp only [Spec.dispatch]
+    refine ⟨by simp [Frag.app], ?_⟩
+    simp only [Frag.length_app, List.length_singleton]
+    refine OkAt.app (OkAt.app (OkAt.singleton ?_) hrest (by simp)) hFo (by simp)
+    simp [AInstr.okIn, hr, Operand.ok, hsym γ, Lbl.okIn]
+    exact hpos
+
+/-! ## Blocks and their layout -/
+
+variable [DecidableEq Λ] [DecidableEq σ]
+
+/-- The fragment index of the block for `(l, v)`. Pairs without a block go to block 0, so
+every label is in range. -/
+def Spec.blk (S : Spec K Γ Λ σ) (l : Λ) (v : σ) : Nat :=
+  if l ∈ S.labels ∧ v ∈ S.states then
+    S.base + S.labels.idxOf l * S.states.length + S.states.idxOf v
+  else S.base
+
+/-- The code for statement `Q` in local state `v`. -/
+def Spec.compile (S : Spec K Γ Λ σ) : TM2.Stmt (fun _ : K => Γ) Λ σ → σ → Frag
+  | .push k f q, v => [.left (S.reg k) (.const (S.sym (f v)))] ++ₗ S.compile q v
+  | .peek k f q, v => S.dispatch (S.reg k) (fun o => S.compile q (f v o)) S.syms
+  | .pop k f q, v =>
+    S.dispatch (S.reg k) (fun o => [.right (S.reg k)] ++ₗ S.compile q (f v o)) S.syms
+  | .load a q, v => S.compile q (a v)
+  | .branch f q₁ q₂, v => if f v then S.compile q₁ v else S.compile q₂ v
+  | .goto f, v => [.goto (.ext (S.blk (f v) v))]
+  | .halt, _ => [.goto (.ext S.onHalt)]
+
+/-- The blocks, in the order `Spec.blk` numbers them. -/
+def Spec.blocks (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ) : List Frag :=
+  S.labels.flatMap fun l => S.states.map fun v => S.compile (M l) v
+
+/-- Where the code for a TM2 configuration starts. -/
+def Spec.target (S : Spec K Γ Λ σ) (A : Nat → Nat) : Option Λ → σ → Nat
+  | some l, v => A (S.blk l v)
+  | none, _ => A S.onHalt
+
+/-- `c` is at the code for `a`, with `a`'s stacks. -/
+def Spec.Out (S : Spec K Γ Λ σ) (A : Nat → Nat) (bg : Config)
+    (a : TM2.Cfg (fun _ : K => Γ) Λ σ) (c : Config) : Prop :=
+  c.pc = S.target A a.l a.var ∧ S.StkOK c a.stk ∧ S.Frame bg c
+
+/-- `c` is at the code for `a`, whose label (if any) has a block. -/
+def Spec.Rel (S : Spec K Γ Λ σ) (A : Nat → Nat) (bg : Config)
+    (a : TM2.Cfg (fun _ : K => Γ) Λ σ) (c : Config) : Prop :=
+  (∀ l, a.l = some l → l ∈ S.labels) ∧ S.Out A bg a c
+
+/-- The hypotheses about the machine and the program: the labels are closed under the
+machine's jumps, and every block is in place. -/
+structure Spec.Compiled (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ)
+    (P : Program) (A : Nat → Nat) : Prop where
+  supports : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (M l)
+  code : ∀ l ∈ S.labels, ∀ v, CodeAt P.body.toList A (A (S.blk l v)) (S.compile (M l) v)
+
+theorem Spec.compile_ok (S : Spec K Γ Λ σ) {N nfr : Nat} (hreg : ∀ k, S.reg k < N)
+    (hsym : ∀ γ, S.sym γ < 128) (hblk : ∀ l v, S.blk l v ≤ nfr) (hhalt : S.onHalt ≤ nfr) :
+    ∀ (Q : TM2.Stmt (fun _ : K => Γ) Λ σ) (v : σ),
+      S.compile Q v ≠ [] ∧ OkAt N nfr (S.compile Q v) (S.compile Q v).length
+  | .push k f q, v => by
+    obtain ⟨_, hq⟩ := S.compile_ok hreg hsym hblk hhalt q v
+    simp only [Spec.compile]
+    refine ⟨by simp [Frag.app], OkAt.app (OkAt.singleton ?_) hq (by simp)⟩
+    simp [AInstr.okIn, hreg k, Operand.ok, hsym]
+  | .peek k f q, v =>
+    S.dispatch_ok (hreg k) hsym (fun o => S.compile_ok hreg hsym hblk hhalt q (f v o)) _
+  | .pop k f q, v => by
+    refine S.dispatch_ok (hreg k) hsym (fun o => ?_) _
+    obtain ⟨_, hq⟩ := S.compile_ok hreg hsym hblk hhalt q (f v o)
+    refine ⟨by simp [Frag.app], OkAt.app (OkAt.singleton ?_) hq (by simp)⟩
+    simp [AInstr.okIn, hreg k]
+  | .load a q, v => S.compile_ok hreg hsym hblk hhalt q (a v)
+  | .branch f q₁ q₂, v => by
+    simp only [Spec.compile]
+    split
+    · exact S.compile_ok hreg hsym hblk hhalt q₁ v
+    · exact S.compile_ok hreg hsym hblk hhalt q₂ v
+  | .goto f, v => by
+    simp only [Spec.compile]
+    exact ⟨by simp, OkAt.singleton (by simp [AInstr.okIn, Lbl.okIn, hblk])⟩
+  | .halt, v => by
+    simp only [Spec.compile]
+    exact ⟨by simp, OkAt.singleton (by simp [AInstr.okIn, Lbl.okIn, hhalt])⟩
+
+theorem getElem?_flatMap_map {α β γ : Type} (L : List α) (V : List β) (g : α → β → γ)
+    (i j : Nat) (hi : i < L.length) (hj : j < V.length) :
+    (L.flatMap fun a => V.map (g a))[i * V.length + j]? = some (g L[i] V[j]) := by
+  induction L generalizing i with
+  | nil => simp at hi
+  | cons a L ih =>
+    cases i with
+    | zero =>
+      rw [Nat.zero_mul, Nat.zero_add, List.flatMap_cons,
+        List.getElem?_append_left (by simpa using hj)]
+      simp only [List.getElem?_map, List.getElem?_eq_getElem hj, Option.map_some, List.getElem_cons_zero]
+    | succ i =>
+      rw [List.flatMap_cons, Nat.succ_mul, Nat.add_right_comm,
+        List.getElem?_append_right (by simp)]
+      simpa using ih i (by simpa using hi)
+
+theorem length_blocks (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ) :
+    (S.blocks M).length = S.labels.length * S.states.length := by
+  simp [Spec.blocks, List.length_flatMap, List.sum_replicate]
+
+theorem Spec.blk_lt (S : Spec K Γ Λ σ) {l : Λ} {v : σ} (hl : l ∈ S.labels) (hv : v ∈ S.states) :
+    S.blk l v - S.base < S.labels.length * S.states.length ∧ S.base ≤ S.blk l v := by
+  have h1 := List.idxOf_lt_length_of_mem hl
+  have h2 := List.idxOf_lt_length_of_mem hv
+  simp only [Spec.blk, hl, hv, and_self, ↓reduceIte]
+  refine ⟨?_, by omega⟩
+  have : S.labels.idxOf l * S.states.length + S.states.length ≤
+      S.labels.length * S.states.length := by
+    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ h1
+  omega
+
+theorem Spec.blocks_getElem? (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ)
+    {l : Λ} {v : σ} (hl : l ∈ S.labels) (hv : v ∈ S.states) :
+    (S.blocks M)[S.blk l v - S.base]? = some (S.compile (M l) v) := by
+  have h1 := List.idxOf_lt_length_of_mem hl
+  have h2 := List.idxOf_lt_length_of_mem hv
+  have hb : S.blk l v - S.base = S.labels.idxOf l * S.states.length + S.states.idxOf v := by
+    simp [Spec.blk, hl, hv]; omega
+  rw [hb, Spec.blocks, getElem?_flatMap_map _ _ _ _ _ h1 h2, List.getElem_idxOf h1,
+    List.getElem_idxOf h2]
+
+/-- The blocks laid out as fragments `S.base, S.base + 1, …` of a program: every block is in
+place. -/
+theorem Spec.compiled_program (S : Spec K Γ Λ σ) (hS : S.Valid)
+    (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ) (N : Nat) (pre post : List Frag)
+    (hbase : pre.length = S.base)
+    (hsupp : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (M l)) :
+    S.Compiled M (Asm.program N (pre ++ S.blocks M ++ post)) (Asm.addr (pre ++ S.blocks M ++ post)) := by
+  refine ⟨hsupp, fun l hl v => ?_⟩
+  have hv := hS.states_complete v
+  obtain ⟨hlt, hle⟩ := S.blk_lt hl hv
+  set fs := pre ++ S.blocks M ++ post
+  have hlen : S.blk l v < fs.length := by
+    simp [fs, length_blocks]; omega
+  have hget : fs[S.blk l v] = S.compile (M l) v := by
+    have h := S.blocks_getElem? M hl hv
+    have hlt' : S.blk l v - S.base < (S.blocks M).length := by rw [length_blocks]; exact hlt
+    rw [List.getElem?_eq_getElem hlt', Option.some.injEq] at h
+    simp only [fs, List.append_assoc]
+    rw [List.getElem_append_right (by omega), List.getElem_append_left (by simpa [hbase] using hlt')]
+    simpa [hbase] using h
+  have := codeAt_program N fs (S.blk l v) hlen
+  rwa [hget] at this
+
+theorem Spec.blk_le (S : Spec K Γ Λ σ) (l : Λ) (v : σ) :
+    S.blk l v ≤ S.base + S.labels.length * S.states.length := by
+  by_cases h : l ∈ S.labels ∧ v ∈ S.states
+  · have := S.blk_lt h.1 h.2; omega
+  · simp [Spec.blk, h]
+
+/-- Every block is a well-formed fragment of a program with `nfr` fragments. -/
+theorem Spec.blocks_ok (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ)
+    {N nfr : Nat} (hreg : ∀ k, S.reg k < N) (hsym : ∀ γ, S.sym γ < 128)
+    (hnfr : S.base + S.labels.length * S.states.length ≤ nfr) (hhalt : S.onHalt ≤ nfr) :
+    ∀ f ∈ S.blocks M, f.ok N nfr := by
+  intro f hf
+  simp only [Spec.blocks, List.mem_flatMap, List.mem_map] at hf
+  obtain ⟨l, _, v, _, rfl⟩ := hf
+  exact Frag.ok_iff.2 (S.compile_ok hreg hsym (fun l v => (S.blk_le l v).trans hnfr) hhalt _ v)
+
+/-! ## Simulation -/
+
+variable [DecidableEq K]
 
 /-- Running the code for statement `Q` in state `v` simulates `TM2.stepAux Q v T`, in at
 least one step. -/
@@ -247,61 +386,16 @@ theorem Spec.stmt_sim (S : Spec K Γ Λ σ) (hS : S.Valid) {P : Program} {A : Na
     exact ⟨c', h1, by simpa [TM2.stepAux] using h2⟩
   | .branch f q₁ q₂, v, T, c, p, h, hc, hT, hF => by
     simp only [Spec.compile] at h
-    cases hf : f v with
-    | true =>
-      rw [hf] at h
-      obtain ⟨c', h1, h2⟩ := S.stmt_sim hS q₁ v T c p h hc hT hF
+    cases hf : f v <;> rw [hf] at h <;>
+      obtain ⟨c', h1, h2⟩ := S.stmt_sim hS _ v T c p h hc hT hF <;>
       exact ⟨c', h1, by simpa [TM2.stepAux, hf] using h2⟩
-    | false =>
-      rw [hf] at h
-      obtain ⟨c', h1, h2⟩ := S.stmt_sim hS q₂ v T c p h hc hT hF
-      exact ⟨c', h1, by simpa [TM2.stepAux, hf] using h2⟩
-  | .goto f, v, T, c, p, h, hc, hT, hF => by
+  | .goto _, v, T, c, p, h, hc, hT, hF | .halt, v, T, c, p, h, hc, hT, hF => by
     simp only [Spec.compile] at h
     have hs := step_frag h (j := 0) rfl hc
     simp only [AInstr.resolve, Lbl.resolve, exec] at hs
     exact ⟨_, Reach1.step hs (Reach.refl _ _),
       by simpa [TM2.stepAux, Spec.Out, Spec.target, Spec.StkOK, Spec.Frame, Config.get] using
         And.intro hT hF⟩
-  | .halt, v, T, c, p, h, hc, hT, hF => by
-    simp only [Spec.compile] at h
-    have hs := step_frag h (j := 0) rfl hc
-    simp only [AInstr.resolve, Lbl.resolve, exec] at hs
-    exact ⟨_, Reach1.step hs (Reach.refl _ _),
-      by simpa [TM2.stepAux, Spec.Out, Spec.target, Spec.StkOK, Spec.Frame, Config.get] using
-        And.intro hT hF⟩
-
-/-! ## Whole machines -/
-
-omit [DecidableEq Λ] [DecidableEq σ] in
-theorem stepAux_supports {L : Finset Λ} :
-    ∀ (Q : TM2.Stmt (fun _ : K => Γ) Λ σ), TM2.SupportsStmt L Q →
-      ∀ v T l, (TM2.stepAux Q v T).l = some l → l ∈ L
-  | .push _ _ q, h, v, T, l, hl => stepAux_supports q h _ _ l hl
-  | .peek _ _ q, h, v, T, l, hl => stepAux_supports q h _ _ l hl
-  | .pop _ _ q, h, v, T, l, hl => stepAux_supports q h _ _ l hl
-  | .load _ q, h, v, T, l, hl => stepAux_supports q h _ _ l hl
-  | .branch f q₁ q₂, h, v, T, l, hl => by
-    simp only [TM2.stepAux] at hl
-    cases hf : f v
-    · rw [hf] at hl; exact stepAux_supports q₂ h.2 _ _ l hl
-    · rw [hf] at hl; exact stepAux_supports q₁ h.1 _ _ l hl
-  | .goto f, h, v, T, l, hl => by
-    simp only [TM2.stepAux, Option.some.injEq] at hl
-    exact hl ▸ h v
-  | .halt, _, v, T, l, hl => by simp [TM2.stepAux] at hl
-
-/-- `c` is at the code for `a`, whose label (if any) has a block. -/
-def Spec.Rel (S : Spec K Γ Λ σ) (A : Nat → Nat) (bg : Config)
-    (a : TM2.Cfg (fun _ : K => Γ) Λ σ) (c : Config) : Prop :=
-  (∀ l, a.l = some l → l ∈ S.labels) ∧ S.Out A bg a c
-
-/-- The hypotheses about the machine and the program: the labels are closed under the
-machine's jumps, and every block is in place. -/
-structure Spec.Compiled (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ)
-    (P : Program) (A : Nat → Nat) : Prop where
-  supports : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (M l)
-  code : ∀ l ∈ S.labels, ∀ v, CodeAt P.body.toList A (A (S.blk l v)) (S.compile (M l) v)
 
 variable {S : Spec K Γ Λ σ} {M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ} {P : Program}
   {A : Nat → Nat} {bg : Config}
@@ -314,14 +408,15 @@ theorem Spec.step_sim (hS : S.Valid) (hC : S.Compiled M P A)
   cases lo with
   | none => simp [TM2.step] at hab
   | some l =>
+    have hl : l ∈ S.labels := hr.1 l rfl
+    have hsupp := @TM2.step_supports _ _ _ _ ⟨l⟩ _ M S.labels.toFinset
+      ⟨by simpa using hl, fun l hl => hC.supports l (by simpa using hl)⟩ _ _ hab
+      (Finset.some_mem_insertNone.2 (by simpa using hl))
     simp only [TM2.step, Option.some.injEq] at hab
     subst hab
-    have hl : l ∈ S.labels := hr.1 l rfl
     obtain ⟨hpc, hT, hF⟩ := hr.2
     obtain ⟨c', h1, h2⟩ := S.stmt_sim hS (M l) v T c _ (hC.code l hl v) hpc hT hF
-    refine ⟨c', h1, fun l' hl' => ?_, h2⟩
-    have := stepAux_supports (M l) (hC.supports l hl) v T l' hl'
-    simpa using this
+    exact ⟨c', h1, fun l' hl' => by simpa [hl'] using hsupp, h2⟩
 
 theorem Spec.reaches_sim (hS : S.Valid) (hC : S.Compiled M P A)
     {a b : TM2.Cfg (fun _ : K => Γ) Λ σ} (hab : StateTransition.Reaches (TM2.step M) a b)
@@ -361,140 +456,5 @@ theorem Spec.diverges_sim (hS : S.Valid) (hC : S.Compiled M P A)
   refine diverges_of_frequently fun n => ?_
   obtain ⟨_, c', _, _, m, hm, hrun⟩ := key n
   exact ⟨m, c', hm, hrun⟩
-
-/-! ## Layout and well-formedness -/
-
-omit [DecidableEq K] [DecidableEq Λ] [DecidableEq σ] in
-theorem Spec.dispatch_ok (S : Spec K Γ Λ σ) {N nfr r : Nat} (hr : r < N)
-    (hsym : ∀ γ, S.sym γ < 128) {F : Option Γ → Frag}
-    (hF : ∀ o, F o ≠ [] ∧ OkAt N nfr (F o) (F o).length) :
-    ∀ gs, S.dispatch r F gs ≠ [] ∧ OkAt N nfr (S.dispatch r F gs) (S.dispatch r F gs).length
-  | [] => hF none
-  | γ :: gs => by
-    obtain ⟨_, hrest⟩ := S.dispatch_ok hr hsym hF gs
-    obtain ⟨hne, hFo⟩ := hF (some γ)
-    have hpos : 0 < (F (some γ)).length := List.length_pos_iff.mpr hne
-    simp only [Spec.dispatch]
-    refine ⟨by simp [Frag.app], ?_⟩
-    simp only [Frag.length_app, List.length_singleton]
-    refine OkAt.app (OkAt.app (OkAt.singleton ?_) hrest (by simp)) hFo (by simp)
-    simp [AInstr.okIn, hr, Operand.ok, hsym γ, Lbl.okIn]
-    exact hpos
-
-omit [DecidableEq K] in
-theorem Spec.compile_ok (S : Spec K Γ Λ σ) {N nfr : Nat} (hreg : ∀ k, S.reg k < N)
-    (hsym : ∀ γ, S.sym γ < 128) (hblk : ∀ l v, S.blk l v ≤ nfr) (hhalt : S.onHalt ≤ nfr) :
-    ∀ (Q : TM2.Stmt (fun _ : K => Γ) Λ σ) (v : σ),
-      S.compile Q v ≠ [] ∧ OkAt N nfr (S.compile Q v) (S.compile Q v).length
-  | .push k f q, v => by
-    obtain ⟨_, hq⟩ := S.compile_ok hreg hsym hblk hhalt q v
-    simp only [Spec.compile]
-    refine ⟨by simp [Frag.app], OkAt.app (OkAt.singleton ?_) hq (by simp)⟩
-    simp [AInstr.okIn, hreg k, Operand.ok, hsym]
-  | .peek k f q, v =>
-    S.dispatch_ok (hreg k) hsym (fun o => S.compile_ok hreg hsym hblk hhalt q (f v o)) _
-  | .pop k f q, v => by
-    refine S.dispatch_ok (hreg k) hsym (fun o => ?_) _
-    obtain ⟨_, hq⟩ := S.compile_ok hreg hsym hblk hhalt q (f v o)
-    refine ⟨by simp [Frag.app], OkAt.app (OkAt.singleton ?_) hq (by simp)⟩
-    simp [AInstr.okIn, hreg k]
-  | .load a q, v => S.compile_ok hreg hsym hblk hhalt q (a v)
-  | .branch f q₁ q₂, v => by
-    simp only [Spec.compile]
-    split
-    · exact S.compile_ok hreg hsym hblk hhalt q₁ v
-    · exact S.compile_ok hreg hsym hblk hhalt q₂ v
-  | .goto f, v => by
-    simp only [Spec.compile]
-    exact ⟨by simp, OkAt.singleton (by simp [AInstr.okIn, Lbl.okIn, hblk])⟩
-  | .halt, v => by
-    simp only [Spec.compile]
-    exact ⟨by simp, OkAt.singleton (by simp [AInstr.okIn, Lbl.okIn, hhalt])⟩
-
-theorem getElem?_flatMap_map {α β γ : Type} (L : List α) (V : List β) (g : α → β → γ)
-    (i j : Nat) (hi : i < L.length) (hj : j < V.length) :
-    (L.flatMap fun a => V.map (g a))[i * V.length + j]? = some (g L[i] V[j]) := by
-  induction L generalizing i with
-  | nil => simp at hi
-  | cons a L ih =>
-    cases i with
-    | zero =>
-      rw [Nat.zero_mul, Nat.zero_add, List.flatMap_cons,
-        List.getElem?_append_left (by simpa using hj)]
-      simp only [List.getElem?_map, List.getElem?_eq_getElem hj, Option.map_some, List.getElem_cons_zero]
-    | succ i =>
-      rw [List.flatMap_cons, Nat.succ_mul, Nat.add_right_comm,
-        List.getElem?_append_right (by simp)]
-      simpa using ih i (by simpa using hi)
-
-omit [DecidableEq K] in
-theorem length_blocks (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ) :
-    (S.blocks M).length = S.labels.length * S.states.length := by
-  simp [Spec.blocks, List.length_flatMap, List.sum_replicate]
-
-omit [DecidableEq K] in
-theorem Spec.blk_lt (S : Spec K Γ Λ σ) {l : Λ} {v : σ} (hl : l ∈ S.labels) (hv : v ∈ S.states) :
-    S.blk l v - S.base < S.labels.length * S.states.length ∧ S.base ≤ S.blk l v := by
-  have h1 := List.idxOf_lt_length_of_mem hl
-  have h2 := List.idxOf_lt_length_of_mem hv
-  simp only [Spec.blk, hl, hv, and_self, ↓reduceIte]
-  refine ⟨?_, by omega⟩
-  have : S.labels.idxOf l * S.states.length + S.states.length ≤
-      S.labels.length * S.states.length := by
-    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ h1
-  omega
-
-omit [DecidableEq K] in
-theorem Spec.blocks_getElem? (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ)
-    {l : Λ} {v : σ} (hl : l ∈ S.labels) (hv : v ∈ S.states) :
-    (S.blocks M)[S.blk l v - S.base]? = some (S.compile (M l) v) := by
-  have h1 := List.idxOf_lt_length_of_mem hl
-  have h2 := List.idxOf_lt_length_of_mem hv
-  have hb : S.blk l v - S.base = S.labels.idxOf l * S.states.length + S.states.idxOf v := by
-    simp [Spec.blk, hl, hv]; omega
-  rw [hb, Spec.blocks, getElem?_flatMap_map _ _ _ _ _ h1 h2, List.getElem_idxOf h1,
-    List.getElem_idxOf h2]
-
-omit [DecidableEq K] in
-/-- The blocks laid out as fragments `S.base, S.base + 1, …` of a program: every block is in
-place. -/
-theorem Spec.compiled_program (S : Spec K Γ Λ σ) (hS : S.Valid)
-    (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ) (N : Nat) (pre post : List Frag)
-    (hbase : pre.length = S.base)
-    (hsupp : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (M l)) :
-    S.Compiled M (Asm.program N (pre ++ S.blocks M ++ post)) (Asm.addr (pre ++ S.blocks M ++ post)) := by
-  refine ⟨hsupp, fun l hl v => ?_⟩
-  have hv := hS.states_complete v
-  obtain ⟨hlt, hle⟩ := S.blk_lt hl hv
-  set fs := pre ++ S.blocks M ++ post
-  have hlen : S.blk l v < fs.length := by
-    simp [fs, length_blocks]; omega
-  have hget : fs[S.blk l v] = S.compile (M l) v := by
-    have h := S.blocks_getElem? M hl hv
-    have hlt' : S.blk l v - S.base < (S.blocks M).length := by rw [length_blocks]; exact hlt
-    rw [List.getElem?_eq_getElem hlt', Option.some.injEq] at h
-    simp only [fs, List.append_assoc]
-    rw [List.getElem_append_right (by omega), List.getElem_append_left (by simpa [hbase] using hlt')]
-    simpa [hbase] using h
-  have := codeAt_program N fs (S.blk l v) hlen
-  rwa [hget] at this
-
-omit [DecidableEq K] in
-theorem Spec.blk_le (S : Spec K Γ Λ σ) (l : Λ) (v : σ) :
-    S.blk l v ≤ S.base + S.labels.length * S.states.length := by
-  by_cases h : l ∈ S.labels ∧ v ∈ S.states
-  · have := S.blk_lt h.1 h.2; omega
-  · simp [Spec.blk, h]
-
-omit [DecidableEq K] in
-/-- Every block is a well-formed fragment of a program with `nfr` fragments. -/
-theorem Spec.blocks_ok (S : Spec K Γ Λ σ) (M : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ)
-    {N nfr : Nat} (hreg : ∀ k, S.reg k < N) (hsym : ∀ γ, S.sym γ < 128)
-    (hnfr : S.base + S.labels.length * S.states.length ≤ nfr) (hhalt : S.onHalt ≤ nfr) :
-    ∀ f ∈ S.blocks M, f.ok N nfr := by
-  intro f hf
-  simp only [Spec.blocks, List.mem_flatMap, List.mem_map] at hf
-  obtain ⟨l, _, v, _, rfl⟩ := hf
-  exact Frag.ok_iff.2 (S.compile_ok hreg hsym (fun l v => (S.blk_le l v).trans hnfr) hhalt _ v)
 
 end Chaitin.Universal.TM2C
