@@ -13,7 +13,8 @@ import Chaitin.Potential
 * `lake exe omega chunks depth chars root [slices] [fuel]` writes a chunked certificate for
   `depth` bits into `root/Chaitin/Chunks/` (see `Chaitin.Chunked`): the jobs below the first
   `chars` characters, timed at a depth of at most 63 bits and cut into about `slices` slices
-  (default 100) of similar cost.
+  (default 100) of similar cost, each with its value computed here, so that the build evaluates
+  it only once. Running it again resumes: slices that already have a value are kept.
 -/
 
 open Chaitin
@@ -51,15 +52,15 @@ def bounds (depth fuel chars : Nat) (plain : Bool) : IO Unit := do
     let t1 ← IO.monoMsNow
     report "plain bound" depth lo hi 1 (t1 - t0)
 
-/-- The time each job takes with `shift` fewer bits, in parallel. -/
-def jobCosts (fuel shift : Nat) (jobs : List Job) : IO (Array Nat) := do
+/-- The time each job takes with `shift` fewer bits, and its value there, in parallel. -/
+def jobCosts (fuel shift : Nat) (jobs : List Job) : IO (Array (Nat × Nat × Nat)) := do
   let tb := mkTables tailRounds
   let ok := tb.ok
   let tasks ← jobs.toArray.mapM fun j => IO.asTask do
     let t0 ← IO.monoNanosNow
     let x := exploreJobBase fuel tb ok (j.1 - shift, j.2)
     let t1 ← if x.1 + x.2 == 0 then IO.monoNanosNow else IO.monoNanosNow
-    return t1 - t0
+    return (t1 - t0, x)
   tasks.mapM fun t => do IO.ofExcept (← IO.wait t)
 
 /-- Cut the jobs into about `k` contiguous slices `(start, count)` of similar cost. -/
@@ -79,50 +80,144 @@ def padNum (w i : Nat) : String :=
   let s := toString i
   String.ofList (List.replicate (w - s.length) '0') ++ s
 
-/-- Write the chunk modules of `Chaitin.Chunks.D<depth>` under `root` (see `Chaitin.Chunked`). -/
-def chunks (depth chars : Nat) (root : System.FilePath) (k fuel : Nat) : IO Unit := do
-  let jobs := baseJobs fuel chars depth
-  let est := if depth ≤ 63 then depth else depth - 7 * ((depth - 63 + 6) / 7)
-  let t0 ← IO.monoMsNow
-  let costs ← jobCosts fuel (depth - est) jobs
-  let t1 ← IO.monoMsNow
-  let slices := cutSlices costs k
-  let total := costs.foldl (· + ·) 0
-  let share (c : Nat) := (c * 1000 / max total 1).toFloat / 10
-  let sliceCost (s : Nat × Nat) := (costs.extract s.1 (s.1 + s.2)).foldl (· + ·) 0
-  IO.println s!"{jobs.length} jobs below {chars} characters, timed at {est} bits ({t1 - t0} ms)"
-  if est < depth && est ≥ 7 * chars + 14 then
-    let prev := (← jobCosts fuel (depth - est + 7) jobs).foldl (· + ·) 0
-    let g := total.toFloat / (max prev 1).toFloat
-    let cpu := total.toFloat / 1e9 * g ^ ((depth - est).toFloat / 7)
-    IO.println s!"{total / 1000000} ms summed over the jobs at {est} bits, {prev / 1000000} ms at {est - 7}: about {cpu.toUInt64} s at {depth} bits if each character multiplies it by {g} (timed in parallel, so high); building does the work twice"
-  IO.println s!"{slices.size} slices; the largest slice has {share (slices.foldl (fun m s => max m (sliceCost s)) 0)}% of the estimated work, the largest job {share (costs.foldl max 0)}%"
-  let w := max 3 (toString (slices.size - 1)).length
-  let base := s!"D{depth}"
-  let dir := root / "Chaitin" / "Chunks" / base
-  if ← dir.pathExists then
-    for e in ← dir.readDir do
-      if e.fileName.startsWith "C" && e.fileName.endsWith ".lean" then IO.FS.removeFile e.path
-  IO.FS.createDirAll dir
-  let mut names := #[]
-  for i in [0:slices.size] do
-    let (a, n) := slices[i]!
-    let c := s!"C{padNum w i}"
-    names := names.push c
-    IO.FS.writeFile (dir / s!"{c}.lean") <|
-      s!"import Chaitin.Chunked\n\n/-! Slice {i} of {slices.size} of `Chaitin.Chunks.{base}`, " ++
-      s!"written by `omega chunks`:\njobs {a} to {a + n - 1} of `baseJobs {fuel} {chars} {depth}`. -/\n\n" ++
-      s!"namespace Chaitin.Chunks.{base}.{c}\n\nchunk_cert chunk : {fuel} {chars} {depth} {a} {n}\n\n" ++
-      s!"end Chaitin.Chunks.{base}.{c}\n"
+/-- The words of `s`, split at spaces, parentheses and commas. -/
+def tokens (s : String) : List String :=
+  let rec go : List Char → List Char → List String
+    | [], cur => if cur.isEmpty then [] else [String.ofList cur.reverse]
+    | c :: cs, cur =>
+      if c == ' ' || c == '(' || c == ')' || c == ',' then
+        if cur.isEmpty then go cs [] else String.ofList cur.reverse :: go cs []
+      else go cs (c :: cur)
+  go s.toList []
+
+/-- The statement of a slice: its value `(h, q)` as a literal, or `chunk_cert` to compute it. -/
+def sliceStmt (fuel chars depth a n : Nat) : Option (Nat × Nat) → String
+  | some (h, q) =>
+    s!"theorem chunk : Chaitin.chunkSum {fuel} {chars} {depth} {a} {n} = ({h}, {q}) := by native_decide"
+  | none => s!"chunk_cert chunk : {fuel} {chars} {depth} {a} {n}"
+
+/-- The `(fuel, chars, depth, a, n)` of a slice module written by `sliceStmt`, and its value if
+it has one. -/
+def readSlice (p : System.FilePath) :
+    IO (Option ((Nat × Nat × Nat × Nat × Nat) × Option (Nat × Nat))) := do
+  for l in ← IO.FS.lines p do
+    match tokens l with
+    | ["chunk_cert", "chunk", ":", f, d, r, a, n] =>
+      if let [f, d, r, a, n] := [f, d, r, a, n].filterMap String.toNat? then
+        return some ((f, d, r, a, n), none)
+    | ["theorem", "chunk", ":", "Chaitin.chunkSum", f, d, r, a, n, "=", h, q, ":=", "by",
+        "native_decide"] =>
+      if let [f, d, r, a, n, h, q] := [f, d, r, a, n, h, q].filterMap String.toNat? then
+        return some ((f, d, r, a, n), some (h, q))
+    | _ => pure ()
+  return none
+
+/-- Leaves the file untouched when it already holds `s`, so that Lake does not rebuild it. -/
+def writeIfChanged (p : System.FilePath) (s : String) : IO Unit := do
+  if ← p.pathExists then
+    if (← IO.FS.readFile p) == s then return
+  IO.FS.writeFile p s
+
+def sliceFile (base c : String) (i count fuel chars depth a n : Nat) (v : Option (Nat × Nat)) :
+    String :=
+  s!"import Chaitin.Chunked\n\n/-! Slice {i} of {count} of `Chaitin.Chunks.{base}`, " ++
+  s!"written by `omega chunks`:\njobs {a} to {a + n - 1} of `baseJobs {fuel} {chars} {depth}`. -/\n\n" ++
+  s!"namespace Chaitin.Chunks.{base}.{c}\n\n{sliceStmt fuel chars depth a n v}\n\n" ++
+  s!"end Chaitin.Chunks.{base}.{c}\n"
+
+def topFile (base : String) (names : Array String) (depth chars k fuel count : Nat) : String :=
   let imports := String.join (names.toList.map fun c => s!"import Chaitin.Chunks.{base}.{c}\n")
   let cs := ",\n".intercalate (names.toList.map fun c => s!"  {base}.{c}.chunk")
-  IO.FS.writeFile (root / "Chaitin" / "Chunks" / s!"{base}.lean") <|
-    s!"import Chaitin.CharStep\n{imports}\n" ++
-    s!"/-! The {depth}-bit certificate from {slices.size} slices of the {jobs.length} jobs below " ++
-    s!"{chars} characters,\nwritten by `omega chunks {depth} {chars} <root> {k} {fuel}`. " ++
-    s!"Build it with\n`LEAN_NUM_THREADS=N lake build Chaitin.Chunks.{base}`; see `Chaitin.Chunked`. -/\n\n" ++
-    s!"set_option maxRecDepth 100000\n\nnamespace Chaitin.Chunks\n\n" ++
-    s!"chunked_bounds omega_bounds_{depth} : {fuel} {chars} {depth} [\n{cs}]\n\nend Chaitin.Chunks\n"
+  s!"import Chaitin.CharStep\n{imports}\n" ++
+  s!"/-! The {depth}-bit certificate from {names.size} slices of the {count} jobs below " ++
+  s!"{chars} characters,\nwritten by `omega chunks {depth} {chars} <root> {k} {fuel}`. " ++
+  s!"Build it with\n`LEAN_NUM_THREADS=N lake build Chaitin.Chunks.{base}`; see `Chaitin.Chunked`. -/\n\n" ++
+  s!"set_option maxRecDepth 100000\n\nnamespace Chaitin.Chunks\n\n" ++
+  s!"chunked_bounds omega_bounds_{depth} : {fuel} {chars} {depth} [\n{cs}]\n\nend Chaitin.Chunks\n"
+
+def sliceNames (count : Nat) : Array String :=
+  let w := max 3 (toString (count - 1)).length
+  (Array.range count).map fun i => s!"C{padNum w i}"
+
+/-- Write the chunk modules of `Chaitin.Chunks.D<depth>` under `root` (see `Chaitin.Chunked`),
+then compute the missing slice values in parallel and write each into its module as it is done.
+When the slices already there cover the jobs and `D<depth>.lean` is what this command writes, it
+keeps their cuts and values, so an interrupted run resumes; otherwise it cuts again and keeps the
+values of the slices whose `(a, n)` did not change. -/
+def chunks (depth chars : Nat) (root : System.FilePath) (k fuel : Nat) : IO Unit := do
+  let jobs := baseJobs fuel chars depth
+  let base := s!"D{depth}"
+  let dir := root / "Chaitin" / "Chunks" / base
+  let top := root / "Chaitin" / "Chunks" / s!"{base}.lean"
+  let mut old : Array (Nat × Nat × Option (Nat × Nat)) := #[]
+  if ← dir.pathExists then
+    for e in ← dir.readDir do
+      if e.fileName.startsWith "C" && e.fileName.endsWith ".lean" then
+        if let some ((f, d, r, a, n), v) ← readSlice e.path then
+          if f == fuel && d == chars && r == depth then old := old.push (a, n, v)
+  old := old.qsort (·.1 < ·.1)
+  let ends := old.foldl (fun b s => if b == some s.1 then some (s.1 + s.2.1) else none) (some 0)
+  let topNow ← if ← top.pathExists then some <$> IO.FS.readFile top else pure none
+  let resume := !old.isEmpty && ends == some jobs.length &&
+    topNow == some (topFile base (sliceNames old.size) depth chars k fuel jobs.length)
+  let mut cuts := old.map fun s => (s.1, s.2.1)
+  let mut vals := old.map (·.2.2)
+  if resume then
+    IO.println s!"resuming the {old.size} slices in {dir}, {(vals.filter Option.isSome).size} with values"
+  else
+    let est := if depth ≤ 63 then depth else depth - 7 * ((depth - 63 + 6) / 7)
+    let t0 ← IO.monoMsNow
+    let timed ← jobCosts fuel (depth - est) jobs
+    let t1 ← IO.monoMsNow
+    let costs := timed.map (·.1)
+    let cut := cutSlices costs k
+    let total := costs.foldl (· + ·) 0
+    let share (c : Nat) := (c * 1000 / max total 1).toFloat / 10
+    let sliceCost (s : Nat × Nat) := (costs.extract s.1 (s.1 + s.2)).foldl (· + ·) 0
+    IO.println s!"{jobs.length} jobs below {chars} characters, timed at {est} bits ({t1 - t0} ms)"
+    if est < depth && est ≥ 7 * chars + 14 then
+      let prev := ((← jobCosts fuel (depth - est + 7) jobs).map (·.1)).foldl (· + ·) 0
+      let g := total.toFloat / (max prev 1).toFloat
+      let threads := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
+      let wall := total.toFloat / 1e9 / threads.toFloat * g ^ ((depth - est).toFloat / 7)
+      IO.println s!"{total / 1000000} ms summed over the jobs at {est} bits, {prev / 1000000} ms at {est - 7}: if each character multiplies the work by {g}, computing the slices at {depth} bits takes about {wall.toUInt64} s on {threads} threads, and building them about as long again"
+    IO.println s!"{cut.size} slices; the largest slice has {share (cut.foldl (fun m s => max m (sliceCost s)) 0)}% of the estimated work, the largest job {share (costs.foldl max 0)}%"
+    vals := cut.map fun (a, n) =>
+      if est == depth then some ((timed.extract a (a + n)).foldr (fun x acc => addPair x.2 acc) (0, 0))
+      else match old.find? fun s => s.1 == a && s.2.1 == n with
+        | some (_, _, v) => v
+        | none => none
+    cuts := cut
+  let slices := cuts
+  let names := sliceNames slices.size
+  IO.FS.createDirAll dir
+  for e in ← dir.readDir do
+    if e.fileName.startsWith "C" && e.fileName.endsWith ".lean" &&
+        !names.any (fun c => s!"{c}.lean" == e.fileName) then
+      IO.FS.removeFile e.path
+  let write (i : Nat) (v : Option (Nat × Nat)) : IO Unit :=
+    let (a, n) := slices[i]!
+    writeIfChanged (dir / s!"{names[i]!}.lean")
+      (sliceFile base names[i]! i slices.size fuel chars depth a n v)
+  for i in [0:slices.size] do
+    write i vals[i]!
+  writeIfChanged top (topFile base names depth chars k fuel jobs.length)
+  let todo := (Array.range slices.size).filter fun i => vals[i]!.isNone
+  unless todo.isEmpty do
+    IO.println s!"computing {todo.size} of the {slices.size} slices"
+    let tb := mkTables tailRounds
+    let ok := tb.ok
+    let jobsA := jobs.toArray
+    let t0 ← IO.monoMsNow
+    let tasks ← todo.mapM fun i => do
+      let (a, n) := slices[i]!
+      let js := (jobsA.extract a (a + n)).toList.map fun j =>
+        Task.spawn fun _ => exploreJobBase fuel tb ok j
+      IO.mapTasks (fun xs => write i (some (xs.foldr addPair (0, 0)))) js
+    for t in tasks do
+      IO.ofExcept (← IO.wait t)
+    let t1 ← IO.monoMsNow
+    IO.println s!"computed them in {t1 - t0} ms"
   IO.println s!"wrote {dir}/C*.lean and {dir}.lean; build with `LEAN_NUM_THREADS=N lake build Chaitin.Chunks.{base}`"
 
 def main (args : List String) : IO Unit := do
