@@ -65,7 +65,7 @@ def PState.badLetter (ps : PState) (c : Code) : Bool := c.isLetter && ps.nregs <
 /-- The sum, over the characters `c` in `L` that `feed ps` accepts, of `k ps' (bits ++ rev)`
 (or `k ps' rev` if not `keep`), where `ps'` is the state after `c` and `bits` the reversed bits
 of `c`. -/
-def sumChars (ps : PState) (keep : Bool) (rev : List Bool) (k : PState → List Bool → Nat × Nat) :
+@[specialize] def sumChars (ps : PState) (keep : Bool) (rev : List Bool) (k : PState → List Bool → Nat × Nat) :
     List (Code × List Bool) → Nat × Nat
   | [] => (0, 0)
   | (c, bits) :: L =>
@@ -75,7 +75,7 @@ def sumChars (ps : PState) (keep : Bool) (rev : List Bool) (k : PState → List 
       | some ps' =>
         addPair (k ps' (if keep then pushBits bits rev else rev)) (sumChars ps keep rev k L)
 
-def exploreC (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool) (r : Nat)
+@[specialize] def exploreC (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool) (r : Nat)
     (rev : List Bool) (s : BState) : Nat × Nat :=
   match C rev s with
   | .halts => (pow2 r, 0)
@@ -153,7 +153,7 @@ def frontier (C : List Bool → BState → Verdict) (keep : Bool) :
       else [(r + 1, rev, s)]
     | _ => [(r + 1, rev, s)]
 
-def sumJobs (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool)
+@[specialize] def sumJobs (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool)
     (L : List Job) : Nat × Nat :=
   L.foldr (fun j acc => addPair (exploreC C pot keep j.1 j.2.1 j.2.2) acc) (0, 0)
 
