@@ -27,7 +27,8 @@ precompileModules = true
 # Tests and certificates, built by default but not imported by `Chaitin`.
 [[lean_lib]]
 name = "ChaitinTests"
-roots = ["Chaitin.Examples", "Chaitin.Tests", "Chaitin.Universal.Tests", "Chaitin.U2.Tests"]
+roots = ["Chaitin.Examples", "Chaitin.Tests", "Chaitin.Universal.Tests", "Chaitin.U2.Tests",
+  "Chaitin.U2.Universal.Tests"]
 
 [[lean_exe]]
 name = "omega"

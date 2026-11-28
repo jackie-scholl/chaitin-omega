@@ -22,6 +22,10 @@ import Chaitin.Universal.Partrec
 import Chaitin.Universal.Search
 import Chaitin.Universal.AIT
 import Chaitin.Universal.Turing
+import Chaitin.U2.Universal.Render
+import Chaitin.U2.Universal.Run
+import Chaitin.U2.Universal.Macros
+import Chaitin.U2.Universal.Sim
 import Chaitin.Random.Defs
 import Chaitin.Random.Chaitin
 import Chaitin.Random.Primcodable
