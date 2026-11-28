@@ -273,29 +273,32 @@ theorem Tables.keyOk_of_ok (tb : Tables) (hok : tb.ok = true) {s : BState} (hs :
     decide_eq_true_eq] at hk
   exact hk
 
+theorem succVal_key (T : Array Nat) (i : Nat) : succVal T (2 + i) = T.getD i tailDt := by
+  simp [succVal, show 2 + i ≠ 1 by omega]
+
 /-- At the last bit of a character, the potential after it is `128` times the table entry the
 check used. -/
 theorem Tables.pot_after_char (tb : Tables) {ps ps' : PState} {c : Code}
     (h : feed ps c = some ps') : tb.pot ⟨ps', 0, 0⟩ = 128 * tb.tf ps.norm c.val := by
   obtain ⟨t, ht, htn⟩ := feed_norm h
-  simp only [Tables.tf, c.isLt, ↓reduceDIte, Fin.eta, ht]
+  simp only [Tables.tf, succCode, c.isLt, ↓reduceDIte, Fin.eta, ht]
   rcases hm : ps'.mode with _ | ⟨op, args, tok⟩ | bits
   · have : t.mode = .idle := by
       rw [hm] at htn; cases h' : t.mode <;> simp_all [Mode.norm]
     have hi := Mode.idx_norm t.mode
     rw [htn, hm, ← hm, Mode.idx_norm] at hi
-    simp [Tables.pot, hm, this, Tables.q, pow2]
+    simp [Tables.pot, hm, this, Tables.q, pow2, succVal_key, Tables.t]
   · have : ∃ op' args' tok', t.mode = .ops op' args' tok' := by
       rw [hm] at htn; cases h' : t.mode <;> simp_all [Mode.norm]
     obtain ⟨op', args', tok', ht'⟩ := this
     have hi := Mode.idx_norm t.mode
     rw [htn, hm, ← hm, Mode.idx_norm] at hi
-    simp [Tables.pot, hm, ht', Tables.q, pow2]
+    simp [Tables.pot, hm, ht', Tables.q, pow2, succVal_key, Tables.t]
     rw [← hm, ← ht', hi]
   · have : ∃ b, t.mode = .data b := by
       rw [hm] at htn; cases h' : t.mode <;> simp_all [Mode.norm]
     obtain ⟨b, hb⟩ := this
-    simp [Tables.pot, hm, hb, tailE]
+    simp [Tables.pot, hm, hb, tailE, succVal]
 
 def potOpt (tb : Tables) (o : Option BState) : Nat := (o.map tb.pot).getD 0
 

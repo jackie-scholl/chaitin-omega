@@ -2,7 +2,7 @@ import Chaitin.Deciders
 import Chaitin.Tail
 
 /-!
-# Soundness of the per-character explorer
+# Soundness of the explorer, and the certified bounds on Ω
 
 `exploreC` (in `Chaitin.Potential`) reads a whole character at a boundary in program text. Its
 soundness rests on splitting `tail p` over the next 7 bits (`tail_eq_chars`): at a character
@@ -10,11 +10,15 @@ boundary in program text, `tail p` is the sum of `tail (p ++ c.toBits)` over the
 characters `c`, because no word that ends inside the character halts and the other 80
 characters are rejected. `parse_char` shows that `parse` reads the 7 bits of `c` exactly as
 `feed` reads `c`, and `charsFor_eq` that the candidates the explorer tries include every
-character the parser accepts. `exploreC_sound` is then an induction on the bit budget, like
-`explore_sound`.
+character the parser accepts. `exploreC_sound` is then an induction on the bit budget; between
+boundaries, and in data mode, it splits `tail p` over the next bit (`tail_eq`).
 
 With `keep = false` the explorer doesn't build the words, only the parser states; that is sound
 for classifiers that ignore the word (`Classifier.StateOnly`), such as `Classifier.base`.
+
+`omega_bounds_of` turns the explorer's result into bounds on Ω for any potential;
+`omega_bounds_char` (and `omega_bounds_base` for `Classifier.base`) uses the potential of
+`Chaitin.Tail`, and `omega_bounds_plain` the full weight `2^{-|p|}` of every open prefix.
 -/
 
 open scoped ENNReal
@@ -312,7 +316,7 @@ theorem weight_mul_pow_char (p : Word) (c : Code) {r : Nat} (hr : 6 ≤ r) :
   congr 1
   omega
 
-/-- `exploreC` bounds `tail p` from both sides, like `explore_sound`. With `keep = false` it
+/-- `exploreC` bounds `tail p` from both sides. With `keep = false` it
 needs a classifier that ignores the word; with `keep = true`, `rev` is the reversed word. -/
 theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
     (hpot : ∀ p s, parse p = some s → tail p * E ≤ weight p * pot s) {keep : Bool}

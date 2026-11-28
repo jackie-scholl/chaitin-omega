@@ -92,22 +92,29 @@ theorem pow2_eq (n : Nat) : pow2 n = 2 ^ n := by
   | zero => rfl
   | succ n ih => rw [pow2, ih, Nat.pow_succ, Nat.mul_comm]
 
+/-- What reading character `c` from key `k` gives: `0` rejected, `1` data mode, `i + 2` the
+key with index `i`. -/
+def succCode (k : PState) (c : Nat) : Nat :=
+  if h : c < 128 then
+    match feed k ⟨c, h⟩ with
+    | none => 0
+    | some k' => match k'.mode with
+      | .data _ => 1
+      | m => 2 + m.idx
+  else 0
+
+def succVal (T : Array Nat) (code : Nat) : Nat :=
+  if code = 0 then 0 else if code = 1 then tailDt else T.getD (code - 2) tailDt
+
 namespace Tables
 
 def t (tb : Tables) (i : Nat) : Nat := tb.T.getD i tailDt
 
 def q (tb : Tables) (i n acc : Nat) : Nat :=
-  if n = 0 then 128 * tb.t i else tb.Q.getD (128 * i + 2 ^ n + acc) 0
+  if n = 0 then 128 * tb.t i else tb.Q.getD (128 * i + pow2 n + acc) 0
 
 /-- The table entry for the state after reading character `c` from key `k`. -/
-def tf (tb : Tables) (k : PState) (c : Nat) : Nat :=
-  if h : c < 128 then
-    match feed k ⟨c, h⟩ with
-    | none => 0
-    | some k' => match k'.mode with
-      | .data _ => tailDt
-      | _ => tb.t k'.mode.idx
-  else 0
+def tf (tb : Tables) (k : PState) (c : Nat) : Nat := succVal tb.T (succCode k c)
 
 def keyOk (tb : Tables) (k : PState) : Bool :=
   let i := k.mode.idx
@@ -126,20 +133,6 @@ def pot (tb : Tables) (s : BState) : Nat :=
   | m => pow2 s.n * tb.q m.idx s.n s.acc
 
 end Tables
-
-/-- What reading character `c` from key `k` gives: `0` rejected, `1` data mode, `i + 2` the
-key with index `i`. -/
-def succCode (k : PState) (c : Nat) : Nat :=
-  if h : c < 128 then
-    match feed k ⟨c, h⟩ with
-    | none => 0
-    | some k' => match k'.mode with
-      | .data _ => 1
-      | m => 2 + m.idx
-  else 0
-
-def succVal (T : Array Nat) (code : Nat) : Nat :=
-  if code = 0 then 0 else if code = 1 then tailDt else T.getD (code - 2) tailDt
 
 /-- Value iteration, starting from `tailDt` everywhere. Every iterate is a super-solution (the
 sums only go down), so the number of rounds only affects how tight the table is. -/
