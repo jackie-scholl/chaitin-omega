@@ -135,6 +135,22 @@ theorem weight_snoc (p : Word) (a : Bool) : weight (p ++ [a]) = weight p * 2⁻�
 theorem pow_mul_inv_pow (r : Nat) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
   rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
 
+theorem two_pow_mul_inv_pow {n k : ℕ} (h : k ≤ n) : (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2 ^ (n - k) := by
+  conv_lhs => rw [← Nat.sub_add_cancel h, pow_add, mul_assoc, pow_mul_inv_pow, mul_one]
+
+theorem two_pow_mul_inv_pow' {n k : ℕ} (h : n ≤ k) : (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2⁻¹ ^ (k - n) := by
+  conv_lhs => rw [← Nat.sub_add_cancel h, pow_add, mul_left_comm, pow_mul_inv_pow, mul_one]
+
+theorem inv_pow_sub_le (a k : ℕ) : (2 : ℝ≥0∞)⁻¹ ^ (a - k) ≤ 2 ^ k * 2⁻¹ ^ a := by
+  rcases le_or_gt k a with h | h
+  · rw [two_pow_mul_inv_pow' h]
+  · rw [two_pow_mul_inv_pow h.le, show a - k = 0 by omega, pow_zero]
+    exact one_le_pow₀ (by norm_num)
+
+theorem le_of_inv_pow_le {a b : ℕ} (h : (2 : ℝ≥0∞)⁻¹ ^ a ≤ 2⁻¹ ^ b) : b ≤ a := by
+  rw [← ENNReal.inv_pow, ← ENNReal.inv_pow, ENNReal.inv_le_inv] at h
+  exact (Nat.pow_le_pow_iff_right (show 1 < 2 by norm_num)).1 (by exact_mod_cast h)
+
 /-! ## The domain of `U` is prefix-free -/
 
 theorem halts_prefixFree : PrefixFree Halts := by

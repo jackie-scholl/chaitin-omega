@@ -62,9 +62,10 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Universal/AIT.lean` | the read-on-demand loop `aitProg`, `U_ait_universal`, `U_ait_computes`, `K_invariance` |
 | `Chaitin/Universal/Turing.lean` | the input reader `encIn`, `onEncIn`, `U_turing_universal`, `U_computes` |
 | `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler, the reader and the loop |
-| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, the binary expansion `Ωbit`/`Ωpre`, Martin-Löf tests and randomness |
+| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, words as numerals (`val`, `prefixOf`), the binary expansion `Ωbit`/`Ωpre`, Martin-Löf tests and randomness |
 | `Chaitin/Random/Primcodable.lean`, `MachinePrimrec.lean`, `ParserPrimrec.lean` | `decode`, `step` and `run` are primitive recursive |
-| `Chaitin/Random/Chaitin.lean`, `Computable.lean` | `U` is partial computable, its domain is c.e., and `K(Ω↾n) ≥ n − c` |
+| `Chaitin/Random/Computable.lean` | `haltReg` is primitive recursive, `U` is partial computable, and its domain is c.e. |
+| `Chaitin/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` |
 | `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin with one bit of slack, and `Ω` is Martin-Löf random |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
@@ -213,7 +214,7 @@ words whose open sets have measure at most `2^{-k}`, the measure being the weigh
 minimal elements. Proved, in `Chaitin.Random`:
 
 * `omega_pos`, `omega_lt_one`: `0 < Ω < 1`.
-* `Uf_partrec'`, `halts_re`: `U` is partial computable and its domain is c.e., because
+* `Uf_partrec`, `halts_re`: `U` is partial computable and its domain is c.e., because
   `decode` and `run` are primitive recursive.
 * `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ωpre n)) + c`: from `Ω↾n` a machine finds every
   halting word shorter than `n` and outputs a number with no shorter program.

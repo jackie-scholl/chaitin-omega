@@ -1,4 +1,5 @@
 import Mathlib.Analysis.SpecificLimits.Basic
+import Chaitin.Random.Chaitin
 import Chaitin.Random.KraftChaitin
 
 /-!
@@ -172,10 +173,6 @@ theorem weight_WB_le (j : ℕ) :
         · simp [G, hμ]
     _ = coverMeasure (T.V j) := rfl
 
-theorem take_prefixOf (x : ℕ → Bool) {m n : ℕ} (h : m ≤ n) :
-    (prefixOf x n).take m = prefixOf x m := by
-  simp [prefixOf, ← List.map_take, List.take_range, min_eq_left h]
-
 /-- If `T.V j` holds of a prefix of `Ω`, then `WB T j` does. -/
 theorem exists_WB_Ωpre {j n : ℕ} (h : T.V j (Ωpre n)) : ∃ m, WB T j (Ωpre m) = true := by
   classical
@@ -221,12 +218,6 @@ theorem mlReq_primrec : Primrec (mlReq T) :=
       (Primrec.list_length.comp (Primrec.snd.comp Primrec.snd)) (Primrec.fst.comp Primrec.snd))
       (Primrec.encode.comp (Primrec.snd.comp Primrec.snd))))
     (Primrec.const none)).to₂
-
-theorem inv_pow_sub_le (a k : ℕ) : (2 : ℝ≥0∞)⁻¹ ^ (a - k) ≤ 2 ^ k * 2⁻¹ ^ a := by
-  rcases le_or_gt k a with h | h
-  · rw [two_pow_mul_inv_pow' h]
-  · rw [two_pow_mul_inv_pow h.le, show a - k = 0 by omega, pow_zero]
-    exact one_le_pow₀ (by norm_num)
 
 open Classical in
 /-- The weight of the requests. -/
@@ -278,10 +269,6 @@ theorem tsum_mlReq_le : ∑' i, (mlReq T i).elim 0 (fun p => (2⁻¹ : ℝ≥0�
     rcases hd : Encodable.decode₂ (ℕ × Word) i with _ | p
     · simp [hd] at hi
     · exact ⟨p, Encodable.mem_decode₂.1 hd⟩
-
-theorem le_of_inv_pow_le {a b : ℕ} (h : (2 : ℝ≥0∞)⁻¹ ^ a ≤ 2⁻¹ ^ b) : b ≤ a := by
-  rw [← ENNReal.inv_pow, ← ENNReal.inv_pow, ENNReal.inv_le_inv] at h
-  exact (Nat.pow_le_pow_iff_right (show 1 < 2 by norm_num)).1 (by exact_mod_cast h)
 
 theorem length_of_WB {k : ℕ} {τ : Word} (h : WB T k τ = true) : k ≤ τ.length := by
   classical
