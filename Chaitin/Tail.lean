@@ -203,50 +203,6 @@ theorem Mode.norm_mem_allModes (m : Mode) (hm : ∀ b, m ≠ .data b) : m.norm �
 theorem PState.norm_mem {s : PState} (hm : ∀ b, s.mode ≠ .data b) : s.norm ∈ allKeys :=
   List.mem_map_of_mem (s.mode.norm_mem_allModes hm)
 
-/-! ## Well-formed bit states -/
-
-/-- The partial character has fewer than 7 bits. -/
-def BState.WF (s : BState) : Prop := s.n < 7 ∧ s.acc < 2 ^ s.n
-
-theorem BState.feedBit_wf {s t : BState} {b : Bool} (hs : s.WF) (h : s.feedBit b = some t) :
-    t.WF := by
-  by_cases hp : s.InProgram
-  · rw [BState.feedBit_prog hp] at h
-    split at h
-    · split at h
-      · cases h
-        refine ⟨by omega, ?_⟩
-        rw [pow_succ]
-        have := hs.2
-        cases b <;> simp [Bool.toNat] <;> omega
-      · simp at h
-    · split at h
-      · simp only [Option.map_eq_some_iff] at h
-        obtain ⟨_, _, rfl⟩ := h
-        constructor <;> simp
-      · simp at h
-  · simp only [BState.InProgram, ne_eq, not_forall, not_not] at hp
-    obtain ⟨bits, hb⟩ := hp
-    unfold BState.feedBit at h
-    rw [hb] at h
-    cases h
-    exact hs
-
-theorem foldlM_wf : ∀ (w : Word) (s t : BState), s.WF → w.foldlM BState.feedBit s = some t →
-    t.WF := by
-  intro w
-  induction w with
-  | nil => intro s t hs h; simp at h; exact h ▸ hs
-  | cons b w ih =>
-    intro s t hs h
-    simp only [List.foldlM_cons] at h
-    cases h1 : s.feedBit b with
-    | none => simp [h1] at h
-    | some s1 => rw [h1] at h; exact ih s1 t (BState.feedBit_wf hs h1) h
-
-theorem parse_wf {p : Word} {s : BState} (h : parse p = some s) : s.WF :=
-  foldlM_wf p _ _ ⟨by decide, by decide⟩ h
-
 /-! ## One step of the potential -/
 
 theorem Tables.pot_prog (tb : Tables) {s : BState} (hs : s.InProgram) :
@@ -366,14 +322,6 @@ theorem tailN_succ (n : Nat) (p : Word) :
 
 theorem tail_le_of_tailN {p : Word} {x : ℝ≥0∞} (h : ∀ n, tailN n p ≤ x) : tail p ≤ x :=
   tsum_le_of_length_le h
-
-theorem not_halts_of_prog {p : Word} {s : BState} (hp : parse p = some s) (hs : s.InProgram) :
-    ¬ Halts p := by
-  rintro ⟨P, d, hd, _⟩
-  simp only [decode, hp, Option.bind_some, BState.finish, PState.finish] at hd
-  split at hd
-  · next b hb => exact hs b hb
-  · simp at hd
 
 theorem tailN_le_pot_data (tb : Tables) {s : BState} (hd : ¬ s.InProgram) (n : Nat) (p : Word) :
     tailN n p * tailE ≤ weight p * tb.pot s := by

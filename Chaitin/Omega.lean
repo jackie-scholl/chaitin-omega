@@ -1,6 +1,7 @@
 import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 import Mathlib.Data.Fintype.Fin
 import Chaitin.Run
+import Chaitin.ParseFacts
 
 /-!
 # Chaitin's Ω for `U`
@@ -135,46 +136,6 @@ theorem pow_mul_inv_pow (r : Nat) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
   rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
 
 /-! ## The domain of `U` is prefix-free -/
-
-/-- After `%`, every further bit is a data bit. -/
-theorem foldlM_feedBit_data (s : BState) (bits : List Bool) (hs : s.ps.mode = .data bits) :
-    ∀ v : Word, v.foldlM BState.feedBit s =
-      some { s with ps := { s.ps with mode := .data (bits ++ v) } } := by
-  intro v
-  induction v generalizing s bits with
-  | nil => cases s with | mk ps n acc => cases ps; simp_all
-  | cons b v ih =>
-    simp only [List.foldlM_cons]
-    have hf : s.feedBit b = some { s with ps := { s.ps with mode := .data (bits ++ [b]) } } := by
-      unfold BState.feedBit; rw [hs]
-    rw [hf]
-    simp only [Option.bind_eq_bind, Option.bind_some]
-    rw [ih _ (bits ++ [b]) rfl]
-    simp
-
-theorem decode_app {w v : Word} {P : Program} {d : List Bool}
-    (hw : decode w = some (P, d)) {P' : Program} {d' : List Bool}
-    (hwv : decode (w ++ v) = some (P', d')) : P' = P ∧ d' = d ++ v := by
-  unfold decode parse at hw hwv
-  cases hs : w.foldlM BState.feedBit BState.init with
-  | none => simp [hs] at hw
-  | some s =>
-    rw [hs] at hw
-    simp only [Option.bind_some] at hw
-    rw [List.foldlM_append, hs] at hwv
-    simp only [Option.bind_eq_bind, Option.bind_some] at hwv
-    unfold BState.finish PState.finish at hw
-    split at hw
-    · next bits hbits =>
-      rw [foldlM_feedBit_data s bits hbits v] at hwv
-      simp only [Option.bind_some, BState.finish, PState.finish, Option.map_eq_some_iff] at hw hwv
-      obtain ⟨P1, h1, h1'⟩ := hw
-      obtain ⟨P2, h2, h2'⟩ := hwv
-      simp only [Prod.mk.injEq] at h1' h2'
-      refine ⟨?_, ?_⟩
-      · rw [← h2'.1, ← h1'.1]; simpa [h1] using h2.symm
-      · rw [← h2'.2, ← h1'.2]
-    · simp at hw
 
 theorem halts_prefixFree : PrefixFree Halts := by
   intro w v ⟨P, d, hd, n, hn⟩ ⟨P', d', hd', m, hm⟩
