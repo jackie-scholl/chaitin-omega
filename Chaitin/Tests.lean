@@ -1,4 +1,5 @@
 import Chaitin.Deciders
+import Chaitin.Tail
 
 /-!
 # Tests
@@ -307,5 +308,62 @@ when the raw-bit machine was introduced. -/
 /-! Frozen at 49 bits when the counter decider was added: the halting count is unchanged, and
 the 18 counters such as `(a,1?0%` that the exact-cycle classifier left unknown are now `dead`. -/
 #guard (countWords 49 100).halts[49]! == 978 && (countWords 49 100).unknown.all (· == 0)
+
+/-! ## The potential bound on `tail`
+
+`tail_le_pot` bounds the halting mass of the words extending a prefix in program mode by a
+table entry per parser key (`Chaitin.Potential`). `T` is in units of `1 / tailDt`,
+`tailDt = 2^20`, and `Tables.pot` in units of `2^{-|p|} / tailE`, `tailE = 128 · tailDt`. -/
+
+/-- The uniform constant: at most 47 non-`%` characters keep the text going and `%` ends it,
+so `c = 1/128 + 47 c / 128`, which gives `c = 1/81`. -/
+example : (1 / 81 : ℚ) = 1 / 128 + 47 / 128 * (1 / 81) := by norm_num
+
+/- 613 keys: idle, then 9 opcodes × 4 operand counts × 17 tokens, in the order of `Mode.idx`. -/
+#guard allKeys.length == 613 && (allKeys.zipIdx.all fun (k, i) => k.mode.idx == i)
+
+/- The tables satisfy the potential inequality at every key, so `tailBounds` uses them. -/
+#guard (mkTables tailRounds).ok
+
+/- Per key, the tables are never worse than the uniform constant `1/81`. -/
+#guard (mkTables tailRounds).T.all (· * 81 ≤ tailDt)
+
+/- From `idle` the parser accepts 11 characters: `%` (data mode, worth `tailDt`), `/` (back to
+`idle`) and the 9 opcodes. So `T(idle)` is a super-solution of
+`128 · T(idle) ≥ tailDt + T(idle) + ∑_op T(op)`, and value iteration rounds it up by less than
+one unit: `T(idle) = 8302`, about `1/126.3` against the uniform `1/81`. -/
+#guard
+  let tb := mkTables tailRounds
+  let lhs := tailDt + tb.t 0 + (allOps.map fun op => tb.t (Mode.ops op [] .none).idx).sum
+  tb.t 0 == 8302 && lhs ≤ 128 * tb.t 0 && 128 * tb.t 0 < lhs + 128
+
+/- After `)` only a letter is valid (keys allow all 26), and after `)x` the parser behaves like
+`idle`, so `T()) = ⌈26 · T(idle) / 128⌉ = ⌈1686.3⌉ = 1687`. -/
+#guard
+  let tb := mkTables tailRounds
+  tb.t (Mode.ops .right [] (.reg 0)).idx == tb.t 0 &&
+    tb.t (Mode.ops .right [] .none).idx == (26 * tb.t 0 + 127) / 128 &&
+    tb.t (Mode.ops .right [] .none).idx == 1687
+
+/- A partial character. The characters starting with `0100` are 32–39, of which `!`, `#`,
+`%`, `&` are in the alphabet. So after these 4 bits the bound is
+`2^4 · (T(!) + T(#) + tailDt + T(&))`, with `T(#) = 1` (after `#` a run of operands must follow)
+and `T(&) = 4`. -/
+#guard
+  let tb := mkTables tailRounds
+  let t (op : Op) := tb.t (Mode.ops op [] .none).idx
+  let s := (parse [false, true, false, false]).getD BState.init
+  tb.pot s == 2 ^ 4 * (t .read + t .neq + tailDt + t .set) && t .neq == 1 && t .set == 4
+
+/- The analytic bound against an exhaustive count. The words of at most 28 more bits that
+extend `)a` and halt weigh `2114312 · 2^{-42}`, and the rest are still open with a plain bound of
+`2718 · 2^{-42}`. The analytic bound is `pot · 2^{-14} / tailE = 2125312 · 2^{-42}`: above what
+the exhaustive count finds, as it must be, and within 0.6% of it. -/
+#guard
+  let tb := mkTables tailRounds
+  let s := (parse prog!")a").getD BState.init
+  let x := exploreS (baseVerdict 100) (fun _ => 1) 28 (prog!")a").reverse s
+  x == (2114312, 2718) && tb.pot s * 2 ^ 28 == 2125312 * tailE &&
+    x.1 * tailE ≤ tb.pot s * 2 ^ 28
 
 end Chaitin.Tests

@@ -19,7 +19,7 @@ name = "Chaitin"
 # after `Chaitin`, so it owns these modules.
 [[lean_lib]]
 name = "ChaitinCore"
-roots = ["Chaitin.Syntax", "Chaitin.Machine", "Chaitin.Decide"]
+roots = ["Chaitin.Syntax", "Chaitin.Machine", "Chaitin.Decide", "Chaitin.Potential"]
 precompileModules = true
 
 [[lean_exe]]
