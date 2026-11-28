@@ -1,12 +1,7 @@
-import Chaitin.Random.Defs
-import Chaitin.Random.Primcodable
+import Chaitin.Random.Computable
 
 /-!
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`
-
-`haltReg s w` is register `a` when `w` halts at step `s + 1`, and `none` otherwise. Everything
-in this file assumes only that `haltReg` is primitive recursive (`hU : Primrec₂ haltReg`); that
-is proved in `Chaitin.Random.Computable`.
 
 The machine `chaitinM` reads a program `x` for `U` and runs it. When `U x = encode p`, with
 `n = |p|` and `A = val p`, it enumerates the halting words until their mass reaches
@@ -22,99 +17,6 @@ open scoped ENNReal
 namespace Chaitin.Random
 
 open Chaitin Chaitin.Universal
-
-/-! ## Halting with a register value -/
-
-/-- Register `a`, if `w` halts at step `s + 1`. -/
-def haltReg (s : ℕ) (w : Word) : Option ℕ :=
-  match decode w with
-  | some (P, d) =>
-    match run P s (P.start d) with
-    | .next c => if Chaitin.step P c = .halt then some (c.get 0) else none
-    | _ => none
-  | none => none
-
-theorem haltReg_eq_some {s : ℕ} {w : Word} {y : ℕ} : haltReg s w = some y ↔
-    ∃ P d, decode w = some (P, d) ∧ ∃ c, run P s (P.start d) = .next c ∧
-      Chaitin.step P c = .halt ∧ c.get 0 = y := by
-  unfold haltReg
-  constructor
-  · intro h
-    split at h
-    · next P d hd =>
-      split at h
-      · next c hc =>
-        split at h
-        · next hs => exact ⟨P, d, hd, c, hc, hs, Option.some.inj h⟩
-        · cases h
-      · cases h
-    · cases h
-  · rintro ⟨P, d, hd, c, hc, hs, rfl⟩
-    simp [hd, hc, hs]
-
-theorem haltsWith_iff {w : Word} {y : ℕ} : HaltsWith w y ↔ ∃ s, haltReg s w = some y := by
-  simp only [HaltsWith, haltReg_eq_some]
-  constructor
-  · rintro ⟨P, d, hd, n, c, h1, h2, h3⟩; exact ⟨n, P, d, hd, c, h1, h2, h3⟩
-  · rintro ⟨n, P, d, hd, c, h1, h2, h3⟩; exact ⟨P, d, hd, n, c, h1, h2, h3⟩
-
-theorem haltReg_unique {s s' : ℕ} {w : Word} {y y' : ℕ} (h : haltReg s w = some y)
-    (h' : haltReg s' w = some y') : s = s' ∧ y = y' := by
-  obtain ⟨P, d, hd, c, hc, hs, rfl⟩ := haltReg_eq_some.1 h
-  obtain ⟨P', d', hd', c', hc', hs', rfl⟩ := haltReg_eq_some.1 h'
-  rw [hd] at hd'; cases hd'
-  obtain ⟨rfl, rfl⟩ := halt_config_unique hc hs hc' hs'
-  exact ⟨rfl, rfl⟩
-
-theorem halts_iff {w : Word} : Halts w ↔ ∃ s y, haltReg s w = some y := by
-  simp only [halts_iff_haltsWith, haltsWith_iff]
-  exact exists_comm
-
-/-! ## `U` is partial computable -/
-
-theorem outDec_primrec : Primrec outDec := by
-  have hg : Primrec₂ fun (_ : Unit) (L : List ℕ) =>
-      if L.length % 128 = 3 ∨ L.length % 128 = 4 then
-        (L[L.length / 128]?).map fun v => 2 * v + (L.length % 128 - 3)
-      else some 0 := by
-    have hmod : Primrec fun p : Unit × List ℕ => p.2.length % 128 :=
-      Primrec.nat_mod.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)
-    refine Primrec.ite
-      (PrimrecPred.or (Primrec.eq.comp hmod (Primrec.const 3)) (Primrec.eq.comp hmod (Primrec.const 4)))
-      (Primrec.option_map
-        (Primrec.list_getElem?.comp Primrec.snd
-          (Primrec.nat_div.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)))
-        (Primrec.nat_add.comp (Primrec.nat_mul.comp (Primrec.const 2) Primrec.snd)
-          (Primrec.nat_sub.comp (hmod.comp Primrec.fst) (Primrec.const 3))).to₂)
-      (Primrec.const _)
-  have := Primrec.nat_strong_rec (fun (_ : Unit) n => outDec n) hg fun _ n => by
-    simp only [List.length_map, List.length_range]
-    rw [outDec_eq n]
-    split
-    · next h =>
-      rw [List.getElem?_map, List.getElem?_range (by omega)]
-      simp
-    · rfl
-  exact this.comp (Primrec.const ()) Primrec.id
-
-theorem Uf_eq (w : Word) : Uf w = (Nat.rfindOpt fun s => haltReg s w).map outDec := by
-  refine Part.ext fun m => ?_
-  rw [mem_Uf, Part.mem_map_iff]
-  constructor
-  · rintro ⟨y, hy, rfl⟩
-    obtain ⟨s, hs⟩ := haltsWith_iff.1 hy
-    obtain ⟨r, hr⟩ := Part.dom_iff_mem.1 ((Nat.rfindOpt_dom (f := fun s => haltReg s w)).2 ⟨s, y, hs⟩)
-    obtain ⟨s', hs'⟩ := Nat.rfindOpt_spec hr
-    obtain ⟨-, rfl⟩ := haltReg_unique hs hs'
-    exact ⟨_, hr, rfl⟩
-  · rintro ⟨r, hr, rfl⟩
-    obtain ⟨s, hs⟩ := Nat.rfindOpt_spec hr
-    exact ⟨r, haltsWith_iff.2 ⟨s, hs⟩, rfl⟩
-
-theorem Uf_partrec_of (hU : Primrec₂ haltReg) : Partrec Uf := by
-  rw [funext Uf_eq]
-  exact (Partrec.rfindOpt (hU.to_comp.comp Computable.snd Computable.fst).to₂).map
-    (outDec_primrec.to_comp.comp Computable.snd).to₂
 
 /-! ## Enumerating the halting words -/
 
@@ -209,20 +111,16 @@ theorem chaitinM_prefixFree : PrefixFree fun x => (chaitinM x).Dom := by
 theorem wordOf_primrec : Primrec wordOf :=
   Primrec.option_getD.comp Primrec.decode (Primrec.const [])
 
-section Computability
-
-variable (hU : Primrec₂ haltReg)
-include hU
-
 theorem found_primrec : Primrec found := by
   refine Primrec.listFilterMap Primrec.list_range ?_
   refine Primrec.option_bind (Primrec.decode₂.comp Primrec.snd) ?_
   refine Primrec.cond ?_ (Primrec.option_some.comp Primrec.snd) (Primrec.const none)
   exact Primrec.list_any (Primrec.list_range.comp (Primrec.fst.comp Primrec.fst))
-    (Primrec.option_isSome.comp (hU.comp Primrec.snd (Primrec.snd.comp Primrec.fst))).to₂
+    (Primrec.option_isSome.comp
+      (haltReg_primrec.comp Primrec.snd (Primrec.snd.comp Primrec.fst))).to₂
 
 theorem massN_primrec : Primrec massN :=
-  Primrec.list_sum (Primrec.list_map (found_primrec hU)
+  Primrec.list_sum (Primrec.list_map found_primrec
     (Primrec.nat_pow.comp (Primrec.const 2)
       (Primrec.nat_sub.comp Primrec.fst (Primrec.list_length.comp Primrec.snd))).to₂)
 
@@ -233,33 +131,31 @@ theorem stageOK_primrec : Primrec fun p : (ℕ × ℕ) × ℕ => stageOK p.1.1 p
     (Primrec.nat_le.comp
       (Primrec.nat_mul.comp (Primrec.nat_sub.comp (Primrec.snd.comp Primrec.fst) (Primrec.const 1))
         (Primrec.nat_pow.comp (Primrec.const 2) Primrec.snd))
-      (Primrec.nat_mul.comp ((massN_primrec hU).comp Primrec.snd)
+      (Primrec.nat_mul.comp (massN_primrec.comp Primrec.snd)
         (Primrec.nat_pow.comp (Primrec.const 2) (Primrec.fst.comp Primrec.fst)))).decide
 
 theorem outs_primrec : Primrec₂ outs := by
-  refine Primrec.list_sum (Primrec.list_map ((found_primrec hU).comp Primrec.snd) ?_)
+  refine Primrec.list_sum (Primrec.list_map (found_primrec.comp Primrec.snd) ?_)
   refine Primrec.cond
     (Primrec.nat_lt.comp (Primrec.list_length.comp Primrec.snd)
       (Primrec.fst.comp Primrec.fst)).decide ?_ (Primrec.const 0)
   exact Primrec.list_sum (Primrec.listFilterMap
     (Primrec.list_range.comp (Primrec.snd.comp Primrec.fst))
-    (hU.comp Primrec.snd (Primrec.snd.comp Primrec.fst)).to₂)
+    (haltReg_primrec.comp Primrec.snd (Primrec.snd.comp Primrec.fst)).to₂)
 
 theorem chaitinG_partrec : Partrec chaitinG := by
   have hw := wordOf_primrec
   refine Partrec.map (Partrec.rfind ?_) ?_
   · have h : Computable₂ fun (y s : ℕ) => stageOK (wordOf y).length (val (wordOf y)) s :=
-      ((stageOK_primrec hU).comp
+      (stageOK_primrec.comp
         (Primrec.pair (Primrec.pair (Primrec.list_length.comp (hw.comp Primrec.fst))
           (val_primrec.comp (hw.comp Primrec.fst))) Primrec.snd)).to_comp
     exact h.partrec₂
-  · exact (Primrec.succ.comp ((outs_primrec hU).comp
+  · exact (Primrec.succ.comp (outs_primrec.comp
       (Primrec.list_length.comp (hw.comp Primrec.fst)) Primrec.snd)).to_comp.to₂
 
 theorem chaitinM_partrec : Partrec chaitinM :=
-  (Uf_partrec_of hU).bind ((chaitinG_partrec hU).comp Computable.snd).to₂
-
-end Computability
+  Uf_partrec.bind (chaitinG_partrec.comp Computable.snd).to₂
 
 /-! ## The argument -/
 
@@ -361,11 +257,10 @@ theorem exists_mem_chaitinG_le_K (n : ℕ) :
   · refine le_iInf₂ fun w hw => ?_
     exact_mod_cast le_length_of_mem hspec hw
 
-/-- **Chaitin's theorem**, assuming `haltReg` is primitive recursive: the first `n` bits of `Ω`
-have prefix complexity at least `n − c`. -/
-theorem chaitin_of (hU : Primrec₂ haltReg) :
-    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (Ωpre n)) + c := by
-  obtain ⟨σ, hσ⟩ := K_invariance chaitinM (chaitinM_partrec hU) chaitinM_prefixFree
+/-- **Chaitin's theorem.** The first `n` bits of `Ω` have prefix complexity at least `n − c`:
+`Ω` is incompressible. -/
+theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (Ωpre n)) + c := by
+  obtain ⟨σ, hσ⟩ := K_invariance chaitinM chaitinM_partrec chaitinM_prefixFree
   refine ⟨7 * σ.length, fun n => ?_⟩
   obtain ⟨z, hz, hK⟩ := exists_mem_chaitinG_le_K n
   unfold Chaitin.Universal.K at ⊢

@@ -1,4 +1,5 @@
-import Chaitin.Random.Computable
+import Chaitin.Random.Defs
+import Chaitin.Random.Primcodable
 
 /-!
 # Kraft–Chaitin

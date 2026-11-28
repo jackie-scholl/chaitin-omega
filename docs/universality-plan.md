@@ -19,7 +19,7 @@ Milestone 1 was first proved with a hand-written reader for `encIn n`; it is now
 milestone 2 (see "Input" below), and the reader is gone.
 
 **Milestone 3 is proved** (`Chaitin/Random/`), with the same three axioms: `0 < Ω < 1`, `U` is
-effective (`haltReg_primrec`, `Uf_partrec'`, `halts_re`), Chaitin's incompressibility bound
+effective (`haltReg_primrec`, `Uf_partrec`, `halts_re`), Chaitin's incompressibility bound
 `chaitin`, Kraft–Chaitin (`kraft_chaitin`), and `omega_mlRandom : MLRandom Ωbit`.
 
 The route for milestone 1 reuses Mathlib's verified chain from `Partrec` to a 4-stack TM2
@@ -123,7 +123,7 @@ theorem lt_val_Ωpre (n) : Ω * 2 ^ n < val (Ωpre n) + 1           -- proved
 
 def haltReg (s : ℕ) (w : Word) : Option ℕ     -- register `a` if `w` halts at step `s + 1`
 theorem haltReg_primrec : Primrec₂ haltReg     -- proved
-theorem Uf_partrec' : Partrec Uf               -- proved
+theorem Uf_partrec : Partrec Uf                -- proved
 theorem halts_re : REPred Halts                -- proved
 theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (Ωpre n)) + c  -- proved
 
@@ -230,11 +230,11 @@ never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the fi
 | `Chaitin/Universal/AIT.lean` | `specAt`-placed machines (`machine_run`), the loop program `aitProg`, `from_loop`, `U_ait_universal`, `U_ait_computes`, `onEncIn`, `U_turing_universal`, `U_computes`, `K`, `K_invariance` | yes |
 | `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, tiny assembled programs and a compiled TM2 machine run, the loop with stub machines, `#print axioms` | yes (`ChaitinTests`) |
 | `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, `Ωbit`, `Ωpre`, `val`, `coverMeasure`, `MLTest`, `MLRandom` | yes |
-| `Chaitin/Random/Chaitin.lean` | `haltReg`, `Uf_partrec` and `chaitin_of` (Chaitin's bound, assuming `haltReg` primitive recursive) | yes |
+| `Chaitin/Random/Chaitin.lean` | the machine `chaitinM`, `exists_stage`, `chaitin` | yes |
 | `Chaitin/Random/Primcodable.lean` | `Primcodable` instances and eliminators for instructions, programs, configurations, results; `Primrec.finite_cases` | yes |
 | `Chaitin/Random/MachinePrimrec.lean` | `exec`, `step`, `run` primitive recursive | yes |
 | `Chaitin/Random/ParserPrimrec.lean` | `Op.build`, `feed`, `feedBit`, `parse`, `buildProgram`, `decode` primitive recursive | yes |
-| `Chaitin/Random/Computable.lean` | `haltReg_primrec`, `Uf_partrec'`, `halts_re`, `chaitin` | yes |
+| `Chaitin/Random/Computable.lean` | `haltReg`, `haltReg_primrec`, `Uf_partrec`, `halts_re` | yes |
 | `Chaitin/Random/KraftChaitin.lean` | numerals, codewords `cw`, `cw_prefix`, the machine `kcM`, `kraft_chaitin` | yes |
 | `Chaitin/Random/MartinLof.lean` | enumerating a test, `WB`, `weight_WB_le`, the requests `mlReq`, `omega_mlRandom` | yes |
 

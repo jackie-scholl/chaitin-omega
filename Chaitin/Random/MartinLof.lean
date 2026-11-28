@@ -1,4 +1,5 @@
 import Mathlib.Analysis.SpecificLimits.Basic
+import Chaitin.Random.Chaitin
 import Chaitin.Random.KraftChaitin
 
 /-!
