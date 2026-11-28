@@ -225,9 +225,11 @@ never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the fi
 | `Chaitin/Universal/Render.lean` | `Instr.render`, `Program.render`, `Program.WF` (decidable), `decode_render`, `length_toBits` | yes |
 | `Chaitin/Universal/Asm.lean` | symbolic labels `Lbl`, `AInstr`, `Frag`, `++ₗ`, `offset`, `assemble`, `program`, `addr`, the layout lemma `codeAt_assemble`, the step lemma `step_frag`, `Config` simp lemmas, `Reach`/`Reach1`, `program_WF` | yes |
 | `Chaitin/Universal/TM2.lean` | `Spec` (registers, `sym`, labels, states, `base`, `onHalt`), `Spec.Valid`, `enc`, `Spec.compile`, `Spec.dispatch`, `Spec.blocks`, `StkOK`/`Frame`/`Rel`, `stmt_sim`, `step_sim`/`eval_sim`/`diverges_sim`, `compiled_program`, `blocks_ok` | yes |
-| `Chaitin/Universal/Partrec.lean` | `encIn`, `outVal`, `HaltsWith`, the layout `specAt` for a `ToPartrec.Code`, `Uf`, `mem_Uf`, `Uf_eq_of` | yes |
-| `Chaitin/Universal/Search.lean` | `num`, `pre`, `pre_computable`, `search` over `evaln`, `exists_domSearch` | yes |
-| `Chaitin/Universal/AIT.lean` | `specAt`-placed machines (`machine_run`), the loop program `aitProg`, `from_loop`, `U_ait_universal`, `U_ait_computes`, `onEncIn`, `U_turing_universal`, `U_computes`, `K`, `K_invariance` | yes |
+| `Chaitin/Universal/Uf.lean` | `HaltsWith`, `outDec`, `Uf`, `mem_Uf`, `K` | yes |
+| `Chaitin/Universal/Partrec.lean` | `outVal`, the layout `specAt` for a `ToPartrec.Code`, `specAt`-placed machines (`machine_run`), `outVal_mod`, `trList_push`, `outDec_outVal`, `Uf_eq_of` | yes |
+| `Chaitin/Universal/Search.lean` | `num`, `pre`, `bits_reverse_pre`, `pre_computable`, `search` over `evaln`, `exists_domSearch` | yes |
+| `Chaitin/Universal/AIT.lean` | the loop program `aitProg`, `from_loop`, `U_ait_universal`, `U_ait_computes`, `K_invariance` | yes |
+| `Chaitin/Universal/Turing.lean` | `encIn`, `onEncIn`, `U_turing_universal`, `U_computes` | yes |
 | `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, tiny assembled programs and a compiled TM2 machine run, the loop with stub machines, `#print axioms` | yes (`ChaitinTests`) |
 | `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, `Ωbit`, `Ωpre`, `val`, `coverMeasure`, `MLTest`, `MLRandom` | yes |
 | `Chaitin/Random/Chaitin.lean` | `haltReg`, `Uf_partrec` and `chaitin_of` (Chaitin's bound, assuming `haltReg` primitive recursive) | yes |
