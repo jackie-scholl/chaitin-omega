@@ -198,12 +198,15 @@ machines is needed.
 
 ```
 lake exe omega table 56     # halting counts per bit length
-lake exe omega bounds 49    # ~2.5 s natively
-lake exe omega compare 49   # also the plain bound
-lake build ChaitinDeep      # the 56-bit certificate (slow)
+lake exe omega bounds 56    # ~5 s natively (per-character explorer)
+lake exe omega compare 49   # also the per-bit explorer and the plain bound
+lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates (~97 s)
 ```
 
-* `Examples.lean` certifies depths 21, 28, 42, 49, 51 and 52 bits. Depth 49 (about 3 s under
+* `Examples.lean` certifies depths 21, 28, 42, 49 and 56 bits; `Deep.lean` (target
+  `ChaitinDeep`) certifies 51, 52 and 63. The per-character explorer (`omega_bounds_base`) gives
+  the same intervals as the per-bit one, 5–10× faster. Depth 63 (55 s natively) fixes 41 bits:
+  `0.00000010000001000010000010000111011100110`. Depth 49 (0.8 s under
   `native_decide`) gives `4433497744722/2^49 ≤ Ω ≤ 595053996467295808768/(2^27·2^49)`, which
   fixes the first 32 bits of Ω: `0.00000010000001000010000010000111`. The gap is
   `15479.2/2^49`; the plain bound's was `3170349/2^49` (27 bits), so the potential bound makes
@@ -219,13 +222,14 @@ lake build ChaitinDeep      # the 56-bit certificate (slow)
   | 51 | `17734000490176/2^51` | 27 | `2380215985868370457700/(2^27·2^51)` | 32 | 9510344 → 60966.8 |
   | 52 | `35468000980352/2^52` | 27 | `4760431971736740915400/(2^27·2^52)` | 32 | 19020648 → 121893.6 |
   | 56 | `567487746066533/2^56` | 28 | `76166911309161889361792/(2^27·2^56)` | 37 | 34707239 → 168365.7 |
+  | 63 | `72638427054198582/2^63` (lower) | – | `9749364644954594548334720/(2^27·2^63)` | 41 | – → 1835286.7 |
 
   Gaps are in units of `2^{-depth}`. The lower bounds are unchanged. Depths 50–55 gain nothing
   over 49 (the gap in units of `2^{-49}` stays at about 15237): inside a character the potential
   already sums over the characters it can become, so the gap only shrinks when a character is
-  finished and the deciders can kill or settle the new texts. Depth 56 (8 characters, `Deep.lean`,
-  about 26 s natively and 47 s under `native_decide`) fixes 37 bits, `0.0000001000000100001000001000011101110`; it is not in the
-  default build. The tables add about 0.3 s per certificate.
+  finished and the deciders can kill or settle the new texts. Depth 56 (about 5 s natively, 8 s
+  under `native_decide`) fixes 37 bits, `0.0000001000000100001000001000011101110`. The tables
+  add about 0.3 s per certificate. Native time per depth: 49 bits 0.5 s, 56 bits 5 s, 63 bits 55 s.
 * With the plain bound, the two deciders (unreachable `%` and counters) made the upper bound at
   49 bits smaller by 71538/2^49: the unreachable-`%` check alone removes 54576 and the counter
   check alone 33936. No word is `unknown`, and no complete program that reads keeps data mass in
@@ -312,11 +316,11 @@ online.
   forces a minimum number of instructions, would cut only the digit part, under 10%. Allowing all
   26 registers costs about 0.5%. Most of the gap is texts that could still halt, and only reading
   further (or a decider that reasons about the text so far) removes it.
-* Speed for deeper certificates: depth 56 takes about 26 s natively, and depth 63 (the next
-  character) would need a much faster explorer. Most nodes are partial characters inside
-  program text, and only character boundaries now improve the bound, so an explorer that steps
-  a whole character at a time (summing the potential over the characters it can't settle) would
-  skip most of the work.
+* Speed for deeper certificates: the per-character explorer costs about 10× per character
+  (0.5 s, 5 s, 55 s at 49, 56, 63 bits). Most of the time is allocating parser states, `feed`,
+  candidate bookkeeping and `Mode.idx`; the deciders and the potential lookup are about 15% each.
+  A 70-bit certificate needs about another 3× (an unboxed key index in the state, fewer
+  allocations in `feed`), or a separate slower target.
 * Deciders for words still unsettled at larger depths: `@R` whose targets are only the labels
   stored by `^` (the counter decider already tracks exact values, but the unreachable-`%`
   check treats `@` as a jump anywhere), and an abstract run of incomplete text.
