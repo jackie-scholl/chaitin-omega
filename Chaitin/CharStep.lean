@@ -186,15 +186,12 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
       rw [tail_of_halts hs]
       unfold PB
       push_cast
-      refine ⟨?_, ?_⟩
-      · rw [mul_left_comm, pow_mul_inv_pow, mul_one]
-      · rw [add_zero, mul_comm (_ ^ _ : ℝ≥0∞), mul_assoc, mul_left_comm (_ ^ _ : ℝ≥0∞),
-          pow_mul_inv_pow, mul_one, mul_comm]
+      refine ⟨by rw [pow_mul_mul_inv_pow], ?_⟩
+      rw [add_zero, mul_right_comm, pow_mul_mul_inv_pow]
     · next h => rw [h] at hs; simp [PB, tail_of_dead hs]
     · refine ⟨by simp, (hpot p s hp).trans_eq ?_⟩
       push_cast
-      rw [zero_mul, zero_add, mul_comm (_ ^ _ : ℝ≥0∞), mul_assoc, mul_left_comm (_ ^ _ : ℝ≥0∞),
-        pow_mul_inv_pow, mul_one, mul_comm]
+      rw [zero_mul, zero_add, mul_right_comm, pow_mul_mul_inv_pow]
     · next h =>
       rw [h] at hs
       have hnh : ¬ Halts p := hs
