@@ -36,9 +36,10 @@ prefix, `eof`/`fatal`, and exact data consumption.
 |---|---|
 | `Chaitin/Syntax.lean` | the 48-symbol alphabet, instructions, the character parser `feed`, the bit parser `BState.feedBit`, `parse`, `decode` |
 | `Chaitin/Machine.lean` | `step`, `run`, `Halts`, `haltsWithin` |
-| `Chaitin/Decide.lean` | `runCycle` (exact-repeat detection), `classify`, and the fast explorer `exploreS` |
+| `Chaitin/Decide.lean` | `runCycle` (exact-repeat detection), `classify`, the unreachable-`%` decider `cfgDead`, the counter decider `counterDead`, their combination `stateVerdict`, and the fast explorer `exploreS` |
 | `Chaitin/Omega.lean` | `Ω`, `tail p`, Kraft's inequality over a finite alphabet, prefix-freeness of the domain |
-| `Chaitin/Bounds.lean` | parser lemmas, `Classifier`, `explore`, `explore_sound`, `exploreS_eq`, `omega_bounds`, hand-proof lemmas |
+| `Chaitin/Bounds.lean` | parser lemmas, `Classifier`, `Classifier.cycle`, `explore`, `explore_sound`, `exploreS_eq`, `omega_bounds`, hand-proof lemmas |
+| `Chaitin/Deciders.lean` | soundness of the two new deciders (`dead_of_cfgDead`, `counterDead_sound`, `stateVerdict_sound`), `Classifier.base`, `classifyFull` |
 | `Chaitin/Examples.lean` | worked examples and the certified bounds |
 | `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
@@ -62,9 +63,10 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
 
 * **A word halts:** `halts_of_haltsWithin (n := steps) (by decide)`. Long words may need
   `decide +kernel`.
-* **A word doesn't halt, or no extension of it halts:** take `classify_sound fuel w` and rewrite
-  with `classify fuel w = .split` (the word itself doesn't halt) or `= .dead` (no extension halts),
-  proved by `decide`.
+* **A word doesn't halt, or no extension of it halts:** take `classifyFull_sound fuel w` and
+  rewrite with `classifyFull fuel w = .split` (the word itself doesn't halt) or `= .dead` (no
+  extension halts), proved by `decide` (or `decide +kernel`). `classify` and `classify_sound`
+  are the same for the exact-cycle classifier alone.
 * **Hand proofs:** `not_halts_of_closed` takes an invariant on configurations that is closed under
   `step`. For "no extension halts", prove `Dead w` and add it to a classifier with
   `Classifier.override`. `Classifier.withFuel` re-runs one word with more fuel.
@@ -77,6 +79,24 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
   has two children. `exploreS_eq` proves it equal to the specification `explore`, which
   re-parses every prefix. `Classifier.override` and `withFuel` are keyed by word;
   `Classifier.ofWord` wraps a word-level verdict function.
+* **The deciders in `Classifier.base`:** `Classifier.cycle` (parser failure, a run to `%`,
+  `fatal` or `eof` within the fuel, an exact repeat of a configuration), then:
+  * *Unreachable `%`* (`cfgDead`, sound by `dead_of_cfgDead`). The finished instructions after
+    the static `&` prefix (`knownBody`) are a prefix of the body of every program that extends
+    the word (`body_of_extend`). If the labels reachable from label 0 in their control-flow
+    graph stay inside them, and none is `%` or `@`, no extension halts. This works on
+    incomplete program text, for example `?0/…` or `!a?0(…`, and on complete programs that read
+    forever, such as `!a?0%`. `@R` counts as a jump anywhere, so it always fails the check.
+  * *Counters* (`counterDead`, sound by `counterDead_sound`), on complete programs. An abstract
+    configuration (`AConf`) has a label, abstract registers, and the data bits known to come
+    next, after which the input is arbitrary. A register is an exact value, a value known only
+    mod 128, or anything. Comparisons and `(` only look at the low 7 bits, `)` of a non-exact
+    value is anything, and exact values of at least `128·128` are widened to their low 7 bits.
+    A worklist search (`aReach`, at most 1000 steps) collects the reachable abstract
+    configurations; `aClosed` then checks that the set is closed under the abstract step
+    (`aexec`) and that none of them is at `%` with no known data left. `AConf.Rel` relates
+    abstract and concrete configurations, and `aexec_sound` shows that the abstract step covers
+    the concrete one. So `(a,1?0%` is `dead`: `a` goes 0, 1, 129, then "1 mod 128".
 * **Speed:** `Syntax`, `Machine` and `Decide` form the library `ChaitinCore`, which is compiled
   with `precompileModules`, so `native_decide` in modules built by `lake build` runs the
   explorer as native code instead of in the interpreter. A scratch file checked with
@@ -87,25 +107,33 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
 
 Everything is proved; there is no `sorry`. `#print axioms` (checked with `#guard_msgs` in
 `Examples.lean`) shows only `propext`, `Classical.choice` and `Quot.sound` for `omega_bounds`,
-`halts_prefixFree` and `decode_eq_decodeLazy`. Each `native_decide` certificate adds one
+`halts_prefixFree`, `decode_eq_decodeLazy` and `stateVerdict_sound`. Each `native_decide`
+certificate adds one
 compiler-trust axiom, `<theorem>._native.native_decide.ax_1_1`.
 
 ## Current results
 
 ```
 lake exe omega table 56     # halting counts per bit length
-lake exe omega bounds 51    # ~4 s natively
+lake exe omega bounds 51    # ~3 s natively
 ```
 
-* `Examples.lean` certifies depths 21, 28, 42, 49 and 51 bits. Depth 51 (every word of at most
-  51 bits, about 7 s under `native_decide`) gives
-  `17733990979832/2^51 ≤ Ω ≤ 17734000738540/2^51`, which fixes the first 27 bits of Ω:
-  `0.000000100000010000100000100…`. Depth 49 fixes 26 bits.
-* Depth 52 fixes no more bits (27) and takes about 11 s, and depth 53 about 13 s natively.
-  At a depth that is a multiple of 7, almost all of the gap between the bounds is unfinished
-  program text, so cheaper partial-character handling would not help much.
-* Halting words per bit length (fuel 100; the 18 words at 49 bits and 243 at 56 bits that are
-  still unknown are counters such as `(a,1/?0%`, which never halt):
+* `Examples.lean` certifies depths 21, 28, 42, 49, 51 and 52 bits. Depth 49 (about 4 s under
+  `native_decide`) gives `4433497744722/2^49 ≤ Ω ≤ 4433500915071/2^49`, which fixes the first
+  27 bits of Ω: `0.000000100000010000100000100…`. Depths 51 (about 6 s) and 52 (about 8 s)
+  fix the same 27 bits. With the exact-cycle classifier alone, depth 49 fixed 26 bits.
+* The two new deciders make the upper bound at 49 bits smaller by 71538/2^49: the
+  unreachable-`%` check alone removes 54576 and the counter check alone 33936. The gap
+  between the bounds goes from 3241887 to 3170349 (units of 2^-49). What is left is all
+  unfinished program text, except 241 complete programs with no data bits yet; no word is
+  `unknown`, and no complete program that reads keeps data mass in the gap. An abstract run of
+  incomplete text (not implemented) would remove only about 1% more of the gap.
+* Depth 53 (about 6 s natively, 12 s under `native_decide`) still fixes 27 bits. Depth 56
+  fixes 28 bits, `567487711359294/2^56 ≤ Ω ≤ 567487746066533/2^56`, but takes about 23 s
+  natively, which is too slow to certify.
+* Halting words per bit length (fuel 100). No word up to 56 bits is `unknown` any more: the
+  counter decider settles the 18 at 49 bits and 243 at 56 bits that exact-cycle detection left,
+  all counters such as `(a,1?0%`, `(a,1@b%` and `/(a,1?1%`. The halting counts did not change.
 
   | bits | 7 | 14 | 21 | 22 | 28 | 29 | 35 | 36 | 37 | 42 | 43 | 44 | 49 | 50 | 51 | 52 | 56 |
   |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -124,9 +152,13 @@ lake exe omega bounds 51    # ~4 s natively
   cycle, a counter (by a hand invariant), a label out of range, non-canonical registers, a
   leading zero, a constant above 127, a character outside the alphabet, and a partial
   character no alphabet character extends;
+* the counter decider on counters through `?`, `@` and `=`, and on a counter that only the data
+  bit `1` leads to; the unreachable-`%` decider on `!a?0%` and on incomplete text (`?0/`,
+  `!a?0(`); and for each decider, words it must not call `dead` because they or an extension
+  halt;
 * `decode` and `parse` spot checks, including early rejection of partial characters;
 * the halting words of every length up to 29 bits, derived by hand and listed in the file;
-* counts for 30–44 bits, frozen from the implementation (not hand-checked).
+* counts for 30–44 bits and 49 bits, frozen from the implementation (not hand-checked).
 
 If a semantics change alters an expected value, derive the new value by hand before updating
 the test.
@@ -169,10 +201,12 @@ online.
 ## Next steps
 
 * Prove universality of `U` in Lean (see above).
-* Deciders for programs that never halt but keep the upper bound loose: counters, whose
-  register values grow without bound, and programs that read data forever (for example
-  `!a?0%`, where `%` is unreachable from the loop). With raw data bits the second kind keeps
-  its whole mass in the upper bound at every depth.
-* Speed: most nodes are partial characters inside program text; at 49 bits there are about
-  22 million of them against 3.5 million character boundaries and 0.24 million data nodes.
+* The gap between the bounds is now almost all unfinished program text, whose halting mass no
+  decider can know without reading more of it. More bits need deeper exploration, so speed is
+  what matters: most nodes are partial characters inside program text; at 49 bits there are
+  about 22 million of them against 3.5 million character boundaries. Depth 56, which would fix
+  28 bits, takes about 23 s natively.
+* Deciders for words still unsettled at larger depths: `@R` whose targets are only the labels
+  stored by `^` (the counter decider already tracks exact values, but the unreachable-`%`
+  check treats `@` as a jump anywhere), and an abstract run of incomplete text.
 * Find the missing semantic rule of the paper's machine (see above).

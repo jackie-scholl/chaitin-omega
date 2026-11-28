@@ -9,7 +9,8 @@ import Chaitin.Machine
 * `split`: `p` itself does not halt; its extensions are undecided.
 * `unknown`: nothing proved (for example, the run is longer than the fuel).
 
-Proofs of these claims are in `Chaitin.Bounds`.
+`stateVerdict` adds two deciders to `classifyState`: unreachable `%` and counters. Proofs of
+these claims are in `Chaitin.Bounds` and `Chaitin.Deciders`.
 -/
 
 namespace Chaitin
