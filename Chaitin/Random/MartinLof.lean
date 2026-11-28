@@ -5,16 +5,18 @@ import Chaitin.Random.KraftChaitin
 /-!
 # `Ω` is Martin-Löf random
 
-Schnorr's direction of the Levin–Schnorr theorem, for `Ω`. Suppose a test `T` covers `Ω`.
+Schnorr's direction of the Levin–Schnorr theorem, for every sequence (`mlRandom_of_K`): if
+`n ≤ K(x↾n) + c` for all `n`, then `x` is Martin-Löf random. With `chaitin` this gives
+`omega_mlRandom`. Suppose a test `T` covers `x`.
 
 * `inV T s k σ`: `σ` is enumerated into `T.V k` within `s` steps.
 * `WB T j τ`: some prefix of `τ` is enumerated into `T.V j` within `|τ|` steps, and no proper
   prefix of `τ` has that property. These words are prefix-free (`WB_prefixFree`), their weight
-  is at most `coverMeasure (T.V j)` (`weight_WB_le`), and if `T.V j` holds of a prefix of `Ω`,
-  then of some prefix of `Ω` `WB` holds (`exists_WB_Ωpre`).
+  is at most `coverMeasure (T.V j)` (`weight_WB_le`), and if `T.V j` holds of a prefix of `x`,
+  then of some prefix of `x` `WB` holds (`exists_WB_prefixOf`).
 * The requests `(|τ| − k, encode τ)` for `WB T (2k) τ`, `k ≥ 1`, have total weight at most
   `∑_{k ≥ 1} 2^k 2^{-2k} = 1`, so Kraft–Chaitin gives `K(τ) ≤ |τ| − k + c'`. For `k` large and
-  `τ` a prefix of `Ω`, that contradicts `chaitin`.
+  `τ` a prefix of `x`, that contradicts the bound on `K(x↾n)`.
 -/
 
 open scoped ENNReal
@@ -173,17 +175,18 @@ theorem weight_WB_le (j : ℕ) :
         · simp [G, hμ]
     _ = coverMeasure (T.V j) := rfl
 
-/-- If `T.V j` holds of a prefix of `Ω`, then `WB T j` does. -/
-theorem exists_WB_Ωpre {j n : ℕ} (h : T.V j (Ωpre n)) : ∃ m, WB T j (Ωpre m) = true := by
+/-- If `T.V j` holds of a prefix of `x`, then `WB T j` does. -/
+theorem exists_WB_prefixOf (x : ℕ → Bool) {j n : ℕ} (h : T.V j (prefixOf x n)) :
+    ∃ m, WB T j (prefixOf x m) = true := by
   classical
   obtain ⟨s, hs⟩ := inV_complete T h
-  have hcov : ∃ L, covB T j (Ωpre L) = true := by
-    refine ⟨max s n, (covB_iff T).2 ⟨n, by simp [Ωpre, length_prefixOf], ?_⟩⟩
-    rw [Ωpre, take_prefixOf _ (le_max_right _ _), ← Ωpre, Ωpre, length_prefixOf, ← Ωpre]
+  have hcov : ∃ L, covB T j (prefixOf x L) = true := by
+    refine ⟨max s n, (covB_iff T).2 ⟨n, by simp [length_prefixOf], ?_⟩⟩
+    rw [take_prefixOf _ (le_max_right _ _), length_prefixOf]
     exact inV_mono T (le_max_left _ _) hs
   refine ⟨Nat.find hcov, (WB_iff T).2 ⟨Nat.find_spec hcov, fun m hm => ?_⟩⟩
-  rw [Ωpre, length_prefixOf] at hm
-  rw [Ωpre, take_prefixOf _ hm.le, ← Ωpre]
+  rw [length_prefixOf] at hm
+  rw [take_prefixOf _ hm.le]
   simpa using Nat.find_min hcov hm
 
 /-! ## The requests -/
@@ -279,30 +282,33 @@ theorem length_of_WB {k : ℕ} {τ : Word} (h : WB T k τ = true) : k ≤ τ.len
 
 end Test
 
-/-- **`Ω` is Martin-Löf random.** -/
-theorem omega_mlRandom : MLRandom Ωbit := by
+/-- **Schnorr's direction of Levin–Schnorr.** A sequence whose prefixes are incompressible is
+Martin-Löf random. -/
+theorem mlRandom_of_K {x : ℕ → Bool}
+    (hx : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (prefixOf x n)) + c) :
+    MLRandom x := by
   intro T
   by_contra hT
   push Not at hT
-  obtain ⟨c₀, hc₀⟩ := chaitin
+  obtain ⟨c₀, hc₀⟩ := hx
   obtain ⟨c₁, hc₁⟩ := kraft_chaitin (mlReq_primrec T) (tsum_mlReq_le T)
-  obtain ⟨n, hn⟩ := hT (2 * (c₀ + c₁ + 1))
-  obtain ⟨m, hm⟩ := exists_WB_Ωpre T (j := 2 * (c₀ + c₁ + 1)) hn
+  set k := c₀ + c₁ + 1
+  obtain ⟨n, hn⟩ := hT (2 * k)
+  obtain ⟨m, hm⟩ := exists_WB_prefixOf T x hn
   have hlen := length_of_WB T hm
-  rw [Ωpre, length_prefixOf] at hlen
-  have hreq : mlReq T (Encodable.encode (c₀ + c₁ + 1, Ωpre m)) =
-      some (m - (c₀ + c₁ + 1), Encodable.encode (Ωpre m)) := by
-    have h' : (decide (1 ≤ c₀ + c₁ + 1) && WB T (2 * (c₀ + c₁ + 1)) (Ωpre m)) = true := by
-      simp [hm]
-    simp only [mlReq, Encodable.encodek₂, Option.bind_some, h', Bool.cond_true]
-    rw [Ωpre, length_prefixOf]
-  have hK := hc₁ _ _ _ hreq
-  have hC := hc₀ m
-  have : (m : ℕ∞) ≤ ((m - (c₀ + c₁ + 1) + c₁ + c₀ : ℕ) : ℕ∞) := by
-    calc (m : ℕ∞) ≤ K Uf (Encodable.encode (Ωpre m)) + c₀ := hC
-      _ ≤ ((m - (c₀ + c₁ + 1) + c₁ : ℕ) : ℕ∞) + c₀ := by gcongr
+  rw [length_prefixOf] at hlen
+  have hreq : mlReq T (Encodable.encode (k, prefixOf x m)) =
+      some (m - k, Encodable.encode (prefixOf x m)) := by
+    have h' : (decide (1 ≤ k) && WB T (2 * k) (prefixOf x m)) = true := by simp [hm, k]
+    simp only [mlReq, Encodable.encodek₂, Option.bind_some, h', Bool.cond_true, length_prefixOf]
+  have : (m : ℕ∞) ≤ ((m - k + c₁ + c₀ : ℕ) : ℕ∞) :=
+    calc (m : ℕ∞) ≤ K Uf (Encodable.encode (prefixOf x m)) + c₀ := hc₀ m
+      _ ≤ ((m - k + c₁ : ℕ) : ℕ∞) + c₀ := by gcongr; exact hc₁ _ _ _ hreq
       _ = _ := by push_cast; ring
   have := Nat.cast_le.1 this
   omega
+
+/-- **`Ω` is Martin-Löf random.** -/
+theorem omega_mlRandom : MLRandom Ωbit := mlRandom_of_K chaitin
 
 end Chaitin.Random

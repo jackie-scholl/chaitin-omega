@@ -225,8 +225,10 @@ minimal elements. Proved, in `Chaitin.Random`:
 * `kraft_chaitin`: primitive recursive requests `(dᵢ, yᵢ)` with `∑ᵢ 2^{-dᵢ} ≤ 1` are met with
   `K(yᵢ) ≤ dᵢ + c` for one constant `c`. (The codewords have `dᵢ + 1` bits, one bit of slack,
   which `c` absorbs.)
-* `omega_mlRandom : MLRandom Ωbit`: a test covering `Ω` would compress `Ω↾m` by any
-  constant.
+* `mlRandom_of_K`: Schnorr's direction of Levin–Schnorr, for every sequence: if
+  `n ≤ K(x↾n) + c` for all `n`, then `x` is Martin-Löf random, since a test covering `x` would
+  compress `x↾m` by any constant.
+* `omega_mlRandom : MLRandom Ωbit`: `mlRandom_of_K chaitin`.
 
 ## Current results
 
