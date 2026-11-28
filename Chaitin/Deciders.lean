@@ -430,7 +430,7 @@ theorem extraDead_sound {p : Word} {s : BState} (hs : parse p = some s)
 theorem stateVerdict_sound (fuel : Nat) {p : Word} {s : BState} (hs : parse p = some s) :
     (stateVerdict fuel s).Holds p := by
   have hc := classifyState_sound fuel hs
-  unfold stateVerdict
+  rw [stateVerdict_eq]
   split
   all_goals (try split) <;> first | exact extraDead_sound hs ‹_› | simp_all
 

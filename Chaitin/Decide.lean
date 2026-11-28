@@ -1,4 +1,5 @@
 import Chaitin.Machine
+import Std.Data.HashSet
 
 /-!
 # Executable deciders
@@ -109,6 +110,7 @@ def cfgReach (K : List Instr) : Nat → List Nat → List Nat → Option (List N
         | some L => cfgReach K n (L ++ todo) (pc :: seen)
 
 def cfgDead (K : List Instr) : Bool :=
+  -- Never runs out: each step pops one label, and at most `1 + 2 · K.length` are ever pushed.
   match cfgReach K (3 * K.length + 2) [0] [] with
   | some R => 0 ∈ R && cfgClosed K R
   | none => false
@@ -128,7 +130,7 @@ inductive AVal where
   | exact (n : Nat)
   | low (k : Nat)
   | top
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Hashable
 
 def wideBound : Nat := 128 * 128
 
@@ -155,7 +157,7 @@ structure AConf where
   regs : Array AVal
   /-- Data bits known to come next; the input after them is arbitrary. -/
   input : List Bool
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Hashable
 
 def AConf.get (a : AConf) (r : Nat) : AVal := a.regs.getD r (.exact 0)
 
@@ -231,6 +233,49 @@ def aReach (P : Program) : Nat → List AConf → List AConf → Option (List AC
       | none => none
       | some L => aReach P n (L ++ todo) (a :: seen)
 
+/-- `aReach`, with `H` holding the elements of `seen` for fast membership tests. -/
+def aReachHS (P : Program) : Nat → List AConf → List AConf → Std.HashSet AConf →
+    Option (List AConf)
+  | 0, _, _, _ => none
+  | _ + 1, [], seen, _ => some seen
+  | n + 1, a :: todo, seen, H =>
+    if H.contains a then aReachHS P n todo seen H
+    else match astep P a with
+      | none => none
+      | some L => aReachHS P n (L ++ todo) (a :: seen) (H.insert a)
+
+theorem aReachHS_eq (P : Program) : ∀ n todo seen (H : Std.HashSet AConf),
+    (∀ a, H.contains a = decide (a ∈ seen)) → aReachHS P n todo seen H = aReach P n todo seen := by
+  intro n
+  induction n with
+  | zero => intro _ _ _ _; rfl
+  | succ n ih =>
+    intro todo seen H hH
+    cases todo with
+    | nil => rfl
+    | cons a todo =>
+      simp only [aReachHS, aReach, hH a, decide_eq_true_eq]
+      split
+      · exact ih _ _ _ hH
+      · split
+        · rfl
+        · refine ih _ _ _ fun b => ?_
+          rw [Std.HashSet.contains_insert, hH b]
+          by_cases h : a = b
+          · simp [h]
+          · simp [h, Ne.symm h]
+
+/-- The compiled code runs `aReachHS`; the kernel (`decide`) keeps the list version. -/
+@[inline] def aReachFast (P : Program) (n : Nat) (todo seen : List AConf) : Option (List AConf) :=
+  aReachHS P n todo seen (Std.HashSet.ofList seen)
+
+@[csimp] theorem aReach_eq_aReachFast : @aReach = @aReachFast := by
+  funext P n todo seen
+  rw [aReachFast, aReachHS_eq]
+  intro a
+  rw [Std.HashSet.contains_ofList]
+  simp
+
 def AConf.start (P : Program) (bits : List Bool) : AConf := ⟨0, P.init.map .exact, bits⟩
 
 /-- Search budget, in worklist steps. -/
@@ -272,12 +317,37 @@ programs. `true` means no extension of the word halts. -/
 def extraDead (s : BState) : Bool :=
   (cfgWorthIt s && cfgDead (knownBody s.ps.done)) || counterCheck s
 
-/-- `classifyState`, then `extraDead` on the words it leaves open. -/
+/-- `extraDead s` for a state in data mode whose program is `P` (`stateVerdict_eq`). -/
+def extraDeadData (s : BState) (P : Program) (bits : List Bool) : Bool :=
+  (cfgWorthIt s && cfgDead (knownBody s.ps.done)) || counterDead P bits
+
+/-- `classifyState`, then `extraDead` on the words it leaves open (`stateVerdict_eq`), building
+the program only once. -/
 def stateVerdict (fuel : Nat) (s : BState) : Verdict :=
-  match classifyState fuel s with
-  | .halts => .halts
-  | .dead => .dead
-  | v => if extraDead s then .dead else v
+  match s.ps.mode with
+  | .data bits =>
+    match buildProgram s.ps.done s.ps.nregs with
+    | none => .dead
+    | some P =>
+      match runCycle P fuel [] (P.start bits) with
+      | .halt => .halts
+      | .fatal | .loops => .dead
+      | .eof => if extraDeadData s P bits then .dead else .split
+      | .unknown => if extraDeadData s P bits then .dead else .unknown
+  | _ => if cfgWorthIt s && cfgDead (knownBody s.ps.done) then .dead else .split
+
+theorem stateVerdict_eq (fuel : Nat) (s : BState) :
+    stateVerdict fuel s =
+      match classifyState fuel s with
+      | .halts => .halts
+      | .dead => .dead
+      | v => if extraDead s then .dead else v := by
+  unfold stateVerdict classifyState extraDead counterCheck extraDeadData
+  split
+  · split
+    · rfl
+    · split <;> simp_all
+  · simp_all
 
 /-- The base verdict, which ignores the word and looks only at its parser state. -/
 def baseVerdict (fuel : Nat) (_ : List Bool) (s : BState) : Verdict := stateVerdict fuel s

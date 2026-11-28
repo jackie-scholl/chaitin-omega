@@ -1,5 +1,6 @@
 import Chaitin.Deciders
 import Chaitin.Tail
+import Chaitin.Explore
 
 /-!
 # Soundness of the explorer, and the certified bounds on Ω
@@ -174,31 +175,25 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
   have hs := C.sound p s hp
   rw [← hv] at hs
   rw [exploreC.eq_def]
-  rcases r with _ | r
-  · simp only [pow_zero, mul_one]
-    split
-    · next h => rw [h] at hs; simp [Brackets, tail_of_halts hs, mul_comm]
-    · next h => rw [h] at hs; simp [Brackets, tail_of_dead hs]
+  simp only [pow2_eq]
+  split
+  · next h =>
+    rw [h] at hs
+    rw [tail_of_halts hs]
+    unfold Brackets
+    push_cast
+    refine ⟨by rw [pow_mul_mul_inv_pow], ?_⟩
+    rw [add_zero, mul_right_comm, pow_mul_mul_inv_pow]
+  · next h => rw [h] at hs; simp [Brackets, tail_of_dead hs]
+  · refine ⟨by simp, (hpot p s hp).trans_eq ?_⟩
+    push_cast
+    rw [zero_mul, zero_add, mul_right_comm, pow_mul_mul_inv_pow]
+  · next h =>
+    rw [h] at hs
+    have hnh : ¬ Halts p := hs
+    rcases r with _ | r
     · simpa [Brackets, mul_comm] using hpot p s hp
-  · simp only [pow2_eq]
-    split
-    · next h =>
-      rw [h] at hs
-      rw [tail_of_halts hs]
-      unfold Brackets
-      push_cast
-      refine ⟨?_, ?_⟩
-      · rw [mul_left_comm, pow_mul_inv_pow, mul_one]
-      · rw [add_zero, mul_comm (_ ^ _ : ℝ≥0∞), mul_assoc, mul_left_comm (_ ^ _ : ℝ≥0∞),
-          pow_mul_inv_pow, mul_one, mul_comm]
-    · next h => rw [h] at hs; simp [Brackets, tail_of_dead hs]
-    · refine ⟨by simp, (hpot p s hp).trans_eq ?_⟩
-      push_cast
-      rw [zero_mul, zero_add, mul_comm (_ ^ _ : ℝ≥0∞), mul_assoc, mul_left_comm (_ ^ _ : ℝ≥0∞),
-        pow_mul_inv_pow, mul_one, mul_comm]
-    · next h =>
-      rw [h] at hs
-      have hnh : ¬ Halts p := hs
+    · dsimp only
       split
       · next hb =>
         obtain ⟨hr, hbd⟩ := hb
@@ -293,10 +288,10 @@ theorem omega_bounds_char (C : Classifier) (keep : Bool) (r lo hi : Nat)
     r lo hi h
 
 /-- `omega_bounds_char` for `Classifier.base fuel`, computed by the parallel explorer, which
-splits the tree after the first 2 characters (`tailBoundsBasePar_eq`). -/
-theorem omega_bounds_base (fuel r lo hi : Nat) (h : tailBoundsBasePar fuel 2 r = (lo, hi)) :
+splits the tree after the first 3 characters (`tailBoundsBasePar_eq`). -/
+theorem omega_bounds_base (fuel r lo hi : Nat) (h : tailBoundsBasePar fuel 3 r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) :=
-  omega_bounds_char (.base fuel) false r lo hi (tailBoundsBasePar_eq fuel 2 r ▸ h)
+  omega_bounds_char (.base fuel) false r lo hi (tailBoundsBasePar_eq fuel 3 r ▸ h)
 
 /-- `omega_bounds_char` for `Classifier.base fuel`, from the sum over the jobs below the first
 `d` characters, which a chunked certificate (`Chaitin.Chunked`) proves slice by slice. -/

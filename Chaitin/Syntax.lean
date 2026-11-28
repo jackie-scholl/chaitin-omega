@@ -305,6 +305,9 @@ def feed (s : PState) (c : Code) : Option PState :=
         if c.val = Code.percent then some { s' with done := .halt :: s'.done, mode := .data [] }
         else s'.opcode c
 
+/-- A letter that `feed ps` rejects because it is past the next new register. -/
+def PState.badLetter (ps : PState) (c : Code) : Bool := c.isLetter && ps.nregs < c.val - 97
+
 def Instr.labelsOk (n : Nat) : Instr → Bool
   | .goto l | .jump _ l | .eq _ _ l | .neq _ _ l => l < n
   | _ => true

@@ -59,13 +59,10 @@ def pushBits : List Bool → List Bool → List Bool
   | [], rev => rev
   | b :: bs, rev => b :: pushBits bs rev
 
-/-- A letter that `feed ps` rejects because it is past the next new register. -/
-def PState.badLetter (ps : PState) (c : Code) : Bool := c.isLetter && ps.nregs < c.val - 97
-
 /-- The sum, over the characters `c` in `L` that `feed ps` accepts, of `k ps' (bits ++ rev)`
 (or `k ps' rev` if not `keep`), where `ps'` is the state after `c` and `bits` the reversed bits
 of `c`. -/
-def sumChars (ps : PState) (keep : Bool) (rev : List Bool) (k : PState → List Bool → Nat × Nat) :
+@[specialize] def sumChars (ps : PState) (keep : Bool) (rev : List Bool) (k : PState → List Bool → Nat × Nat) :
     List (Code × List Bool) → Nat × Nat
   | [] => (0, 0)
   | (c, bits) :: L =>
@@ -75,20 +72,16 @@ def sumChars (ps : PState) (keep : Bool) (rev : List Bool) (k : PState → List 
       | some ps' =>
         addPair (k ps' (if keep then pushBits bits rev else rev)) (sumChars ps keep rev k L)
 
-def exploreC (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool) (r : Nat)
+@[specialize] def exploreC (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool) (r : Nat)
     (rev : List Bool) (s : BState) : Nat × Nat :=
-  match r with
-  | 0 =>
-    match C rev s with
-    | .halts => (1, 0)
-    | .dead => (0, 0)
-    | _ => (0, pot s)
-  | r + 1 =>
-    match C rev s with
-    | .halts => (pow2 (r + 1), 0)
-    | .dead => (0, 0)
-    | .unknown => (0, pow2 (r + 1) * pot s)
-    | .split =>
+  match C rev s with
+  | .halts => (pow2 r, 0)
+  | .dead => (0, 0)
+  | .unknown => (0, pow2 r * pot s)
+  | .split =>
+    match r with
+    | 0 => (0, pot s)
+    | r + 1 =>
       if h : 6 ≤ r ∧ s.atBoundary = true then
         sumChars s.ps keep rev (fun ps' rev' => exploreC C pot keep (r - 6) rev' ⟨ps', 0, 0⟩)
           (charsFor s.ps)
@@ -108,6 +101,7 @@ def exploreBounds (C : List Bool → BState → Verdict) (pot : BState → Nat) 
   let x := exploreC C pot keep r [] BState.init
   (x.1, x.1 * E + x.2)
 
+-- Otherwise `mkTables tailRounds` becomes a closed constant, computed when the module is loaded.
 set_option compiler.extract_closed false in
 /-- The bounds that `omega_bounds_char` certifies: `(lo, hi)` with
 `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`, from the potential. The tables are built and checked once
@@ -157,7 +151,7 @@ def frontier (C : List Bool → BState → Verdict) (keep : Bool) :
       else [(r + 1, rev, s)]
     | _ => [(r + 1, rev, s)]
 
-def sumJobs (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool)
+@[specialize] def sumJobs (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool)
     (L : List Job) : Nat × Nat :=
   L.foldr (fun j acc => addPair (exploreC C pot keep j.1 j.2.1 j.2.2) acc) (0, 0)
 
@@ -173,6 +167,7 @@ compiler doesn't merge its classifier with the one the caller shares. -/
 @[noinline] def exploreJobBase (fuel : Nat) (tb : Tables) (ok : Bool) (j : Job) : Nat × Nat :=
   exploreC (baseVerdict fuel) (tb.copy.potIf ok) false j.1 j.2.1 j.2.2
 
+-- Otherwise `mkTables tailRounds` becomes a closed constant, computed when the module is loaded.
 set_option compiler.extract_closed false in
 /-- `tailBounds (baseVerdict fuel) false r`, with the subtrees below the first `d` characters
 explored in parallel. -/
@@ -269,6 +264,7 @@ def basePot : BState → Nat := (mkTables tailRounds).potIf (mkTables tailRounds
 def jobsFrom (fuel d r a : Nat) : Nat × Nat :=
   sumJobs (baseVerdict fuel) basePot false ((baseJobs fuel d r).drop a)
 
+-- Otherwise `mkTables tailRounds` becomes a closed constant, computed when the module is loaded.
 set_option compiler.extract_closed false in
 /-- The sum over the `n` jobs from index `a` on, with the tables built and checked once. -/
 def chunkSum (fuel d r a n : Nat) : Nat × Nat :=
