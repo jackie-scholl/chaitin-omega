@@ -95,26 +95,28 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
 * **Hand proofs:** `not_halts_of_closed` takes an invariant on configurations that is closed under
   `step`. For "no extension halts", prove `Dead w` and add it to a classifier with
   `Classifier.override`. `Classifier.withFuel` re-runs one word with more fuel.
-* **Bounds on Ω:** `omega_bounds C r lo hi (by native_decide)` gives
-  `lo / 2^r ≤ Ω ∧ Ω ≤ hi / (tailE · 2^r)`, where `r` is a depth in bits and `tailE = 2^27`. To
-  get `lo` and `hi`, run `lake exe omega bounds r`. For every prefix `p` that `C` can't settle,
-  the explorer adds the potential bound on `tail p` (below) to the upper bound.
-  `omega_bounds_plain` adds the full weight `2^{-|p|}` instead, which is Kraft's inequality on
-  the prefix-free domain, and gives `lo / 2^r ≤ Ω ∧ Ω ≤ hi / 2^r`.
-* **Faster bounds, one character at a time:** `omega_bounds_base fuel r lo hi (by native_decide)`
-  gives the same kind of interval for `Classifier.base fuel`, from the per-character explorer
-  `exploreC` (`tailBoundsC`). At a character boundary in program text with at least 7 bits left
-  it feeds whole characters to `feed`, so it never visits the partial characters, which were
-  most of the nodes (at 49 bits, about 22M of them against 3.5M boundaries). It only tries the
-  characters the state's key accepts (`charTable`), minus letters past the next new register.
-  In data mode, and with fewer than 7 bits left, it reads bit by bit like `exploreS`, so the two
-  give the same bounds for `Classifier.base` (checked in the tests up to 35 bits and by the
-  certificates at 49). `tail_eq_chars` is the step: at a boundary in program text, `tail p` is
-  the sum over the alphabet of `tail (p ++ c)`, because no word ending inside the character
-  halts and the 80 other 7-bit strings are rejected. `omega_bounds_char C` works for any
-  classifier and builds the words for it; `omega_bounds_state` skips that for a classifier that
-  ignores the word (`Classifier.StateOnly`, which `base` is). The classifier is never asked
-  about a partial character, so an override on a word that ends inside one has no effect.
+* **Bounds on Ω:** `omega_bounds_char C keep r lo hi (by native_decide)` gives
+  `lo / 2^r ≤ Ω ∧ Ω ≤ hi / (tailE · 2^r)`, where `r` is a depth in bits and `tailE = 2^27`.
+  `omega_bounds_base fuel r lo hi (by native_decide)` is the same for `Classifier.base fuel`,
+  computed by the parallel explorer. To get `lo` and `hi`, run `lake exe omega bounds r`. For
+  every prefix `p` that `C` can't settle, the explorer adds the potential bound on `tail p`
+  (below) to the upper bound. `omega_bounds_plain` adds the full weight `2^{-|p|}` instead,
+  which is Kraft's inequality on the prefix-free domain, and gives
+  `lo / 2^r ≤ Ω ∧ Ω ≤ hi / 2^r`.
+* **The explorer, one character at a time:** `exploreC` walks the tree of prefixes. At a
+  character boundary in program text with at least 7 bits left it feeds whole characters to
+  `feed`, so it never visits the partial characters, which would be most of the nodes (at 49
+  bits, about 22M of them against 3.5M boundaries). It only tries the characters the state's
+  key accepts (`charTable`), minus letters past the next new register. In data mode, and with
+  fewer than 7 bits left, it reads bit by bit. `tail_eq_chars` is the step: at a boundary in
+  program text, `tail p` is the sum over the alphabet of `tail (p ++ c)`, because no word ending
+  inside the character halts and the 80 other 7-bit strings are rejected; `exploreC_sound`
+  proves the explorer sound. With `keep = true` the explorer builds the words, so
+  `omega_bounds_char` works for any classifier; with `keep = false` it skips that, which needs a
+  classifier that ignores the word (`Classifier.StateOnly`, which `base` is). The classifier is
+  never asked about a partial character, so an override on a word that ends inside one has no
+  effect. `tailBoundsBasePar` runs the subtrees below the first 2 characters in parallel, and
+  `tailBoundsBasePar_eq` proves it equal to `tailBounds`.
 * **The potential bound** (`tail_le_pot`, the technique of the paper's §7): a halting word must
   finish its program text, so the words extending an unfinished text weigh much less than
   `2^{-|p|}`. At most 47 characters other than `%` keep the text going and `%` ends it, so at a
@@ -126,15 +128,13 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
   comes from value iteration; `Tables.ok` checks that it is a super-solution,
   `∑_c T(key after c) ≤ 128 · T(key)` with `T = 1` after `%`, and that the partial sums `Q`
   used inside a character add up. Then `tail p · tailE ≤ 2^{-|p|} · pot s` by induction on a
-  length cutoff, like `kraft_bounded`. The check runs inside `tailBounds`, once per call (about
-  50 ms), and if it failed the bound would fall back to `2^{-|p|}`, so `omega_bounds` needs no
-  extra hypothesis. `T(idle) ≈ 1/126.3`, after `?` it is about `1/1500`, and after `=` or `#`,
+  length cutoff, like `kraft_bounded`. The check runs inside `tailBounds`, once per call, and if
+  it failed the bound would fall back to `2^{-|p|}`, so `omega_bounds_char` needs no extra
+  hypothesis. `T(idle) ≈ 1/126.3`, after `?` it is about `1/1500`, and after `=` or `#`,
   which need a run of operands, it is below `2^{-20}`.
 * **Classifiers:** `C.f rev s` is the verdict on the word `rev.reverse` given its parser state
-  `s`, so the explorer (`exploreS`) never re-parses: it feeds one bit per child, and each node
-  has two children. `exploreS_eq` proves it equal to the specification `explore`, which
-  re-parses every prefix. `Classifier.override` and `withFuel` are keyed by word;
-  `Classifier.ofWord` wraps a word-level verdict function.
+  `s`, so `exploreC` never re-parses: it carries the parser state down the tree and feeds each
+  child one character or one bit. `Classifier.override` and `withFuel` are keyed by word.
 * **The deciders in `Classifier.base`:** `Classifier.cycle` (parser failure, a run to `%`,
   `fatal` or `eof` within the fuel, an exact repeat of a configuration), then:
   * *Unreachable `%`* (`cfgDead`, sound by `dead_of_cfgDead`). The finished instructions after
@@ -163,10 +163,13 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
 
 Everything is proved; there is no `sorry`. `#print axioms` (checked with `#guard_msgs` in
 `Examples.lean` and `Universal/Tests.lean`) shows only `propext`, `Classical.choice` and
-`Quot.sound` for `omega_bounds`, `omega_bounds_plain`, `tail_le_pot`, `halts_prefixFree`,
-`decode_eq_decodeLazy`, `decode_render`, `stateVerdict_sound`, `U_turing_universal`,
-`U_ait_universal` and `K_invariance`. Each `native_decide` certificate adds one compiler-trust axiom,
-`<theorem>._native.native_decide.ax_1_1`.
+`Quot.sound` for `omega_bounds_char`, `omega_bounds_base`, `omega_bounds_plain`, `tail_le_pot`,
+`tail_eq_chars`, `decode_eq_decodeLazy`, `stateVerdict_sound`, `decode_render`,
+`U_turing_universal`, `U_computes`, `U_ait_universal`, `U_ait_computes` and `K_invariance`, and
+for the kernel-checked certificates `omega_bounds_21_plain` and `omega_bounds_21_cycle`;
+`halts_prefixFree` needs only `propext` and `Quot.sound`. Each `native_decide` certificate adds
+one compiler-trust axiom, `<theorem>._native.native_decide.ax_1_1` (checked for
+`omega_bounds_56`).
 
 ## Turing universality
 
@@ -218,7 +221,9 @@ minimal elements. Proved, in `Chaitin.Random`:
   `decode` and `run` are primitive recursive.
 * `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ωpre n)) + c`: from `Ω↾n` a machine finds every
   halting word shorter than `n` and outputs a number with no shorter program.
-* `kraft_chaitin`: requests `(dᵢ, yᵢ)` of total weight `≤ 1` are met with `K(yᵢ) ≤ dᵢ + 1 + c`.
+* `kraft_chaitin`: primitive recursive requests `(dᵢ, yᵢ)` with `∑ᵢ 2^{-dᵢ} ≤ 1` are met with
+  `K(yᵢ) ≤ dᵢ + c` for one constant `c`. (The codewords have `dᵢ + 1` bits, one bit of slack,
+  which `c` absorbs.)
 * `omega_mlRandom : MLRandom Ωbit`: a test covering `Ω` would compress `Ω↾m` by any
   constant.
 
@@ -226,17 +231,28 @@ minimal elements. Proved, in `Chaitin.Random`:
 
 ```
 lake exe omega table 56     # halting counts per bit length
-lake exe omega bounds 56    # ~5 s natively (per-character explorer)
-lake exe omega compare 49   # also the per-bit explorer and the plain bound
-lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates (~97 s)
+lake exe omega bounds 56    # the potential bound
+lake exe omega compare 49   # also the plain bound
+lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates, the 49-bit counts, the chunked 56-bit demo
 ```
 
-* `Examples.lean` certifies depths 21, 28, 42, 49 and 56 bits; `Deep.lean` (target
-  `ChaitinDeep`) certifies 51, 52 and 63. The per-character explorer (`omega_bounds_base`) gives
-  the same intervals as the per-bit one, 5–10× faster. Depth 63 (55 s natively) fixes 41 bits:
-  `0.00000010000001000010000010000111011100110`. Depth 49 (0.8 s under
-  `native_decide`) gives `4433497744722/2^49 ≤ Ω ≤ 595053996467295808768/(2^27·2^49)`, which
-  fixes the first 32 bits of Ω: `0.00000010000001000010000010000111`. The gap is
+* `Examples.lean` certifies depths 21, 28, 42, 49 and 56 bits; `Chaitin/Deep/` (target
+  `ChaitinDeep`) certifies 51, 52 and 63. Every certificate with the potential bound
+  (`omega_bounds_base`, 21 to 63 bits) trusts the compiled evaluator (`native_decide` plus
+  `precompileModules`); only the plain 21-bit bounds `omega_bounds_21_plain` and
+  `omega_bounds_21_cycle` are checked by the kernel.
+* Ω lies between `2^{-7}` (the 7-bit program `%`) and `2^{-6}`, so its first 6 bits are zeros
+  that any bound gets for free; "significant bits" below are the fixed bits after them. Bit
+  counts depend on how a machine encodes programs: a shortest halting program of `h` bits, or a
+  mandatory header of `h` bits, makes about `h` leading bits known for free. For comparison, the
+  2002 paper fixed 64 bits from all programs of up to 84 bits, with 7-bit data and a
+  non-universal machine; Calude & Dinneen's 2007 *Exact Approximations of Omega Numbers* got 40
+  bits (37 significant) for its 4-bit-per-character machine U2 and 43 for U16, neither with a
+  rigorous proof of non-halting.
+* Depth 63 fixes 41 bits (35 significant):
+  `0.00000010000001000010000010000111011100110`. Depth 49 gives
+  `4433497744722/2^49 ≤ Ω ≤ 595053996467295808768/(2^27·2^49)`, which fixes the first 32 bits
+  of Ω (26 significant): `0.00000010000001000010000010000111`. The gap is
   `15479.2/2^49`; the plain bound's was `3170349/2^49` (27 bits), so the potential bound makes
   it 205 times smaller. Of what is left, 241 is complete programs with no data bits yet (counted
   at full weight) and the rest is unfinished text.
@@ -252,12 +268,12 @@ lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates (~97 s)
   | 56 | `567487746066533/2^56` | 28 | `76166911309161889361792/(2^27·2^56)` | 37 | 34707239 → 168365.7 |
   | 63 | `72638427054198582/2^63` (lower) | – | `9749364644954594548334720/(2^27·2^63)` | 41 | – → 1835286.7 |
 
-  Gaps are in units of `2^{-depth}`. The lower bounds are unchanged. Depths 50–55 gain nothing
+  Gaps are in units of `2^{-depth}`. The bits columns count every fixed bit, including the 6
+  leading zeros, so the significant bits are 6 fewer. The lower bounds are unchanged. Depths 50–55 gain nothing
   over 49 (the gap in units of `2^{-49}` stays at about 15237): inside a character the potential
   already sums over the characters it can become, so the gap only shrinks when a character is
-  finished and the deciders can kill or settle the new texts. Depth 56 (about 5 s natively, 8 s
-  under `native_decide`) fixes 37 bits, `0.0000001000000100001000001000011101110`. The tables
-  add about 0.3 s per certificate. Native time per depth: 49 bits 0.5 s, 56 bits 5 s, 63 bits 55 s.
+  finished and the deciders can kill or settle the new texts. Depth 56 fixes 37 bits (31
+  significant), `0.0000001000000100001000001000011101110`.
 * With the plain bound, the two deciders (unreachable `%` and counters) made the upper bound at
   49 bits smaller by 71538/2^49: the unreachable-`%` check alone removes 54576 and the counter
   check alone 33936. No word is `unknown`, and no complete program that reads keeps data mass in
@@ -277,7 +293,7 @@ lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates (~97 s)
 `Chaitin/Tests.lean` is part of `lake build`, so a failing test fails the build. It has:
 
 * a halting word for each instruction (both branches of `=` and `#`, both operand kinds of
-  `(`), the static `&` prefix and its labels, registers read before they are written, data
+  `(`), the no-op `(a,a`, the static `&` prefix and its labels, registers read before they are written, data
   reads, and the paper's §5 example, each with a comment saying why it halts;
 * a non-halting word for each failure mode: eof, unread data, a bad `@` target, an exact
   cycle, a counter (by a hand invariant), a label out of range, non-canonical registers, a
@@ -293,7 +309,8 @@ lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates (~97 s)
   equation, `T()) = ⌈26·T(idle)/128⌉`, a partial character after the bits `0100`), and the
   bound after `)a` against an exhaustive count of 28 more bits;
 * the halting words of every length up to 29 bits, derived by hand and listed in the file;
-* counts for 30–44 bits and 49 bits, frozen from the implementation (not hand-checked).
+* counts for 30–44 bits, frozen from the implementation (not hand-checked); the frozen count at
+  49 bits is in `Chaitin/Deep/Count49.lean`.
 
 If a semantics change alters an expected value, derive the new value by hand before updating
 the test.
@@ -303,7 +320,7 @@ the test.
 Before the switch to raw bits, words were lists of 7-bit characters and the data followed `%`
 as the characters `0`/`1`, with `Ω = ∑_{w halts} 128^{-|w|}`. Results then:
 
-* Depth 8 characters (every word of at most 56 bits, about 8 s) gave
+* Depth 8 characters (every word of at most 56 bits) gave
   `567453336721004/128^8 ≤ Ω ≤ 567453371830873/128^8`, which fixed the first 28 bits of that
   Ω: `0.0000001000000100000110001000…`.
 * At depth 6 the lower bound was exactly the paper's `Ω^42`, and the interval fixed 23 bits.
@@ -311,12 +328,16 @@ as the characters `0`/`1`, with `Ω = ∑_{w halts} 128^{-|w|}`. Results then:
 The paper (§5) leaves some details open. This repo resolves them as follows; see the docstring
 of `Chaitin/Syntax.lean`:
 
-* registers start at 0 and may be read before they are written;
-* the `k`-th register to appear must be the `k`-th letter;
-* numbers have no leading zeros, and constants are at most 127;
-* labels must name an instruction, and label 0 is the first instruction after the leading run
-  of static `&` instructions;
-* the data must be read exactly (now as raw bits; in the paper as `0`/`1` characters).
+* Registers start at `0`; reading a register before writing it is allowed.
+* Canonical register names: the `k`-th distinct register to appear (textually) is the
+  `k`-th letter. Multi-character register names are never canonical.
+* Numbers have no leading zeros, and constants are at most `127`.
+* Labels must name an instruction of the program, else the string is not a program at all.
+  Label `0` is the first instruction after the leading run of static `&` instructions.
+* `(R,R` is a no-op: the shift-in `R := 128 R + R mod 128` runs first, then the shift-out
+  `R := R / 128`.
+* The data bits follow `%` as raw bits, one bit each (this departs from the paper), and a run
+  must read them exactly.
 
 With these choices, the 7-bit-data halting counts matched Table 1 exactly for 7–42 bits (1, 1,
 3, 8, 50, 311). From 49 bits on they didn't: 1034 vs 1012 at 49 bits, 4460 vs 4382 at 56, and
@@ -337,8 +358,11 @@ online.
 
 * Milestone 3 of `docs/universality-plan.md` is proved: `Ω` is Martin-Löf random
   (`Chaitin.Random.omega_mlRandom`). Possible follow-ups: the converse direction of
-  Levin–Schnorr (needs the exact Kraft–Chaitin theorem), `Ω` not dyadic as a corollary, and a
-  bridge from `coverMeasure` to Mathlib's product measure on `ℕ → Bool`.
+  Levin–Schnorr, `Ω` not dyadic as a corollary, and a bridge from `coverMeasure` to Mathlib's
+  product measure on `ℕ → Bool`. The converse does not need the exact Kraft–Chaitin theorem: the
+  test `V_k = {σ | K(encode σ) ≤ |σ| − k}` has measure at most `2^{-k}·Ω`, which needs only
+  Kraft's inequality over shortest programs (`kraft` and `halts_prefixFree`) and a missing lemma
+  `coverMeasure S ≤ ∑' w, if S w then weight w else 0`.
 * Tighter potentials. At 49 bits the gap of 15479 (units of `2^{-49}`) splits as: 12852 at
   prefixes in a label slot (`…?1`, `…=a,0,`), 1222 at `idle`, 241 in data mode (complete
   programs with no data bits yet, at full weight) and 1164 elsewhere. A label slot is worth
@@ -347,11 +371,10 @@ online.
   forces a minimum number of instructions, would cut only the digit part, under 10%. Allowing all
   26 registers costs about 0.5%. Most of the gap is texts that could still halt, and only reading
   further (or a decider that reasons about the text so far) removes it.
-* Speed for deeper certificates: the per-character explorer costs about 10× per character
-  (0.5 s, 5 s, 55 s at 49, 56, 63 bits). Most of the time is allocating parser states, `feed`,
-  candidate bookkeeping and `Mode.idx`; the deciders and the potential lookup are about 15% each.
-  A 70-bit certificate needs about another 3× (an unboxed key index in the state, fewer
-  allocations in `feed`), or a separate slower target.
+* Speed for deeper certificates: each character multiplies the explorer's work by about 10.
+  Most of it is allocating parser states, `feed`, candidate bookkeeping and `Mode.idx`, so a
+  70-bit certificate needs an unboxed key index in the state and fewer allocations in `feed`,
+  or a separate slower target.
 * Deciders for words still unsettled at larger depths: `@R` whose targets are only the labels
   stored by `^` (the counter decider already tracks exact values, but the unreachable-`%`
   check treats `@` as a jump anywhere), and an abstract run of incomplete text.

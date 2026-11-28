@@ -147,9 +147,6 @@ theorem sumChars_sound {E : Nat} {ps : PState} {keep : Bool} {rev : List Bool}
 /-- A classifier that looks only at the parser state, not at the word. -/
 def Classifier.StateOnly (C : Classifier) : Prop := ∀ rev rev' s, C.f rev s = C.f rev' s
 
-theorem Classifier.base_stateOnly (fuel : Nat) : (Classifier.base fuel).StateOnly :=
-  fun _ _ _ => rfl
-
 theorem weight_mul_pow_char (p : Word) (c : Code) {r : Nat} (hr : 6 ≤ r) :
     weight (p ++ c.toBits) * 2⁻¹ ^ (r - 6) = weight p * 2⁻¹ ^ (r + 1) := by
   rw [weight_append, mul_assoc]

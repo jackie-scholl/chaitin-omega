@@ -49,6 +49,15 @@ ends in the loop `?5`. -/
 example : Halts prog!"&a,3&b,7(a,b#b,0,5#a,7,5)a=a,3,6?5%" :=
   halts_of_haltsWithin (n := 6) (by decide +kernel)
 
+/-- `(a,a` is a no-op. The static prefix sets `a = 5`; the body is `(a,a` (label 0), `#a,5,4`
+(1), `)a` (2), `=a,0,5` (3), `?4` (4) and `%` (5). The shift-in runs first, `a := 5·128 + 5 =
+645`, then the shift-out, `a := 645 / 128 = 5`. So `#a,5,4` falls through, `)a` makes `a = 0`,
+and `=a,0,5` jumps to the `%`, after 5 steps. Had the shift-out run first (`a := 0`, then
+`a := 0`), `#a,5,4` would jump to the loop `?4`; had only the shift-in run (`a = 645`, still
+`5 mod 128`), `)a` would leave `a = 5` and `=a,0,5` would fall into the loop. -/
+example : Halts prog!"&a,5(a,a#a,5,4)a=a,0,5?4%" :=
+  halts_of_haltsWithin (n := 5) (by decide +kernel)
+
 /-- `&` in the body, with a constant and a register operand: `a := 1`, `b := a`, then
 `=b,1,5` jumps to the `%`; otherwise the run loops at `?4`. The leading `/` keeps the `&`s out
 of the static prefix. -/
@@ -293,20 +302,21 @@ bits it reads, so its length is `7k + m`. Every halting word of at most 29 bits:
 #guard haltingWords 28 100 == [")a/%", "/)a%", "///%", "/?2%", "?1/%", "?2/%"]
 #guard haltingWords 29 100 == ["!a/%0", "!a/%1", "/!a%0", "/!a%1"]
 
-#guard (countWords 29 100).halts.toList ==
-  [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 2, 0, 0, 0, 0, 0, 6, 4]
-#guard (countWords 29 100).unknown.all (· == 0)
+#guard let c := countWords 29 100
+  c.halts.toList ==
+    [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 2, 0, 0, 0, 0, 0, 6, 4] &&
+  c.unknown.all (· == 0)
 
 /-! ## Frozen regression values: 30–44 bits
 
 **Frozen from the implementation, not hand-checked.** These are the counts the enumerator gave
 when the raw-bit machine was introduced. -/
 
-#guard ((countWords 44 100).halts.toList.drop 30) ==
-  [0, 0, 0, 0, 0, 46, 18, 8, 0, 0, 0, 0, 293, 48, 24]
-#guard (countWords 44 100).unknown.all (· == 0)
+#guard let c := countWords 44 100
+  c.halts.toList.drop 30 == [0, 0, 0, 0, 0, 46, 18, 8, 0, 0, 0, 0, 293, 48, 24] &&
+  c.unknown.all (· == 0)
 
-/-! The frozen count at 49 bits is in `Chaitin/Deep.lean`. -/
+/-! The frozen count at 49 bits is in `Chaitin/Deep/Count49.lean`. -/
 
 /-! ## The potential bound on `tail`
 

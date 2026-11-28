@@ -27,11 +27,6 @@ theorem halts_right : Halts prog!")a%" := halts_of_haltsWithin (n := 2) (by deci
 /-- `!a%` with data `1`: read one bit, halt. 22 bits. -/
 theorem halts_read : Halts (prog!"!a%" ++ [true]) := halts_of_haltsWithin (n := 2) (by decide)
 
-/-- The paper's §5 example program with its data `10`. -/
-theorem halts_paper_example :
-    Halts (prog!"!a^b,4!c?11=a,0,8&c,110(c,101@b&c,101(c,113@b%" ++ [true, false]) :=
-  halts_of_haltsWithin (n := 20) (by decide +kernel)
-
 /-! ## Non-halting words -/
 
 /-- `?0…`: whatever follows, the first instruction jumps to itself. Proved for the word
@@ -41,12 +36,8 @@ theorem not_halts_goto_self : ¬ Halts prog!"?0%" := by
   rw [show classify 10 prog!"?0%" = .dead by decide] at this
   simpa using this []
 
-/-- `!a%`: reads past the end of its (empty) data. -/
-theorem not_halts_eof : ¬ Halts prog!"!a%" := by
-  have := classify_sound 10 prog!"!a%"
-  rwa [show classify 10 prog!"!a%" = .split by decide] at this
-
-/-- `%` with data `0`: halts with data left unread, and so does every extension. -/
+/-- `%` with data `0`: halts with data left unread, and so does every extension. Used by
+`omega_bounds_21_override` below. -/
 theorem dead_unread : Dead (prog!"%" ++ [false]) := by
   have := classify_sound 10 (prog!"%" ++ [false])
   rwa [show classify 10 (prog!"%" ++ [false]) = .dead by decide] at this

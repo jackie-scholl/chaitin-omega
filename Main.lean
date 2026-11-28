@@ -8,7 +8,7 @@ import Chaitin.Count
 * `lake exe omega bounds [depth] [fuel] [chars]` runs `tailBoundsBasePar fuel chars depth`
   (default `chars = 2`, as in `omega_bounds_base`), which explores the subtrees below the first
   `chars` characters in parallel, and prints the interval and the binary digits of Ω that it pins
-  down. `chars = 0` runs a single task.
+  down, with how many come after the leading zeros. `chars = 0` runs a single task.
 * `lake exe omega compare [depth] [fuel] [chars]` also runs the plain bound, which counts the
   full weight of every open prefix (`omega_bounds_plain`), sequentially.
 * `lake exe omega chunks depth chars root [slices] [fuel]` writes a chunked certificate for
@@ -31,15 +31,18 @@ def table (maxLen fuel : Nat) : IO Unit := do
 def binDigits (n d k : Nat) : String :=
   String.ofList ((List.range k).map fun i => if (n * 2 ^ (i + 1) / d) % 2 = 1 then '1' else '0')
 
-/-- Print an interval `lo / 2^depth ≤ Ω ≤ hi / (den · 2^depth)` and the bits it fixes. -/
+/-- Print an interval `lo / 2^depth ≤ Ω ≤ hi / (den · 2^depth)` and the bits it fixes, with how
+many of them are significant (after the leading zeros). -/
 def report (name : String) (depth lo hi den ms : Nat) : IO Unit := do
   let d := den * 2 ^ depth
   let lo := lo * den
   let agree := (List.range (depth + 1)).takeWhile fun k =>
     lo * 2 ^ k / d = hi * 2 ^ k / d
   let k := agree.length - 1
+  let bits := binDigits lo d k
+  let zeros := (bits.toList.takeWhile (· == '0')).length
   IO.println s!"{name}: {lo / den} / 2^{depth} ≤ Ω ≤ {hi} / ({den}·2^{depth})   ({ms} ms)"
-  IO.println s!"  gap {(hi - lo).toFloat / den.toFloat} / 2^{depth}; the endpoints share {k} leading bits: 0.{binDigits lo d k}"
+  IO.println s!"  gap {(hi - lo).toFloat / den.toFloat} / 2^{depth}; the endpoints share {k} leading bits, {k - zeros} significant: 0.{bits}"
 
 def bounds (depth fuel chars : Nat) (plain : Bool) : IO Unit := do
   let t0 ← IO.monoMsNow

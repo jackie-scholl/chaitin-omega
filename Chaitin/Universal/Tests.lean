@@ -3,7 +3,13 @@ import Chaitin.Universal.Turing
 /-!
 # Tests for the universality construction
 
-Rendered texts are checked against hand-written strings, and `decode` must read each one back.
+* the printer: rendered texts against hand-written strings, which `decode` must read back;
+* the assembler: label resolution in assembled fragments, and runs of the result;
+* the TM2 compiler: a small hand-written TM2 machine, compiled and run;
+* input and output: `encIn`, `pre`, `outVal` and `outDec`;
+* the read-on-demand loop of `U_ait_universal`, with stub machines for the search and the
+  output;
+* the axioms of the headline theorems.
 -/
 
 namespace Chaitin.Universal.Tests

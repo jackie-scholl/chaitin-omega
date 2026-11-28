@@ -160,12 +160,6 @@ theorem topCode_ne {S : Spec K Γ Λ σ} (hS : S.Valid) {o : Option Γ} {γ : Γ
     exact h (by rw [hS.sym_inj e])
 
 omit [DecidableEq K] [DecidableEq Λ] [DecidableEq σ] in
-theorem Spec.dispatch_ne_nil (S : Spec K Γ Λ σ) (r : Nat) (F : Option Γ → Frag)
-    (hF : F none ≠ []) : ∀ gs, S.dispatch r F gs ≠ []
-  | [] => hF
-  | γ :: gs => by simp [Spec.dispatch, Frag.app]
-
-omit [DecidableEq K] [DecidableEq Λ] [DecidableEq σ] in
 /-- Dispatch on the top of the stack in register `r`. -/
 theorem Spec.dispatch_spec (S : Spec K Γ Λ σ) (hS : S.Valid) {P : Program} {A : Nat → Nat}
     {r : Nat} {F : Option Γ → Frag} (o : Option Γ) :
