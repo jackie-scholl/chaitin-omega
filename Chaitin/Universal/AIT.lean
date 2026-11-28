@@ -526,21 +526,6 @@ theorem pairs_append_inj : ∀ {L L' u u' : Word}, pairs L ++ u = pairs L' ++ u'
 
 theorem encIn_eq (n : ℕ) : encIn n = pairs (Nat.bits n).reverse := by simp [encIn, pairs]
 
-theorem bits_reverse_pre : ∀ N, 1 ≤ N → (Nat.bits N).reverse = true :: pre N := by
-  intro N
-  induction N using Nat.strong_induction_on with
-  | _ N ih =>
-    intro hN
-    rcases Nat.lt_or_ge 1 N with h1 | h1
-    · have hd : 1 ≤ N.div2 := by rw [Nat.div2_val]; omega
-      have hb : N.bits = N.bodd :: N.div2.bits := by
-        conv_lhs => rw [← Nat.bit_bodd_div2 N]
-        exact Nat.bits_append_bit _ _ (by omega)
-      rw [pre, hb, List.reverse_cons, ih _ (by rw [Nat.div2_val]; omega) hd]
-      simp [show ¬ N ≤ 1 by omega]
-    · obtain rfl : N = 1 := by omega
-      simp [pre]
-
 theorem encIn_computable : Computable encIn := by
   have hb : Computable fun n : ℕ => (Nat.bits n).reverse := by
     have : (fun n : ℕ => (Nat.bits n).reverse) = fun n => bif n == 0 then [] else true :: pre n := by
