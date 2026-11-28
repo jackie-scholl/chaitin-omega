@@ -1,6 +1,6 @@
 import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 import Mathlib.Data.Fintype.Fin
-import Chaitin.Machine
+import Chaitin.Run
 
 /-!
 # Chaitin's Ω for `U`
@@ -135,86 +135,6 @@ theorem pow_mul_inv_pow (r : Nat) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
   rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
 
 /-! ## The domain of `U` is prefix-free -/
-
-def Config.app (c : Config) (v : List Bool) : Config := { c with input := c.input ++ v }
-
-def Result.app (v : List Bool) : Result → Result
-  | .next c => .next (c.app v)
-  | .halt => if v = [] then .halt else .fatal
-  | .fatal => .fatal
-  | .eof => .eof
-
-/-- Appending data to the input only changes the result of a step that needed more data. -/
-theorem exec_app (P : Program) (i : Instr) (c : Config) (v : List Bool)
-    (h : exec P i c ≠ .eof) : exec P i (c.app v) = (exec P i c).app v := by
-  cases i with
-  | read r =>
-    cases hin : c.input with
-    | nil => simp [exec, hin] at h
-    | cons b bs => simp [exec, hin, Config.app, Result.app, Config.put, Config.adv]
-  | halt =>
-    by_cases hin : c.input = []
-    · simp [exec, hin, Config.app, Result.app]
-    · simp [exec, hin, Config.app, Result.app]
-  | left r x =>
-    cases x <;> simp [exec, Config.app, Result.app, Config.put, Config.adv, Config.get, Config.val]
-  | goback r =>
-    simp only [exec, Config.app, Config.get]
-    by_cases hc : c.regs.getD r 0 < P.body.size <;>
-      simp only [hc, ↓reduceIte, Result.app, Config.app]
-  | eq r x l =>
-    simp only [exec, Config.app, Config.get, Config.val, Config.adv]
-    by_cases hc : c.regs.getD r 0 % 128 = Operand.eval c.regs x % 128 <;>
-      simp only [hc, ↓reduceIte, Result.app, Config.app]
-  | neq r x l =>
-    simp only [exec, Config.app, Config.get, Config.val, Config.adv]
-    by_cases hc : c.regs.getD r 0 % 128 = Operand.eval c.regs x % 128 <;>
-      simp only [hc, ↓reduceIte, Result.app, Config.app]
-  | _ => simp [exec, Config.app, Result.app, Config.put, Config.adv, Config.get, Config.val]
-
-theorem step_app (P : Program) (c : Config) (v : List Bool) (h : step P c ≠ .eof) :
-    step P (c.app v) = (step P c).app v := by
-  unfold step at h ⊢
-  rw [show (c.app v).pc = c.pc from rfl]
-  cases hi : P.body[c.pc]? with
-  | none => simp [Result.app]
-  | some i =>
-    simp only [hi] at h
-    exact exec_app P i c v h
-
-theorem step_app_next {P : Program} {c c' : Config} (v : List Bool)
-    (h : step P c = .next c') : step P (c.app v) = .next (c'.app v) := by
-  rw [step_app P c v (by simp [h]), h, Result.app]
-
-theorem step_app_fatal {P : Program} {c : Config} (v : List Bool)
-    (h : step P c = .fatal) : step P (c.app v) = .fatal := by
-  rw [step_app P c v (by simp [h]), h, Result.app]
-
-theorem step_app_halt {P : Program} {c : Config} {v : List Bool} (hv : v ≠ [])
-    (h : step P c = .halt) : step P (c.app v) = .fatal := by
-  rw [step_app P c v (by simp [h]), h]
-  simp [Result.app, hv]
-
-/-- Appending data never turns a halting run into another halting run. -/
-theorem run_app_not_halt {P : Program} {v : List Bool} (hv : v ≠ []) :
-    ∀ n c, run P n c = .halt → ∀ m, run P m (c.app v) ≠ .halt := by
-  intro n
-  induction n with
-  | zero => intro c h; simp [run] at h
-  | succ n ih =>
-    intro c h m
-    cases m with
-    | zero => simp [run]
-    | succ m =>
-      simp only [run] at h ⊢
-      cases hs : step P c with
-      | next c' =>
-        rw [hs] at h
-        rw [step_app_next v hs]
-        exact ih c' h m
-      | halt => rw [step_app_halt hv hs]; simp
-      | fatal => rw [hs] at h; simp at h
-      | eof => rw [hs] at h; simp at h
 
 /-- After `%`, every further bit is a data bit. -/
 theorem foldlM_feedBit_data (s : BState) (bits : List Bool) (hs : s.ps.mode = .data bits) :
