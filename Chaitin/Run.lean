@@ -283,8 +283,9 @@ namespace Config
 @[simp] theorem regs_adv (c : Config) : c.adv.regs = c.regs := rfl
 @[simp] theorem input_adv (c : Config) : c.adv.input = c.input := rfl
 @[simp] theorem pc_adv (c : Config) : c.adv.pc = c.pc + 1 := rfl
-@[simp] theorem get_withPc (c : Config) (q r : Nat) :
-    ({ c with pc := q } : Config).get r = c.get r := rfl
+/-- Changing the `pc` or the input keeps the registers. -/
+@[simp] theorem get_mk (c : Config) (q : Nat) (i : List Bool) (r : Nat) :
+    (⟨q, c.regs, i⟩ : Config).get r = c.get r := rfl
 
 end Config
 

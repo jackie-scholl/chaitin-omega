@@ -226,6 +226,17 @@ theorem Reach.trans1 {P : Program} {a b c : Config} (h1 : Reach P a b) (h2 : Rea
   obtain ⟨m, hm⟩ := h2
   exact ⟨n + m, by rw [Nat.add_assoc, run_add, hn]; exact hm⟩
 
+/-- One step at instruction `j` of a fragment, then a run. -/
+theorem Reach.frag {P : Program} {A : Nat → Nat} {p : Nat} {f : Frag}
+    (h : CodeAt P.body.toList A p f) {j : Nat} {i : AInstr} (hj : f[j]? = some i)
+    {c c' d : Config} (hc : c.pc = p + j) (he : exec P (i.resolve A p) c = .next c')
+    (hd : Reach P c' d) : Reach P c d :=
+  Reach.step (by rw [step_frag h hj hc]; exact he) hd
+
+theorem Reach.not_halts {P : Program} {c d : Config} (h : Reach P c d)
+    (hd : ∀ m, run P m d ≠ .halt) : ∀ m, run P m c ≠ .halt :=
+  never_halts_of_reach h.choose_spec hd
+
 /-! ## Well-formed assembled programs -/
 
 /-- Fragment labels point at one of the `nfr + 1` fragments (the last is the final `halt`);
