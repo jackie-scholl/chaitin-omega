@@ -291,12 +291,9 @@ theorem ait_start (x : Word) :
   have s2 := step_frag hcode (j := 2) rfl (c := u2) (by simp [u2, u1, Program.start, hA0])
   simp only [AInstr.resolve, Lbl.resolve, exec] at s2
   have h1sz : u1.regs.size = 6 := by simp [u1, hsz]
-  have h14 : u1.get 4 = 2 := by
-    simp only [u1, get_adv]; rw [get_put_self (by omega), hz]
-  have h1r : ∀ r, r ≠ 4 → u1.get r = 0 := by
-    intro r hr; simp only [u1, get_adv]; rw [get_put_ne (Ne.symm hr), hz]
-  have h2r : ∀ r, r ≠ 4 → u2.get r = 0 := by
-    intro r hr; simp only [u2, get_adv]; rw [get_put_ne (Ne.symm hr), h1r r hr]
+  have h14 : u1.get 4 = 2 := by simp [u1, hz, hsz]
+  have h1r : ∀ r, r ≠ 4 → u1.get r = 0 := fun r hr => by simp [u1, hz, Ne.symm hr]
+  have h2r : ∀ r, r ≠ 4 → u2.get r = 0 := fun r hr => by simp [u2, h1r r hr, Ne.symm hr]
   refine ⟨{ u2 with pc := addr (aitFrags c₁ c₂) 1 },
     Reach.step s0 (Reach.step s1 (Reach.step s2 (Reach.refl _ _))), rfl, by simp [u2, u1, P]; rfl,
     by simp [u2, h1sz], by simpa using h2r 1 (by decide), by simpa using h2r 2 (by decide),

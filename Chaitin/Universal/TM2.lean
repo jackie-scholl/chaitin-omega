@@ -195,7 +195,7 @@ theorem Spec.dispatch_spec (S : Spec K Γ Λ σ) (hS : S.Valid) {P : Program} {A
       have hrest := h.app_left.app_right
       simp only [List.length_singleton] at hrest
       obtain ⟨q, hr, hq⟩ := S.dispatch_spec hS o gs (p + 1) c.adv hrest
-        (by simp [Config.adv, hc]) (by simpa [Config.adv, Config.get] using ho)
+        (by simp [hc]) (by simpa using ho)
         (fun γ' hγ' => by
           have := hmem γ' hγ'
           simp only [List.mem_cons] at this
@@ -219,7 +219,7 @@ theorem Spec.stmt_sim (S : Spec K Γ Λ σ) (hS : S.Valid) {P : Program} {A : Na
     have hq := h.app_right
     simp only [List.length_singleton] at hq
     obtain ⟨c', h1, h2⟩ := S.stmt_sim hS q v _ ((c.put (S.reg k) (enc S.sym (f v :: T k))).adv)
-      (p + 1) hq (by simp [Config.adv, hc])
+      (p + 1) hq (by simp [hc])
       (S.stkOK_put hS hT k (f v :: T k)) (S.frame_put hF k (enc S.sym (f v :: T k)))
     exact ⟨c', Reach1.step hs (Reach.of_reach1 h1), by simpa [TM2.stepAux] using h2⟩
   | .peek k f q, v, T, c, p, h, hc, hT, hF => by
@@ -242,7 +242,7 @@ theorem Spec.stmt_sim (S : Spec K Γ Λ σ) (hS : S.Valid) {P : Program} {A : Na
     rw [hget] at hs
     obtain ⟨c', h3, h4⟩ := S.stmt_sim hS q (f v (T k).head?) _
       (({ c with pc := p' } : Config).put (S.reg k) (enc S.sym (T k).tail)).adv (p' + 1) hq
-      (by simp [Config.adv])
+      (by simp)
       (S.stkOK_put hS (c := { c with pc := p' }) hT k (T k).tail)
       (S.frame_put (c := { c with pc := p' }) hF k _)
     exact ⟨c', h1.trans1 (Reach1.step hs (Reach.of_reach1 h3)), by simpa [TM2.stepAux] using h4⟩
