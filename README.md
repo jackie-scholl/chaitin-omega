@@ -52,7 +52,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Chunked.lean` | the commands `chunk_cert` and `chunked_bounds` for certificates split over many modules, written by `omega chunks` |
 | `Chaitin/Examples.lean` | worked examples and the certified bounds |
 | `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
-| `Chaitin/Deep/*` | in the non-default target `ChaitinDeep`, one module each: the 51-, 52- and 63-bit certificates (`omega_bounds_51`, `omega_bounds_52`, `omega_bounds_63`), the 49-bit halting counts, and the check of the chunked 56-bit demo |
+| `Chaitin/Deep/*` | in the non-default target `ChaitinDeep`, one module each: the 51-, 52- and 63-bit certificates (`omega_bounds_51`, `omega_bounds_52`, `omega_bounds_63`), the 49-bit halting counts, the check of the chunked 56-bit demo, and for U2 the 56-bit certificate and the kernel-checked 44-bit one (`U2Omega56`, `U2Omega44`) |
 | `Chaitin/Chunks/D56.lean`, `Chaitin/Chunks/D56/*` | the chunked 56-bit demo written by `omega chunks`, in the non-default target `ChaitinChunks` |
 | `Chaitin/Universal/Render.lean` | `Program.render`, `Program.WF`, and the round trip `decode_render` |
 | `Chaitin/Universal/Asm.lean` | `Chaitin.Universal.Asm`: fragments with symbolic labels, `assemble`, the layout lemma `codeAt_assemble`, `step_frag`, `Reach`, `program_WF` |
@@ -68,7 +68,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Random/Computable.lean` | `haltReg` is primitive recursive, `U` is partial computable, and its domain is c.e. |
 | `Chaitin/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` |
 | `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin with one bit of slack, and `Ω` is Martin-Löf random |
-| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), and `Tests` |
+| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the plain explorer `Explore` (`u2Tally`, `u2Bounds`), its soundness `Bounds` (`omega2_bounds`), and the certificates `Examples` |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -236,7 +236,8 @@ minimal elements. Proved, in `Chaitin.Random`:
 lake exe omega table 56     # halting counts per bit length
 lake exe omega bounds 56    # the potential bound
 lake exe omega compare 49   # also the plain bound
-lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates, the 49-bit counts, the chunked 56-bit demo
+lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates, the 49-bit counts, the chunked 56-bit demo, U2 at 44 and 56 bits
+lake exe omega u2-bounds 52 # plain bounds on Ω_U2
 ```
 
 * `Examples.lean` certifies depths 21, 28, 42, 49 and 56 bits; `Chaitin/Deep/` (target
@@ -403,6 +404,38 @@ Results:
   At 76 bits 4 runs are undecided, such as `+a,b+c,b+b,1=a,c,d%`: `a` and `c` both grow by
   the growing `b`, so they stay equal, which differences known only from exact values cannot
   show. A relational domain (linear equalities between registers) would settle them.
+
+### Certified bounds on Ω_U2
+
+`Ω_U2 = ∑_{w halts} 2^{-|w|}` (`Chaitin/U2/Omega.lean`), with `|w| = 4·|text| + |data|`. The
+domain of U2 is prefix-free (`halts_prefixFree`), so `Ω_U2 ≤ 1` and the generic `tailOf` facts
+of `Chaitin/Omega.lean` apply. `omega2_bounds fuel r lo hi h` turns `u2Bounds fuel r = (lo, hi)`
+into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. The explorer walks the text symbol by symbol and the data bit
+by bit, and runs each data prefix from the start for at most `fuel` steps. It uses only proved
+deciders: a run that halts, ends in `fatal` (illegal branch, unread data) or repeats a
+configuration exactly settles its prefix, and so does a text the parser rejects. Every other
+prefix adds its full weight to the upper bound: text with fewer than 4 bits left, complete
+programs that still read after `r` bits, and runs still going after `fuel` steps. The abstract
+check of `countU2` is not used.
+
+`lake exe omega u2-bounds r` prints these numbers. Ω_U2 starts with 3 zeros (`%` has 4 bits),
+so the significant bits are the fixed bits after them. The gap is in units of `2^{-r}`.
+
+| depth | lower bound | upper bound | gap | open text | still reading | undecided | bits | significant | checked by |
+|---|---|---|---|---|---|---|---|---|---|
+| 20 | `65800/2^20` | `65858/2^20` | 58 | 56 | 2 | 0 | 13 | 10 | kernel |
+| 28 | `16845386/2^28` | `16845813/2^28` | 427 | 386 | 41 | 0 | 19 | 16 | kernel |
+| 36 | `4312430100/2^36` | `4312433510/2^36` | 3410 | 3183 | 227 | 0 | 20 | 17 | kernel |
+| 44 | `1103982166984/2^44` | `1103982199914/2^44` | 32930 | 28102 | 4820 | 8 | 28 | 25 | `native_decide`; kernel in `ChaitinDeep` |
+| 48 | `17663714715079/2^48` | `17663714854419/2^48` | 139340 | 102257 | 36939 | 144 | 30 | 27 | `native_decide` |
+| 52 | `282619435499950/2^52` | `282619436335135/2^52` | 835185 | 268667 | 564152 | 2366 | 31 | 28 | `native_decide` |
+| 56 | `4521910968356973/2^56` | `4521910978126276/2^56` | 9769303 | 1033405 | 8697752 | 38146 | 31 | 28 | `native_decide`, in `ChaitinDeep` |
+
+Depth 52 fixes 31 bits (28 significant), `0.0001000000010000101001110111000`, which agrees with
+the paper's `0.000100000001000010100111…`; the paper fixed 40 bits without a proof of
+non-halting. From 52 bits on, most of the gap is complete programs that keep reading data:
+without a proved check that `%` is unreachable, each one keeps the full weight of its text, so
+depth 56 fixes no more bits than 52. Runs undecided after 1000 steps are a small part.
 
 ## Next steps
 
