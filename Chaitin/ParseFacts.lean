@@ -1,5 +1,5 @@
 import Mathlib.Algebra.BigOperators.Fin
-import Chaitin.Potential
+import Chaitin.Explore
 
 /-!
 # Parser lemmas

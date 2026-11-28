@@ -1,5 +1,5 @@
 import Chaitin.Deciders
-import Chaitin.Potential
+import Chaitin.Explore
 import Chaitin.Count
 
 /-!

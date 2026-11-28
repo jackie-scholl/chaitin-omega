@@ -4,7 +4,7 @@ import Chaitin.Tail
 /-!
 # Soundness of the explorer, and the certified bounds on Ω
 
-`exploreC` (in `Chaitin.Potential`) reads a whole character at a boundary in program text. Its
+`exploreC` (in `Chaitin.Explore`) reads a whole character at a boundary in program text. Its
 soundness rests on splitting `tail p` over the next 7 bits (`tail_eq_chars`): at a character
 boundary in program text, `tail p` is the sum of `tail (p ++ c.toBits)` over the alphabet
 characters `c`, because no word that ends inside the character halts and the other 80

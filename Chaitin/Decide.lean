@@ -279,9 +279,6 @@ def stateVerdict (fuel : Nat) (s : BState) : Verdict :=
   | .dead => .dead
   | v => if extraDead s then .dead else v
 
-/-- Componentwise sum of the explorer's `(halting mass, open mass)` pairs. -/
-def addPair (x y : Nat × Nat) : Nat × Nat := (x.1 + y.1, x.2 + y.2)
-
 /-- The base verdict, which ignores the word and looks only at its parser state. -/
 def baseVerdict (fuel : Nat) (_ : List Bool) (s : BState) : Verdict := stateVerdict fuel s
 
