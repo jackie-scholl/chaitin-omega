@@ -41,3 +41,6 @@ import Chaitin.Random.ParserPrimrec
 import Chaitin.Random.Computable
 import Chaitin.Random.KraftChaitin
 import Chaitin.Random.MartinLof
+import Chaitin.U2.Random.Primcodable
+import Chaitin.U2.Random.MachinePrimrec
+import Chaitin.U2.Random.ParserPrimrec
