@@ -277,31 +277,18 @@ def Lead.toOption : Lead → Option Op
   | .op o => some o
   | .dump => none
 
-def opcodeS (s : PState) (c : Code) : Option PState :=
-  Option.casesOn (motive := fun _ => Option PState) ((opOf c).map Lead.toOption) none fun o =>
-    Option.casesOn (motive := fun _ => Option PState) o (some ⟨.dump :: s.done, s.nregs, s.mode⟩)
-      fun op => some ⟨s.done, s.nregs, .ops op [] .none⟩
-
-theorem opcode_eq (s : PState) (c : Code) : s.opcode c = opcodeS s c := by
-  unfold PState.opcode opcodeS
-  rcases opOf c with _ | _ | _ <;> rfl
-
 theorem opcode_primrec : Primrec₂ PState.opcode := by
-  refine Primrec.of_eq (f := fun p : PState × Code => opcodeS p.1 p.2) ?_
-    fun p => (opcode_eq p.1 p.2).symm
-  unfold opcodeS
-  refine Primrec.option_casesOn (Primrec.code (f := fun c => (opOf c).map Lead.toOption)
-    Primrec.snd) (Primrec.const none) ?_
-  refine Primrec.option_casesOn Primrec.snd ?_ ?_
-  · exact Primrec.option_some.comp (Primrec.pstate_mk
-      (Primrec.list_cons.comp (Primrec.const _) (Primrec.pstate_done.comp
-        (Primrec.fst.comp Primrec.fst)))
-      (Primrec.pstate_nregs.comp (Primrec.fst.comp Primrec.fst))
-      (Primrec.pstate_mode.comp (Primrec.fst.comp Primrec.fst)))
-  · exact Primrec.option_some.comp (Primrec.pstate_mk
-      (Primrec.pstate_done.comp (Primrec.fst.comp (Primrec.fst.comp Primrec.fst)))
-      (Primrec.pstate_nregs.comp (Primrec.fst.comp (Primrec.fst.comp Primrec.fst)))
-      (Primrec.mode_ops.comp (Primrec.pair Primrec.snd (Primrec.const ([], .none)))))
+  have hs : Primrec fun q : (PState × Code) × Option Op => q.1.1 := Primrec.fst.comp Primrec.fst
+  refine (Primrec.option_map ((Primrec.dom_finite fun c => (opOf c).map Lead.toOption).comp
+    Primrec.snd) (Primrec.option_casesOn Primrec.snd
+      (Primrec.pstate_mk (Primrec.list_cons.comp (Primrec.const .dump) (Primrec.pstate_done.comp hs))
+        (Primrec.pstate_nregs.comp hs) (Primrec.pstate_mode.comp hs))
+      (Primrec.pstate_mk (Primrec.pstate_done.comp (hs.comp Primrec.fst))
+        (Primrec.pstate_nregs.comp (hs.comp Primrec.fst))
+        (Primrec.mode_ops.comp (Primrec.pair Primrec.snd (Primrec.const ([], .none))))).to₂).to₂)
+    |>.of_eq fun p => ?_
+  unfold PState.opcode
+  rcases opOf p.2 with _ | _ | _ <;> rfl
 
 def closeS (s : PState) : Option PState :=
   s.mode.elim (some s)
