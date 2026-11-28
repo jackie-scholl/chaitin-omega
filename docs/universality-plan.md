@@ -180,12 +180,12 @@ input on demand. `K` takes values in `ℕ∞`, with `⊤` for outputs that have 
 **Milestone 2: the construction** (`Search.lean`, `AIT.lean`). A prefix `p` is the number
 `num p`, the binary digits `1` then `p`, so appending a bit is `N ↦ 2N + b`, which is a push of
 `bit0`/`bit1` on the stack `trList [N]`; `pre` reads `p` back (`pre_num`, `pre_computable`).
-`exists_domSearch` gives a partial computable `s` with `(s N).Dom ↔ ∃ u, (C (pre N ++ u)).Dom`
-and, for `m ∈ s N`, `m = 0 ↔ (C (pre N)).Dom`: it is `Nat.rfindOpt` over pairs `(u, k)`,
-succeeding with `u.length` when `evaln k c (encode (pre N ++ u))` is defined, for a code `c` of
-`C`. Both `s` and `C ∘ pre` go through `PartrecToTM2` and are compiled with `specAt c base
-onHalt`, so each machine halts by jumping to a chosen fragment rather than to `%`. The
-fragments are:
+`exists_domSearch` gives a partial computable `s` with `DomSearch C s`:
+`(s N).Dom ↔ ∃ u, (C (pre N ++ u)).Dom` and, for `m ∈ s N`, `m = 0 ↔ (C (pre N)).Dom`. It is
+`Nat.rfindOpt` over pairs `(u, k)`, succeeding with `u.length` when
+`evaln k c (encode (pre N ++ u))` is defined, for a code `c` of `C`. Both `s` and `C ∘ pre` go
+through `PartrecToTM2` and are compiled with `specAt c base onHalt`, so each machine halts by
+jumping to a chosen fragment rather than to `%`. The fragments are:
 
 | fragment | code | role |
 |---|---|---|
@@ -198,9 +198,9 @@ fragments are:
 
 Registers `a b c d` are the machines' stacks, `e` the prefix and `f` the bit read. A compiled
 machine leaves its other three stacks empty, so it can be called again (`machine_run`).
-`from_loop` is an induction on the unread data: from the loop with `p` read and `rest` left,
-`U` halts with `outVal v` when `v ∈ C (p ++ rest)`, and never halts when `C (p ++ rest)` is
-undefined. Prefix-freeness is used twice: the search on a proper prefix of a word in the domain
+`loop_step` runs one round of the loop, and `from_loop` is an induction on the unread data:
+from the loop with `p` read and `rest` left, `U` halts with `outVal v` when `v ∈ C (p ++ rest)`,
+and never halts when `C (p ++ rest)` is undefined. Prefix-freeness is used twice: the search on a proper prefix of a word in the domain
 never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the final `%` fail.
 
 **Milestone 3: from `chaitin` to `MLRandom Ωbit`** (Schnorr's direction of Levin–Schnorr,

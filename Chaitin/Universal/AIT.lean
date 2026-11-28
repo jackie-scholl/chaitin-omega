@@ -41,9 +41,8 @@ noncomputable def nblk (c : ToPartrec.Code) : ℕ :=
 /-- Fragment 0: `e := trList [num []]`, then the loop (fragment 1). -/
 def aitStart : Frag := [.left 4 (.const 2), .left 4 (.const 4), .goto (.ext 1)]
 
-/-- Copy `e` to `a` and start the machine for `c` laid out by `S`. -/
-noncomputable def aitCall (S : Spec K' Γ' Λ' (Option Γ')) (c : ToPartrec.Code) : Frag :=
-  [.set 0 (.reg 4), .goto (.ext (S.blk (trNormal c Cont'.halt) none))]
+/-- Copy `e` to `a` and jump to fragment `k`, the first block of a machine. -/
+def aitCall (k : ℕ) : Frag := [.set 0 (.reg 4), .goto (.ext k)]
 
 /-- Fragment 2, where the search halts: if it returned `0`, go to fragment 3; otherwise read a
 bit into `f`, push it on `e`, and loop. -/
@@ -58,9 +57,15 @@ noncomputable def spec₁ (c₁ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ')
 noncomputable def spec₂ (c₁ c₂ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') :=
   specAt c₂ (4 + nblk c₁) (4 + nblk c₁ + nblk c₂)
 
+/-- The loop: fragments 0–3 (the start, the call to the search at fragment `k₁`, the test, and
+the call to the output machine at fragment `k₂`), then the blocks of the two machines. -/
+def aitLayout (k₁ k₂ : ℕ) (blocks₁ blocks₂ : List Frag) : List Frag :=
+  [aitStart, aitCall k₁, aitTest, aitCall k₂] ++ blocks₁ ++ blocks₂
+
 noncomputable def aitFrags (c₁ c₂ : ToPartrec.Code) : List Frag :=
-  [aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂] ++
-    (spec₁ c₁).blocks tr ++ (spec₂ c₁ c₂).blocks tr
+  aitLayout ((spec₁ c₁).blk (trNormal c₁ Cont'.halt) none)
+    ((spec₂ c₁ c₂).blk (trNormal c₂ Cont'.halt) none) ((spec₁ c₁).blocks tr)
+    ((spec₂ c₁ c₂).blocks tr)
 
 /-- The `U` program for search code `c₁` and output code `c₂`. -/
 noncomputable def aitProg (c₁ c₂ : ToPartrec.Code) : Program := Asm.program 6 (aitFrags c₁ c₂)
@@ -74,7 +79,7 @@ theorem length_blocks_specAt (c : ToPartrec.Code) (b h : ℕ) :
   (length_blocks (specAt c b h) tr).trans rfl
 
 theorem length_aitFrags : (aitFrags c₁ c₂).length = 4 + nblk c₁ + nblk c₂ := by
-  simp [aitFrags, spec₁, spec₂, length_blocks_specAt]; omega
+  simp [aitFrags, aitLayout, spec₁, spec₂, length_blocks_specAt]; omega
 
 theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
   have hlen := length_aitFrags c₁ c₂
@@ -84,15 +89,17 @@ theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
       4 + nblk c₁ := rfl
   have hl₂ : (spec₂ c₁ c₂).base + (spec₂ c₁ c₂).labels.length * (spec₂ c₁ c₂).states.length =
       4 + nblk c₁ + nblk c₂ := rfl
-  refine Asm.program_WF (by decide) _ (fun f hf => ?_) (by simp [aitFrags, aitStart, AInstr.isSet])
-  simp only [aitFrags, List.cons_append, List.mem_cons, List.nil_append, List.mem_append] at hf
-  rcases hf with rfl | rfl | rfl | rfl | hf | hf
-  rotate_left 4
+  refine Asm.program_WF (by decide) _ (fun f hf => ?_)
+    (by simp [aitFrags, aitLayout, aitStart, AInstr.isSet])
+  simp only [aitFrags, aitLayout, List.mem_append] at hf
+  rcases hf with (hf | hf) | hf
+  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hf
+    rcases hf with rfl | rfl | rfl | rfl <;>
+      (simp [aitStart, aitCall, aitTest, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, hlen]; omega)
   · exact (spec₁ c₁).blocks_ok tr (fun k => by cases k <;> simp [spec₁, specAt, regK]) symΓ_lt
       (by rw [hl₁, hlen]; omega) (by simp [spec₁, specAt, hlen]; omega) f hf
   · exact (spec₂ c₁ c₂).blocks_ok tr (fun k => by cases k <;> simp [spec₂, specAt, regK]) symΓ_lt
       (by rw [hl₂, hlen]) (by simp [spec₂, specAt, hlen]) f hf
-  all_goals (simp [aitStart, aitCall, aitTest, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, hlen]; omega)
 
 theorem supports_specAt (c : ToPartrec.Code) (b h : ℕ) :
     ∀ l ∈ (specAt c b h).labels, TM2.SupportsStmt (specAt c b h).labels.toFinset (tr l) := by
@@ -101,64 +108,64 @@ theorem supports_specAt (c : ToPartrec.Code) (b h : ℕ) :
   exact (tr_supports c Cont'.halt).2 l hl
 
 theorem compiled₁ : (spec₁ c₁).Compiled tr (aitProg c₁ c₂) (addr (aitFrags c₁ c₂)) := by
-  have h := (spec₁ c₁).compiled_program (specAt_valid c₁ _ _) tr 6
-    [aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂]
-    ((spec₂ c₁ c₂).blocks tr) rfl (supports_specAt c₁ _ _)
-  simpa [aitProg, aitFrags] using h
+  exact (spec₁ c₁).compiled_program (specAt_valid c₁ _ _) tr 6 _ _ rfl (supports_specAt c₁ _ _)
 
 theorem compiled₂ : (spec₂ c₁ c₂).Compiled tr (aitProg c₁ c₂) (addr (aitFrags c₁ c₂)) := by
   have h := (spec₂ c₁ c₂).compiled_program (specAt_valid c₂ _ _) tr 6
-    ([aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂] ++ (spec₁ c₁).blocks tr)
+    (aitLayout ((spec₁ c₁).blk (trNormal c₁ Cont'.halt) none)
+      ((spec₂ c₁ c₂).blk (trNormal c₂ Cont'.halt) none) ((spec₁ c₁).blocks tr) [])
     [] (by
       have := length_blocks_specAt c₁ 4 2
       simp only [spec₁] at this ⊢
-      simp only [List.length_append, List.length_cons, List.length_nil, this]
+      simp only [aitLayout, List.length_append, List.length_cons, List.length_nil, this]
       simp [spec₂, specAt])
     (supports_specAt c₂ _ _)
-  simpa [aitProg, aitFrags] using h
+  simpa [aitProg, aitFrags, aitLayout] using h
 
 theorem codeAt_ait (i : ℕ) (hi : i < 4) :
     CodeAt (aitProg c₁ c₂).body.toList (addr (aitFrags c₁ c₂)) (addr (aitFrags c₁ c₂) i)
-      ([aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂][i]'(by simpa using hi)) := by
-  have h := codeAt_program 6 (aitFrags c₁ c₂) i (by rw [length_aitFrags]; omega)
-  have he : (aitFrags c₁ c₂)[i]'(by rw [length_aitFrags]; omega) =
-      [aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂][i]'(by simpa using hi) := by
-    simp only [aitFrags, List.append_assoc]
-    rw [List.getElem_append_left]
-  exact he ▸ h
+      ((aitFrags c₁ c₂)[i]'(by rw [length_aitFrags]; omega)) :=
+  codeAt_program 6 (aitFrags c₁ c₂) i _
 
 end Prog
 
 /-! ## Runs of the program -/
 
-/-- Copy `e` to `a`, then jump to fragment `k`. -/
-theorem call_step {P : Program} {A : ℕ → ℕ} {p k : ℕ}
-    (hcode : CodeAt P.body.toList A p [.set 0 (.reg 4), .goto (.ext k)]) {u : Config}
-    (hpc : u.pc = p) (hsz : 4 < u.regs.size) :
-    ∃ u', Reach P u u' ∧ u'.pc = A k ∧ u'.get 0 = u.get 4 ∧ (∀ r, r ≠ 0 → u'.get r = u.get r) ∧
-      u'.input = u.input ∧ u'.regs.size = u.regs.size := by
-  have s0 := step_frag hcode (j := 0) rfl (c := u) (by simp [hpc])
-  simp only [AInstr.resolve, exec, Config.val, Operand.eval] at s0
-  set u1 := (u.put 0 (u.regs.getD 4 0)).adv
-  have s1 := step_frag hcode (j := 1) rfl (c := u1) (by simp [u1, hpc])
-  simp only [AInstr.resolve, Lbl.resolve, exec] at s1
-  refine ⟨{ u1 with pc := A k }, Reach.step s0 (Reach.step s1 (Reach.refl _ _)), rfl, ?_, ?_, rfl,
-    by simp [u1]⟩
-  · simp only [get_withPc, u1, get_adv]
-    exact get_put_self (by omega)
-  · intro r hr
-    simp only [get_withPc, u1, get_adv]
-    exact get_put_ne (Ne.symm hr)
-
-/-- At the loop (fragment 1), having read `p`, with `rest` still to read. -/
-def AtLoop (A : ℕ → ℕ) (u : Config) (p rest : Word) : Prop :=
-  u.pc = A 1 ∧ u.input = rest ∧ u.regs.size = 6 ∧ u.get 1 = 0 ∧ u.get 2 = 0 ∧ u.get 3 = 0 ∧
+/-- Registers `b c d` are empty, `e` holds `trList [num p]` for the prefix `p` read so far, and
+`rest` is still to read. -/
+def Clean (u : Config) (p rest : Word) : Prop :=
+  u.input = rest ∧ u.regs.size = 6 ∧ u.get 1 = 0 ∧ u.get 2 = 0 ∧ u.get 3 = 0 ∧
     u.get 4 = enc symΓ (trList [num p])
+
+/-- At the loop (fragment 1). -/
+def AtLoop (A : ℕ → ℕ) (u : Config) (p rest : Word) : Prop := u.pc = A 1 ∧ Clean u p rest
 
 /-- At the test (fragment 2), after the search on `p` returned `m`. -/
 def AtTest (A : ℕ → ℕ) (u : Config) (p rest : Word) (m : ℕ) : Prop :=
-  u.pc = A 2 ∧ u.input = rest ∧ u.regs.size = 6 ∧ u.get 1 = 0 ∧ u.get 2 = 0 ∧ u.get 3 = 0 ∧
-    u.get 4 = enc symΓ (trList [num p]) ∧ u.get 0 = outVal m
+  u.pc = A 2 ∧ u.get 0 = outVal m ∧ Clean u p rest
+
+/-- Copy `e` to `a` and run the machine for `g` on `num p`: it diverges when `g (num p)` is
+undefined, and otherwise stops at fragment `onHalt` with `outVal` of its value in `a`. -/
+theorem call_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n] = pure <$> g n)
+    {base onHalt : ℕ} {P : Program} {A : ℕ → ℕ} (hC : (specAt c base onHalt).Compiled tr P A)
+    {q : ℕ} (hcode : CodeAt P.body.toList A q
+      (aitCall ((specAt c base onHalt).blk (trNormal c Cont'.halt) none)))
+    {u : Config} {p rest : Word} (hpc : u.pc = q) (hu : Clean u p rest) :
+    (¬ (g (num p)).Dom → ∀ n, run P n u ≠ .halt) ∧
+    ∀ m ∈ g (num p), ∃ u', Reach P u u' ∧ u'.pc = A onHalt ∧ u'.get 0 = outVal m ∧
+      Clean u' p rest := by
+  obtain ⟨hin, hsz, h1, h2, h3, h4⟩ := hu
+  set u1 : Config := ⟨A ((specAt c base onHalt).blk (trNormal c Cont'.halt) none),
+    (u.put 0 (u.get 4)).regs, u.input⟩
+  have r1 : Reach P u u1 := Reach.frag hcode (j := 0) rfl (by simp [hpc]) rfl <|
+    Reach.frag hcode (j := 1) rfl (by simp [hpc]) rfl (Reach.refl _ _)
+  obtain ⟨hd, hv⟩ := machine_run hc hC (u := u1) (n := num p) rfl (by simp [u1, hsz])
+    (by simp [u1, hsz, h4]) (by simp [u1, h1]) (by simp [u1, h2]) (by simp [u1, h3])
+  refine ⟨fun hnd => r1.not_halts (hd hnd).not_halt, fun m hm => ?_⟩
+  obtain ⟨u', r2, ho⟩ := hv m hm
+  exact ⟨u', r1.trans r2, ho.pc, ho.get_a, by rw [ho.input]; exact hin,
+    by rw [ho.size]; simp [u1, hsz], ho.get_b, ho.get_c, ho.get_d,
+    by rw [ho.get_high 4 le_rfl]; simp [u1, h4]⟩
 
 section Run
 
@@ -167,34 +174,13 @@ variable {c₁ c₂ : ToPartrec.Code}
 theorem ait_start (x : Word) :
     ∃ u, Reach (aitProg c₁ c₂) ((aitProg c₁ c₂).start x) u ∧
       AtLoop (addr (aitFrags c₁ c₂)) u [] x := by
-  set P := aitProg c₁ c₂
-  have hcode : CodeAt P.body.toList (addr (aitFrags c₁ c₂)) (addr (aitFrags c₁ c₂) 0) aitStart :=
-    codeAt_ait c₁ c₂ 0 (by omega)
+  have hcode := codeAt_ait c₁ c₂ 0 (by omega)
   have hA0 : addr (aitFrags c₁ c₂) 0 = 0 := by simp [addr, offset]
-  have hinit : P.init = Array.replicate 6 0 := rfl
-  have hz : ∀ r, (P.start x).get r = 0 := by
-    intro r
-    simp [Program.start, Config.get, hinit, Array.getElem?_replicate]
-    split <;> rfl
-  have hsz : (P.start x).regs.size = 6 := by simp [Program.start, hinit]
-  have s0 := step_frag hcode (j := 0) rfl (c := P.start x) (by simp [Program.start, hA0])
-  simp only [AInstr.resolve, exec, Config.val, Operand.eval] at s0
-  set u1 := ((P.start x).put 4 ((P.start x).get 4 * 128 + 2 % 128)).adv
-  have s1 := step_frag hcode (j := 1) rfl (c := u1) (by simp [u1, Program.start, hA0])
-  simp only [AInstr.resolve, exec, Config.val, Operand.eval] at s1
-  set u2 := (u1.put 4 (u1.get 4 * 128 + 4 % 128)).adv
-  have s2 := step_frag hcode (j := 2) rfl (c := u2) (by simp [u2, u1, Program.start, hA0])
-  simp only [AInstr.resolve, Lbl.resolve, exec] at s2
-  have h1sz : u1.regs.size = 6 := by simp [u1, hsz]
-  have h14 : u1.get 4 = 2 := by simp [u1, hz, hsz]
-  have h1r : ∀ r, r ≠ 4 → u1.get r = 0 := fun r hr => by simp [u1, hz, Ne.symm hr]
-  have h2r : ∀ r, r ≠ 4 → u2.get r = 0 := fun r hr => by simp [u2, h1r r hr, Ne.symm hr]
-  refine ⟨{ u2 with pc := addr (aitFrags c₁ c₂) 1 },
-    Reach.step s0 (Reach.step s1 (Reach.step s2 (Reach.refl _ _))), rfl, by simp [u2, u1, P]; rfl,
-    by simp [u2, h1sz], by simpa using h2r 1 (by decide), by simpa using h2r 2 (by decide),
-    by simpa using h2r 3 (by decide), ?_⟩
-  simp only [get_withPc, u2, get_adv]
-  rw [get_put_self (by omega), h14]
+  rw [show (aitProg c₁ c₂).start x = ⟨0, Array.replicate 6 0, x⟩ from rfl]
+  refine ⟨_, Reach.frag hcode (j := 0) rfl (by simp [hA0]) rfl <|
+    Reach.frag hcode (j := 1) rfl (by simp [hA0]) rfl <|
+    Reach.frag hcode (j := 2) rfl (by simp [hA0]) rfl (Reach.refl _ _), ?_⟩
+  refine ⟨rfl, rfl, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [Config.get, Config.put, Config.val, Operand.eval]
   decide
 
 variable {s : ℕ →. ℕ} {C : Word →. ℕ}
@@ -205,17 +191,8 @@ theorem loop_search (h₁ : ∀ n, c₁.eval [n] = pure <$> s n) {u : Config} {p
     (hu : AtLoop (addr (aitFrags c₁ c₂)) u p rest) :
     (¬ (s (num p)).Dom → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
     ∀ m ∈ s (num p), ∃ u', Reach (aitProg c₁ c₂) u u' ∧
-      AtTest (addr (aitFrags c₁ c₂)) u' p rest m := by
-  obtain ⟨hpc, hin, hsz, h1, h2, h3, h4⟩ := hu
-  obtain ⟨u1, r1, pc1, g0, gr, in1, sz1⟩ :=
-    call_step (codeAt_ait c₁ c₂ 1 (by omega)) hpc (by omega)
-  obtain ⟨hd, hv⟩ := machine_run' h₁ (base := 4) (onHalt := 2) (compiled₁ c₁ c₂) (u := u1)
-    (n := num p) pc1 (by omega) (by rw [g0, h4]) (by rw [gr 1 (by decide), h1])
-    (by rw [gr 2 (by decide), h2]) (by rw [gr 3 (by decide), h3])
-  refine ⟨fun hnd => never_halts_of_reach r1.choose_spec (hd hnd).not_halt, fun m hm => ?_⟩
-  obtain ⟨u2, r2, pc2, g0', g1', g2', g3', in2, sz2, gr'⟩ := hv m hm
-  exact ⟨u2, r1.trans r2, pc2, by rw [in2, in1, hin], by rw [sz2, sz1, hsz], g1', g2', g3',
-    by rw [gr' 4 le_rfl, gr 4 (by decide), h4], g0'⟩
+      AtTest (addr (aitFrags c₁ c₂)) u' p rest m :=
+  call_run h₁ (compiled₁ c₁ c₂) (codeAt_ait c₁ c₂ 1 (by omega)) hu.1 hu.2
 
 /-- The search returned `0`: run the machine for `C ∘ pre` on `num p`. -/
 theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config} {p rest : Word}
@@ -224,25 +201,17 @@ theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config
     ∀ v ∈ C p, ∃ u', Reach (aitProg c₁ c₂) u u' ∧
       u'.pc = addr (aitFrags c₁ c₂) (aitFrags c₁ c₂).length ∧ u'.input = rest ∧
       u'.get 0 = outVal v := by
-  obtain ⟨hpc, hin, hsz, h1, h2, h3, h4, h0⟩ := hu
-  have hcode : CodeAt (aitProg c₁ c₂).body.toList (addr (aitFrags c₁ c₂))
-      (addr (aitFrags c₁ c₂) 2) aitTest := codeAt_ait c₁ c₂ 2 (by omega)
-  have s0 := step_frag hcode (j := 0) rfl (c := u) (by simp [hpc])
-  simp only [AInstr.resolve, Lbl.resolve, exec, Config.val, Operand.eval] at s0
-  rw [h0, (outVal_mod 0).2 rfl] at s0
-  simp only [Nat.reduceMod, ↓reduceIte] at s0
-  obtain ⟨u1, r1, pc1, g0, gr, in1, sz1⟩ :=
-    call_step (u := { u with pc := addr (aitFrags c₁ c₂) 3 }) (codeAt_ait c₁ c₂ 3 (by omega)) rfl
-      (by simp; omega)
-  simp only [get_withPc] at g0 gr
-  obtain ⟨hd, hv⟩ := machine_run' h₂ (base := 4 + nblk c₁) (onHalt := 4 + nblk c₁ + nblk c₂)
-    (compiled₂ c₁ c₂) (u := u1) (n := num p) pc1 (by simp at sz1; omega) (by rw [g0, h4])
-    (by rw [gr 1 (by decide), h1]) (by rw [gr 2 (by decide), h2]) (by rw [gr 3 (by decide), h3])
+  obtain ⟨hpc, h0, hu⟩ := hu
+  have r0 := Reach.frag (codeAt_ait c₁ c₂ 2 (by omega)) (j := 0) rfl (c := u) (by simp [hpc])
+    (c' := { u with pc := addr (aitFrags c₁ c₂) 3 })
+    (by simp [AInstr.resolve, Lbl.resolve, exec, Config.val, Operand.eval, h0, (outVal_mod 0).2 rfl])
+    (Reach.refl _ _)
+  obtain ⟨hd, hv⟩ := call_run h₂ (compiled₂ c₁ c₂) (codeAt_ait c₁ c₂ 3 (by omega))
+    (u := { u with pc := addr (aitFrags c₁ c₂) 3 }) rfl hu
   rw [pre_num] at hd hv
-  have r0 : Reach (aitProg c₁ c₂) u u1 := Reach.step s0 r1
-  refine ⟨fun hnd => never_halts_of_reach r0.choose_spec (hd hnd).not_halt, fun v hv' => ?_⟩
-  obtain ⟨u2, r2, pc2, g0', -, -, -, in2, -, -⟩ := hv v hv'
-  exact ⟨u2, r0.trans r2, by rw [pc2, length_aitFrags], by rw [in2, in1]; exact hin, g0'⟩
+  refine ⟨fun hnd => r0.not_halts (hd hnd), fun v hv' => ?_⟩
+  obtain ⟨u', r1, pc1, g0, hin, -⟩ := hv v hv'
+  exact ⟨u', r0.trans r1, by rw [pc1, length_aitFrags], hin, g0⟩
 
 /-- The search returned `m ≠ 0`: read one more bit. -/
 theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
@@ -250,63 +219,34 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
     (rest = [] → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
     ∀ b rest', rest = b :: rest' → ∃ u', Reach (aitProg c₁ c₂) u u' ∧
       AtLoop (addr (aitFrags c₁ c₂)) u' (p ++ [b]) rest' := by
-  obtain ⟨hpc, hin, hsz, h1, h2, h3, h4, h0⟩ := hu
+  obtain ⟨hpc, h0, hin, hsz, h1, h2, h3, h4⟩ := hu
   set A := addr (aitFrags c₁ c₂)
   have hcode : CodeAt (aitProg c₁ c₂).body.toList A (A 2) aitTest := codeAt_ait c₁ c₂ 2 (by omega)
-  have s0 := step_frag hcode (j := 0) rfl (c := u) (by simp [hpc])
-  simp only [AInstr.resolve, Lbl.resolve, exec, Config.val, Operand.eval] at s0
   have hne : ¬ u.get 0 % 128 = 2 % 128 := by rw [h0]; exact fun h => hm ((outVal_mod m).1 h)
-  simp only [hne, ↓reduceIte] at s0
+  have r0 := Reach.frag hcode (j := 0) rfl (c := u) (by simp [hpc]) (c' := u.adv)
+    (by simp [AInstr.resolve, exec, Config.val, Operand.eval, hne]) (Reach.refl _ _)
   have s1 := step_frag hcode (j := 1) rfl (c := u.adv) (by simp [hpc])
-  simp only [AInstr.resolve, exec, input_adv, hin] at s1
-  refine ⟨fun hr => ?_, fun b rest' hr => ?_⟩
-  · subst hr
-    exact never_halts_of_reach (j := 1) (d := u.adv) (by simp [run, s0])
-      (never_halts_of_step (by simp [s1]) (by simp [s1]))
+  simp only [AInstr.resolve, exec, Config.input_adv, hin] at s1
+  refine ⟨fun hr => r0.not_halts (never_halts_of_step (by simp [s1, hr]) (by simp [s1, hr])),
+    fun b rest' hr => ?_⟩
   subst hr
   simp only at s1
   set u2 : Config := { (u.adv.put 5 (if b = true then 1 else 0)).adv with input := rest' }
-  have g5 : u2.get 5 = if b = true then 1 else 0 := by
-    simp only [u2, Config.get]
-    exact get_put_self (by simp; omega)
-  have gr : ∀ r, r ≠ 5 → u2.get r = u.get r := by
-    intro r hr
-    simp only [u2, Config.get]
-    exact get_put_ne (Ne.symm hr)
+  have g5 : u2.get 5 = if b = true then 1 else 0 := Config.get_put_self (by simp; omega)
+  have gr : ∀ r, r ≠ 5 → u2.get r = u.get r := fun r hr => Config.get_put_ne (Ne.symm hr)
   have sz2 : u2.regs.size = 6 := by simp [u2, hsz]
-  have s2 := step_frag hcode (j := 2) rfl (c := u2) (by simp [u2, hpc])
-  simp only [AInstr.resolve, Lbl.resolve, exec, Config.val, Operand.eval, g5] at s2
-  have fin : ∀ (u3 : Config) (j : ℕ), Chaitin.step (aitProg c₁ c₂) u2 = .next u3 →
-      u3.pc = A 2 + j → u3.regs = u2.regs → u3.input = rest' →
-      aitTest[j]? = some (.left 4 (.const (symΓ (bitΓ b)))) →
-      aitTest[j + 1]? = some (.goto (.ext 1)) →
-      ∃ u', Reach (aitProg c₁ c₂) u u' ∧ AtLoop A u' (p ++ [b]) rest' := by
-    intro u3 j s2' pc3 rg3 in3 hj hj1
-    have s3 := step_frag hcode hj (c := u3) pc3
-    simp only [AInstr.resolve, exec, Config.val, Operand.eval] at s3
-    set u4 := (u3.put 4 (u3.get 4 * 128 + symΓ (bitΓ b) % 128)).adv
-    have s4 := step_frag hcode hj1 (c := u4) (by simp [u4, pc3]; omega)
-    simp only [AInstr.resolve, Lbl.resolve, exec] at s4
-    have g3 : ∀ r, u3.get r = u2.get r := fun r => by simp [Config.get, rg3]
-    have sz3 : u3.regs.size = 6 := by rw [rg3, sz2]
-    refine ⟨{ u4 with pc := A 1 }, Reach.step s0 (Reach.step s1 (Reach.step s2'
-      (Reach.step s3 (Reach.step s4 (Reach.refl _ _))))), rfl, by simp [u4, in3],
-      by simp [u4, sz3], ?_, ?_, ?_, ?_⟩
-    · simp only [get_withPc, u4, get_adv]
-      rw [get_put_ne (by decide), g3, gr 1 (by decide), h1]
-    · simp only [get_withPc, u4, get_adv]
-      rw [get_put_ne (by decide), g3, gr 2 (by decide), h2]
-    · simp only [get_withPc, u4, get_adv]
-      rw [get_put_ne (by decide), g3, gr 3 (by decide), h3]
-    · simp only [get_withPc, u4, get_adv]
-      rw [get_put_self (by omega), g3, gr 4 (by decide), h4, enc_num]
-  cases b with
-  | true =>
-    simp only [↓reduceIte, Nat.one_mod] at s2
-    exact fin _ 5 s2 rfl rfl rfl rfl rfl
-  | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_mod, Nat.one_mod, Nat.zero_ne_one] at s2
-    exact fin _ 3 s2 (by simp [u2, hpc]) rfl rfl rfl rfl
+  have r2 : Reach (aitProg c₁ c₂) u2 { u2 with pc := A 2 + if b then 5 else 3 } := by
+    refine Reach.frag hcode (j := 2) rfl (by simp [u2, hpc]) ?_ (Reach.refl _ _)
+    simp only [AInstr.resolve, Lbl.resolve, exec, Config.val, Operand.eval, g5]
+    cases b <;> simp [Config.adv, u2, hpc]
+  have hj : aitTest[if b then 5 else 3]? = some (.left 4 (.const (symΓ (bitΓ b)))) := by
+    cases b <;> rfl
+  have hj1 : aitTest[(if b then 5 else 3) + 1]? = some (.goto (.ext 1)) := by cases b <;> rfl
+  refine ⟨_, r0.trans <| Reach.step s1 <| r2.trans <|
+    Reach.frag hcode hj rfl rfl <| Reach.frag hcode hj1 (by simp; omega) rfl (Reach.refl _ _),
+    rfl, rfl, by simp [sz2], by simp [gr, h1], by simp [gr, h2], by simp [gr, h3], ?_⟩
+  rw [enc_num]
+  simp [gr, h4, sz2, Config.val, Operand.eval]
 
 /-- The final `%`: it halts exactly when all the data has been read. -/
 theorem final_step {u : Config} (hpc : u.pc = addr (aitFrags c₁ c₂) (aitFrags c₁ c₂).length) :
@@ -314,12 +254,47 @@ theorem final_step {u : Config} (hpc : u.pc = addr (aitFrags c₁ c₂) (aitFrag
   have hh := Asm.program_halt 6 (aitFrags c₁ c₂)
   simp only [Chaitin.step, hpc, aitProg, hh, exec]
 
+/-- One round of the loop, having read `p` with `rest` to come. If `C p` is defined, `U` reaches
+the final `%` with its value in `a`. If not, `U` never halts when no extension of `p` is in the
+domain or no data is left, and otherwise it reads one more bit and loops. -/
+theorem loop_step (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
+    (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) (hs : DomSearch C s) {u : Config}
+    {p rest : Word} (hu : AtLoop (addr (aitFrags c₁ c₂)) u p rest) :
+    (∀ v ∈ C p, ∃ u', Reach (aitProg c₁ c₂) u u' ∧
+      u'.pc = addr (aitFrags c₁ c₂) (aitFrags c₁ c₂).length ∧ u'.input = rest ∧
+      u'.get 0 = outVal v) ∧
+    (¬ (C p).Dom → (rest = [] ∨ ¬ ∃ w, (C (p ++ w)).Dom) →
+      ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
+    (¬ (C p).Dom → (∃ w, (C (p ++ w)).Dom) → ∀ b rest', rest = b :: rest' →
+      ∃ u', Reach (aitProg c₁ c₂) u u' ∧
+        AtLoop (addr (aitFrags c₁ c₂)) u' (p ++ [b]) rest') := by
+  obtain ⟨hsd, hsv⟩ := loop_search (c₂ := c₂) h₁ hu
+  have hdom : (s (num p)).Dom ↔ ∃ w, (C (p ++ w)).Dom := by rw [hs.dom, pre_num]
+  have hzero : ∀ m ∈ s (num p), (m = 0 ↔ (C p).Dom) := by
+    intro m hm; rw [hs.zero _ m hm, pre_num]
+  refine ⟨fun v hv => ?_, fun hnd hr => ?_, fun hnd hw b rest' hr => ?_⟩
+  · have hd := Part.dom_iff_mem.2 ⟨v, hv⟩
+    obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 (hdom.2 ⟨[], by simpa using hd⟩)
+    obtain ⟨u1, r1, hu1⟩ := hsv m hm
+    rw [(hzero m hm).2 hd] at hu1
+    obtain ⟨u2, r2, h⟩ := (test_zero h₂ hu1).2 v hv
+    exact ⟨u2, r1.trans r2, h⟩
+  · by_cases hd : (s (num p)).Dom
+    · obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 hd
+      obtain ⟨u1, r1, hu1⟩ := hsv m hm
+      exact r1.not_halts ((test_more (mt (hzero m hm).1 hnd) hu1).1
+        (hr.resolve_right (not_not.2 (hdom.1 hd))))
+    · exact hsd hd
+  · obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 (hdom.2 hw)
+    obtain ⟨u1, r1, hu1⟩ := hsv m hm
+    obtain ⟨u2, r2, hu2⟩ := (test_more (mt (hzero m hm).1 hnd) hu1).2 b rest' hr
+    exact ⟨u2, r1.trans r2, hu2⟩
+
 /-- From the loop, having read `p` with `rest` to come: if `C (p ++ rest)` is defined, `U`
 reads exactly `rest` and halts with its value in `a`; if not, `U` never halts. -/
 theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
     (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) (hpf : PrefixFree fun x => (C x).Dom)
-    (hs : ∀ N, (s N).Dom ↔ ∃ u, (C (pre N ++ u)).Dom)
-    (hs0 : ∀ N m, m ∈ s N → (m = 0 ↔ (C (pre N)).Dom)) :
+    (hs : DomSearch C s) :
     ∀ rest p u, AtLoop (addr (aitFrags c₁ c₂)) u p rest →
       (∀ v ∈ C (p ++ rest), ∃ u', Reach (aitProg c₁ c₂) u u' ∧
         Chaitin.step (aitProg c₁ c₂) u' = .halt ∧ u'.get 0 = outVal v) ∧
@@ -328,66 +303,44 @@ theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
   induction rest with
   | nil =>
     intro p u hu
+    obtain ⟨hfin, hnh, -⟩ := loop_step h₁ h₂ hs hu
     simp only [List.append_nil]
-    obtain ⟨hsd, hsv⟩ := loop_search (c₂ := c₂) h₁ hu
-    refine ⟨fun v hv => ?_, fun hnd => ?_⟩
-    · have hd : (s (num p)).Dom := (hs _).2 ⟨[], by rw [pre_num]; simpa using Part.dom_iff_mem.2 ⟨v, hv⟩⟩
-      obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 hd
-      obtain ⟨u1, r1, hu1⟩ := hsv m hm
-      have hm0 : m = 0 := (hs0 _ m hm).2 (by rw [pre_num]; exact Part.dom_iff_mem.2 ⟨v, hv⟩)
-      subst hm0
-      obtain ⟨u2, r2, pc2, in2, g2⟩ := (test_zero h₂ hu1).2 v hv
-      exact ⟨u2, r1.trans r2, by rw [final_step pc2, in2]; rfl, g2⟩
-    · by_cases hd : (s (num p)).Dom
-      · obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 hd
-        obtain ⟨u1, r1, hu1⟩ := hsv m hm
-        have hm0 : m ≠ 0 := fun h => hnd (by rw [← pre_num p]; exact (hs0 _ m hm).1 h)
-        exact never_halts_of_reach r1.choose_spec ((test_more hm0 hu1).1 rfl)
-      · exact hsd hd
+    refine ⟨fun v hv => ?_, fun hnd => hnh hnd (.inl rfl)⟩
+    obtain ⟨u', r, pc', in', g⟩ := hfin v hv
+    exact ⟨u', r, by rw [final_step pc', in']; rfl, g⟩
   | cons b rest ih =>
     intro p u hu
-    obtain ⟨hsd, hsv⟩ := loop_search (c₂ := c₂) h₁ hu
+    obtain ⟨hfin, hnh, hmore⟩ := loop_step h₁ h₂ hs hu
+    have hpd : (C (p ++ b :: rest)).Dom → ¬ (C p).Dom := fun h hp =>
+      List.cons_ne_nil b rest (hpf p _ hp h)
+    have ih' : ∀ u', AtLoop (addr (aitFrags c₁ c₂)) u' (p ++ [b]) rest → _ := fun u' h => by
+      simpa using ih (p ++ [b]) u' h
     refine ⟨fun v hv => ?_, fun hnd => ?_⟩
-    · have hd : (s (num p)).Dom :=
-        (hs _).2 ⟨b :: rest, by rw [pre_num]; exact Part.dom_iff_mem.2 ⟨v, hv⟩⟩
-      obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 hd
-      obtain ⟨u1, r1, hu1⟩ := hsv m hm
-      have hm0 : m ≠ 0 := by
-        intro h
-        have hpd := (hs0 _ m hm).1 h
-        rw [pre_num] at hpd
-        exact List.cons_ne_nil b rest (hpf p _ hpd (Part.dom_iff_mem.2 ⟨v, hv⟩))
-      obtain ⟨u2, r2, hu2⟩ := (test_more hm0 hu1).2 b rest rfl
-      obtain ⟨u3, r3, h3, g3⟩ := (ih (p ++ [b]) u2 hu2).1 v (by simpa using hv)
-      exact ⟨u3, r1.trans (r2.trans r3), h3, g3⟩
-    · by_cases hd : (s (num p)).Dom
-      · obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 hd
-        obtain ⟨u1, r1, hu1⟩ := hsv m hm
-        refine never_halts_of_reach r1.choose_spec ?_
-        by_cases hm0 : m = 0
-        · subst hm0
-          have hpd := (hs0 _ 0 hm).1 rfl
-          rw [pre_num] at hpd
-          obtain ⟨v, hv⟩ := Part.dom_iff_mem.1 hpd
-          obtain ⟨u2, r2, pc2, in2, -⟩ := (test_zero h₂ hu1).2 v hv
-          exact never_halts_of_reach r2.choose_spec
-            (never_halts_of_step (by simp [final_step pc2, in2]) (by simp [final_step pc2, in2]))
-        · obtain ⟨u2, r2, hu2⟩ := (test_more hm0 hu1).2 b rest rfl
-          exact never_halts_of_reach r2.choose_spec ((ih (p ++ [b]) u2 hu2).2 (by simpa using hnd))
-      · exact hsd hd
+    · have hd := Part.dom_iff_mem.2 ⟨v, hv⟩
+      obtain ⟨u2, r2, hu2⟩ := hmore (hpd hd) ⟨_, hd⟩ b rest rfl
+      obtain ⟨u3, r3, h3⟩ := (ih' u2 hu2).1 v hv
+      exact ⟨u3, r2.trans r3, h3⟩
+    · by_cases hp : (C p).Dom
+      · obtain ⟨v, hv⟩ := Part.dom_iff_mem.1 hp
+        obtain ⟨u', r, pc', in', -⟩ := hfin v hv
+        exact r.not_halts
+          (never_halts_of_step (by simp [final_step pc', in']) (by simp [final_step pc', in']))
+      by_cases hw : ∃ w, (C (p ++ w)).Dom
+      · obtain ⟨u2, r2, hu2⟩ := hmore hp hw b rest rfl
+        exact r2.not_halts ((ih' u2 hu2).2 hnd)
+      · exact hnh hp (.inr hw)
 
 end Run
 
 /-- The program for search code `c₁` and output code `c₂`, on data `x`. -/
 theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word →. ℕ}
     (h₁ : ∀ n, c₁.eval [n] = pure <$> s n) (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n))
-    (hpf : PrefixFree fun x => (C x).Dom) (hs : ∀ N, (s N).Dom ↔ ∃ u, (C (pre N ++ u)).Dom)
-    (hs0 : ∀ N m, m ∈ s N → (m = 0 ↔ (C (pre N)).Dom)) (x : Word) :
+    (hpf : PrefixFree fun x => (C x).Dom) (hs : DomSearch C s) (x : Word) :
     (Halts ((aitProg c₁ c₂).render.toBits ++ x) ↔ (C x).Dom) ∧
       ∀ v ∈ C x, HaltsWith ((aitProg c₁ c₂).render.toBits ++ x) (outVal v) := by
   have hdec := decode_render _ (aitProg_WF c₁ c₂) x
   obtain ⟨u, ⟨j, hj⟩, hu⟩ := ait_start (c₁ := c₁) (c₂ := c₂) x
-  obtain ⟨hv, hnd⟩ := from_loop h₁ h₂ hpf hs hs0 x [] u hu
+  obtain ⟨hv, hnd⟩ := from_loop h₁ h₂ hpf hs x [] u hu
   simp only [List.nil_append] at hv hnd
   have hout : ∀ v ∈ C x, HaltsWith ((aitProg c₁ c₂).render.toBits ++ x) (outVal v) := by
     intro v hvx
@@ -410,11 +363,11 @@ exactly when `C x` is defined, and then register `a` holds `outVal (C x)`. -/
 theorem U_ait_universal (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ x : Word,
       (Halts (σ.toBits ++ x) ↔ (C x).Dom) ∧ ∀ m ∈ C x, HaltsWith (σ.toBits ++ x) (outVal m) := by
-  obtain ⟨s, hsp, hs, hs0⟩ := exists_domSearch hC hpf
+  obtain ⟨s, hsp, hs⟩ := exists_domSearch hC hpf
   have hg : Partrec fun N => C (pre N) := hC.comp pre_computable
   obtain ⟨c₁, hc₁⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.part_iff₁.2 hsp)
   obtain ⟨c₂, hc₂⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.part_iff₁.2 hg)
-  refine ⟨(aitProg c₁ c₂).render, aitProg_spec (fun n => ?_) (fun n => ?_) hpf hs hs0⟩
+  refine ⟨(aitProg c₁ c₂).render, aitProg_spec (fun n => ?_) (fun n => ?_) hpf hs⟩
   · exact hc₁ ⟨[n], rfl⟩
   · exact hc₂ ⟨[n], rfl⟩
 
