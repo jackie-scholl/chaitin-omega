@@ -39,14 +39,15 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Syntax.lean` | the 48-symbol alphabet, instructions, the character parser `feed`, the bit parser `BState.feedBit`, `parse`, `decode` |
 | `Chaitin/Machine.lean` | `step`, `run`, `Halts`, `haltsWithin` |
 | `Chaitin/Decide.lean` | `runCycle` (exact-repeat detection), `classify`, the unreachable-`%` decider `cfgDead`, the counter decider `counterDead`, their combination `stateVerdict`, and the fast explorer `exploreS` |
-| `Chaitin/Potential.lean` | parser keys (`PState.norm`), the per-key tables `mkTables`, their check `Tables.ok`, the potential `Tables.pot`, and `tailBounds` |
+| `Chaitin/Potential.lean` | parser keys (`PState.norm`), the per-key tables `mkTables`, their check `Tables.ok`, the potential `Tables.pot`, `tailBounds`, and the per-character explorer `exploreC` with `tailBoundsC` |
 | `Chaitin/Omega.lean` | `Ω`, `tail p`, Kraft's inequality over a finite alphabet, prefix-freeness of the domain |
 | `Chaitin/Bounds.lean` | parser lemmas, `Classifier`, `Classifier.cycle`, `explore`, `explore_sound`, `exploreS_eq`, `omega_bounds`, hand-proof lemmas |
 | `Chaitin/Tail.lean` | `feed_norm`, the potential bound `tail_le_pot`, and `omega_bounds` |
+| `Chaitin/CharStep.lean` | splitting `tail` over a character (`tail_eq_chars`), `exploreC_sound`, `omega_bounds_char`, `omega_bounds_state`, `omega_bounds_base` |
 | `Chaitin/Deciders.lean` | soundness of the two new deciders (`dead_of_cfgDead`, `counterDead_sound`, `stateVerdict_sound`), `Classifier.base`, `classifyFull` |
 | `Chaitin/Examples.lean` | worked examples and the certified bounds |
 | `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
-| `Chaitin/Deep.lean` | the 56-bit certificate, in the non-default target `ChaitinDeep` |
+| `Chaitin/Deep.lean` | the 51-, 52- and 63-bit certificates, in the non-default target `ChaitinDeep` |
 | `Chaitin/Universal/Render.lean` | `Program.render`, `Program.WF`, and the round trip `decode_render` |
 | `Chaitin/Universal/Asm.lean` | fragments with symbolic labels, `assemble`, the layout lemma `codeAt_assemble`, `program_WF` |
 | `Chaitin/Universal/TM2.lean` | a compiler from Mathlib's TM2 machines to `U`, with its simulation proof |
@@ -88,6 +89,20 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
   the explorer adds the potential bound on `tail p` (below) to the upper bound.
   `omega_bounds_plain` adds the full weight `2^{-|p|}` instead, which is Kraft's inequality on
   the prefix-free domain, and gives `lo / 2^r ≤ Ω ∧ Ω ≤ hi / 2^r`.
+* **Faster bounds, one character at a time:** `omega_bounds_base fuel r lo hi (by native_decide)`
+  gives the same kind of interval for `Classifier.base fuel`, from the per-character explorer
+  `exploreC` (`tailBoundsC`). At a character boundary in program text with at least 7 bits left
+  it feeds whole characters to `feed`, so it never visits the partial characters, which were
+  most of the nodes (at 49 bits, about 22M of them against 3.5M boundaries). It only tries the
+  characters the state's key accepts (`charTable`), minus letters past the next new register.
+  In data mode, and with fewer than 7 bits left, it reads bit by bit like `exploreS`, so the two
+  give the same bounds for `Classifier.base` (checked in the tests up to 35 bits and by the
+  certificates at 49). `tail_eq_chars` is the step: at a boundary in program text, `tail p` is
+  the sum over the alphabet of `tail (p ++ c)`, because no word ending inside the character
+  halts and the 80 other 7-bit strings are rejected. `omega_bounds_char C` works for any
+  classifier and builds the words for it; `omega_bounds_state` skips that for a classifier that
+  ignores the word (`Classifier.StateOnly`, which `base` is). The classifier is never asked
+  about a partial character, so an override on a word that ends inside one has no effect.
 * **The potential bound** (`tail_le_pot`, the technique of the paper's §7): a halting word must
   finish its program text, so the words extending an unfinished text weigh much less than
   `2^{-|p|}`. At most 47 characters other than `%` keep the text going and `%` ends it, so at a

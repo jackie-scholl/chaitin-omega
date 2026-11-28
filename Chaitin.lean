@@ -6,6 +6,7 @@ import Chaitin.Omega
 import Chaitin.Bounds
 import Chaitin.Deciders
 import Chaitin.Tail
+import Chaitin.CharStep
 import Chaitin.Examples
 import Chaitin.Tests
 import Chaitin.Universal.Render

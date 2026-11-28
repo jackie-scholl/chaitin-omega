@@ -4,11 +4,12 @@ import Chaitin.Potential
 /-!
 * `lake exe omega table [maxBits] [fuel]` enumerates every word of at most `maxBits` bits and
   prints, per length, how many halt and how many are still `unknown` after `fuel` steps.
-* `lake exe omega bounds [depth] [fuel]` runs `tailBounds (Classifier.base fuel).f depth`, which
-  is the computation `omega_bounds` certifies, and prints the interval and the binary digits of
-  Ω that it pins down.
-* `lake exe omega compare [depth] [fuel]` also runs `plainBounds`, the bound that counts the
-  full weight of every open prefix (`omega_bounds_plain`).
+* `lake exe omega bounds [depth] [fuel]` runs `tailBoundsC (baseVerdict fuel) false depth`, the
+  per-character explorer, which is the computation `omega_bounds_base` certifies, and prints the
+  interval and the binary digits of Ω that it pins down.
+* `lake exe omega compare [depth] [fuel]` also runs `tailBounds`, the per-bit explorer that
+  `omega_bounds` certifies, and `plainBounds`, the bound that counts the full weight of every
+  open prefix (`omega_bounds_plain`).
 -/
 
 open Chaitin
@@ -37,10 +38,14 @@ def report (name : String) (depth lo hi den ms : Nat) : IO Unit := do
 
 def bounds (depth fuel : Nat) (plain : Bool) : IO Unit := do
   let t0 ← IO.monoMsNow
-  let (lo, hi) := tailBounds (Classifier.base fuel).f depth
+  let (lo, hi) := tailBoundsC (baseVerdict fuel) false depth
   let t1 ← IO.monoMsNow
   report "tail bound" depth lo hi tailE (t1 - t0)
   if plain then
+    let t0 ← IO.monoMsNow
+    let (lo, hi) := tailBounds (Classifier.base fuel).f depth
+    let t1 ← IO.monoMsNow
+    report "per-bit tail bound" depth lo hi tailE (t1 - t0)
     let t0 ← IO.monoMsNow
     let (lo, hi) := plainBounds (Classifier.base fuel).f depth
     let t1 ← IO.monoMsNow

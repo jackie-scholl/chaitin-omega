@@ -366,4 +366,57 @@ the exhaustive count finds, as it must be, and within 0.6% of it. -/
   x == (2114312, 2718) && tb.pot s * 2 ^ 28 == 2125312 * tailE &&
     x.1 * tailE ≤ tb.pot s * 2 ^ 28
 
+/-! ## The per-character explorer
+
+`exploreC` reads a whole character at a boundary in program text (`Chaitin.CharStep`). Its
+candidates come from `charTable`, one list per key. -/
+
+/- 48 alphabet characters and 613 keys. From `idle` the key accepts the 11 characters listed for
+`T(idle)` above. After `)` only a letter can follow: the key allows all 26, and `charsFor` keeps
+all 26, but `sumChars` tries only `a` when no register has been seen yet (`badLetter`). -/
+#guard alphaBits.length == 48 && charTable.size == 613 && (charsFor PState.init).length == 11 &&
+  (charsFor ⟨[], 0, .ops .right [] .none⟩).length == 26 &&
+  (sumChars ⟨[], 0, .ops .right [] .none⟩ false [] (fun _ _ => (1, 0))
+    (charsFor ⟨[], 0, .ops .right [] .none⟩)) == (1, 0)
+
+/- Lower bounds by hand: within 7 bits only `%` halts, so `lo = 1` in units of `2^{-7}`; within
+14 bits `%` (worth `2^7` units of `2^{-14}`) and `/%` halt, so `lo = 129`. -/
+#guard (tailBoundsC (baseVerdict 100) false 7).1 == 1 &&
+  (tailBoundsC (baseVerdict 100) false 14).1 == 129
+
+/- The per-character and per-bit explorers agree at every depth up to 35, whole characters or
+not, keeping the words or not, with the potential and with the plain `pot = 1`. They must:
+`Classifier.base` calls every partial character `split`, so the per-bit explorer goes through
+them, and below a boundary with fewer than 7 bits left both read bit by bit. -/
+#guard
+  let tb := mkTables tailRounds
+  (List.range 36).all fun r =>
+    let x := exploreS (baseVerdict 100) tb.pot r [] BState.init
+    exploreC (baseVerdict 100) tb.pot false r [] BState.init == x &&
+      exploreC (baseVerdict 100) tb.pot true r [] BState.init == x &&
+      exploreC (baseVerdict 100) (fun _ => 1) false r [] BState.init ==
+        exploreS (baseVerdict 100) (fun _ => 1) r [] BState.init
+
+/- An override at a character boundary works in both explorers. Calling `/` `unknown` (always a
+valid verdict) makes both stop there and count the potential of `/` instead of exploring below
+it. That loosens both bounds: the upper one grows, and the lower one loses the halting words
+below `/` within 21 bits, `/%` (14 bits, worth `2^7` units of `2^{-21}`) and `//%` (1 unit).
+With `keep = false` the explorer doesn't build the words, so the override never fires; that is
+why `omega_bounds_state` needs a classifier that ignores the word. -/
+#guard
+  let tb := mkTables tailRounds
+  let C := ((Classifier.base 100).override prog!"/" .unknown trivial).f
+  let x := exploreS C tb.pot 21 [] BState.init
+  let base := exploreS (baseVerdict 100) tb.pot 21 [] BState.init
+  base.1 - x.1 == 129 && x.2 > base.2 && exploreC C tb.pot true 21 [] BState.init == x &&
+    exploreC C tb.pot false 21 [] BState.init == base
+
+/- An override on a partial character (the 2 bits `01`) changes what the per-bit explorer does,
+but the per-character explorer never asks about partial characters. -/
+#guard
+  let tb := mkTables tailRounds
+  let C := ((Classifier.base 100).override [false, true] .unknown trivial).f
+  let base := exploreS (baseVerdict 100) tb.pot 21 [] BState.init
+  exploreS C tb.pot 21 [] BState.init != base && exploreC C tb.pot true 21 [] BState.init == base
+
 end Chaitin.Tests

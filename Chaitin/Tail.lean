@@ -258,7 +258,7 @@ theorem Tables.pot_prog (tb : Tables) {s : BState} (hs : s.InProgram) :
   unfold Tables.pot
   split
   · next b hb => exact absurd hb (hs b)
-  · rfl
+  · rw [pow2_eq]
 
 theorem Tables.pot_data (tb : Tables) {s : BState} (hs : ¬ s.InProgram) : tb.pot s = tailE := by
   simp only [BState.InProgram, ne_eq, not_forall, not_not] at hs
@@ -288,13 +288,13 @@ theorem Tables.pot_after_char (tb : Tables) {ps ps' : PState} {c : Code}
       rw [hm] at htn; cases h' : t.mode <;> simp_all [Mode.norm]
     have hi := Mode.idx_norm t.mode
     rw [htn, hm, ← hm, Mode.idx_norm] at hi
-    simp [Tables.pot, hm, this, Tables.q]
+    simp [Tables.pot, hm, this, Tables.q, pow2]
   · have : ∃ op' args' tok', t.mode = .ops op' args' tok' := by
       rw [hm] at htn; cases h' : t.mode <;> simp_all [Mode.norm]
     obtain ⟨op', args', tok', ht'⟩ := this
     have hi := Mode.idx_norm t.mode
     rw [htn, hm, ← hm, Mode.idx_norm] at hi
-    simp [Tables.pot, hm, ht', Tables.q]
+    simp [Tables.pot, hm, ht', Tables.q, pow2]
     rw [← hm, ← ht', hi]
   · have : ∃ b, t.mode = .data b := by
       rw [hm] at htn; cases h' : t.mode <;> simp_all [Mode.norm]

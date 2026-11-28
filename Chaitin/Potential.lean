@@ -82,6 +82,16 @@ structure Tables where
   start with the `n` bits `acc`, from key `i`. -/
   Q : Array Nat
 
+/-- `2 ^ n` by repeated doubling: the compiled `2 ^ n` goes through GMP even for small `n`. -/
+def pow2 : Nat → Nat
+  | 0 => 1
+  | n + 1 => 2 * pow2 n
+
+theorem pow2_eq (n : Nat) : pow2 n = 2 ^ n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [pow2, ih, Nat.pow_succ, Nat.mul_comm]
+
 namespace Tables
 
 def t (tb : Tables) (i : Nat) : Nat := tb.T.getD i tailDt
@@ -113,7 +123,7 @@ def ok (tb : Tables) : Bool := allKeys.all tb.keyOk
 def pot (tb : Tables) (s : BState) : Nat :=
   match s.ps.mode with
   | .data _ => tailE
-  | m => 2 ^ s.n * tb.q m.idx s.n s.acc
+  | m => pow2 s.n * tb.q m.idx s.n s.acc
 
 end Tables
 
@@ -156,6 +166,83 @@ def Tables.potIf (tb : Tables) (ok : Bool) (s : BState) : Nat :=
 /-- Rounds of value iteration. -/
 def tailRounds : Nat := 20
 
+/-! ## The per-character explorer
+
+`exploreC` is `exploreS`, except that at a character boundary in program text with at least 7
+bits of budget left it reads a whole character: it feeds the candidate characters to `feed` one
+by one, instead of walking the 7 levels of partial characters below the boundary bit by bit.
+The candidates are the characters that the state's key accepts (`charTable`), minus letters
+past the next new register, so by `feed_norm` no other character can be accepted. In data
+mode, and in program text with fewer than 7 bits left, it reads one bit at a time as
+`exploreS` does. The classifier is not asked about partial characters (none of them halts), so
+an override on a word that ends inside a character has no effect. `Chaitin.exploreC_sound`
+proves it sound.
+-/
+
+/-- Each alphabet character with its 7 bits, reversed, ready to put in front of a reversed
+word. -/
+def alphaBits : List (Code × List Bool) := alphabet.map fun c => (c, c.toBits.reverse)
+
+/-- For the key with index `i`, the entries of `alphaBits` that the key accepts. -/
+def charTable : Array (List (Code × List Bool)) :=
+  (allModes.map fun m => alphaBits.filter fun cb => (feed ⟨[], 26, m⟩ cb.1).isSome).toArray
+
+/-- The characters worth trying after a prefix whose parser state is `ps`. -/
+def charsFor (ps : PState) : List (Code × List Bool) :=
+  (charTable[ps.mode.idx]?).getD alphaBits
+
+/-- A character boundary in program text. -/
+def BState.atBoundary (s : BState) : Bool :=
+  s.n == 0 && match s.ps.mode with
+    | .data _ => false
+    | _ => true
+
+/-- `bits ++ rev`, without the tail-recursive `++` the compiler uses, which reverses twice. -/
+def pushBits : List Bool → List Bool → List Bool
+  | [], rev => rev
+  | b :: bs, rev => b :: pushBits bs rev
+
+/-- A letter that `feed ps` rejects because it is past the next new register. -/
+def PState.badLetter (ps : PState) (c : Code) : Bool := c.isLetter && ps.nregs < c.val - 97
+
+/-- The sum, over the characters `c` in `L` that `feed ps` accepts, of `k ps' (bits ++ rev)`
+(or `k ps' rev` if not `keep`), where `ps'` is the state after `c` and `bits` the reversed bits
+of `c`. -/
+def sumChars (ps : PState) (keep : Bool) (rev : List Bool) (k : PState → List Bool → Nat × Nat) :
+    List (Code × List Bool) → Nat × Nat
+  | [] => (0, 0)
+  | (c, bits) :: L =>
+    if ps.badLetter c then sumChars ps keep rev k L
+    else match feed ps c with
+      | none => sumChars ps keep rev k L
+      | some ps' =>
+        addPair (k ps' (if keep then pushBits bits rev else rev)) (sumChars ps keep rev k L)
+
+def exploreC (C : List Bool → BState → Verdict) (pot : BState → Nat) (keep : Bool) (r : Nat)
+    (rev : List Bool) (s : BState) : Nat × Nat :=
+  match r with
+  | 0 =>
+    match C rev s with
+    | .halts => (1, 0)
+    | .dead => (0, 0)
+    | _ => (0, pot s)
+  | r + 1 =>
+    match C rev s with
+    | .halts => (pow2 (r + 1), 0)
+    | .dead => (0, 0)
+    | .unknown => (0, pow2 (r + 1) * pot s)
+    | .split =>
+      if h : 6 ≤ r ∧ s.atBoundary = true then
+        sumChars s.ps keep rev (fun ps' rev' => exploreC C pot keep (r - 6) rev' ⟨ps', 0, 0⟩)
+          (charsFor s.ps)
+      else
+        addPair (((s.feedBit false).map
+            (exploreC C pot keep r (if keep then false :: rev else rev))).getD (0, 0))
+          (((s.feedBit true).map
+            (exploreC C pot keep r (if keep then true :: rev else rev))).getD (0, 0))
+termination_by r
+decreasing_by all_goals omega
+
 set_option compiler.extract_closed false in
 /-- The bounds that `omega_bounds` certifies: `(lo, hi)` with `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`.
 The tables are built and checked once per call. -/
@@ -163,6 +250,15 @@ def tailBounds (C : List Bool → BState → Verdict) (r : Nat) : Nat × Nat :=
   let tb := mkTables tailRounds
   let ok := tb.ok
   let x := exploreS C (tb.potIf ok) r [] BState.init
+  (x.1, x.1 * tailE + x.2)
+
+set_option compiler.extract_closed false in
+/-- `tailBounds` with the per-character explorer `exploreC`, which `omega_bounds_char`
+certifies. -/
+def tailBoundsC (C : List Bool → BState → Verdict) (keep : Bool) (r : Nat) : Nat × Nat :=
+  let tb := mkTables tailRounds
+  let ok := tb.ok
+  let x := exploreC C (tb.potIf ok) keep r [] BState.init
   (x.1, x.1 * tailE + x.2)
 
 end Chaitin
