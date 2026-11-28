@@ -357,19 +357,28 @@ theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word �
 
 /-! ## Universality -/
 
+/-- The program behind `U_ait_universal`: a well-formed program whose text, followed by `x`,
+halts exactly when `C x` is defined, with `outVal (C x)` in register `a`. -/
+theorem U_ait_program (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
+    ∃ P : Program, P.WF = true ∧ ∀ x : Word,
+      (Halts (P.render.toBits ++ x) ↔ (C x).Dom) ∧
+        ∀ m ∈ C x, HaltsWith (P.render.toBits ++ x) (outVal m) := by
+  obtain ⟨s, hsp, hs⟩ := exists_domSearch hC hpf
+  have hg : Partrec fun N => C (pre N) := hC.comp pre_computable
+  obtain ⟨c₁, hc₁⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.part_iff₁.2 hsp)
+  obtain ⟨c₂, hc₂⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.part_iff₁.2 hg)
+  refine ⟨aitProg c₁ c₂, aitProg_WF c₁ c₂, aitProg_spec (fun n => ?_) (fun n => ?_) hpf hs⟩
+  · exact hc₁ ⟨[n], rfl⟩
+  · exact hc₂ ⟨[n], rfl⟩
+
 /-- **`U` is universal for prefix-free machines.** For every partial computable `C` with a
 prefix-free domain there is a program text `σ` such that `U` halts on `σ` followed by `x`
 exactly when `C x` is defined, and then register `a` holds `outVal (C x)`. -/
 theorem U_ait_universal (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ x : Word,
       (Halts (σ.toBits ++ x) ↔ (C x).Dom) ∧ ∀ m ∈ C x, HaltsWith (σ.toBits ++ x) (outVal m) := by
-  obtain ⟨s, hsp, hs⟩ := exists_domSearch hC hpf
-  have hg : Partrec fun N => C (pre N) := hC.comp pre_computable
-  obtain ⟨c₁, hc₁⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.part_iff₁.2 hsp)
-  obtain ⟨c₂, hc₂⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.part_iff₁.2 hg)
-  refine ⟨(aitProg c₁ c₂).render, aitProg_spec (fun n => ?_) (fun n => ?_) hpf hs⟩
-  · exact hc₁ ⟨[n], rfl⟩
-  · exact hc₂ ⟨[n], rfl⟩
+  obtain ⟨P, -, hP⟩ := U_ait_program C hC hpf
+  exact ⟨P.render, hP⟩
 
 /-- Milestone 2 as an equation of partial functions. -/
 theorem U_ait_computes (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :

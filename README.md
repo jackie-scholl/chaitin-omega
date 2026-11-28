@@ -69,6 +69,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` |
 | `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin with one bit of slack, and `Ω` is Martin-Löf random |
 | `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), and the certificates `Examples` |
+| `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), the simulation `sim` of `U` (`Sim`), `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -464,6 +465,27 @@ and our lower bound at 56 bits equals the paper's `Ω^56_{U2}` digit for digit. 
 60 bits, 2764738, equals the paper's `N_60`. Most of what is left of the gap is open text (89%
 at 68 bits). The still-reading mass that remains does not change with the cap (16 to 256) or
 the search budget (2000 to 20000) at 60 bits.
+
+### U2 is universal
+
+`Chaitin.U2.Universal` proves U2 universal, with the statements of `U`'s theorems and only
+`propext`, `Classical.choice` and `Quot.sound`:
+
+* `U2_turing_universal` and `U2_computes`: every partial computable `g : ℕ →. ℕ` has a U2 text
+  `t` with `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `outVal (g n)` at the `%`.
+* `U2_ait_universal` and `U2_ait_computes`: every partial computable `C` with a prefix-free
+  domain has a U2 text `σ` with `Uf (σ.toBits ++ x) = C x` for all `x`, so `K_invariance`
+  gives `K Uf y ≤ K C y + 4·|σ|`.
+
+The proof does not compile anything to U2 directly: `sim P` is a U2 program that runs any
+well-formed `U` program `P` step by step (`sim_halts_iff`, `sim_halts_with`), and is applied
+to the program behind `U_ait_universal` (`U_ait_program`). The registers of `P` are registers of
+U2, and each instruction of `P` becomes a block of 64 U2 instructions. A jump loads its target
+label into a scratch register first (`&t,L=t,t,t`). `U`'s comparisons and pops work on the
+lowest base-128 digit, which U2 computes with `divmod`, a loop that counts up to the value
+using only equality tests; a push is seven doublings `+R,R` and an addition. A prologue
+`&a,0&b,0…` names the registers in shortlex order, and `decode_render` proves that the parser
+reads the printed program back.
 
 ## Next steps
 
