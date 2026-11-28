@@ -36,3 +36,9 @@ root = "Main"
 [[lean_lib]]
 name = "ChaitinDeep"
 globs = ["Chaitin.Deep.+"]
+
+# Chunked certificates written by `omega chunks` (see `Chaitin/Chunked.lean`), one directory per
+# depth. Not built by default: `lake build Chaitin.Chunks.D<depth>` builds one of them.
+[[lean_lib]]
+name = "ChaitinChunks"
+globs = ["Chaitin.Chunks.+"]
