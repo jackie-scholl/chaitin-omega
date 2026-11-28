@@ -93,6 +93,49 @@ theorem omega_lt_one : Ω < 1 := by
   refine lt_of_lt_of_le (ENNReal.lt_add_right omega_ne_top ?_) hle
   simp [weight, nul]
 
+/-! ## Words -/
+
+/-- The first `n` bits of a sequence. -/
+def prefixOf (x : ℕ → Bool) (n : ℕ) : Word := (List.range n).map x
+
+theorem length_prefixOf (x : ℕ → Bool) (n : ℕ) : (prefixOf x n).length = n := by
+  simp [prefixOf]
+
+theorem prefixOf_succ (x : ℕ → Bool) (n : ℕ) : prefixOf x (n + 1) = prefixOf x n ++ [x n] := by
+  simp [prefixOf, List.range_succ]
+
+theorem take_prefixOf (x : ℕ → Bool) {m n : ℕ} (h : m ≤ n) :
+    (prefixOf x n).take m = prefixOf x m := by
+  simp [prefixOf, ← List.map_take, List.take_range, min_eq_left h]
+
+/-- A word as a binary numeral, most significant bit first. -/
+def val (w : Word) : ℕ := w.foldl (fun a b => 2 * a + b.toNat) 0
+
+theorem foldl_val (w : Word) (a : ℕ) :
+    w.foldl (fun a b => 2 * a + b.toNat) a = a * 2 ^ w.length + val w := by
+  induction w generalizing a with
+  | nil => simp [val]
+  | cons b w ih =>
+    simp only [List.foldl_cons, val, List.length_cons]
+    rw [ih, ih (2 * 0 + b.toNat)]
+    ring
+
+theorem val_append (u v : Word) : val (u ++ v) = val u * 2 ^ v.length + val v := by
+  rw [val, List.foldl_append, foldl_val]; rfl
+
+theorem val_append_singleton (w : Word) (b : Bool) : val (w ++ [b]) = 2 * val w + b.toNat := by
+  rw [val_append, List.length_singleton, pow_one, mul_comm]; simp [val]
+
+theorem val_cons (b : Bool) (w : Word) : val (b :: w) = b.toNat * 2 ^ w.length + val w := by
+  rw [show b :: w = [b] ++ w from rfl, val_append]; simp [val]
+
+theorem val_lt (w : Word) : val w < 2 ^ w.length := by
+  induction w with
+  | nil => simp [val]
+  | cons b w ih =>
+    rw [val_cons, List.length_cons, pow_succ]
+    cases b <;> grind
+
 /-! ## The binary expansion of `Ω` -/
 
 noncomputable def ΩR : ℝ := Ω.toReal
@@ -105,23 +148,8 @@ noncomputable def ΩA (n : ℕ) : ℕ := ⌊ΩR * 2 ^ n⌋₊
 /-- Bit `n` of `Ω` (bit `0` is the coefficient of `1/2`). -/
 noncomputable def Ωbit (n : ℕ) : Bool := decide (ΩA (n + 1) % 2 = 1)
 
-/-- The first `n` bits of a sequence. -/
-def prefixOf (x : ℕ → Bool) (n : ℕ) : Word := (List.range n).map x
-
 /-- The first `n` bits of `Ω`. -/
 noncomputable def Ωpre (n : ℕ) : Word := prefixOf Ωbit n
-
-/-- A word as a binary numeral, most significant bit first. -/
-def val (w : Word) : ℕ := w.foldl (fun a b => 2 * a + b.toNat) 0
-
-theorem val_append_singleton (w : Word) (b : Bool) : val (w ++ [b]) = 2 * val w + b.toNat := by
-  simp [val, List.foldl_append]
-
-theorem length_prefixOf (x : ℕ → Bool) (n : ℕ) : (prefixOf x n).length = n := by
-  simp [prefixOf]
-
-theorem prefixOf_succ (x : ℕ → Bool) (n : ℕ) : prefixOf x (n + 1) = prefixOf x n ++ [x n] := by
-  simp [prefixOf, List.range_succ]
 
 theorem ΩA_succ (n : ℕ) : ΩA (n + 1) = 2 * ΩA n + (Ωbit n).toNat := by
   have hdiv : ΩA n = ΩA (n + 1) / 2 := by

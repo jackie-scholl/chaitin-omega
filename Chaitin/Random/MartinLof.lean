@@ -173,10 +173,6 @@ theorem weight_WB_le (j : ℕ) :
         · simp [G, hμ]
     _ = coverMeasure (T.V j) := rfl
 
-theorem take_prefixOf (x : ℕ → Bool) {m n : ℕ} (h : m ≤ n) :
-    (prefixOf x n).take m = prefixOf x m := by
-  simp [prefixOf, ← List.map_take, List.take_range, min_eq_left h]
-
 /-- If `T.V j` holds of a prefix of `Ω`, then `WB T j` does. -/
 theorem exists_WB_Ωpre {j n : ℕ} (h : T.V j (Ωpre n)) : ∃ m, WB T j (Ωpre m) = true := by
   classical

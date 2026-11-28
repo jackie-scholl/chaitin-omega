@@ -55,7 +55,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Universal/Search.lean` | prefixes as numbers (`num`, `pre`) and the dovetailed domain search `exists_domSearch` |
 | `Chaitin/Universal/AIT.lean` | the read-on-demand loop, `U_ait_universal`, `U_ait_computes`, `K`, `K_invariance` |
 | `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler, the reader and the loop |
-| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, the binary expansion `Ωbit`/`Ωpre`, Martin-Löf tests and randomness |
+| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, words as numerals (`val`, `prefixOf`), the binary expansion `Ωbit`/`Ωpre`, Martin-Löf tests and randomness |
 | `Chaitin/Random/Primcodable.lean`, `MachinePrimrec.lean`, `ParserPrimrec.lean` | `decode`, `step` and `run` are primitive recursive |
 | `Chaitin/Random/Computable.lean` | `haltReg` is primitive recursive, `U` is partial computable, and its domain is c.e. |
 | `Chaitin/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` |

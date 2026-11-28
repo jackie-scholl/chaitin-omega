@@ -28,28 +28,6 @@ def numeral (l t : ℕ) : Word := (List.range l).reverse.map fun k => decide (t 
 
 theorem length_numeral (l t : ℕ) : (numeral l t).length = l := by simp [numeral]
 
-theorem foldl_val (w : Word) (a : ℕ) :
-    w.foldl (fun a b => 2 * a + b.toNat) a = a * 2 ^ w.length + val w := by
-  induction w generalizing a with
-  | nil => simp [val]
-  | cons b w ih =>
-    simp only [List.foldl_cons, val, List.length_cons]
-    rw [ih, ih (2 * 0 + b.toNat)]
-    ring
-
-theorem val_append (u v : Word) : val (u ++ v) = val u * 2 ^ v.length + val v := by
-  rw [val, List.foldl_append, foldl_val]; rfl
-
-theorem val_cons (b : Bool) (w : Word) : val (b :: w) = b.toNat * 2 ^ w.length + val w := by
-  rw [show b :: w = [b] ++ w from rfl, val_append]; simp [val]
-
-theorem val_lt (w : Word) : val w < 2 ^ w.length := by
-  induction w with
-  | nil => simp [val]
-  | cons b w ih =>
-    rw [val_cons, List.length_cons, pow_succ]
-    cases b <;> grind
-
 theorem val_numeral (l t : ℕ) : val (numeral l t) = t % 2 ^ l := by
   induction l with
   | zero => simp [numeral, val, Nat.mod_one]
