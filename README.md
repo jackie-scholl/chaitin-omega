@@ -125,8 +125,9 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
   character boundary `tail p ≤ 2^{-|p|} / 81` (`c = 1/128 + 47c/128`). The grammar is tighter
   in most states, so the bound is a table per parser *key*: the mode, with the finished
   instructions dropped, all 26 registers allowed, finished operands replaced by placeholders
-  and numbers capped at 13, which leaves 613 keys. `feed_norm` proves that whatever `feed`
-  accepts on a state it accepts on the state's key, with the same key afterwards. The table `T`
+  and numbers capped at 13, which leaves 433 keys (at most 2 operands are finished, since `,`
+  needs a slot after it). `feed_norm` proves that whatever `feed` accepts on a parsed state it
+  accepts on the state's key, with the same key afterwards. The table `T`
   comes from value iteration; `Tables.ok` checks that it is a super-solution,
   `∑_c T(key after c) ≤ 128 · T(key)` with `T = 1` after `%`, and that the partial sums `Q`
   used inside a character add up. Then `tail p · tailE ≤ 2^{-|p|} · pot s` by induction on a

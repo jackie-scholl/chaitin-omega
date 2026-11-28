@@ -78,7 +78,7 @@ control-flow graph of `K` stay inside `K` and none of them is `%` or `@`. Then n
 program whose body starts with `K` reaches `%`. `Chaitin.cfgDead_sound` proves it.
 -/
 
-def knownBody (done : List Instr) : List Instr := done.reverse.dropWhile isSet
+def knownBody (done : List Instr) : List Instr := done.reverse.dropWhile Instr.isSet
 
 /-- The labels instruction `i` at label `pc` can go to next, or `none` for `%` and `@`. -/
 def cfgSucc (pc : Nat) : Instr → Option (List Nat)

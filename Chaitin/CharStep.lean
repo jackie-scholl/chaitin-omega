@@ -67,7 +67,7 @@ theorem tail_eq_chars {p : Word} {s : BState} (hp : parse p = some s) (hs : s.In
   intro c _ hc
   apply tail_of_dead
   have := parse_char hp hs hn c
-  rw [feed_eq_none_of_not_isAlpha _ _ hc] at this
+  rw [feed_eq_none_of_not_inAlphabet _ _ hc] at this
   exact not_halts_of_parse_none this
 
 /-! ## The candidate characters -/
@@ -231,7 +231,7 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
           cases hf : feed s.ps x.1 with
           | none => rfl
           | some ps' =>
-            obtain ⟨t, ht, -⟩ := feed_norm hf
+            obtain ⟨t, ht, -⟩ := feed_norm (parse_fewArgs hp) hf
             simp [ht] at hx
       · have key : ∀ b, PB E (((s.feedBit b).map
             (exploreC C.f pot keep r (if keep then b :: rev else rev))).getD (0, 0))

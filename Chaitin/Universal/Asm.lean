@@ -311,7 +311,7 @@ theorem AInstr.ok_resolve {N nfr len : Nat} {i : AInstr} (h : i.okIn N nfr len) 
   cases i <;> simp_all [AInstr.okIn, AInstr.resolve, Instr.ok]
 
 theorem AInstr.isSet_resolve (i : AInstr) (A : Nat → Nat) (b : Nat) :
-    Chaitin.isSet (i.resolve A b) = i.isSet := by
+    (i.resolve A b).isSet = i.isSet := by
   cases i <;> rfl
 
 theorem AInstr.labelsOk_resolve {N nfr len : Nat} {i : AInstr} (h : i.okIn N nfr len)
@@ -405,7 +405,7 @@ theorem program_WF {N : Nat} (hN : N ≤ 26) (fs : List Frag)
   · rw [hbody]; simp
   · rw [hbody]
     cases fs with
-    | nil => simp [assembleAux, Chaitin.isSet]
+    | nil => simp [assembleAux, Instr.isSet]
     | cons f fs' =>
       have hf := hfs f (by simp)
       simp only [Frag.ok, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff] at hf

@@ -23,12 +23,85 @@ namespace Chaitin
 
 theorem Op.slots_length_le (op : Op) : op.slots.length ≤ 3 := by cases op <;> decide
 
-theorem slot_norm (op : Op) (l : Nat) :
-    (op.slots[min l 3]?).getD .reg = (op.slots[l]?).getD .reg := by
-  rcases Nat.lt_or_ge l 3 with h | h
-  · rw [Nat.min_eq_left h.le]
-  · have h3 := op.slots_length_le
-    rw [Nat.min_eq_right h, List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+/-- At most 2 finished operands: `,` needs another slot after it, and an opcode has at most 3. -/
+def PState.FewArgs (s : PState) : Prop :=
+  ∀ op args tok, s.mode = .ops op args tok → args.length ≤ 2
+
+theorem PState.opcode_fewArgs {s s' : PState} {c : Code} (hs : s.FewArgs)
+    (h : s.opcode c = some s') : s'.FewArgs := by
+  intro op args tok hm
+  unfold PState.opcode at h
+  split at h
+  · cases h; cases hm; simp
+  · cases h; exact hs _ _ _ hm
+  · cases h
+
+theorem PState.close_idle {s s' : PState} {op : Op} {args : List Arg} {tok : Tok}
+    (hm : s.mode = .ops op args tok) (h : s.close = some s') : s'.mode = .idle := by
+  unfold PState.close at h
+  rw [hm] at h
+  cases ha : tok.finish with
+  | none => simp [ha] at h
+  | some a =>
+    cases hb : op.build (args ++ [a]) with
+    | none => simp [ha, hb] at h
+    | some i => simp [ha, hb] at h; subst h; rfl
+
+theorem feed_fewArgs {s s' : PState} {c : Code} (hs : s.FewArgs) (h : feed s c = some s') :
+    s'.FewArgs := by
+  unfold feed at h
+  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits <;> rw [hm] at h <;> simp only at h
+  · split at h
+    · cases h; intro _ _ _ h; cases h
+    · exact PState.opcode_fewArgs hs h
+  · have hle := hs _ _ _ hm
+    have hsame : ∀ tok', s'.mode = .ops op args tok' → s'.FewArgs := by
+      intro tok' h' op' args' tok'' h''
+      rw [h'] at h''; cases h''; exact hle
+    repeat' split at h
+    all_goals first
+      | (cases h; done)
+      | (cases h; exact hsame _ rfl)
+      | (cases h; intro op' args' tok' h'; cases h'; simp only [List.length_append,
+          List.length_singleton]; have := op.slots_length_le; omega)
+      | (cases hcl : s.close with
+          | none => simp [hcl] at h
+          | some s1 =>
+            simp only [hcl, bind, Option.bind] at h
+            have hidle := PState.close_idle hm hcl
+            first
+              | (cases h; intro _ _ _ h; cases h)
+              | exact PState.opcode_fewArgs (fun _ _ _ h' => by rw [hidle] at h'; cases h') h)
+  · cases h
+
+theorem BState.feedBit_fewArgs {s t : BState} {b : Bool} (hs : s.ps.FewArgs)
+    (h : s.feedBit b = some t) : t.ps.FewArgs := by
+  unfold BState.feedBit at h
+  split at h
+  · cases h; intro _ _ _ h; cases h
+  · dsimp only at h
+    split at h
+    · split at h
+      · cases h; exact hs
+      · cases h
+    · split at h
+      · simp only [Option.map_eq_some_iff] at h
+        obtain ⟨ps', hf, rfl⟩ := h
+        exact feed_fewArgs hs hf
+      · cases h
+
+theorem parse_fewArgs {p : Word} {s : BState} (hp : parse p = some s) : s.ps.FewArgs := by
+  induction p using List.reverseRecOn generalizing s with
+  | nil => cases hp; intro _ _ _ h; cases h
+  | append_singleton p b ih =>
+    rw [parse_append] at hp
+    cases h1 : parse p with
+    | none => simp [h1] at hp
+    | some s1 =>
+      simp only [h1, Option.bind_some, List.foldlM_cons, List.foldlM_nil] at hp
+      cases h2 : s1.feedBit b with
+      | none => simp [h2] at hp
+      | some t => simp [h2] at hp; subst hp; exact BState.feedBit_fewArgs (ih h1) h2
 
 theorem Mode.idx_norm (m : Mode) : m.norm.idx = m.idx := by
   cases m with
@@ -39,7 +112,7 @@ theorem Mode.idx_norm (m : Mode) : m.norm.idx = m.idx := by
       cases tok with
       | none => rfl
       | reg => rfl
-      | num n z => cases z <;> simp [Tok.norm, Tok.idx]
+      | num n => simp [Tok.norm, Tok.idx]
     simp only [Mode.norm, Mode.idx, List.length_replicate, ht]
     omega
 
@@ -49,15 +122,15 @@ theorem Tok.finish_norm {tok : Tok} {a : Arg} (h : tok.finish = some a) :
   cases tok with
   | none => simp [Tok.finish] at h
   | reg r => simp only [Tok.finish, Option.some.injEq] at h; subst h; simp [Tok.norm, Tok.finish]
-  | num n z =>
+  | num n =>
     simp only [Tok.finish, Option.some.injEq] at h; subst h
-    cases z <;> simp [Tok.norm, Tok.finish]
+    simp [Tok.norm, Tok.finish]
 
 /-- An instruction that builds on a state also builds on its key. -/
 theorem build_norm {op : Op} {args : List Arg} {a a' : Arg} {i : Instr}
     (h : op.build (args ++ [a]) = some i) (hr : ∀ r, a = .reg r → a' = .reg 0)
     (hn : ∀ n, a = .num n → ∃ m, a' = .num m) :
-    ∃ i', op.build (List.replicate (min args.length 3) (.reg 0) ++ [a']) = some i' := by
+    ∃ i', op.build (List.replicate (min args.length 2) (.reg 0) ++ [a']) = some i' := by
   rcases args with _ | ⟨a1, _ | ⟨a2, _ | ⟨a3, rest⟩⟩⟩ <;>
     cases op <;> (try cases a1) <;> (try cases a2) <;> cases a <;>
     simp [Op.build] at h <;>
@@ -94,11 +167,9 @@ theorem close_norm {s s' : PState} {op : Op} {args : List Arg} {tok : Tok}
       obtain ⟨i', hi'⟩ := build_norm hb hr hn
       simp [ha', hi']
 
-theorem min3 (a : Nat) : min (min a 3) 3 = min a 3 := by omega
-
 /-- Whatever `feed` accepts on a state, it accepts on the state's key, with the same key
 afterwards. -/
-theorem feed_norm {s s' : PState} {c : Code} (h : feed s c = some s') :
+theorem feed_norm {s s' : PState} {c : Code} (hs : s.FewArgs) (h : feed s c = some s') :
     ∃ t, feed s.norm c = some t ∧ t.mode.norm = s'.mode.norm := by
   rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
   · have hn : s.norm.mode = .idle := by simp [PState.norm, hm, Mode.norm]
@@ -113,25 +184,23 @@ theorem feed_norm {s s' : PState} {c : Code} (h : feed s c = some s') :
       rcases hor with ⟨h1, h2⟩ | h1
       · simp [h1, h2, hn, hm, Mode.norm]
       · simp [h1]
-  · have hn : s.norm.mode = .ops op (List.replicate (min args.length 3) (.reg 0)) tok.norm := by
-      simp [PState.norm, hm, Mode.norm]
-    have hslot := slot_norm op args.length
+  · have hle := hs _ _ _ hm
+    have hn : s.norm.mode = .ops op (List.replicate args.length (.reg 0)) tok.norm := by
+      simp [PState.norm, hm, Mode.norm, Nat.min_eq_left hle]
     have hlen := op.slots_length_le
     unfold feed at h ⊢
     rw [hm] at h; rw [hn]
-    simp only [List.length_replicate, hslot] at h ⊢
+    simp only [List.length_replicate] at h ⊢
     by_cases hd : c.isDigit = true
     · simp only [hd, ↓reduceIte] at h ⊢
       cases tok <;> simp [Tok.norm] at h ⊢
       · obtain ⟨h1, rfl⟩ := h
         exact ⟨h1, by simp [Mode.norm, Tok.norm]⟩
-      · obtain ⟨rfl, h2, rfl⟩ := h
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        rw [ite_eq_right (fun h' => by have := h2 h'.1; omega)]
-        refine ⟨_, rfl, ?_⟩
-        simp only [Mode.norm, Tok.norm, Bool.false_eq_true, ↓reduceIte, List.length_replicate,
-          Mode.ops.injEq, Tok.num.injEq, true_and, and_true]
-        exact ⟨by rw [min3], by omega⟩
+      · obtain ⟨h0, h2, rfl⟩ := h
+        refine ⟨⟨h0, fun h' => by have := h2 h'; omega⟩, ?_⟩
+        simp only [Mode.norm, Tok.norm, List.length_replicate, Mode.ops.injEq, Tok.num.injEq,
+          true_and]
+        omega
     by_cases hl : c.isLetter = true
     · simp only [hd, hl, ↓reduceIte] at h ⊢
       have hr : c.val - 97 < 26 := by
@@ -160,18 +229,15 @@ theorem feed_norm {s s' : PState} {c : Code} (h : feed s c = some s') :
         by_cases hlt : args.length + 1 < op.slots.length
         · simp only [hlt, ↓reduceIte, Option.some.injEq] at h
           subst h
-          have hlt' : min args.length 3 + 1 < op.slots.length := by omega
-          refine ⟨_, by simp only [hlt', ↓reduceIte]; rfl, ?_⟩
-          simp only [Mode.norm, List.length_append, List.length_replicate, List.length_singleton,
-            Mode.ops.injEq, true_and, and_true]
-          congr 1
-          omega
+          refine ⟨_, by simp only [hlt, ↓reduceIte]; rfl, ?_⟩
+          simp only [Mode.norm, List.length_append, List.length_replicate, List.length_singleton]
         · simp [hlt] at h
     · simp only [hc, ↓reduceIte] at h ⊢
       cases hcl : s.close with
       | none => simp [hcl] at h
       | some s1 =>
-        obtain ⟨hs1, t1, ht1, ht1m⟩ := close_norm hm hcl s.norm (by rw [hn]; rfl)
+        obtain ⟨hs1, t1, ht1, ht1m⟩ := close_norm hm hcl s.norm
+          (by rw [hn]; simp [Mode.norm, Nat.min_eq_left hle])
         simp only [hcl, bind, Option.bind] at h
         simp only [ht1, bind, Option.bind]
         by_cases h37 : c.val = 37
@@ -194,11 +260,11 @@ theorem Mode.norm_mem_allModes (m : Mode) (hm : ∀ b, m ≠ .data b) : m.norm �
   | ops op args tok =>
     simp only [allModes, Mode.norm, List.mem_cons, reduceCtorEq, List.mem_flatMap, List.mem_map,
       List.mem_range, false_or]
-    refine ⟨op, by cases op <;> simp [allOps], min args.length 3, by omega, tok.norm, ?_, rfl⟩
+    refine ⟨op, by cases op <;> simp [allOps], min args.length 2, by omega, tok.norm, ?_, rfl⟩
     cases tok with
     | none => simp [allToks, Tok.norm]
     | reg => simp [allToks, Tok.norm]
-    | num n z => cases z <;> simp [allToks, Tok.norm]
+    | num n => simp [allToks, Tok.norm]
 
 theorem PState.norm_mem {s : PState} (hm : ∀ b, s.mode ≠ .data b) : s.norm ∈ allKeys :=
   List.mem_map_of_mem (s.mode.norm_mem_allModes hm)
@@ -234,9 +300,9 @@ theorem succVal_key (T : Array Nat) (i : Nat) : succVal T (2 + i) = T.getD i tai
 
 /-- At the last bit of a character, the potential after it is `128` times the table entry the
 check used. -/
-theorem Tables.pot_after_char (tb : Tables) {ps ps' : PState} {c : Code}
+theorem Tables.pot_after_char (tb : Tables) {ps ps' : PState} {c : Code} (hps : ps.FewArgs)
     (h : feed ps c = some ps') : tb.pot ⟨ps', 0, 0⟩ = 128 * tb.tf ps.norm c.val := by
-  obtain ⟨t, ht, htn⟩ := feed_norm h
+  obtain ⟨t, ht, htn⟩ := feed_norm hps h
   simp only [Tables.tf, succCode, c.isLt, ↓reduceDIte, Fin.eta, ht]
   rcases hm : ps'.mode with _ | ⟨op, args, tok⟩ | bits
   · have : t.mode = .idle := by
@@ -259,7 +325,8 @@ theorem Tables.pot_after_char (tb : Tables) {ps ps' : PState} {c : Code}
 def potOpt (tb : Tables) (o : Option BState) : Nat := (o.map tb.pot).getD 0
 
 theorem pot_step (tb : Tables) (hok : tb.ok = true) {s : BState} (hs : s.InProgram)
-    (hwf : s.WF) : potOpt tb (s.feedBit false) + potOpt tb (s.feedBit true) ≤ 2 * tb.pot s := by
+    (hwf : s.WF) (hfa : s.ps.FewArgs) :
+    potOpt tb (s.feedBit false) + potOpt tb (s.feedBit true) ≤ 2 * tb.pot s := by
   obtain ⟨hA, hB⟩ := tb.keyOk_of_ok hok hs
   rw [tb.pot_prog hs]
   by_cases hn : s.n + 1 < 7
@@ -293,7 +360,7 @@ theorem pot_step (tb : Tables) (hok : tb.ok = true) {s : BState} (hs : s.InProgr
         | none => simp [potOpt]
         | some ps' =>
           simp only [potOpt, Option.map_some, Option.getD_some]
-          rw [tb.pot_after_char hf]
+          rw [tb.pot_after_char hfa hf]
       · simp [potOpt]
     have h0 := hb false
     have h1 := hb true
@@ -362,7 +429,7 @@ theorem tailN_le_pot (tb : Tables) (hok : tb.ok = true) :
           have := ih (p ++ [b]) t (hpb.trans hf) (BState.feedBit_wf hwf hf)
           simpa [weight_snoc, potOpt] using this
       have hstep : (potOpt tb (s.feedBit false) + potOpt tb (s.feedBit true) : ℝ≥0∞) ≤
-          2 * tb.pot s := by exact_mod_cast pot_step tb hok hd hwf
+          2 * tb.pot s := by exact_mod_cast pot_step tb hok hd hwf (parse_fewArgs hp)
       calc (tailN n (p ++ [false]) + tailN n (p ++ [true])) * tailE
           ≤ weight p * 2⁻¹ * potOpt tb (s.feedBit false) +
               weight p * 2⁻¹ * potOpt tb (s.feedBit true) := by

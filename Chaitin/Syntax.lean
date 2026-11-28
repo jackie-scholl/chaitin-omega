@@ -68,6 +68,20 @@ abbrev Text := List Code
 /-- An input to `U`: a bit string. -/
 abbrev Word := List Bool
 
+/-! Character codes the parser tests for. They are notations, not definitions, so that `omega`,
+`decide` and `simp` see plain numerals. -/
+
+/-- `%`, the halt instruction, which ends the program text. -/
+notation "Code.percent" => (37 : Nat)
+/-- `,`, which separates operands. -/
+notation "Code.comma" => (44 : Nat)
+/-- `0`; the digits are `0`–`9`. -/
+notation "Code.digit0" => (48 : Nat)
+notation "Code.digit9" => (57 : Nat)
+/-- `a`; the letters are `a`–`z`. -/
+notation "Code.letterA" => (97 : Nat)
+notation "Code.letterZ" => (122 : Nat)
+
 def Code.ofChar (c : Char) : Code := ⟨c.toNat % 128, Nat.mod_lt _ (by decide)⟩
 
 def Text.ofString (s : String) : Text := s.toList.map Code.ofChar
@@ -102,7 +116,7 @@ def Word.toString (w : Word) : String := Id.run do
       n := n + 1
       if n = 7 then
         out := out.push (Char.ofNat acc)
-        if acc = 37 then data := true
+        if acc = Code.percent then data := true
         acc := 0
         n := 0
   if n = 0 then return out
@@ -174,7 +188,9 @@ def Op.build : Op → List Arg → Option Instr
 /-- The operand token currently being read. -/
 inductive Tok where
   | none
-  | num (n : Nat) (zero : Bool)
+  /-- A number. A leading `0` takes no more digits; `n = 0` only then, since a non-zero first
+  digit keeps `n` non-zero. -/
+  | num (n : Nat)
   | reg (r : Nat)
   deriving DecidableEq, Repr
 
@@ -197,33 +213,41 @@ structure PState where
 
 def PState.init : PState := ⟨[], 0, .idle⟩
 
-def Code.isDigit (c : Code) : Bool := 48 ≤ c.val && c.val ≤ 57
-def Code.isLetter (c : Code) : Bool := 97 ≤ c.val && c.val ≤ 122
+def Code.isDigit (c : Code) : Bool := Code.digit0 ≤ c.val && c.val ≤ Code.digit9
+def Code.isLetter (c : Code) : Bool := Code.letterA ≤ c.val && c.val ≤ Code.letterZ
 
-def opOf (c : Code) : Option (Option Op) :=
+/-- What the first character of an instruction other than `%` stands for. -/
+inductive Lead where
+  /-- An opcode that takes operands. -/
+  | op (o : Op)
+  /-- `/`, which takes none. -/
+  | dump
+  deriving DecidableEq, Repr
+
+def opOf (c : Code) : Option Lead :=
   match c.val with
-  | 63 => some (some .goto)    -- ?
-  | 94 => some (some .jump)    -- ^
-  | 64 => some (some .goback)  -- @
-  | 61 => some (some .eq)      -- =
-  | 35 => some (some .neq)     -- #
-  | 41 => some (some .right)   -- )
-  | 40 => some (some .left)    -- (
-  | 38 => some (some .set)     -- &
-  | 33 => some (some .read)    -- !
-  | 47 => some none            -- /
+  | 63 => some (.op .goto)    -- ?
+  | 94 => some (.op .jump)    -- ^
+  | 64 => some (.op .goback)  -- @
+  | 61 => some (.op .eq)      -- =
+  | 35 => some (.op .neq)     -- #
+  | 41 => some (.op .right)   -- )
+  | 40 => some (.op .left)    -- (
+  | 38 => some (.op .set)     -- &
+  | 33 => some (.op .read)    -- !
+  | 47 => some .dump          -- /
   | _ => none
 
 def Tok.finish : Tok → Option Arg
   | .none => Option.none
-  | .num n _ => some (.num n)
+  | .num n => some (.num n)
   | .reg r => some (.reg r)
 
 /-- Start an instruction from opcode character `c` (`%` is handled by `feed`). -/
 def PState.opcode (s : PState) (c : Code) : Option PState :=
   match opOf c with
-  | some (some op) => some { s with mode := .ops op [] .none }
-  | some none => some { s with done := .dump :: s.done }
+  | some (.op op) => some { s with mode := .ops op [] .none }
+  | some .dump => some { s with done := .dump :: s.done }
   | none => none
 
 /-- Finish the instruction in progress, returning to `idle`. -/
@@ -242,25 +266,25 @@ def feed (s : PState) (c : Code) : Option PState :=
   match s.mode with
   | .data _ => none
   | .idle =>
-      if c.val = 37 then some { s with done := .halt :: s.done, mode := .data [] }
+      if c.val = Code.percent then some { s with done := .halt :: s.done, mode := .data [] }
       else s.opcode c
   | .ops op args tok =>
       let slot := (op.slots[args.length]?).getD .reg
       if c.isDigit then
-        let d := c.val - 48
+        let d := c.val - Code.digit0
         match tok with
         | .none =>
             if slot = .reg then none
-            else some { s with mode := .ops op args (.num d (d == 0)) }
-        | .num n z =>
-            if z then none
+            else some { s with mode := .ops op args (.num d) }
+        | .num n =>
+            if n = 0 then none
             else
               let n' := 10 * n + d
               if slot = .regOrConst ∧ 127 < n' then none
-              else some { s with mode := .ops op args (.num n' false) }
+              else some { s with mode := .ops op args (.num n') }
         | .reg _ => none
       else if c.isLetter then
-        let r := c.val - 97
+        let r := c.val - Code.letterA
         match tok with
         | .none =>
             if slot = .label then none
@@ -269,7 +293,7 @@ def feed (s : PState) (c : Code) : Option PState :=
               some { s with nregs := s.nregs + 1, mode := .ops op args (.reg r) }
             else none
         | _ => none
-      else if c.val = 44 then
+      else if c.val = Code.comma then
         match tok.finish with
         | some a =>
             if args.length + 1 < op.slots.length then
@@ -278,7 +302,7 @@ def feed (s : PState) (c : Code) : Option PState :=
         | none => none
       else do
         let s' ← s.close
-        if c.val = 37 then some { s' with done := .halt :: s'.done, mode := .data [] }
+        if c.val = Code.percent then some { s' with done := .halt :: s'.done, mode := .data [] }
         else s'.opcode c
 
 def Instr.labelsOk (n : Nat) : Instr → Bool
@@ -289,10 +313,14 @@ def Operand.isConst : Operand → Bool
   | .const _ => true
   | .reg _ => false
 
+/-- A program. One from `decode` ends in `halt` and uses only registers below `init.size`, but
+the structure enforces neither. On a hand-built program, a write to a register past
+`init.size` is dropped (`Config.put` uses `setIfInBounds`) and a read of it gives `0`.
+`Program.WF` in `Chaitin.Universal.Render` states the invariants. -/
 structure Program where
   /-- Register values after the static `&` preloading. -/
   init : Array Nat
-  /-- Instructions after the static prefix; label `i` is `body[i]`. The last is `halt`. -/
+  /-- Instructions after the static prefix; label `i` is `body[i]`. -/
   body : Array Instr
   deriving DecidableEq, Repr
 
@@ -300,7 +328,7 @@ def Operand.eval (regs : Array Nat) : Operand → Nat
   | .reg r => regs.getD r 0
   | .const k => k
 
-def isSet : Instr → Bool
+def Instr.isSet : Instr → Bool
   | .set _ _ => true
   | _ => false
 
@@ -312,8 +340,8 @@ def applyStatic (regs : Array Nat) : List Instr → Array Nat
 /-- Turn the finished instructions (most recent first) into a program. -/
 def buildProgram (done : List Instr) (nregs : Nat) : Option Program :=
   let is := done.reverse
-  let static := is.takeWhile isSet
-  let body := is.dropWhile isSet
+  let static := is.takeWhile Instr.isSet
+  let body := is.dropWhile Instr.isSet
   if body.all (Instr.labelsOk body.length) then
     some ⟨applyStatic (Array.replicate nregs 0) static, body.toArray⟩
   else none
@@ -334,11 +362,11 @@ A partial character is rejected as soon as no alphabet character starts with its
 rejects nothing that `feedBitLazy`, which waits for all 7 bits, would accept.
 -/
 
-/-- The characters `feed` can accept. -/
-def Code.isAlpha (c : Code) : Bool :=
-  (opOf c).isSome || c.isDigit || c.isLetter || c.val == 44 || c.val == 37
+/-- One of the 48 alphabet symbols: the characters `feed` can accept. -/
+def Code.inAlphabet (c : Code) : Bool :=
+  (opOf c).isSome || c.isDigit || c.isLetter || c.val == Code.comma || c.val == Code.percent
 
-def alphabet : List Code := (List.finRange 128).filter Code.isAlpha
+def alphabet : List Code := (List.finRange 128).filter Code.inAlphabet
 
 /-- Some alphabet character starts with the `n` bits whose value is `acc`. -/
 def viable (n acc : Nat) : Bool := alphabet.any fun c => c.val >>> (7 - n) == acc

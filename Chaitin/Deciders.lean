@@ -110,7 +110,7 @@ theorem body_of_extend {p u : Word} {s : BState} (hs : parse p = some s) {P : Pr
     split at hP'
     · cases hP'
       refine ⟨l.reverse, ?_⟩
-      have hne : (List.dropWhile isSet s.ps.done.reverse).isEmpty = false := by
+      have hne : (List.dropWhile Instr.isSet s.ps.done.reverse).isEmpty = false := by
         simpa [knownBody] using hK
       simp [hl, knownBody, List.dropWhile_append, hne]
     · simp at hP'

@@ -328,8 +328,11 @@ table entry per parser key (`Chaitin.Potential`). `T` is in units of `1 / tailDt
 so `c = 1/128 + 47 c / 128`, which gives `c = 1/81`. -/
 example : (1 / 81 : ℚ) = 1 / 128 + 47 / 128 * (1 / 81) := by norm_num
 
-/- 613 keys: idle, then 9 opcodes × 4 operand counts × 17 tokens, in the order of `Mode.idx`. -/
-#guard allKeys.length == 613 && (allKeys.zipIdx.all fun (k, i) => k.mode.idx == i)
+/- 433 keys, in the order of `Mode.idx`: idle, then 9 opcodes × 3 counts of finished operands ×
+16 tokens. An opcode has at most 3 slots and `,` needs a slot after it, so 0, 1 or 2 operands are
+finished. The tokens are none, a register (all named `a`) and a number capped at 13 (`0`–`13`,
+14 values), so 2 + 14 = 16. That gives 1 + 9 · 3 · 16 = 1 + 432 = 433. -/
+#guard allKeys.length == 433 && (allKeys.zipIdx.all fun (k, i) => k.mode.idx == i)
 
 /- The tables satisfy the potential inequality at every key, so `tailBounds` uses them. -/
 #guard (mkTables tailRounds).ok
@@ -380,10 +383,10 @@ the exhaustive count finds, as it must be, and within 0.6% of it. -/
 `exploreC` reads a whole character at a boundary in program text (`Chaitin.CharStep`). Its
 candidates come from `charTable`, one list per key. -/
 
-/- 48 alphabet characters and 613 keys. From `idle` the key accepts the 11 characters listed for
+/- 48 alphabet characters and 433 keys. From `idle` the key accepts the 11 characters listed for
 `T(idle)` above. After `)` only a letter can follow: the key allows all 26, and `charsFor` keeps
 all 26, but `sumChars` tries only `a` when no register has been seen yet (`badLetter`). -/
-#guard alphaBits.length == 48 && charTable.size == 613 && (charsFor PState.init).length == 11 &&
+#guard alphaBits.length == 48 && charTable.size == 433 && (charsFor PState.init).length == 11 &&
   (charsFor ⟨[], 0, .ops .right [] .none⟩).length == 26 &&
   (sumChars ⟨[], 0, .ops .right [] .none⟩ false [] (fun _ _ => (1, 0))
     (charsFor ⟨[], 0, .ops .right [] .none⟩)) == (1, 0)
