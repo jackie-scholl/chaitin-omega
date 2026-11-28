@@ -1,4 +1,3 @@
-import Mathlib.Computability.StateTransition
 import Chaitin.Universal.Render
 
 /-!
@@ -12,8 +11,7 @@ labels, and `CodeAt.app_left`/`CodeAt.app_right` split a joined fragment again. 
 only facts about label arithmetic that the compiler proofs use.
 
 `Asm.program N fs` appends a final fragment `[halt]` (fragment `fs.length`), and declares `N`
-registers, all starting at 0. `ustep` turns `step` into a state-transition function, which
-connects runs of `U` to Mathlib's `StateTransition.eval`.
+registers, all starting at 0.
 -/
 
 namespace Chaitin.Asm
@@ -221,12 +219,6 @@ theorem Reach1.step {P : Program} {a b c : Config} (h1 : Chaitin.step P a = .nex
   obtain ⟨m, hm⟩ := h2
   exact ⟨m, by simp [run, h1, hm]⟩
 
-theorem Reach1.trans {P : Program} {a b c : Config} (h1 : Reach1 P a b) (h2 : Reach P b c) :
-    Reach1 P a c := by
-  obtain ⟨n, hn⟩ := h1
-  obtain ⟨m, hm⟩ := h2
-  exact ⟨n + m, by rw [Nat.add_right_comm, run_add, hn]; exact hm⟩
-
 theorem Reach.of_reach1 {P : Program} {a b : Config} (h : Reach1 P a b) : Reach P a b := by
   obtain ⟨n, hn⟩ := h; exact ⟨n + 1, hn⟩
 
@@ -235,75 +227,6 @@ theorem Reach.trans1 {P : Program} {a b c : Config} (h1 : Reach P a b) (h2 : Rea
   obtain ⟨n, hn⟩ := h1
   obtain ⟨m, hm⟩ := h2
   exact ⟨n + m, by rw [Nat.add_assoc, run_add, hn]; exact hm⟩
-
-/-- `step` as a state-transition function: `none` on `halt`, `fatal` and `eof`. -/
-def ustep (P : Program) (c : Config) : Option Config :=
-  match Chaitin.step P c with
-  | .next c' => some c'
-  | _ => none
-
-theorem ustep_eq_some {P : Program} {c c' : Config} :
-    ustep P c = some c' ↔ Chaitin.step P c = .next c' := by
-  unfold ustep
-  split <;> simp_all
-
-theorem reaches₁_of_reach1 {P : Program} {a b : Config} (h : Reach1 P a b) :
-    StateTransition.Reaches₁ (ustep P) a b := by
-  obtain ⟨n, hn⟩ := h
-  induction n generalizing a with
-  | zero =>
-    simp only [run] at hn
-    cases hs : Chaitin.step P a with
-    | next a' =>
-      rw [hs] at hn
-      cases hn
-      exact Relation.TransGen.single (ustep_eq_some.mpr hs)
-    | _ => rw [hs] at hn; cases hn
-  | succ n ih =>
-    simp only [run] at hn
-    cases hs : Chaitin.step P a with
-    | next a' =>
-      rw [hs] at hn
-      exact Relation.TransGen.head (ustep_eq_some.mpr hs) (ih hn)
-    | _ => rw [hs] at hn; cases hn
-
-theorem reach_of_reaches {P : Program} {a b : Config}
-    (h : StateTransition.Reaches (ustep P) a b) : Reach P a b := by
-  induction h with
-  | refl => exact Reach.refl P a
-  | tail _ hbc ih => exact ih.trans ⟨1, by simp [run, ustep_eq_some.mp hbc]⟩
-
-theorem reaches_of_reach {P : Program} {a b : Config} (h : Reach P a b) :
-    StateTransition.Reaches (ustep P) a b := by
-  obtain ⟨n, hn⟩ := h
-  induction n generalizing a with
-  | zero => cases hn; exact Relation.ReflTransGen.refl
-  | succ n ih =>
-    simp only [run] at hn
-    cases hs : Chaitin.step P a with
-    | next a' =>
-      rw [hs] at hn
-      exact Relation.ReflTransGen.head (ustep_eq_some.mpr hs) (ih hn)
-    | _ => rw [hs] at hn; cases hn
-
-/-- A run halts exactly when it reaches a configuration at which `step` halts. -/
-theorem run_halt_iff {P : Program} {c : Config} :
-    (∃ n, run P n c = .halt) ↔ ∃ c', Reach P c c' ∧ Chaitin.step P c' = .halt := by
-  constructor
-  · rintro ⟨n, hn⟩
-    induction n generalizing c with
-    | zero => simp [run] at hn
-    | succ n ih =>
-      simp only [run] at hn
-      cases hs : Chaitin.step P c with
-      | next c1 =>
-        rw [hs] at hn
-        obtain ⟨c', h1, h2⟩ := ih hn
-        exact ⟨c', Reach.step hs h1, h2⟩
-      | halt => exact ⟨c, Reach.refl P c, hs⟩
-      | _ => rw [hs] at hn; cases hn
-  · rintro ⟨c', ⟨n, hn⟩, hs⟩
-    exact ⟨n + 1, by rw [run_add, hn]; simp [run, hs]⟩
 
 /-! ## Well-formed assembled programs -/
 
@@ -347,9 +270,6 @@ theorem AInstr.okIn_shift {N nfr L m : Nat} {x : AInstr} (h : x.okIn N nfr L) :
   have hl : ∀ l : Lbl, l.okIn nfr L → (l.shift m).okIn nfr (m + L) := by
     intro l hl; cases l <;> simp_all [Lbl.okIn, Lbl.shift]
   cases x <;> simp_all [AInstr.okIn, AInstr.shift, AInstr.mapLbl]
-
-theorem OkAt.mono {N nfr L L' : Nat} {f : Frag} (h : OkAt N nfr f L) (hL : L ≤ L') :
-    OkAt N nfr f L' := fun x hx => AInstr.okIn_mono (h x hx) hL
 
 theorem OkAt.app {N nfr L L' : Nat} {f g : Frag} (hf : OkAt N nfr f L) (hg : OkAt N nfr g L')
     (hL : f.length + L' ≤ L) : OkAt N nfr (f ++ₗ g) L := by

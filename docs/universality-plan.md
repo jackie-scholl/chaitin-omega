@@ -32,7 +32,7 @@ All checked against `.lake/packages/mathlib` (v4.36.0).
 | `Turing.PartrecToTM2.tr_eval : eval (TM2.step tr) (init c v) = halt <$> c.eval v` | `ToPartrec.lean:942` | its correctness |
 | `Turing.PartrecToTM2.codeSupp`, `tr_supports` | `ToPartrec.lean:1042, 1274` | finite label set |
 | `Turing.TM2.Stmt`, `stepAux`, `step`, `SupportsStmt`, `Supports`, `step_supports` | `TuringMachine/StackTuringMachine.lean:125–265` | TM2 semantics |
-| `StateTransition.eval`, `Reaches₁`, `Respects`, `tr_eval`, `tr_eval_dom`, `mem_eval` | `Computability/StateTransition.lean` | simulation glue |
+| `StateTransition.eval`, `Reaches`, `mem_eval` | `Computability/StateTransition.lean` | TM2 runs, simulated step by step in `TM2C` |
 | `Nat.bits` | `Data/Nat/Bits.lean:131` | input encoding |
 | `REPred` | `Computability/RE.lean:157` | milestone 3 (c.e. tests) |
 
@@ -129,7 +129,7 @@ Levin–Schnorr theorem or a direct Solovay-test argument, and needs the Kraft�
 | module | contents | default build |
 |---|---|---|
 | `Chaitin/Universal/Render.lean` | `Instr.render`, `Program.render`, `Program.WF` (decidable), `decode_render` | yes, once sorry-free |
-| `Chaitin/Universal/Asm.lean` | symbolic labels `Lbl`, `AInstr`, `Frag`, `assemble`, `addr`, the layout lemma `codeAt_assemble`, per-instruction step lemmas, `ustep` and `halts_iff_eval_dom` | yes |
+| `Chaitin/Universal/Asm.lean` | symbolic labels `Lbl`, `AInstr`, `Frag`, `assemble`, `addr`, the layout lemma `codeAt_assemble`, per-instruction step lemmas, `Reach`/`Reach1` | yes |
 | `Chaitin/Universal/TM2.lean` | `StackEnc` (registers, `sym`), `enc`, `compileStmt`, `dispatch`, `compileTM2`, `stmt_sim`, `tm2_respects` | yes |
 | `Chaitin/Universal/Partrec.lean` | `encIn`, `outVal`, the reader and `reader_loop`, the instantiation with `PartrecToTM2`, `U_turing_universal`, `Uf`, `U_computes` | yes |
 | `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, a tiny assembled program run | yes |
@@ -160,9 +160,9 @@ local labels; `CodeAt body fs p (f ++ₗ g) ↔ CodeAt body fs p f ∧ CodeAt bo
 That is the only fact about label arithmetic the compiler proof uses. Step lemmas read
 `CodeAt body fs p f → f[j] = i → step P ⟨p + j, regs, inp⟩ = exec P (i.resolve fs p) …`.
 
-`Reaches₁ (ustep P)`, with `ustep P c = some c'` iff `step P c = .next c'`, connects `U` to
-`StateTransition`. `halts_iff_eval_dom` says that a run halts iff `eval (ustep P)` is defined at
-a configuration where `step = .halt`.
+Runs of `U` are described by `Reach P c c'` (some number of steps) and `Reach1` (at least one).
+The simulation goes from `StateTransition.Reaches (TM2.step M)` to `Reach` directly, one TM2 step
+at a time (`step_sim`, `reaches_sim`, `diverges_sim`), so `U` needs no `StateTransition` wrapper.
 
 ## Proof strategy per component
 
@@ -190,11 +190,11 @@ is fragment `base + labels.idxOf l * states.length + states.idxOf v`. A label th
 and `Rel ⟨none, v, S⟩ c` means `c.pc = addr onHalt` with the same register condition.
 `stmt_sim` is by induction on the statement, generalizing `v` and `S`: running from
 `CodeAt … p (compileStmt Q v)` reaches, in at least one step, the configuration `Rel`-related to
-`stepAux Q v S`. `dispatch_spec` handles peek and pop once. `tm2_respects` combines
-`stmt_sim` with `TM2.step_supports` to show `Respects (TM2.step M) (ustep P) Rel`.
+`stepAux Q v S`. `dispatch_spec` handles peek and pop once. `step_sim` combines
+`stmt_sim` with the supports condition to show that each TM2 step is a `Reach1` step of `U`.
 
 **(D) Partrec.** `Partrec g` gives `Partrec'` (`part_iff₁`), then a `Code` (`exists_code`),
-then `tr_eval`. `tr_eval_dom` and `tr_eval` with `tm2_respects` give halting and output, and
+then `tr_eval`. `tr_eval` with `eval_sim` and `diverges_sim` give halting and output, and
 the reader proof connects `P.start (encIn n)` to the `Rel`-image of `init c [n]`.
 `trNat n = (Nat.bits n).map (cond · bit1 bit0)` is a small `Num`/`PosNum` induction.
 `decode_render` turns the assembled program into a text.
@@ -223,7 +223,7 @@ Steps 1–6 are done.
 
 1. Render + `decode_render`, with tests (`decide` on `WF` and on decoding rendered programs).
    *Checkpoint:* the round trip is proved and the tests pass.
-2. Asm: `Lbl`, `AInstr`, `assemble`, `codeAt_assemble`, `++ₗ`, step lemmas, `ustep`. Test:
+2. Asm: `Lbl`, `AInstr`, `assemble`, `codeAt_assemble`, `++ₗ`, step lemmas, `Reach`. Test:
    assemble a two-fragment program and `decide` that it halts.
    *Checkpoint:* layout lemma proved.
 3. TM2 encoding: `enc` lemmas (push/pop/top), `compileStmt`, `dispatch`, WF of the compiled
