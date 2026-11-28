@@ -41,9 +41,8 @@ noncomputable def nblk (c : ToPartrec.Code) : ℕ :=
 /-- Fragment 0: `e := trList [num []]`, then the loop (fragment 1). -/
 def aitStart : Frag := [.left 4 (.const 2), .left 4 (.const 4), .goto (.ext 1)]
 
-/-- Copy `e` to `a` and start the machine for `c` laid out by `S`. -/
-noncomputable def aitCall (S : Spec K' Γ' Λ' (Option Γ')) (c : ToPartrec.Code) : Frag :=
-  [.set 0 (.reg 4), .goto (.ext (S.blk (trNormal c Cont'.halt) none))]
+/-- Copy `e` to `a` and jump to fragment `k`, the first block of a machine. -/
+def aitCall (k : ℕ) : Frag := [.set 0 (.reg 4), .goto (.ext k)]
 
 /-- Fragment 2, where the search halts: if it returned `0`, go to fragment 3; otherwise read a
 bit into `f`, push it on `e`, and loop. -/
@@ -58,9 +57,15 @@ noncomputable def spec₁ (c₁ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ')
 noncomputable def spec₂ (c₁ c₂ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') :=
   specAt c₂ (4 + nblk c₁) (4 + nblk c₁ + nblk c₂)
 
+/-- The loop: fragments 0–3 (the start, the call to the search at fragment `k₁`, the test, and
+the call to the output machine at fragment `k₂`), then the blocks of the two machines. -/
+def aitLayout (k₁ k₂ : ℕ) (blocks₁ blocks₂ : List Frag) : List Frag :=
+  [aitStart, aitCall k₁, aitTest, aitCall k₂] ++ blocks₁ ++ blocks₂
+
 noncomputable def aitFrags (c₁ c₂ : ToPartrec.Code) : List Frag :=
-  [aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂] ++
-    (spec₁ c₁).blocks tr ++ (spec₂ c₁ c₂).blocks tr
+  aitLayout ((spec₁ c₁).blk (trNormal c₁ Cont'.halt) none)
+    ((spec₂ c₁ c₂).blk (trNormal c₂ Cont'.halt) none) ((spec₁ c₁).blocks tr)
+    ((spec₂ c₁ c₂).blocks tr)
 
 /-- The `U` program for search code `c₁` and output code `c₂`. -/
 noncomputable def aitProg (c₁ c₂ : ToPartrec.Code) : Program := Asm.program 6 (aitFrags c₁ c₂)
@@ -74,7 +79,7 @@ theorem length_blocks_specAt (c : ToPartrec.Code) (b h : ℕ) :
   (length_blocks (specAt c b h) tr).trans rfl
 
 theorem length_aitFrags : (aitFrags c₁ c₂).length = 4 + nblk c₁ + nblk c₂ := by
-  simp [aitFrags, spec₁, spec₂, length_blocks_specAt]; omega
+  simp [aitFrags, aitLayout, spec₁, spec₂, length_blocks_specAt]; omega
 
 theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
   have hlen := length_aitFrags c₁ c₂
@@ -84,15 +89,17 @@ theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
       4 + nblk c₁ := rfl
   have hl₂ : (spec₂ c₁ c₂).base + (spec₂ c₁ c₂).labels.length * (spec₂ c₁ c₂).states.length =
       4 + nblk c₁ + nblk c₂ := rfl
-  refine Asm.program_WF (by decide) _ (fun f hf => ?_) (by simp [aitFrags, aitStart, AInstr.isSet])
-  simp only [aitFrags, List.cons_append, List.mem_cons, List.nil_append, List.mem_append] at hf
-  rcases hf with rfl | rfl | rfl | rfl | hf | hf
-  rotate_left 4
+  refine Asm.program_WF (by decide) _ (fun f hf => ?_)
+    (by simp [aitFrags, aitLayout, aitStart, AInstr.isSet])
+  simp only [aitFrags, aitLayout, List.mem_append] at hf
+  rcases hf with (hf | hf) | hf
+  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hf
+    rcases hf with rfl | rfl | rfl | rfl <;>
+      (simp [aitStart, aitCall, aitTest, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, hlen]; omega)
   · exact (spec₁ c₁).blocks_ok tr (fun k => by cases k <;> simp [spec₁, specAt, regK]) symΓ_lt
       (by rw [hl₁, hlen]; omega) (by simp [spec₁, specAt, hlen]; omega) f hf
   · exact (spec₂ c₁ c₂).blocks_ok tr (fun k => by cases k <;> simp [spec₂, specAt, regK]) symΓ_lt
       (by rw [hl₂, hlen]) (by simp [spec₂, specAt, hlen]) f hf
-  all_goals (simp [aitStart, aitCall, aitTest, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, hlen]; omega)
 
 theorem supports_specAt (c : ToPartrec.Code) (b h : ℕ) :
     ∀ l ∈ (specAt c b h).labels, TM2.SupportsStmt (specAt c b h).labels.toFinset (tr l) := by
@@ -101,31 +108,24 @@ theorem supports_specAt (c : ToPartrec.Code) (b h : ℕ) :
   exact (tr_supports c Cont'.halt).2 l hl
 
 theorem compiled₁ : (spec₁ c₁).Compiled tr (aitProg c₁ c₂) (addr (aitFrags c₁ c₂)) := by
-  have h := (spec₁ c₁).compiled_program (specAt_valid c₁ _ _) tr 6
-    [aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂]
-    ((spec₂ c₁ c₂).blocks tr) rfl (supports_specAt c₁ _ _)
-  simpa [aitProg, aitFrags] using h
+  exact (spec₁ c₁).compiled_program (specAt_valid c₁ _ _) tr 6 _ _ rfl (supports_specAt c₁ _ _)
 
 theorem compiled₂ : (spec₂ c₁ c₂).Compiled tr (aitProg c₁ c₂) (addr (aitFrags c₁ c₂)) := by
   have h := (spec₂ c₁ c₂).compiled_program (specAt_valid c₂ _ _) tr 6
-    ([aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂] ++ (spec₁ c₁).blocks tr)
+    (aitLayout ((spec₁ c₁).blk (trNormal c₁ Cont'.halt) none)
+      ((spec₂ c₁ c₂).blk (trNormal c₂ Cont'.halt) none) ((spec₁ c₁).blocks tr) [])
     [] (by
       have := length_blocks_specAt c₁ 4 2
       simp only [spec₁] at this ⊢
-      simp only [List.length_append, List.length_cons, List.length_nil, this]
+      simp only [aitLayout, List.length_append, List.length_cons, List.length_nil, this]
       simp [spec₂, specAt])
     (supports_specAt c₂ _ _)
-  simpa [aitProg, aitFrags] using h
+  simpa [aitProg, aitFrags, aitLayout] using h
 
 theorem codeAt_ait (i : ℕ) (hi : i < 4) :
     CodeAt (aitProg c₁ c₂).body.toList (addr (aitFrags c₁ c₂)) (addr (aitFrags c₁ c₂) i)
-      ([aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂][i]'(by simpa using hi)) := by
-  have h := codeAt_program 6 (aitFrags c₁ c₂) i (by rw [length_aitFrags]; omega)
-  have he : (aitFrags c₁ c₂)[i]'(by rw [length_aitFrags]; omega) =
-      [aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂][i]'(by simpa using hi) := by
-    simp only [aitFrags, List.append_assoc]
-    rw [List.getElem_append_left]
-  exact he ▸ h
+      ((aitFrags c₁ c₂)[i]'(by rw [length_aitFrags]; omega)) :=
+  codeAt_program 6 (aitFrags c₁ c₂) i _
 
 end Prog
 
@@ -148,7 +148,8 @@ def AtTest (A : ℕ → ℕ) (u : Config) (p rest : Word) (m : ℕ) : Prop :=
 undefined, and otherwise stops at fragment `onHalt` with `outVal` of its value in `a`. -/
 theorem call_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n] = pure <$> g n)
     {base onHalt : ℕ} {P : Program} {A : ℕ → ℕ} (hC : (specAt c base onHalt).Compiled tr P A)
-    {q : ℕ} (hcode : CodeAt P.body.toList A q (aitCall (specAt c base onHalt) c))
+    {q : ℕ} (hcode : CodeAt P.body.toList A q
+      (aitCall ((specAt c base onHalt).blk (trNormal c Cont'.halt) none)))
     {u : Config} {p rest : Word} (hpc : u.pc = q) (hu : Clean u p rest) :
     (¬ (g (num p)).Dom → ∀ n, run P n u ≠ .halt) ∧
     ∀ m ∈ g (num p), ∃ u', Reach P u u' ∧ u'.pc = A onHalt ∧ u'.get 0 = outVal m ∧

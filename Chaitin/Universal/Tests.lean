@@ -181,22 +181,26 @@ example : TM2C.enc symΓ (Turing.PartrecToTM2.trList [num [true, false]]) =
 /-- The test fragment: `outVal m` ends in the digit `2` exactly when `m = 0`. -/
 example : (List.range 20).all (fun m => (outVal m % 128 == 2) == (m == 0)) = true := by decide
 
-/-- The loop with stubs for the two machines: the "search" sets `a := 2` (the answer `0`) and
-goes to the test, and the "output machine" goes straight to the final `%`. -/
+/-- The loop's layout with one-block stubs for the two machines: the "search" (fragment 4) sets
+`a := 2` (the answer `0`) and goes to the test, and the "output machine" (fragment 5) goes
+straight to the final `%` (fragment 6). -/
 def aitStub : List Frag :=
-  [aitStart, [.set 0 (.const 2), .goto (.ext 2)], aitTest, [.goto (.ext 4)]]
+  aitLayout 4 5 [[.set 0 (.const 2), .goto (.ext 2)]] [[.goto (.ext 6)]]
 
+/- Fragments at 0 (start), 3 (call the search at 14), 5 (test), 12 (call the output machine at
+16), 14 (search), 16 (output machine) and 17 (`%`). -/
 #guard (Asm.program 6 aitStub).render.toString =
-  "&a,0&b,0&c,0&d,0&e,0&f,0(e,2(e,4?3&a,2?5=a,2,12!f=f,1,10(e,3?3(e,4?3?13%"
+  "&a,0&b,0&c,0&d,0&e,0&f,0(e,2(e,4?3&a,e?14=a,2,12!f=f,1,10(e,3?3(e,4?3&a,e?16&a,2?5?17%"
 
 example : (Asm.program 6 aitStub).WF = true := Asm.program_WF (by decide) _ (by decide) (by decide)
 
-/-- On empty data the stub halts: two pushes and a jump, the stub search (2), the test, the
-stub output machine, and the `%`. With data left it fails at the `%`. -/
+/-- On empty data the stub halts in twelve steps: two pushes and a jump (3), the call (2), the
+stub search (2), the test, the call (2), the stub output machine, and the `%`. With data left it
+fails at the `%`. -/
 example : Halts (Asm.program 6 aitStub).render.toBits :=
-  halts_of_haltsWithin (n := 8) (by decide +kernel)
+  halts_of_haltsWithin (n := 12) (by decide +kernel)
 
-example : haltsWithin 7 (Asm.program 6 aitStub).render.toBits = false := by decide +kernel
+example : haltsWithin 11 (Asm.program 6 aitStub).render.toBits = false := by decide +kernel
 
 example : haltsWithin 100 ((Asm.program 6 aitStub).render.toBits ++ [true]) = false := by
   decide +kernel
@@ -204,8 +208,8 @@ example : haltsWithin 100 ((Asm.program 6 aitStub).render.toBits ++ [true]) = fa
 /-- A stub search that answers "read more" while the last bit read is `1` (the top of `e` is
 the digit `4`, as it is for the empty prefix): the domain is the words `1ᵏ0`. -/
 def aitStub2 : List Frag :=
-  [aitStart, [.eq 4 (.const 4) (.loc 3), .set 0 (.const 2), .goto (.ext 2), .set 0 (.const 3),
-    .goto (.ext 2)], aitTest, [.goto (.ext 4)]]
+  aitLayout 4 5 [[.eq 4 (.const 4) (.loc 3), .set 0 (.const 2), .goto (.ext 2), .set 0 (.const 3),
+    .goto (.ext 2)]] [[.goto (.ext 6)]]
 
 example : (Asm.program 6 aitStub2).WF = true :=
   Asm.program_WF (by decide) _ (by decide) (by decide)
