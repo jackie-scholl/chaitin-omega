@@ -289,7 +289,7 @@ instruction's text, and `%` enters `.data []`. Each operand is a letter or decim
 `n`. Bit level: `decode = decodeLazy` (`decode_eq_decodeLazy`), and the lazy reader turns each
 7-bit group back into its character (`decide` over `Fin 128`), so no `viable` reasoning is
 needed. Data bits follow `foldlM_feedBit_data`. Then `buildProgram` gives back `P`: the
-prologue is the `takeWhile isSet` part (no body instruction is `&`), and `applyStatic` of
+prologue is the `takeWhile Instr.isSet` part (no body instruction is `&`), and `applyStatic` of
 `&x,0` leaves zeros.
 
 `Program.WF P`: `P.init = replicate N 0` with `N ≤ 26`; the body is nonempty, ends in `halt`,

@@ -30,15 +30,15 @@ theorem parse_eq_none_append {p : Word} (h : parse p = none) (u : Word) :
 theorem not_halts_of_parse_none {p : Word} (h : parse p = none) (u : Word) : ¬ Halts (p ++ u) :=
   fun ⟨_, _, hd, _⟩ => by simp [decode, parse_append, h] at hd
 
-theorem Code.isAlpha_of_not (c : Code) (h : c.isAlpha = false) :
+theorem Code.of_not_inAlphabet (c : Code) (h : c.inAlphabet = false) :
     opOf c = none ∧ c.isDigit = false ∧ c.isLetter = false ∧ c.val ≠ 44 ∧ c.val ≠ 37 := by
-  simp only [Code.isAlpha, Bool.or_eq_false_iff, Option.isSome_eq_false_iff, beq_eq_false_iff_ne,
+  simp only [Code.inAlphabet, Bool.or_eq_false_iff, Option.isSome_eq_false_iff, beq_eq_false_iff_ne,
     ne_eq, Option.isNone_iff_eq_none] at h
   exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
 
-theorem feed_eq_none_of_not_isAlpha (s : PState) (c : Code) (h : c.isAlpha = false) :
+theorem feed_eq_none_of_not_inAlphabet (s : PState) (c : Code) (h : c.inAlphabet = false) :
     feed s c = none := by
-  obtain ⟨hop, hd, hl, h44, h37⟩ := c.isAlpha_of_not h
+  obtain ⟨hop, hd, hl, h44, h37⟩ := c.of_not_inAlphabet h
   have hopc : ∀ t : PState, t.opcode c = none := fun t => by simp [PState.opcode, hop]
   unfold feed
   split
@@ -59,8 +59,8 @@ theorem viable_of_succ {n acc : Nat} (b : Bool) (hn : n < 7)
   · simp
   · simp; omega
 
-theorem isAlpha_eq_false_of_viable {x : Nat} (hx : x < 128) (h : viable 7 x = false) :
-    Code.isAlpha ⟨x, hx⟩ = false := by
+theorem inAlphabet_eq_false_of_viable {x : Nat} (hx : x < 128) (h : viable 7 x = false) :
+    Code.inAlphabet ⟨x, hx⟩ = false := by
   by_contra ha
   simp only [Bool.not_eq_false] at ha
   have hmem : (⟨x, hx⟩ : Code) ∈ alphabet := by simp [alphabet, ha]
@@ -114,7 +114,7 @@ theorem BState.Doomed.feedBitLazy {s : BState} (h : s.Doomed) (b : Bool) :
     · next hx =>
       have h7 : s.n + 1 = 7 := by omega
       rw [h7] at hv'
-      rw [feed_eq_none_of_not_isAlpha _ _ (isAlpha_eq_false_of_viable hx hv')] at ht
+      rw [feed_eq_none_of_not_inAlphabet _ _ (inAlphabet_eq_false_of_viable hx hv')] at ht
       simp at ht
     · simp at ht
 

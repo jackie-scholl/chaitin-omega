@@ -54,6 +54,8 @@ def Tok.idx : Tok → Nat
 /-- The index of a key in `allKeys`. -/
 def Mode.idx : Mode → Nat
   | .ops op args tok => 1 + (op.idx * 3 + min args.length 2) * 16 + tok.idx
+  -- `.data` shares idle's index, which is safe: `succCode`, `Tables.pot` and the explorer
+  -- handle data mode before they look up a key.
   | _ => 0
 
 def allOps : List Op := [.goto, .jump, .goback, .eq, .neq, .right, .left, .set, .read]

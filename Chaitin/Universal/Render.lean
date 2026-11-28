@@ -70,7 +70,7 @@ body ends in `halt`, has no other `halt`, and doesn't start with `&`; registers,
 labels are in range. -/
 def Program.WF (P : Program) : Bool :=
   P.init == Array.replicate P.init.size 0 && decide (P.init.size ≤ 26) &&
-    P.body.toList.getLast? == some .halt && !(P.body.toList.head?.map isSet).getD false &&
+    P.body.toList.getLast? == some .halt && !(P.body.toList.head?.map Instr.isSet).getD false &&
     P.body.toList.dropLast.all (Instr.ok P.init.size) &&
     P.body.toList.all (Instr.labelsOk P.body.size)
 
@@ -262,7 +262,7 @@ theorem feed_operand {d : List Instr} {N : Nat} {op : Op} {args : List Arg} (x :
 
 /-- Opening an instruction with opcode `c`. -/
 theorem feed_open {done : List Instr} {N : Nat} {s : PState} (hs : Ready done N s) {c : Code}
-    {op : Op} (hc : opOf c = some (some op)) :
+    {op : Op} (hc : opOf c = some (.op op)) :
     feed s c = some ⟨done, N, .ops op [] .none⟩ := by
   rw [feed_opcode hs rfl (by simp [hc])]
   simp [PState.opcode, hc]
@@ -475,18 +475,19 @@ theorem applyStatic_zeros (n : Nat) (rs : List Nat) :
   | nil => rfl
   | cons r rs ih => simpa [applyStatic, Operand.eval] using ih
 
-theorem takeWhile_isSet {body : List Instr} (h : (body.head?.map isSet).getD false = false) :
-    body.takeWhile isSet = [] ∧ body.dropWhile isSet = body := by
+theorem takeWhile_isSet {body : List Instr}
+    (h : (body.head?.map Instr.isSet).getD false = false) :
+    body.takeWhile Instr.isSet = [] ∧ body.dropWhile Instr.isSet = body := by
   cases body with
   | nil => simp
   | cons i is => simp at h; simp [h]
 
 theorem buildProgram_render (n : Nat) (body : List Instr)
-    (hh : (body.head?.map isSet).getD false = false)
+    (hh : (body.head?.map Instr.isSet).getD false = false)
     (hl : body.all (Instr.labelsOk body.length)) :
     buildProgram ((prologue n ++ body).reverse) n =
       some ⟨Array.replicate n 0, body.toArray⟩ := by
-  have hpro : ∀ a ∈ prologue n, isSet a = true := by simp [prologue, isSet]
+  have hpro : ∀ a ∈ prologue n, a.isSet = true := by simp [prologue, Instr.isSet]
   obtain ⟨ht, hd⟩ := takeWhile_isSet hh
   simp only [buildProgram, List.reverse_reverse, List.takeWhile_append_of_pos hpro, ht,
     List.append_nil, List.dropWhile_append_of_pos hpro, hd, hl, ↓reduceIte]

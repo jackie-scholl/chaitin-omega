@@ -67,7 +67,7 @@ theorem tail_eq_chars {p : Word} {s : BState} (hp : parse p = some s) (hs : s.In
   intro c _ hc
   apply tail_of_dead
   have := parse_char hp hs hn c
-  rw [feed_eq_none_of_not_isAlpha _ _ hc] at this
+  rw [feed_eq_none_of_not_inAlphabet _ _ hc] at this
   exact not_halts_of_parse_none this
 
 /-! ## The candidate characters -/

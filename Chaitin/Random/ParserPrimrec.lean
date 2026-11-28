@@ -273,20 +273,25 @@ theorem Primrec.code {f : Code → σ} {g : α → Code} (hg : Primrec g) : Prim
 theorem Primrec.op {f : Op → σ} {g : α → Op} (hg : Primrec g) : Primrec fun a => f (g a) :=
   (Primrec.dom_finite f).comp hg
 
+def Lead.toOption : Lead → Option Op
+  | .op o => some o
+  | .dump => none
+
 def opcodeS (s : PState) (c : Code) : Option PState :=
-  Option.casesOn (motive := fun _ => Option PState) (opOf c) none fun o =>
+  Option.casesOn (motive := fun _ => Option PState) ((opOf c).map Lead.toOption) none fun o =>
     Option.casesOn (motive := fun _ => Option PState) o (some ⟨.dump :: s.done, s.nregs, s.mode⟩)
       fun op => some ⟨s.done, s.nregs, .ops op [] .none⟩
 
 theorem opcode_eq (s : PState) (c : Code) : s.opcode c = opcodeS s c := by
   unfold PState.opcode opcodeS
-  rcases opOf c with _ | _ | op <;> rfl
+  rcases opOf c with _ | _ | _ <;> rfl
 
 theorem opcode_primrec : Primrec₂ PState.opcode := by
   refine Primrec.of_eq (f := fun p : PState × Code => opcodeS p.1 p.2) ?_
     fun p => (opcode_eq p.1 p.2).symm
   unfold opcodeS
-  refine Primrec.option_casesOn (Primrec.code Primrec.snd) (Primrec.const none) ?_
+  refine Primrec.option_casesOn (Primrec.code (f := fun c => (opOf c).map Lead.toOption)
+    Primrec.snd) (Primrec.const none) ?_
   refine Primrec.option_casesOn Primrec.snd ?_ ?_
   · exact Primrec.option_some.comp (Primrec.pstate_mk
       (Primrec.list_cons.comp (Primrec.const _) (Primrec.pstate_done.comp
@@ -551,7 +556,7 @@ theorem parse_primrec : Primrec parse := by
 
 /-! ## Building the program -/
 
-theorem isSet_primrec : Primrec isSet :=
+theorem isSet_primrec : Primrec Instr.isSet :=
   (Primrec.instr_elim (goto := fun _ _ => false) (jump := fun _ _ _ => false)
     (goback := fun _ _ => false) (eq := fun _ _ _ _ => false) (neq := fun _ _ _ _ => false)
     (right := fun _ _ => false) (left := fun _ _ _ => false) (set := fun _ _ _ => true)
