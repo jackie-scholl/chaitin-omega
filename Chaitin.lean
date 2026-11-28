@@ -10,6 +10,7 @@ import Chaitin.CharStep
 import Chaitin.Universal.Render
 import Chaitin.Universal.Asm
 import Chaitin.Universal.TM2
+import Chaitin.Universal.Uf
 import Chaitin.Universal.Partrec
 import Chaitin.Universal.Search
 import Chaitin.Universal.AIT

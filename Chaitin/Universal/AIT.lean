@@ -1,6 +1,5 @@
 import Chaitin.Universal.Partrec
 import Chaitin.Universal.Search
-import Mathlib.Data.ENat.Lattice
 
 /-!
 # `U` is universal for prefix-free machines
@@ -594,10 +593,6 @@ theorem U_computes (g : ℕ →. ℕ) (hg : Partrec g) :
   exact ⟨σ, fun n => by rw [hσ, onEncIn_encIn]⟩
 
 /-! ## Complexity -/
-
-/-- The prefix complexity of `y` for the machine `V`: the length of a shortest `w` with
-`V w = y`, and `⊤` when there is none. -/
-noncomputable def K (V : Word →. ℕ) (y : ℕ) : ℕ∞ := ⨅ (w : Word) (_ : y ∈ V w), (w.length : ℕ∞)
 
 /-- **Invariance.** For every partial computable `C` with a prefix-free domain, there is a
 program text `σ` with `K_U(y) ≤ K_C(y) + 7·|σ|` for every `y`. -/
