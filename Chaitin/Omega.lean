@@ -13,6 +13,8 @@ Main facts:
 * `kraft`: a prefix-free set of bit strings has mass at most `1`.
 * `tail p`: the part of `Ω` coming from words that extend `p`; `tail_le_weight` bounds it by
   `2^{-|p|}`, and `tail_eq` splits it over the next bit.
+* `tailOf S p`: the same for any set of words `S`, with the facts that need only `S`
+  prefix-free; `tail` is `tailOf Halts`.
 -/
 
 open scoped ENNReal
@@ -159,52 +161,89 @@ theorem halts_prefixFree : PrefixFree Halts := by
   obtain ⟨rfl, rfl⟩ := decode_app hd hd'
   exact run_app_not_halt hv n _ hn m (by simpa [Program.start, Config.app] using hm)
 
-/-! ## Bounds on `tail` -/
+/-! ## The mass of a set of words below a prefix
+
+The facts about `tail` that need only a prefix-free set of words `S`, not `U`'s domain. `tail`
+is `tailOf Halts`. -/
 
 open Classical in
-theorem tail_eq_weight_mul (p : Word) :
-    tail p = weight p * ∑' u, (if Halts (p ++ u) then weight u else 0) := by
-  rw [tail, ← ENNReal.tsum_mul_left]
+/-- The mass of the words of `S` that extend `p`. -/
+def tailOf (S : Word → Prop) (p : Word) : ℝ≥0∞ :=
+  ∑' u : Word, if S (p ++ u) then weight (p ++ u) else 0
+
+theorem tail_eq_tailOf (p : Word) : tail p = tailOf Halts p := rfl
+
+open Classical in
+theorem tailOf_eq_weight_mul (S : Word → Prop) (p : Word) :
+    tailOf S p = weight p * ∑' u, (if S (p ++ u) then weight u else 0) := by
+  rw [tailOf, ← ENNReal.tsum_mul_left]
   refine tsum_congr fun u => ?_
   split <;> simp [weight_append]
 
-theorem tail_le_weight (p : Word) : tail p ≤ weight p := by
-  rw [tail_eq_weight_mul]
+theorem tailOf_le_weight {S : Word → Prop} (hS : PrefixFree S) (p : Word) :
+    tailOf S p ≤ weight p := by
+  rw [tailOf_eq_weight_mul]
   calc weight p * _ ≤ weight p * 1 := by
         gcongr
-        refine kraft (fun u => Halts (p ++ u)) ?_
+        refine kraft (fun u => S (p ++ u)) ?_
         intro u v hu huv
-        exact halts_prefixFree (p ++ u) v hu (by simpa using huv)
+        exact hS (p ++ u) v hu (by simpa using huv)
     _ = weight p := mul_one _
 
 open Classical in
 /-- Split the mass of the words extending `p` on the next bit. -/
-theorem tail_eq (p : Word) :
-    tail p = (if Halts p then weight p else 0) + (tail (p ++ [false]) + tail (p ++ [true])) := by
-  rw [tail, tsum_word]
-  simp [tail]
+theorem tailOf_eq (S : Word → Prop) (p : Word) :
+    tailOf S p =
+      (if S p then weight p else 0) + (tailOf S (p ++ [false]) + tailOf S (p ++ [true])) := by
+  rw [tailOf, tsum_word]
+  simp [tailOf]
 
-theorem tail_of_halts {p : Word} (h : Halts p) : tail p = weight p := by
+theorem tailOf_of_mem {S : Word → Prop} (hS : PrefixFree S) {p : Word} (h : S p) :
+    tailOf S p = weight p := by
   classical
-  rw [tail]
+  rw [tailOf]
   rw [tsum_eq_single []]
   · simp [h]
   · intro u hu
-    have : ¬ Halts (p ++ u) := fun h' => hu (halts_prefixFree p u h h')
+    have : ¬ S (p ++ u) := fun h' => hu (hS p u h h')
     simp [this]
 
-theorem tail_of_dead {p : Word} (h : ∀ u, ¬ Halts (p ++ u)) : tail p = 0 := by
+theorem tailOf_of_dead {S : Word → Prop} {p : Word} (h : ∀ u, ¬ S (p ++ u)) : tailOf S p = 0 := by
   classical
-  simp [tail, h]
+  simp [tailOf, h]
+
+/-- A lower bound from explicit words of `S`. -/
+theorem weight_le_tailOf_nil_of_finset {S : Word → Prop} (F : Finset Word) (hF : ∀ w ∈ F, S w) :
+    ∑ w ∈ F, weight w ≤ tailOf S [] := by
+  classical
+  calc ∑ w ∈ F, weight w = ∑ w ∈ F, (if S w then weight w else 0) :=
+        Finset.sum_congr rfl fun w hw => by simp [hF w hw]
+    _ ≤ ∑' w, (if S w then weight w else 0) := sum_le_tsum _
+    _ = tailOf S [] := by simp [tailOf]
+
+/-! ## Bounds on `tail` -/
+
+open Classical in
+theorem tail_eq_weight_mul (p : Word) :
+    tail p = weight p * ∑' u, (if Halts (p ++ u) then weight u else 0) :=
+  tailOf_eq_weight_mul Halts p
+
+theorem tail_le_weight (p : Word) : tail p ≤ weight p := tailOf_le_weight halts_prefixFree p
+
+open Classical in
+/-- Split the mass of the words extending `p` on the next bit. -/
+theorem tail_eq (p : Word) :
+    tail p = (if Halts p then weight p else 0) + (tail (p ++ [false]) + tail (p ++ [true])) :=
+  tailOf_eq Halts p
+
+theorem tail_of_halts {p : Word} (h : Halts p) : tail p = weight p :=
+  tailOf_of_mem halts_prefixFree h
+
+theorem tail_of_dead {p : Word} (h : ∀ u, ¬ Halts (p ++ u)) : tail p = 0 := tailOf_of_dead h
 
 /-- A lower bound from explicit halting words. -/
 theorem weight_le_omega_of_finset (F : Finset Word) (hF : ∀ w ∈ F, Halts w) :
-    ∑ w ∈ F, weight w ≤ Ω := by
-  classical
-  calc ∑ w ∈ F, weight w = ∑ w ∈ F, (if Halts w then weight w else 0) :=
-        Finset.sum_congr rfl fun w hw => by simp [hF w hw]
-    _ ≤ ∑' w, (if Halts w then weight w else 0) := sum_le_tsum _
-    _ = Ω := by simp [Ω, tail]
+    ∑ w ∈ F, weight w ≤ Ω := weight_le_tailOf_nil_of_finset F hF
 
 end
 
