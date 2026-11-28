@@ -1,0 +1,57 @@
+import Chaitin.U2.Random.MartinLof
+
+/-!
+# Tests for the randomness of Ω_U2
+
+* `haltReg` on small words, against runs worked out by hand;
+* the axioms of the headline theorems.
+-/
+
+namespace Chaitin.U2.Random.Tests
+
+open Chaitin.U2
+
+/-! ## `haltReg` -/
+
+/-- `%` halts at its first step, with `a = 0`. -/
+example : haltReg 0 (u2!"%") = some 0 := by decide
+
+/-- `&a,1%` sets `a` to `1` in step 1 and halts at step 2. -/
+example : haltReg 1 (u2!"&a,1%") = some 1 := by decide
+example : haltReg 0 (u2!"&a,1%") = none := by decide
+example : haltReg 2 (u2!"&a,1%") = none := by decide
+
+/-- `!a%` with data `1` reads `a = 1` and halts at step 2; without data it reads past the end. -/
+example : haltReg 1 (u2!"!a%" ++ [true]) = some 1 := by decide
+example : haltReg 1 (u2!"!a%") = none := by decide
+
+/-- A word starting with `0` is not a program. -/
+example : decode [false, true, false, true] = none := by decide
+
+/-! ## Axioms -/
+
+/-- info: 'Chaitin.U2.Uf_partrec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Uf_partrec
+
+/-- info: 'Chaitin.U2.omega2_lt_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms omega2_lt_one
+
+/-- info: 'Chaitin.U2.U2_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms U2_universal
+
+/-- info: 'Chaitin.U2.chaitin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms chaitin
+
+/-- info: 'Chaitin.U2.kraft_chaitin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms kraft_chaitin
+
+/-- info: 'Chaitin.U2.omega_mlRandom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms omega_mlRandom
+
+end Chaitin.U2.Random.Tests

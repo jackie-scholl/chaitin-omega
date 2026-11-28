@@ -44,3 +44,5 @@ import Chaitin.Random.MartinLof
 import Chaitin.U2.Random.Primcodable
 import Chaitin.U2.Random.MachinePrimrec
 import Chaitin.U2.Random.ParserPrimrec
+import Chaitin.U2.Random.Computable
+import Chaitin.U2.Random.MartinLof
