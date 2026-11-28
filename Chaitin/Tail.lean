@@ -320,8 +320,15 @@ theorem tailN_succ (n : Nat) (p : Word) :
   rw [tailN, tsum_word]
   simp [tailN]
 
-theorem tail_le_of_tailN {p : Word} {x : ℝ≥0∞} (h : ∀ n, tailN n p ≤ x) : tail p ≤ x :=
-  tsum_le_of_length_le h
+theorem tail_mul_le_of_tailN {p : Word} {E x : ℝ≥0∞} (h : ∀ n, tailN n p * E ≤ x) :
+    tail p * E ≤ x := by
+  classical
+  rw [tail, ← ENNReal.tsum_mul_right]
+  simp_rw [ite_mul, zero_mul]
+  refine tsum_le_of_length_le fun n => ?_
+  have := h n
+  rw [tailN, ← ENNReal.tsum_mul_right] at this
+  simpa only [ite_mul, zero_mul] using this
 
 theorem tailN_le_pot_data (tb : Tables) {s : BState} (hd : ¬ s.InProgram) (n : Nat) (p : Word) :
     tailN n p * tailE ≤ weight p * tb.pot s := by
@@ -374,20 +381,13 @@ theorem tailN_le_pot (tb : Tables) (hok : tb.ok = true) :
             rw [← mul_assoc 2⁻¹, ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top, one_mul]
     · exact tailN_le_pot_data tb hd _ _
 
-theorem tailE_ne_zero : (tailE : ℝ≥0∞) ≠ 0 := by simp [tailE, tailDt]
-
 /-- **The potential bound.** For any tables, the words extending `p` weigh at most
 `2^{-|p|} · pot s / tailE`, where `s` is the parser state of `p`. -/
 theorem tail_le_pot (tb : Tables) {p : Word} {s : BState} (hp : parse p = some s) :
     tail p * tailE ≤ weight p * tb.potIf tb.ok s := by
   unfold Tables.potIf
   split
-  · next hok =>
-    have hne : (tailE : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-    have : tail p ≤ weight p * tb.pot s / tailE := tail_le_of_tailN fun n =>
-      (ENNReal.le_div_iff_mul_le (Or.inl tailE_ne_zero) (Or.inl hne)).mpr
-        (tailN_le_pot tb hok n p s hp (parse_wf hp))
-    exact (ENNReal.le_div_iff_mul_le (Or.inl tailE_ne_zero) (Or.inl hne)).mp this
+  · next hok => exact tail_mul_le_of_tailN fun n => tailN_le_pot tb hok n p s hp (parse_wf hp)
   · gcongr
     exact tail_le_weight p
 
