@@ -260,7 +260,8 @@ lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates, the 49-bit c
   | 56 | `567487746066533/2^56` | 28 | `76166911309161889361792/(2^27·2^56)` | 37 | 34707239 → 168365.7 |
   | 63 | `72638427054198582/2^63` (lower) | – | `9749364644954594548334720/(2^27·2^63)` | 41 | – → 1835286.7 |
 
-  Gaps are in units of `2^{-depth}`. The lower bounds are unchanged. Depths 50–55 gain nothing
+  Gaps are in units of `2^{-depth}`. The bits columns count every fixed bit, including the 6
+  leading zeros, so the significant bits are 6 fewer. The lower bounds are unchanged. Depths 50–55 gain nothing
   over 49 (the gap in units of `2^{-49}` stays at about 15237): inside a character the potential
   already sums over the characters it can become, so the gap only shrinks when a character is
   finished and the deciders can kill or settle the new texts. Depth 56 fixes 37 bits (31
