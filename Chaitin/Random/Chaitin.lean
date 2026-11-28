@@ -363,7 +363,8 @@ theorem stageOK_iff {n A s : ℕ} : stageOK n A s = true ↔
   refine and_congr Iff.rfl ?_
   rw [← Nat.cast_le (α := ℝ≥0∞), Nat.cast_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_pow,
     Nat.cast_ofNat, massN_eq, mul_assoc, mul_comm ((A - 1 : ℕ) : ℝ≥0∞),
-    ENNReal.mul_le_mul_iff_right (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)]
+    ENNReal.mul_le_mul_iff_right (pow_ne_zero _ two_ne_zero)
+      (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)]
 
 /-- At a late enough stage for `Ω↾n`, every halting word shorter than `n` has been found. -/
 theorem mem_found_of_stageOK {n s : ℕ} (hs : stageOK n (ΩA n) s = true) {w : Word} (hw : Halts w)
@@ -384,10 +385,8 @@ theorem mem_found_of_stageOK {n s : ℕ} (hs : stageOK n (ΩA n) s = true) {w : 
     calc _ ≤ (∑ v ∈ (found s).toFinset, weight v) * 2 ^ n + weight w * 2 ^ n := add_le_add hmass hww
       _ = (weight w + ∑ v ∈ (found s).toFinset, weight v) * 2 ^ n := by ring
       _ ≤ Ω * 2 ^ n := by gcongr
-  have h2 : ((ΩA n : ℕ) : ℝ≥0∞) + 1 ≤ ((ΩA n - 1 : ℕ) : ℝ≥0∞) + 2 := by
-    rw [show (2 : ℝ≥0∞) = ((2 : ℕ) : ℝ≥0∞) by norm_num, show (1 : ℝ≥0∞) = ((1 : ℕ) : ℝ≥0∞) by
-      norm_num, ← Nat.cast_add, ← Nat.cast_add, Nat.cast_le]
-    omega
+  have h2 : ((ΩA n : ℕ) : ℝ≥0∞) + 1 ≤ ((ΩA n - 1 : ℕ) : ℝ≥0∞) + 2 :=
+    mod_cast (by omega : ΩA n + 1 ≤ ΩA n - 1 + 2)
   exact absurd (lt_ΩA n) (not_lt.2 (h2.trans h1))
 
 /-- A late enough stage exists. -/
@@ -441,7 +440,8 @@ theorem le_length_of_mem {n s : ℕ} (hs : stageOK n (ΩA n) s = true) {w : Word
   rw [← outVal_eq_ov] at this
   omega
 
-theorem exists_mem_chaitinG_le_K (n : ℕ) : ∃ z, z ∈ chaitinG (Encodable.encode (Ωpre n)) ∧ (n : ℕ∞) ≤ K Uf z := by
+theorem exists_mem_chaitinG_le_K (n : ℕ) :
+    ∃ z, z ∈ chaitinG (Encodable.encode (Ωpre n)) ∧ (n : ℕ∞) ≤ K Uf z := by
   have hword : wordOf (Encodable.encode (Ωpre n)) = Ωpre n := by
     simp [wordOf, Encodable.encodek]
   obtain ⟨s0, hs0⟩ := exists_stage n

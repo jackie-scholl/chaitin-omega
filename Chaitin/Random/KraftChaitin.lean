@@ -47,7 +47,7 @@ theorem val_lt (w : Word) : val w < 2 ^ w.length := by
   | nil => simp [val]
   | cons b w ih =>
     rw [val_cons, List.length_cons, pow_succ]
-    cases b <;> simp <;> omega
+    cases b <;> grind
 
 theorem val_numeral (l t : ℕ) : val (numeral l t) = t % 2 ^ l := by
   induction l with
