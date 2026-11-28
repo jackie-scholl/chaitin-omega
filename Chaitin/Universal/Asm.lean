@@ -14,7 +14,7 @@ only facts about label arithmetic that the compiler proofs use.
 registers, all starting at 0.
 -/
 
-namespace Chaitin.Asm
+namespace Chaitin.Universal.Asm
 
 open Chaitin
 
@@ -425,4 +425,4 @@ theorem program_WF {N : Nat} (hN : N ≤ 26) (fs : List Frag)
     · exact (hmem x hx).2
     · simp at hx; subst hx; rfl
 
-end Chaitin.Asm
+end Chaitin.Universal.Asm
