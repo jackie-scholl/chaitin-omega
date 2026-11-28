@@ -1,9 +1,11 @@
 import Chaitin.Syntax
 import Chaitin.Machine
 import Chaitin.Decide
+import Chaitin.Potential
 import Chaitin.Omega
 import Chaitin.Bounds
 import Chaitin.Deciders
+import Chaitin.Tail
 import Chaitin.Examples
 import Chaitin.Tests
 import Chaitin.Universal.Render
