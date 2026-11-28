@@ -68,7 +68,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Random/Computable.lean` | `haltReg` is primitive recursive, `U` is partial computable, and its domain is c.e. |
 | `Chaitin/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` |
 | `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin with one bit of slack, and `Ω` is Martin-Löf random |
-| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the plain explorer `Explore` (`u2Tally`, `u2Bounds`), its soundness `Bounds` (`omega2_bounds`), and the certificates `Examples` |
+| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), and the certificates `Examples` |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -240,8 +240,8 @@ minimal elements. Proved, in `Chaitin.Random`:
 lake exe omega table 56     # halting counts per bit length
 lake exe omega bounds 56    # the potential bound
 lake exe omega compare 49   # also the plain bound
-lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates, the 49-bit counts, the chunked 56-bit demo, U2 at 44 and 56 bits
-lake exe omega u2-bounds 52 # plain bounds on Ω_U2
+lake build ChaitinDeep      # the 51-, 52- and 63-bit certificates, the 49-bit counts, the chunked 56-bit demo, U2 at 44 and 56 to 68 bits
+lake exe omega u2-bounds 68 # bounds on Ω_U2
 ```
 
 * `Examples.lean` certifies depths 21, 28, 42, 49 and 56 bits; `Chaitin/Deep/` (target
@@ -256,7 +256,8 @@ lake exe omega u2-bounds 52 # plain bounds on Ω_U2
   2002 paper fixed 64 bits from all programs of up to 84 bits, with 7-bit data and a
   non-universal machine; Calude & Dinneen's 2007 *Exact Approximations of Omega Numbers* got 40
   bits (37 significant) for its 4-bit-per-character machine U2 and 43 for U16, neither with a
-  rigorous proof of non-halting.
+  rigorous proof of non-halting. Our certificates fix 42 bits of Ω_U2 (39 significant), see
+  below.
 * Depth 63 fixes 41 bits (35 significant):
   `0.00000010000001000010000010000111011100110`. Depth 49 gives
   `4433497744722/2^49 ≤ Ω ≤ 595053996467295808768/(2^27·2^49)`, which fixes the first 32 bits
@@ -413,33 +414,56 @@ Results:
 
 `Ω_U2 = ∑_{w halts} 2^{-|w|}` (`Chaitin/U2/Omega.lean`), with `|w| = 4·|text| + |data|`. The
 domain of U2 is prefix-free (`halts_prefixFree`), so `Ω_U2 ≤ 1` and the generic `tailOf` facts
-of `Chaitin/Omega.lean` apply. `omega2_bounds fuel r lo hi h` turns `u2Bounds fuel r = (lo, hi)`
-into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. The explorer walks the text symbol by symbol and the data bit
-by bit, and runs each data prefix from the start for at most `fuel` steps. It uses only proved
-deciders: a run that halts, ends in `fatal` (illegal branch, unread data) or repeats a
-configuration exactly settles its prefix, and so does a text the parser rejects. Every other
-prefix adds its full weight to the upper bound: text with fewer than 4 bits left, complete
-programs that still read after `r` bits, and runs still going after `fuel` steps. The abstract
-check of `countU2` is not used.
+of `Chaitin/Omega.lean` apply. The explorer walks the text symbol by symbol and the data bit by
+bit, and runs each data prefix from the start for at most `fuel` steps. A run that halts, ends in
+`fatal` (illegal branch, unread data) or repeats a configuration exactly settles its prefix, and
+so does a text the parser rejects. Every other prefix adds its full weight to the upper bound:
+text with fewer than 4 bits left, complete programs that still read after `r` bits, and runs
+still going after `fuel` steps.
 
-`lake exe omega u2-bounds r` prints these numbers. Ω_U2 starts with 3 zeros (`%` has 4 bits),
-so the significant bits are the fixed bits after them. The gap is in units of `2^{-r}`.
+At a run that reads past its data or is still going, the explorer can also try a proved check
+that `%` is unreachable from the current configuration for every future input (`deadFrom` in
+`Chaitin/U2/Dead.lean`, sound by `deadFrom_sound`). It is an abstract interpretation: each
+register is `exact n` or `≥ n`, capped at 64, `!R` gives both 0 and 1, and `=` refines both sides
+on each branch. A worklist collects the abstract configurations reachable from the current one,
+and the check verifies that the set contains it, is closed under the abstract step, and has
+none at `%`. A prefix it proves dead adds nothing. `omega2_bounds fuel r lo hi h` turns
+`u2Bounds fuel r = (lo, hi)` (without the check) into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and
+`omega2_bounds_dead` does the same for `u2BoundsDead` (with it). The kernel does not evaluate
+the check (its hash set uses an opaque hash function), so the certificates that use it rely on
+`native_decide`. The unproved abstract check of `countU2` is not used.
 
-| depth | lower bound | upper bound | gap | open text | still reading | undecided | bits | significant | checked by |
-|---|---|---|---|---|---|---|---|---|---|
-| 20 | `65800/2^20` | `65858/2^20` | 58 | 56 | 2 | 0 | 13 | 10 | kernel |
-| 28 | `16845386/2^28` | `16845813/2^28` | 427 | 386 | 41 | 0 | 19 | 16 | kernel |
-| 36 | `4312430100/2^36` | `4312433510/2^36` | 3410 | 3183 | 227 | 0 | 20 | 17 | kernel |
-| 44 | `1103982166984/2^44` | `1103982199914/2^44` | 32930 | 28102 | 4820 | 8 | 28 | 25 | `native_decide`; kernel in `ChaitinDeep` |
-| 48 | `17663714715079/2^48` | `17663714854419/2^48` | 139340 | 102257 | 36939 | 144 | 30 | 27 | `native_decide` |
-| 52 | `282619435499950/2^52` | `282619436335135/2^52` | 835185 | 268667 | 564152 | 2366 | 31 | 28 | `native_decide` |
-| 56 | `4521910968356973/2^56` | `4521910978126276/2^56` | 9769303 | 1033405 | 8697752 | 38146 | 31 | 28 | `native_decide`, in `ChaitinDeep` |
+`lake exe omega u2-bounds r` prints these numbers, and `u2-bounds-plain r` those without the
+check. Ω_U2 starts with 3 zeros (`%` has 4 bits), so the significant bits are the fixed bits
+after them. The gap is in units of `2^{-r}`.
 
-Depth 52 fixes 31 bits (28 significant), `0.0001000000010000101001110111000`, which agrees with
-the paper's `0.000100000001000010100111…`; the paper fixed 40 bits without a proof of
-non-halting. From 52 bits on, most of the gap is complete programs that keep reading data:
-without a proved check that `%` is unreachable, each one keeps the full weight of its text, so
-depth 56 fixes no more bits than 52. Runs undecided after 1000 steps are a small part.
+| depth | check | lower bound | upper bound | gap | open text | still reading | undecided | bits | significant | checked by |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 20 | none | `65800/2^20` | `65858/2^20` | 58 | 56 | 2 | 0 | 13 | 10 | kernel |
+| 28 | none | `16845386/2^28` | `16845813/2^28` | 427 | 386 | 41 | 0 | 19 | 16 | kernel |
+| 36 | none | `4312430100/2^36` | `4312433510/2^36` | 3410 | 3183 | 227 | 0 | 20 | 17 | kernel |
+| 44 | none | `1103982166984/2^44` | `1103982199914/2^44` | 32930 | 28102 | 4820 | 8 | 28 | 25 | kernel, in `ChaitinDeep` |
+| 44 | `deadFrom` | `1103982166984/2^44` | `1103982197781/2^44` | 30797 | 28102 | 2695 | 0 | 29 | 26 | `native_decide` |
+| 48 | `deadFrom` | `17663714715079/2^48` | `17663714820507/2^48` | 105428 | 102257 | 3171 | 0 | 30 | 27 | `native_decide` |
+| 52 | `deadFrom` | `282619435499950/2^52` | `282619435790878/2^52` | 290928 | 268667 | 22261 | 0 | 31 | 28 | `native_decide` |
+| 56 | `deadFrom` | `4521910968356973/2^56` | `4521910969422345/2^56` | 1065372 | 1033405 | 31967 | 0 | 31 | 28 | `native_decide`, in `ChaitinDeep` |
+| 60 | `deadFrom` | `72350575494225995/2^60` | `72350575497274291/2^60` | 3048296 | 2764738 | 283554 | 4 | 37 | 34 | `native_decide`, in `ChaitinDeep` |
+| 64 | `deadFrom` | `1157609207911756409/2^64` | `1157609207923700372/2^64` | 11943963 | 11199912 | 743983 | 68 | 39 | 36 | `native_decide`, in `ChaitinDeep` |
+| 68 | `deadFrom` | `18521747326599182355/2^68` | `18521747326633518565/2^68` | 34336210 | 30497784 | 3837310 | 1116 | 42 | 39 | `native_decide`, in `ChaitinDeep` |
+
+Without the check, the gap at 52 bits was 835185 (564152 still reading, 2366 undecided) and at
+56 bits 9769303 (8697752 still reading, 38146 undecided), and 56 fixed no more bits than 52.
+The check removes 96% of the still-reading mass at 52 bits and over 99% at 56, and every
+undecided run up to 56 bits.
+Depth 72 (`u2-bounds 72`) also fixes 42 bits, so 68 is the deepest certificate.
+
+Depth 68 fixes 42 bits (39 significant), `0.000100000001000010100111011100001111101001`. The paper
+claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper bound at
+85 bits and lower bound at 84, without a proof of non-halting); our 42 bits agree with all 40,
+and our lower bound at 56 bits equals the paper's `Ω^56_{U2}` digit for digit. The open text at
+60 bits, 2764738, equals the paper's `N_60`. Most of what is left of the gap is open text (89%
+at 68 bits). The still-reading mass that remains does not change with the cap (16 to 256) or
+the search budget (2000 to 20000) at 60 bits.
 
 ## Next steps
 
@@ -466,3 +490,7 @@ depth 56 fixes no more bits than 52. Runs undecided after 1000 steps are a small
   stored by `^` (the counter decider already tracks exact values, but the unreachable-`%`
   check treats `@` as a jump anywhere), and an abstract run of incomplete text.
 * Find the missing semantic rule of the paper's machine (see above).
+* Ω_U2: most of the gap is unfinished text with fewer than 4 bits left (89% at 68 bits), which a
+  potential for unfinished U2 text would cut (the paper notes that at most a quarter of
+  prefixes end in a complete instruction). The complete programs still reading would need a
+  potential in data mode, since the check for unreachable `%` no longer removes them.
