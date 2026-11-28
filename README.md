@@ -1,32 +1,66 @@
 # Chaitin's Ω in Lean
 
-Lean 4 + Mathlib proofs about the halting probability Ω of the universal register machine
-`U` that Calude, Dinneen & Shu used in *Computing a Glimpse of Randomness* (Experimental
+Lean 4 + Mathlib proofs about the halting probability Ω of a register machine `U` based on the
+one that Calude, Dinneen & Shu used in *Computing a Glimpse of Randomness* (Experimental
 Mathematics 11:3, 2002; [arXiv nlin/0112022](https://arxiv.org/abs/nlin/0112022)) to get the
-first 64 bits of Ω from all programs of up to 84 bits.
+first 64 bits of their Ω from all programs of up to 84 bits.
 
 The approach follows the BB(5)/BB(6) proofs: executable deciders with soundness proofs, run
 by `decide`/`native_decide`, plus hand proofs for the programs the deciders can't settle.
+
+## Raw-bit data
+
+An input to `U` is a bit string. The program text is 7-bit ASCII characters, most significant
+bit first, read up to and including the first `%`. After that, every bit is a data bit and
+costs one bit. So a program of `k` characters with `m` data bits is a word of `7k + m` bits,
+and `Ω = ∑_{w halts} 2^{-|w|}` in `ℝ≥0∞`.
+
+The paper writes each data bit as the character `0` or `1`, so each one costs 7 bits. That
+machine is not universal in the algorithmic-information sense. Only 48 of the 128 characters
+are valid, so at most about `48^{L/7} ≈ 2^{0.8 L}` words of length at most `L` are programs.
+A universal prefix-free machine must give each of the `2^n` strings of length `n` a halting
+program of length `n + O(log n)`, which is more than that. So the paper's Ω need not be a
+Chaitin Ω (a halting probability of a universal machine, which is random).
+
+With raw data bits, a fixed program text can read any self-delimiting input bit by bit and
+simulate any prefix-free machine on it. That is the argument that this `U` is universal, so
+that its Ω is a Chaitin Ω. **The argument is not proved in Lean.** A separate estimate put a
+formal proof of universality at 12–18 weeks.
+
+Everything else is as before: the instructions, canonical form, labels, the static `&`
+prefix, `eof`/`fatal`, and exact data consumption.
 
 ## Layout
 
 | file | contents |
 |---|---|
-| `Chaitin/Syntax.lean` | the 48-symbol alphabet, instructions, the character-at-a-time parser `feed`, `decode` |
+| `Chaitin/Syntax.lean` | the 48-symbol alphabet, instructions, the character parser `feed`, the bit parser `BState.feedBit`, `parse`, `decode` |
 | `Chaitin/Machine.lean` | `step`, `run`, `Halts`, `haltsWithin` |
 | `Chaitin/Decide.lean` | `runCycle` (exact-repeat detection), `classify`, and the fast explorer `exploreS` |
-| `Chaitin/Omega.lean` | `Ω`, `tail p`, Kraft's inequality, prefix-freeness of the domain |
-| `Chaitin/Bounds.lean` | `Classifier`, `explore`, `explore_sound`, `exploreS_eq`, `omega_bounds`, hand-proof lemmas |
-| `Chaitin/Examples.lean` | worked examples |
-| `Main.lean` | `lake exe omega`: enumeration against the paper's Table 1, and bounds |
+| `Chaitin/Omega.lean` | `Ω`, `tail p`, Kraft's inequality over a finite alphabet, prefix-freeness of the domain |
+| `Chaitin/Bounds.lean` | parser lemmas, `Classifier`, `explore`, `explore_sound`, `exploreS_eq`, `omega_bounds`, hand-proof lemmas |
+| `Chaitin/Examples.lean` | worked examples and the certified bounds |
+| `Main.lean` | `lake exe omega`: halting counts per bit length, the Table 1 regression check, and bounds |
 
-Words are lists of 7-bit characters (`Fin 128`). A `k`-character word is the bit string of
-length `7k` (`Word.toBits`), and `Ω = ∑_{w halts} 128^{-|w|}` in `ℝ≥0∞`. Write a word as
-`w!"!a%1"`.
+Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
+`Text.toBits` gives its 7-bit encoding. Write a word as `prog!"!a%" ++ [true]`: the bits of
+the text `!a%`, then the data bit `1`.
+
+## The parser
+
+`BState.feedBit` reads one bit. In program mode it collects 7 bits into a character and passes
+it to the character parser `feed`; in data mode the bit is appended to the data.
+
+* A partial character is rejected as soon as no character of the 48-symbol alphabet starts
+  with the bits read so far (`viable`). For example, no character starts with `0000`. This
+  keeps the search tree small. `decode_eq_decodeLazy` proves it sound: `decode` agrees on
+  every word with `decodeLazy`, which waits for all 7 bits before rejecting.
+* A word that fails to parse has no extension that parses (`parse_eq_none_append`).
 
 ## Proving things
 
-* **A word halts:** `halts_of_haltsWithin (n := steps) (by decide)`.
+* **A word halts:** `halts_of_haltsWithin (n := steps) (by decide)`. Long words may need
+  `decide +kernel`.
 * **A word doesn't halt, or no extension of it halts:** take `classify_sound fuel w` and rewrite
   with `classify fuel w = .split` (the word itself doesn't halt) or `= .dead` (no extension halts),
   proved by `decide`.
@@ -34,39 +68,67 @@ length `7k` (`Word.toBits`), and `Ω = ∑_{w halts} 128^{-|w|}` in `ℝ≥0∞`
   `step`. For "no extension halts", prove `Dead w` and add it to a classifier with
   `Classifier.override`. `Classifier.withFuel` re-runs one word with more fuel.
 * **Bounds on Ω:** `omega_bounds C r lo hi (by native_decide)` gives
-  `lo / 128^r ≤ Ω ∧ Ω ≤ hi / 128^r`. To get `lo` and `hi`, run `lake exe omega bounds r`.
-  The explorer adds `128^{-|p|}` to the upper bound for every prefix `p` that `C` can't settle.
-  This is sound by Kraft's inequality on the prefix-free domain.
+  `lo / 2^r ≤ Ω ∧ Ω ≤ hi / 2^r`, where `r` is a depth in bits. To get `lo` and `hi`, run
+  `lake exe omega bounds r`. The explorer adds `2^{-|p|}` to the upper bound for every prefix
+  `p` that `C` can't settle. This is sound by Kraft's inequality on the prefix-free domain.
 * **Classifiers:** `C.f rev s` is the verdict on the word `rev.reverse` given its parser state
-  `s`, so the explorer (`exploreS`) never re-parses: it feeds one character per child and tries
-  only the 48 alphabet characters. `exploreS_eq` proves it equal to the specification
-  `explore`, which re-parses every prefix. `Classifier.override` and `withFuel` are keyed by
-  word; `Classifier.ofWord` wraps a word-level verdict function.
+  `s`, so the explorer (`exploreS`) never re-parses: it feeds one bit per child, and each node
+  has two children. `exploreS_eq` proves it equal to the specification `explore`, which
+  re-parses every prefix. `Classifier.override` and `withFuel` are keyed by word;
+  `Classifier.ofWord` wraps a word-level verdict function.
 * **Speed:** `Syntax`, `Machine` and `Decide` form the library `ChaitinCore`, which is compiled
   with `precompileModules`, so `native_decide` in modules built by `lake build` runs the
-  explorer as native code instead of in the interpreter (depth 8: about 8 s instead of about
-  2 min). A scratch file checked with `lake env lean` gets this only with
-  `--load-dynlib=.lake/build/lib/libchaitin_ChaitinCore.dylib`.
+  explorer as native code instead of in the interpreter. A scratch file checked with
+  `lake env lean` gets this only with
+  `--load-dynlib=.lake/build/lib/libchaitin_ChaitinCore.dylib`; rebuild that file with
+  `lake build ChaitinCore:shared` after changing the core.
 * **A lower bound from explicit halting words:** `weight_le_omega_of_finset`.
 
-Everything is proved; there is no `sorry`. `#print axioms` for theorems that use `decide`
-shows only the standard axioms. `native_decide` adds a compiler-trust axiom.
+Everything is proved; there is no `sorry`. `#print axioms` (checked with `#guard_msgs` in
+`Examples.lean`) shows only `propext`, `Classical.choice` and `Quot.sound` for `omega_bounds`,
+`halts_prefixFree` and `decode_eq_decodeLazy`. Each `native_decide` certificate adds one
+compiler-trust axiom, `<theorem>._native.native_decide.ax_1_1`.
 
 ## Current results
 
 ```
-lake exe omega table 6     # halting counts per length vs the paper's Table 1
-lake exe omega bounds 8    # ~5 s natively
+lake exe omega table 56     # halting counts per bit length
+lake exe omega table7 6     # regression: the old 7-bit-data accounting vs Table 1
+lake exe omega bounds 51    # ~4 s natively
 ```
 
-* Depths 3, 4, 7 and 8 are checked in `Examples.lean`. Depth 8 (every word of at most 56 bits)
-  gives `567453336721004/128^8 ≤ Ω ≤ 567453371830873/128^8`, which fixes the first 28 bits of
-  Ω: `0.0000001000000100000110001000…`. This is about this repo's `U`, whose halting counts
-  differ from the paper's from 49 bits on (see below).
-* At depth 6 the lower bound is exactly the paper's `Ω^42`. The certified interval fixes the
-  first 23 bits of Ω: `0.00000010000001000001100…`.
+* `Examples.lean` certifies depths 21, 28, 42, 49 and 51 bits. Depth 51 (every word of at most
+  51 bits, about 7 s under `native_decide`) gives
+  `17733990979832/2^51 ≤ Ω ≤ 17734000738540/2^51`, which fixes the first 27 bits of Ω:
+  `0.000000100000010000100000100…`. Depth 49 fixes 26 bits.
+* Depth 52 fixes no more bits (27) and takes about 11 s, and depth 53 about 13 s natively.
+  At a depth that is a multiple of 7, almost all of the gap between the bounds is unfinished
+  program text, so cheaper partial-character handling would not help much.
+* Halting words per bit length (fuel 100; the 18 words at 49 bits and 243 at 56 bits that are
+  still unknown are counters such as `(a,1/?0%`, which never halt):
 
-## The machine, and where it differs from the paper
+  | bits | 7 | 14 | 21 | 22 | 28 | 29 | 35 | 36 | 37 | 42 | 43 | 44 | 49 | 50 | 51 | 52 | 56 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | halting | 1 | 1 | 3 | 2 | 6 | 4 | 46 | 18 | 8 | 293 | 48 | 24 | 978 | 406 | 132 | 40 | 4030 |
+
+  Every other length up to 56 has none.
+
+### Regression check of the program-text semantics
+
+`omega table7` enumerates with the new parser and counts a halting word with `k` program
+characters and `m` data bits as an old word of `k + m` characters. It reproduces the paper's
+Table 1 for 7–42 bits (1, 1, 3, 8, 50, 311), and also this repo's earlier counts of 1034 at 49
+bits and 4460 at 56. So the program-text semantics is unchanged.
+
+## Historical: the paper's 7-bit data
+
+Before the switch to raw bits, words were lists of 7-bit characters and the data followed `%`
+as the characters `0`/`1`, with `Ω = ∑_{w halts} 128^{-|w|}`. Results then:
+
+* Depth 8 characters (every word of at most 56 bits, about 8 s) gave
+  `567453336721004/128^8 ≤ Ω ≤ 567453371830873/128^8`, which fixed the first 28 bits of that
+  Ω: `0.0000001000000100000110001000…`.
+* At depth 6 the lower bound was exactly the paper's `Ω^42`, and the interval fixed 23 bits.
 
 The paper (§5) leaves some details open. This repo resolves them as follows; see the docstring
 of `Chaitin/Syntax.lean`:
@@ -76,28 +138,27 @@ of `Chaitin/Syntax.lean`:
 * numbers have no leading zeros, and constants are at most 127;
 * labels must name an instruction, and label 0 is the first instruction after the leading run
   of static `&` instructions;
-* the data bits follow `%` as the characters `0`/`1`, one 7-bit character per bit, and must be
-  read exactly.
+* the data must be read exactly (now as raw bits; in the paper as `0`/`1` characters).
 
-With these choices, the halting counts match Table 1 exactly for 7–42 bits (1, 1, 3, 8, 50,
-311). From 49 bits on they don't: 1034 vs 1012 at 49 bits, 4460 vs 4382 at 56, and 19822 vs
-19164 at 63. Table 1 is consistent with the paper's printed Ω approximations, so the paper's
-interpreter has some rule this one doesn't, and that rule first matters for 7-character
-programs. Also, arXiv v1 printed different Ω bits from v3, so the authors' implementation
-changed between versions.
+With these choices, the 7-bit-data halting counts match Table 1 exactly for 7–42 bits (1, 1,
+3, 8, 50, 311). From 49 bits on they don't: 1034 vs 1012 at 49 bits, 4460 vs 4382 at 56, and
+19822 vs 19164 at 63. Table 1 is consistent with the paper's printed Ω approximations, so the
+paper's interpreter has some rule this one doesn't, and that rule first matters for
+7-character programs. Also, arXiv v1 printed different Ω bits from v3, so the authors'
+implementation changed between versions.
 
 Programs that use `=`/`#` all first appear at 49 bits, which makes those instructions the main
 suspect, but no simple reading of them accounts for the counts. The likely sources for the
 missing rule are Shu's thesis, CDMTCS report 167, and the published version; none of them is
-online. Until it is found, the bounds here are about this repo's `U`, which agrees with the
-paper's machine on every program of up to 42 bits.
+online.
 
 ## Next steps
 
-* Find the missing semantic rule (see above) and match Table 1 through 84 bits.
-* Deciders for runs whose register values grow without bound (counters), which exact-repeat
-  detection can't catch. The paper says every non-halting program of up to 84 bits was settled
-  by such patterns.
-* Speed beyond depth 8: the tree grows about tenfold per character, so depth 9 needs about a
-  minute and depth 10 about ten. Most nodes are mid-instruction leaves, which could be counted
-  without building their parser states.
+* Prove universality of `U` in Lean (see above).
+* Deciders for programs that never halt but keep the upper bound loose: counters, whose
+  register values grow without bound, and programs that read data forever (for example
+  `!a?0%`, where `%` is unreachable from the loop). With raw data bits the second kind keeps
+  its whole mass in the upper bound at every depth.
+* Speed: most nodes are partial characters inside program text; at 49 bits there are about
+  22 million of them against 3.5 million character boundaries and 0.24 million data nodes.
+* Find the missing semantic rule of the paper's machine (see above).

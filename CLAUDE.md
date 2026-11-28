@@ -15,7 +15,8 @@ prefix commands with `export PATH=$HOME/.elan/bin:$PATH;`.
   fine for certificates; prefer `decide` for small facts.
 - Keep the computational core (`Syntax`, `Machine`, `Decide`) free of Mathlib.
 - Any change to the semantics in `Syntax.lean` or `Machine.lean` must keep
-  `omega table 6` matching the paper's Table 1 (1, 1, 3, 8, 50, 311), and must update the
+  `omega table7 6` (the 7-bit-data regression mode) matching the paper's Table 1 (1, 1, 3, 8,
+  50, 311), and must update the
   "decisions" list in the `Syntax.lean` docstring and in the README.
 - Mathlib has deprecated the `ENNReal.`-prefixed tsum lemmas. Use the generic names
   (`tsum_eq_add_tsum_ite`, `tsum_prod'`, `sum_le_tsum`, `tsum_eq_iSup_sum`), and use `gcongr`

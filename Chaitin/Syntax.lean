@@ -2,8 +2,19 @@
 # Syntax of Chaitin's register machine (compressed canonical form)
 
 The machine follows Calude, Dinneen & Shu, *Computing a Glimpse of Randomness*
-(Experimental Mathematics 11:3, 2002; arXiv nlin/0112022), §5. A program is a string
-of 7-bit ASCII characters, so a string of `k` characters is a bit string of length `7k`.
+(Experimental Mathematics 11:3, 2002; arXiv nlin/0112022), §5, except for how data is
+encoded. An input to `U` is a bit string: a program text of 7-bit ASCII characters (most
+significant bit first), up to and including the first `%`, followed by raw data bits, each
+costing one bit. A program of `k` characters with `m` data bits is a word of `7k + m` bits.
+
+The paper instead writes each data bit as the character `0` or `1`, 7 bits per data bit.
+That machine is not universal in the algorithmic-information sense: only 48 of the 128
+characters are valid, so at most about `48^{L/7} ≈ 2^{0.8 L}` words of length `≤ L` are
+programs, while a universal prefix-free machine must give each of the `2^n` strings of length
+`n` a halting program of length `n + O(log n)`. So its `Ω` need not be a Chaitin `Ω`. With raw
+data bits, a fixed program text can read any self-delimiting input bit by bit and simulate any
+prefix-free machine on it, which is the argument that this `U` is universal. That argument is
+not proved in Lean.
 
 Compressed form: no labels, spaces or colons; operands separated by `,`; constants written
 in decimal. The 48-symbol alphabet is
@@ -24,19 +35,22 @@ in decimal. The 48-symbol alphabet is
 | `/`        | dump (no-op)                                                    |
 | `%`        | halt; must be the last instruction                              |
 
-`X` is a register or a constant `0..127`. The data bits follow `%` as the ASCII characters
-`0` and `1`. The paper's leading run of `&` instructions is "static" preloading, and the
-first non-static instruction gets label `0`.
+`X` is a register or a constant `0..127`. The paper's leading run of `&` instructions is
+"static" preloading, and the first non-static instruction gets label `0`.
 
-Decisions on points the paper leaves open (checked against Table 1 by `lake exe omega`):
+Decisions on points the paper leaves open. With the paper's 7-bit data, these reproduce
+Table 1 for 7–42 bits; `lake exe omega table7` re-checks that with the old accounting.
 * Registers start at `0`; reading a register before writing it is allowed.
 * Canonical register names: the `k`-th distinct register to appear (textually) is the
   `k`-th letter. Multi-character register names are never canonical.
 * Numbers have no leading zeros. Labels must name an instruction of the program, else the
   string is not a program at all.
+* The data bits follow `%` as raw bits, one bit each (this departs from the paper), and a run
+  must read them exactly.
 
-The parser is a character-at-a-time state machine (`feed`), so "no extension of this prefix
-parses" follows from `feed` failing on the prefix.
+The parser is a bit-at-a-time state machine (`BState.feedBit`) on top of the
+character-at-a-time `feed`, so "no extension of this prefix parses" follows from the parser
+failing on the prefix.
 -/
 
 namespace Chaitin
