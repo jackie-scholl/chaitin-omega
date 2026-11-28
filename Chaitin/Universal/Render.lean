@@ -1,4 +1,4 @@
-import Chaitin.Bounds
+import Chaitin.ParseFacts
 
 /-!
 # Printing programs

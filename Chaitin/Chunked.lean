@@ -1,5 +1,5 @@
 import Lean
-import Chaitin.Potential
+import Chaitin.Explore
 
 /-!
 # Chunked certificates
@@ -30,7 +30,7 @@ one native axiom per slice, plus one for the length.
 
 Build one depth with `LEAN_NUM_THREADS=N lake build Chaitin.Chunks.D<depth>`, or every depth
 written so far with `lake build ChaitinChunks`. A slice is rebuilt only when its file, a module
-it imports (`Chaitin.Chunked`, `Chaitin.Potential` and the core below it) or the toolchain
+it imports (`Chaitin.Chunked`, `Chaitin.Explore` and the core below it) or the toolchain
 changes. The cuts come from timing the jobs at a smaller depth, so running the generator again
 usually moves them, which rebuilds every slice.
 -/

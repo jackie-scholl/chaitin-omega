@@ -1,5 +1,6 @@
 import Chaitin.Deciders
-import Chaitin.Potential
+import Chaitin.Explore
+import Chaitin.Count
 
 /-!
 * `lake exe omega table [maxBits] [fuel]` enumerates every word of at most `maxBits` bits and

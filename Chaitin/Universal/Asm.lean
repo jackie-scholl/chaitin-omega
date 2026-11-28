@@ -1,4 +1,5 @@
 import Chaitin.Universal.Render
+import Chaitin.Run
 
 /-!
 # An assembler with symbolic labels

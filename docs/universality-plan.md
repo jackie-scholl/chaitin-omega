@@ -238,7 +238,7 @@ never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the fi
 | `Chaitin/Random/KraftChaitin.lean` | numerals, codewords `cw`, `cw_prefix`, the machine `kcM`, `kraft_chaitin` | yes |
 | `Chaitin/Random/MartinLof.lean` | enumerating a test, `WB`, `weight_WB_le`, the requests `mlReq`, `omega_mlRandom` | yes |
 
-These import `Chaitin.Bounds` (for `decode_eq_decodeLazy`) and Mathlib. The core (`Syntax`,
+These import `Chaitin.ParseFacts` (for `decode_eq_decodeLazy`) and Mathlib. The core (`Syntax`,
 `Machine`, `Decide`) is not changed.
 
 ## The assembler

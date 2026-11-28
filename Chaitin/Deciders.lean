@@ -1,4 +1,4 @@
-import Chaitin.Bounds
+import Chaitin.Classifier
 
 /-!
 # Soundness of the unreachable-`%` and counter deciders
@@ -12,23 +12,6 @@ import Chaitin.Bounds
 -/
 
 namespace Chaitin
-
-/-- A run that stays in a set of configurations where `step` never halts never halts. -/
-theorem never_halts_of_inv {P : Program} (I : Config → Prop)
-    (hI : ∀ c, I c → step P c ≠ .halt ∧ ∀ c', step P c = .next c' → I c') :
-    ∀ m c, I c → run P m c ≠ .halt := by
-  intro m
-  induction m with
-  | zero => intro c _; simp [run]
-  | succ m ih =>
-    intro c hc
-    obtain ⟨hh, hn⟩ := hI c hc
-    simp only [run]
-    cases hs : step P c with
-    | next c' => exact ih c' (hn c' hs)
-    | halt => exact absurd hs hh
-    | fatal => simp
-    | eof => simp
 
 /-! ## Finished instructions stay finished -/
 

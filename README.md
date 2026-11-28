@@ -36,15 +36,20 @@ prefix, `eof`/`fatal`, and exact data consumption.
 
 | file | contents |
 |---|---|
-| `Chaitin/Syntax.lean` | the 48-symbol alphabet, instructions, the character parser `feed`, the bit parser `BState.feedBit`, `parse`, `decode` |
+| `Chaitin/Syntax.lean` | the 48-symbol alphabet, instructions, the character parser `feed`, the bit parsers `BState.feedBit` and `BState.feedBitLazy`, `parse`, `decode`, `decodeLazy` |
 | `Chaitin/Machine.lean` | `step`, `run`, `Halts`, `haltsWithin` |
-| `Chaitin/Decide.lean` | `runCycle` (exact-repeat detection), `classify`, the unreachable-`%` decider `cfgDead`, the counter decider `counterDead`, their combination `stateVerdict`, and the fast explorer `exploreS` |
-| `Chaitin/Potential.lean` | parser keys (`PState.norm`), the per-key tables `mkTables`, their check `Tables.ok`, the potential `Tables.pot`, `tailBounds`, and the per-character explorer `exploreC` with `tailBoundsC` |
-| `Chaitin/Omega.lean` | `Ω`, `tail p`, Kraft's inequality over a finite alphabet, prefix-freeness of the domain |
-| `Chaitin/Bounds.lean` | parser lemmas, `Classifier`, `Classifier.cycle`, `explore`, `explore_sound`, `exploreS_eq`, `omega_bounds`, hand-proof lemmas |
-| `Chaitin/Tail.lean` | `feed_norm`, the potential bound `tail_le_pot`, and `omega_bounds` |
-| `Chaitin/CharStep.lean` | splitting `tail` over a character (`tail_eq_chars`), `exploreC_sound`, `omega_bounds_char`, `omega_bounds_state`, `omega_bounds_base` |
-| `Chaitin/Deciders.lean` | soundness of the two new deciders (`dead_of_cfgDead`, `counterDead_sound`, `stateVerdict_sound`), `Classifier.base`, `classifyFull` |
+| `Chaitin/Decide.lean` | the deciders: `runCycle` (exact-repeat detection), `classify`, the unreachable-`%` decider `cfgDead`, the counter decider `counterDead`, their combination `stateVerdict` and `baseVerdict` |
+| `Chaitin/Count.lean` | halting and unknown counts per bit length: `Counts`, `countFrom`, `countWords`, `haltingWords` |
+| `Chaitin/Potential.lean` | parser keys (`PState.norm`, `allKeys`), the per-key tables `mkTables`, their check `Tables.ok`, the potential `Tables.pot` and `Tables.potIf` |
+| `Chaitin/Explore.lean` | the per-character explorer `exploreC` (`charTable`, `sumChars`, `addPair`), `tailBounds`, the parallel explorer (`frontier`, `sumPar`, `tailBoundsBasePar`, `tailBoundsBasePar_eq`), and the chunk sums `baseJobs`, `chunkSum`, `jobsFrom` with `jobsFrom_step` and `tailBounds_of_jobsFrom` |
+| `Chaitin/Run.lean` | facts about `run`: appending input (`Config.app`, `step_app`, `run_app_not_halt`), `run_add`, `run_stopped`, `Diverges`, `diverges_of_period`, `never_halts_of_reach`, `never_halts_of_step`, `never_halts_of_inv` |
+| `Chaitin/ParseFacts.lean` | parser lemmas: `parse_append`, early rejection `decode_eq_decodeLazy`, `not_halts_of_prog`, data after `%` (`foldlM_feedBit_data`, `decode_app`, `decode_extend`), `BState.WF` and `parse_wf`, reading a character's 7 bits (`parse_char`, `not_halts_inside`), `feed_badLetter` |
+| `Chaitin/Omega.lean` | `Ω`, `tail p`, Kraft's inequality over a finite alphabet, prefix-freeness of the domain `halts_prefixFree`, `tail_le_weight`, `tail_eq` |
+| `Chaitin/Classifier.lean` | `Dead`, `Verdict.Holds`, `Classifier`, `Classifier.override`, soundness of `runCycle` and `classify`, `Classifier.cycle`, `Classifier.withFuel`, the hand-proof lemma `not_halts_of_closed` |
+| `Chaitin/Tail.lean` | `feed_norm`, `pot_step`, the cutoff sum `tailN`, and the potential bound `tail_le_pot` |
+| `Chaitin/CharStep.lean` | splitting `tail` over a character (`tail_eq_chars`), `charsFor_eq`, `exploreC_sound`, `omega_bounds_of`, `omega_bounds_char`, `omega_bounds_base`, `omega_bounds_chunked`, `omega_bounds_plain` |
+| `Chaitin/Deciders.lean` | soundness of the unreachable-`%` and counter deciders (`dead_of_cfgDead`, `counterDead_sound`, `stateVerdict_sound`), `Classifier.base`, `classifyFull` |
+| `Chaitin/Chunked.lean` | the commands `chunk_cert` and `chunked_bounds` for certificates split over many modules, written by `omega chunks` |
 | `Chaitin/Examples.lean` | worked examples and the certified bounds |
 | `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
 | `Chaitin/Deep.lean` | the 51-, 52- and 63-bit certificates, in the non-default target `ChaitinDeep` |

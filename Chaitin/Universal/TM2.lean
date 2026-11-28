@@ -1,3 +1,4 @@
+import Mathlib.Tactic.Ring
 import Mathlib.Computability.TuringMachine.StackTuringMachine
 import Chaitin.Universal.Asm
 

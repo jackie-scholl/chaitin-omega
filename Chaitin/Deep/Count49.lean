@@ -1,4 +1,4 @@
-import Chaitin.Decide
+import Chaitin.Count
 
 /-!
 # Halting counts at 49 bits

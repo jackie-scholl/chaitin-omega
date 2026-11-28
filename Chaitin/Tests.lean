@@ -1,5 +1,6 @@
 import Chaitin.Deciders
 import Chaitin.Tail
+import Chaitin.Count
 
 /-!
 # Tests
