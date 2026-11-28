@@ -1,4 +1,4 @@
-import Chaitin.U2.Universal.AIT
+import Chaitin.U2.Universal.Turing
 import Chaitin.Universal.Tests
 
 /-!
@@ -116,6 +116,14 @@ on empty data, and not with data left. -/
 /-- info: 'Chaitin.U2.Universal.sim_halts_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms sim_halts_iff
+
+/-- info: 'Chaitin.U2.Universal.U2_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms U2_turing_universal
+
+/-- info: 'Chaitin.U2.Universal.U2_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms U2_computes
 
 /-- info: 'Chaitin.U2.Universal.U2_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

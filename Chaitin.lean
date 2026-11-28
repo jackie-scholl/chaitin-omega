@@ -27,6 +27,7 @@ import Chaitin.U2.Universal.Run
 import Chaitin.U2.Universal.Macros
 import Chaitin.U2.Universal.Sim
 import Chaitin.U2.Universal.AIT
+import Chaitin.U2.Universal.Turing
 import Chaitin.Random.Defs
 import Chaitin.Random.Chaitin
 import Chaitin.Random.Primcodable
