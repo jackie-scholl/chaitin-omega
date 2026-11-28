@@ -24,14 +24,22 @@ inductive Outcome where
   | unknown
   deriving DecidableEq, Repr
 
-/-- Run for at most `n` steps, remembering configurations to detect exact repeats. -/
+/-- The instruction at `c.pc` is a read. -/
+def Program.readsAt (P : Program) (c : Config) : Bool :=
+  match P.body[c.pc]? with
+  | some (.read _) => true
+  | _ => false
+
+/-- Run for at most `n` steps, remembering configurations to detect exact repeats. A read
+forgets them: the input only shrinks at reads, so no later configuration equals an earlier
+one. -/
 def runCycle (P : Program) : Nat → List Config → Config → Outcome
   | 0, _, _ => .unknown
   | n + 1, seen, c =>
     if c ∈ seen then .loops
     else
       match step P c with
-      | .next c' => runCycle P n (c :: seen) c'
+      | .next c' => runCycle P n (if P.readsAt c then [] else c :: seen) c'
       | .halt => .halt
       | .fatal => .fatal
       | .eof => .eof
