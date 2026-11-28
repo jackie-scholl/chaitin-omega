@@ -14,7 +14,8 @@ The `U` programs for partial computable functions run Mathlib's `PartrecToTM2` m
   first, are `4` or `3` for the binary digits of `m` (lowest first), then `2`.
 * **Registers.** `a b c d` hold the machine's stacks `main rev aux stack`.
 
-`Uf w` is the value `m` with `outVal m` in register `a` when `w` halts.
+`Uf w` is defined exactly when `w` halts, and is then `outDec` of register `a`, so a program
+that halts with `outVal m` in `a` computes `m`.
 -/
 
 namespace Chaitin.Universal
@@ -69,37 +70,6 @@ theorem trNat_eq (n : ℕ) : trNat n = n.bits.map bitΓ := by
 
 theorem symΓ_lt (x : Γ') : symΓ x < 128 := by cases x <;> decide
 
-theorem outVal_injective : Function.Injective outVal := by
-  have henc : ∀ l l' : List Γ', enc symΓ l = enc symΓ l' → l = l' := by
-    intro l
-    induction l with
-    | nil => intro l' h; cases l' with
-      | nil => rfl
-      | cons γ l' => cases γ <;> simp [enc, symΓ] at h <;> omega
-    | cons γ l ih =>
-      intro l' h
-      cases l' with
-      | nil => cases γ <;> simp [enc, symΓ] at h
-      | cons γ' l' =>
-        simp only [enc] at h
-        have h1 : symΓ γ = symΓ γ' := by
-          have := congrArg (· % 128) h
-          simpa [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (symΓ_lt γ),
-            Nat.mod_eq_of_lt (symΓ_lt γ')] using this
-        have h2 : γ = γ' := by cases γ <;> cases γ' <;> simp_all [symΓ]
-        subst h2
-        rw [ih l' (by omega)]
-  intro m m' h
-  have := henc _ _ h
-  simp only [trList] at this
-  have h3 := List.append_inj_left' this rfl
-  rw [trNat_eq, trNat_eq] at h3
-  have hinj : Function.Injective bitΓ := by
-    intro a b h; cases a <;> cases b <;> simp_all [bitΓ]
-  have := (List.map_injective_iff.mpr hinj) h3
-  exact Nat.eq_of_testBit_eq fun i => by
-    rw [Nat.testBit_eq_inth, Nat.testBit_eq_inth, this]
-
 /-! ## The layout for a `ToPartrec.Code` -/
 
 def statesΓ : List (Option Γ') := [none, some .consₗ, some .cons, some .bit0, some .bit1]
@@ -147,26 +117,125 @@ theorem HaltsWith.unique {w : Word} {y y' : ℕ} (h : HaltsWith w y) (h' : Halts
   cases hd'
   rw [halt_config_unique hn hs hn' hs']
 
-/-- `U` as a partial function: its value on `w` is `m` when `w` halts with `outVal m` in
-register `a`. -/
-noncomputable def Uf (w : Word) : Part ℕ :=
-  ⟨∃ m, HaltsWith w (outVal m), fun h => Classical.choose h⟩
+theorem HaltsWith.halts {w : Word} {y : ℕ} (h : HaltsWith w y) : Halts w := by
+  obtain ⟨P, d, hd, n, c, hn, hs, -⟩ := h
+  exact ⟨P, d, hd, n + 1, by rw [run_add, hn]; simp [run, hs]⟩
 
-theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ HaltsWith w (outVal m) := by
+theorem run_halt_split {P : Program} : ∀ n c, run P n c = .halt →
+    ∃ k c', k < n ∧ run P k c = .next c' ∧ Chaitin.step P c' = .halt
+  | 0, c, h => by simp [run] at h
+  | n + 1, c, h => by
+    simp only [run] at h
+    cases hs : Chaitin.step P c with
+    | next c1 =>
+      rw [hs] at h
+      obtain ⟨k, c', hk, h1, h2⟩ := run_halt_split n c1 h
+      exact ⟨k + 1, c', by omega, by simp [run, hs, h1], h2⟩
+    | halt => exact ⟨0, c, by omega, rfl, hs⟩
+    | fatal => rw [hs] at h; cases h
+    | eof => rw [hs] at h; cases h
+
+theorem halts_iff_haltsWith {w : Word} : Halts w ↔ ∃ y, HaltsWith w y := by
+  refine ⟨fun ⟨P, d, hd, n, hn⟩ => ?_, fun ⟨_, h⟩ => h.halts⟩
+  obtain ⟨k, c, -, hk, hs⟩ := run_halt_split n _ hn
+  exact ⟨c.get 0, P, d, hd, k, c, hk, hs, rfl⟩
+
+/-! ## Reading the output -/
+
+/-- `outVal m`, computed digit by digit. -/
+def ov (m : ℕ) : ℕ := if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2)
+decreasing_by omega
+
+theorem ov_eq (m : ℕ) : ov m = if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2) := by
+  rw [ov]
+
+theorem enc_bits (l : List Bool) :
+    TM2C.enc symΓ (l.map bitΓ ++ [Γ'.cons]) = l.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 := by
+  induction l with
+  | nil => rfl
+  | cons b l ih =>
+    simp only [List.map_cons, List.cons_append, List.foldr_cons, TM2C.enc, ih]
+    cases b <;> rfl
+
+theorem outVal_eq_ov (m : ℕ) : outVal m = ov m := by
+  rw [outVal, show trList [m] = trNat m ++ [Γ'.cons] by simp [trList], trNat_eq, enc_bits]
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    rw [ov_eq]
+    by_cases h0 : m = 0
+    · subst h0; simp
+    · simp only [h0, ↓reduceIte]; rw [← ih (m / 2) (by omega)]
+      rcases Nat.mod_two_eq_zero_or_one m with hm | hm
+      · have hk : m / 2 ≠ 0 := by omega
+        have : m = 2 * (m / 2) := by omega
+        conv_lhs => rw [this, Nat.bit0_bits _ hk]
+        simp [hm]
+      · have : m = 2 * (m / 2) + 1 := by omega
+        conv_lhs => rw [this, Nat.bit1_bits]
+        simp [hm]
+
+/-- The value `outVal` encodes: read base-128 digits, lowest first, as binary digits (`4` is
+`1`, `3` is `0`) up to the first other digit. Every number decodes to something. -/
+def outDec (y : ℕ) : ℕ :=
+  if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0
+decreasing_by omega
+
+theorem outDec_eq (y : ℕ) :
+    outDec y = if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0 := by
+  rw [outDec]
+
+theorem outDec_outVal (m : ℕ) : outDec (outVal m) = m := by
+  rw [outVal_eq_ov]
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    rw [ov_eq]
+    by_cases h0 : m = 0
+    · subst h0; simp only [↓reduceIte]; rw [outDec_eq]; simp
+    · simp only [h0, ↓reduceIte]
+      have h1 : (3 + m % 2 + 128 * ov (m / 2)) % 128 = 3 + m % 2 := by omega
+      have h2 : (3 + m % 2 + 128 * ov (m / 2)) / 128 = ov (m / 2) := by omega
+      have h3 : 3 + m % 2 = 3 ∨ 3 + m % 2 = 4 := by omega
+      rw [outDec_eq, h1, h2]
+      simp only [h3, ↓reduceIte]
+      rw [ih _ (by omega)]
+      omega
+
+theorem outVal_injective : Function.Injective outVal := fun m m' h => by
+  rw [← outDec_outVal m, h, outDec_outVal]
+
+theorem outDec_le (y : ℕ) : outDec y ≤ y := by
+  induction y using Nat.strong_induction_on with
+  | _ y ih =>
+    rw [outDec_eq]
+    split
+    · have := ih (y / 128) (by omega)
+      omega
+    · omega
+
+/-- `U` as a partial function: defined exactly when `w` halts, with value `outDec` of register
+`a` at the halt. -/
+noncomputable def Uf (w : Word) : Part ℕ :=
+  ⟨Halts w, fun h => outDec (Classical.choose (halts_iff_haltsWith.1 h))⟩
+
+theorem Uf_dom {w : Word} : (Uf w).Dom ↔ Halts w := Iff.rfl
+
+theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m := by
   constructor
   · rintro ⟨h, rfl⟩
-    exact Classical.choose_spec h
-  · intro h
-    refine ⟨⟨m, h⟩, ?_⟩
-    have hx : ∃ m, HaltsWith w (outVal m) := ⟨m, h⟩
-    exact outVal_injective (HaltsWith.unique (Classical.choose_spec hx) h)
+    exact ⟨_, Classical.choose_spec (halts_iff_haltsWith.1 h), rfl⟩
+  · rintro ⟨y, hy, rfl⟩
+    exact ⟨hy.halts,
+      congrArg outDec ((Classical.choose_spec (halts_iff_haltsWith.1 hy.halts)).unique hy)⟩
+
+theorem mem_Uf_of {w : Word} {m : ℕ} (h : HaltsWith w (outVal m)) : m ∈ Uf w :=
+  mem_Uf.2 ⟨_, h, outDec_outVal m⟩
 
 /-- `Uf w = f` when `w` halts exactly when `f` is defined, with `outVal` of its value in `a`. -/
 theorem Uf_eq_of {w : Word} {f : Part ℕ} (h1 : Halts w ↔ f.Dom)
     (h2 : ∀ m ∈ f, HaltsWith w (outVal m)) : Uf w = f := by
-  refine Part.ext fun m => ⟨fun h => ?_, fun h => mem_Uf.2 (h2 m h)⟩
-  obtain ⟨P, d, hd, k, c, hk, hs, _⟩ := mem_Uf.1 h
-  obtain ⟨m', hm'⟩ := Part.dom_iff_mem.1 (h1.1 ⟨P, d, hd, k + 1, by rw [run_add, hk]; simp [run, hs]⟩)
-  rwa [outVal_injective (HaltsWith.unique (mem_Uf.1 h) (h2 m' hm'))]
+  refine Part.ext fun m => ⟨fun h => ?_, fun h => mem_Uf_of (h2 m h)⟩
+  obtain ⟨y, hy, rfl⟩ := mem_Uf.1 h
+  obtain ⟨m', hm'⟩ := Part.dom_iff_mem.1 (h1.1 hy.halts)
+  rwa [hy.unique (h2 m' hm'), outDec_outVal]
 
 end Chaitin.Universal
