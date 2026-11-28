@@ -1,4 +1,4 @@
-import Chaitin.U2.Machine
+import Chaitin.U2.Dead
 
 /-!
 # Plain bounds on Ω_U2
@@ -13,6 +13,10 @@ bit by bit. At each data prefix `d` it runs the program on `d` from the start wi
 * a read past `d` (`eof`): the walk goes on to `d0` and `d1`;
 * still running after `fuel` steps: the prefix is open (`Tally.undec`).
 
+At a read past `d` and at a run still going, a check `dead` may show that the run never reaches
+`%` from its current configuration, whatever data follows; the prefix then adds nothing.
+`u2Tally` uses no check, and `u2TallyDead` uses `deadFrom` (`Chaitin.U2.Dead`).
+
 An open prefix of `k` bits adds its full weight `2^{r-k}` to the upper bound: text prefixes
 with fewer than 4 bits left (`Tally.text`), and data prefixes of `r` bits whose run still
 wants to read (`Tally.data`). The soundness proof is `Chaitin.U2.omega2_bounds`.
@@ -24,17 +28,19 @@ namespace Chaitin.U2
 inductive Outcome where
   | halt
   | fatal
-  | eof
+  /-- `c` reads past the data. -/
+  | eof (c : Config)
   /-- The run came back to an earlier configuration. -/
   | loops
-  | undecided
+  /-- Still running at `c`. -/
+  | undecided (c : Config)
   deriving DecidableEq, Repr
 
 /-- Run from `c` for at most `n` steps, with Brent's cycle detection: `sp` is the saved
 configuration, compared with each new one; it is replaced after `pow` steps, and `pow`
 doubles. -/
 def brent (P : Program) : Nat → Config → Config → Nat → Nat → Outcome
-  | 0, _, _, _, _ => .undecided
+  | 0, _, c, _, _ => .undecided c
   | n + 1, sp, c, pow, lam =>
     match step P c with
     | .next c' =>
@@ -43,7 +49,7 @@ def brent (P : Program) : Nat → Config → Config → Nat → Nat → Outcome
       else brent P n sp c' pow (lam + 1)
     | .halt => .halt
     | .fatal => .fatal
-    | .eof => .eof
+    | .eof => .eof c
 
 /-- The run of `P` on the data `d`. -/
 def outcome (P : Program) (fuel : Nat) (d : List Bool) : Outcome :=
@@ -68,35 +74,56 @@ instance : Zero Tally := ⟨⟨0, 0, 0, 0⟩⟩
 /-- The upper bound. -/
 def Tally.hi (t : Tally) : Nat := t.halt + t.text + t.data + t.undec
 
+/-- A check that no run of the program from `(pc, regs)` halts, for any data. -/
+abbrev DeadCheck := Program → Nat → Array Nat → Bool
+
 /-- The data prefixes `d` of a complete program `P`, with `b` more bits allowed. -/
-def exploreD (P : Program) (fuel : Nat) : Nat → List Bool → Tally
+def exploreD (dead : DeadCheck) (P : Program) (fuel : Nat) : Nat → List Bool → Tally
   | b, d =>
     match outcome P fuel d with
     | .halt => ⟨2 ^ b, 0, 0, 0⟩
     | .fatal | .loops => 0
-    | .undecided => ⟨0, 0, 0, 2 ^ b⟩
-    | .eof =>
-      match b with
-      | 0 => ⟨0, 0, 1, 0⟩
-      | b + 1 => exploreD P fuel b (d ++ [false]) + exploreD P fuel b (d ++ [true])
+    | .undecided c => if dead P c.pc c.regs then 0 else ⟨0, 0, 0, 2 ^ b⟩
+    | .eof c =>
+      if dead P c.pc c.regs then 0
+      else match b with
+        | 0 => ⟨0, 0, 1, 0⟩
+        | b + 1 => exploreD dead P fuel b (d ++ [false]) + exploreD dead P fuel b (d ++ [true])
 
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` more bits allowed. -/
-def exploreT (fuel : Nat) : Nat → PState → Tally
+def exploreT (dead : DeadCheck) (fuel : Nat) : Nat → PState → Tally
   | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>
       (match feed s c with
         | none => 0
         | some s' =>
           match s'.finish with
-          | some (P, d) => exploreD P fuel b d
-          | none => exploreT fuel b s') + acc
+          | some (P, d) => exploreD dead P fuel b d
+          | none => exploreT dead fuel b s') + acc
   | b, _ => ⟨0, 2 ^ b, 0, 0⟩
 
-/-- The tally of every word of at most `r` bits. -/
-def u2Tally (fuel r : Nat) : Tally := exploreT fuel r PState.init
+/-- The tally of every word of at most `r` bits, with no check for unreachable `%`. -/
+def u2Tally (fuel r : Nat) : Tally := exploreT (fun _ _ _ => false) fuel r PState.init
+
+/-- The cap on abstract values and the search budget of `deadFrom` in `u2TallyDead`. -/
+def deadCap : Nat := 64
+
+def deadBudget : Nat := 2000
+
+/-- The tally of every word of at most `r` bits, with `deadFrom` capped at `T` and searching
+for at most `budget` steps. -/
+def u2TallyDeadWith (T budget fuel r : Nat) : Tally :=
+  exploreT (fun P pc regs => deadFrom P T budget pc regs) fuel r PState.init
+
+def u2TallyDead (fuel r : Nat) : Tally := u2TallyDeadWith deadCap deadBudget fuel r
 
 /-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds`). -/
 def u2Bounds (fuel r : Nat) : Nat × Nat :=
   let t := u2Tally fuel r
+  (t.halt, t.hi)
+
+/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_dead`). -/
+def u2BoundsDead (fuel r : Nat) : Nat × Nat :=
+  let t := u2TallyDead fuel r
   (t.halt, t.hi)
 
 end Chaitin.U2

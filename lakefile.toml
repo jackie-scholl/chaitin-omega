@@ -21,7 +21,7 @@ name = "Chaitin"
 name = "ChaitinCore"
 roots = ["Chaitin.Syntax", "Chaitin.Machine", "Chaitin.Decide", "Chaitin.Count",
   "Chaitin.Potential", "Chaitin.Explore", "Chaitin.U2.Syntax", "Chaitin.U2.Machine",
-  "Chaitin.U2.Count", "Chaitin.U2.Explore"]
+  "Chaitin.U2.Count", "Chaitin.U2.Dead", "Chaitin.U2.Explore"]
 precompileModules = true
 
 # Tests and certificates, built by default but not imported by `Chaitin`.

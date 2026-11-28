@@ -3,8 +3,8 @@ import Chaitin.U2.Bounds
 /-!
 # The 44-bit certificate for Ω_U2, checked by the kernel
 
-In the non-default target `ChaitinDeep`. The same interval as `omega2_bounds_44`, which uses
-`native_decide`; this one adds no axiom.
+In the non-default target `ChaitinDeep`. The plain bounds (`omega2_bounds`), without the check
+for unreachable `%`, which the kernel does not evaluate; this certificate adds no axiom.
 -/
 
 open scoped ENNReal

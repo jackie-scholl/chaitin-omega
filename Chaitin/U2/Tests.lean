@@ -1,4 +1,5 @@
 import Chaitin.U2.Count
+import Chaitin.U2.Explore
 
 /-!
 # Tests for U2
@@ -117,6 +118,51 @@ difference `b - a = 0` shows that. -/
 #guard !deadAtStart u2!"!a=a,0,a%"
 #guard !deadAtStart u2!"&a,100+b,1=b,101,a=c,c,c%"
 #guard !deadAtStart u2!"&a,1+a,a&b,101=a,10,b=c,c,c%"
+
+/-! ## The proved check
+
+`deadFrom` (proved sound by `deadFrom_sound`) must prove these dead from the start, whatever the
+data, and must not call dead a start from which some data halts. -/
+
+def provedDeadAt (w : Word) (pc : Nat) (regs : Array Nat) : Bool :=
+  match decode w with
+  | some (P, _) => deadFrom P deadCap deadBudget pc regs
+  | none => false
+
+def provedDeadAtStart (w : Word) : Bool :=
+  match decode w with
+  | some (P, _) => provedDeadAt w 0 (Array.replicate P.nregs 0)
+  | none => false
+
+/- `a` grows forever and never equals `b = 0`; `=c,c,c` jumps back to label 0. -/
+#guard provedDeadAtStart u2!"+a,1=a,b,c=c,c,c%"
+/- `a` grows forever. -/
+#guard provedDeadAtStart u2!"+a,1=b,b,b%"
+/- Reads forever: `=b,b,b` always jumps back to the read. -/
+#guard provedDeadAtStart u2!"!a=b,b,b%"
+/- Both branches of `=b,11,c` lead back to label 0, whatever `b` adds up to. -/
+#guard provedDeadAtStart u2!"!a+b,a=b,11,c=c,c,c%"
+/- `a` doubles forever from 1, so `=a,0,c` never jumps; `=b,b,b` goes back to label 1. -/
+#guard provedDeadAtStart u2!"&a,1&b,1+a,a=a,0,c=b,b,b%"
+/- From a configuration other than the start: `!a=a,1,b%` at label 1 with `a = 1` jumps back
+to the read, and reaches `%` after reading a 0. At label 1 with `a = 1` in `!a=a,a,b%` it
+reads forever. -/
+#guard !provedDeadAt u2!"!a=a,1,b%" 1 #[1, 0]
+#guard provedDeadAt u2!"!a=a,a,b%" 1 #[1, 0]
+/- Not dead: each halts on some data, or with none. -/
+#guard !provedDeadAtStart u2!"!a=a,1,b%"
+example : Halts (u2!"!a=a,1,b%" ++ [false]) := halts_of_haltsWithin (n := 3) (by decide)
+#guard !provedDeadAtStart u2!"!a=a,0,a%"
+#guard !provedDeadAtStart u2!"&a,100+b,1=b,101,a=c,c,c%"
+#guard !provedDeadAtStart u2!"&a,1+a,a&b,101=a,10,b=c,c,c%"
+/- Halts only when the two bits it reads are both 1 (then `b = 2` and the jump goes to label 6,
+the `%`); otherwise `=d,d,d` goes back to label 0 and reads two more. -/
+#guard !provedDeadAtStart u2!"&a,110!b!c+b,c=b,10,a=d,d,d%"
+example : Halts (u2!"&a,110!b!c+b,c=b,10,a=d,d,d%" ++ [true, true]) :=
+  halts_of_haltsWithin (n := 6) (by decide)
+/- Beyond the domain: `a` and `b` grow together and stay equal, so `=a,b,c` always jumps to
+label 0, but with values capped at `deadCap` the check loses that they are equal. -/
+#guard !provedDeadAtStart u2!"+a,1+b,1=a,b,c%"
 
 /-! ## Halting words per bit length, derived by hand
 

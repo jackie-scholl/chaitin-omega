@@ -3,11 +3,12 @@ import Chaitin.U2.Bounds
 /-!
 # Certified bounds on Ω_U2
 
-Plain bounds from `omega2_bounds`: every word of at most `r` bits, with the full weight of each
-open prefix in the upper bound. Depths 20 to 36 are checked by the kernel (`decide +kernel`);
-44 to 52 by `native_decide`. The 56- and 60-bit certificates are in `Chaitin/Deep/`. Run
-`lake exe omega u2-bounds r` for the numbers. Ω_U2 starts with 3 zeros (`%` alone has 4 bits),
-so the significant bits are the fixed bits after them.
+Every word of at most `r` bits, with the full weight of each open prefix in the upper bound.
+Depths 20 to 36 use the plain bounds (`omega2_bounds`) and are checked by the kernel
+(`decide +kernel`). Depths 44 to 52 use the check for unreachable `%` (`omega2_bounds_dead`) and
+`native_decide`; the deeper certificates are in `Chaitin/Deep/`. Run `lake exe omega u2-bounds r`
+(or `u2-bounds-plain r`) for the numbers. Ω_U2 starts with 3 zeros (`%` alone has 4 bits), so
+the significant bits are the fixed bits after them.
 -/
 
 open scoped ENNReal
@@ -32,23 +33,23 @@ theorem omega2_bounds_36 :
     (4312430100 : ℝ≥0∞) / 2 ^ 36 ≤ Ω_U2 ∧ Ω_U2 ≤ 4312433510 / 2 ^ 36 :=
   omega2_bounds 100 36 4312430100 4312433510 (by decide +kernel)
 
-/-- Every word of at most 44 bits. Fixes 28 bits (25 significant):
-`0.0001000000010000101001110111`. -/
+/-- Every word of at most 44 bits, with the check for unreachable `%`. Fixes 29 bits (26
+significant): `0.00010000000100001010011101110`. -/
 theorem omega2_bounds_44 :
-    (1103982166984 : ℝ≥0∞) / 2 ^ 44 ≤ Ω_U2 ∧ Ω_U2 ≤ 1103982199914 / 2 ^ 44 :=
-  omega2_bounds 1000 44 1103982166984 1103982199914 (by native_decide)
+    (1103982166984 : ℝ≥0∞) / 2 ^ 44 ≤ Ω_U2 ∧ Ω_U2 ≤ 1103982197781 / 2 ^ 44 :=
+  omega2_bounds_dead 1000 44 1103982166984 1103982197781 (by native_decide)
 
-/-- Every word of at most 48 bits. Fixes 30 bits (27 significant):
-`0.000100000001000010100111011100`. -/
+/-- Every word of at most 48 bits, with the check for unreachable `%`. Fixes 30 bits (27
+significant): `0.000100000001000010100111011100`. -/
 theorem omega2_bounds_48 :
-    (17663714715079 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714854419 / 2 ^ 48 :=
-  omega2_bounds 1000 48 17663714715079 17663714854419 (by native_decide)
+    (17663714715079 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714820507 / 2 ^ 48 :=
+  omega2_bounds_dead 1000 48 17663714715079 17663714820507 (by native_decide)
 
-/-- Every word of at most 52 bits. Fixes 31 bits (28 significant):
-`0.0001000000010000101001110111000`. -/
+/-- Every word of at most 52 bits, with the check for unreachable `%`. Fixes 31 bits (28
+significant): `0.0001000000010000101001110111000`. -/
 theorem omega2_bounds_52 :
-    (282619435499950 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619436335135 / 2 ^ 52 :=
-  omega2_bounds 1000 52 282619435499950 282619436335135 (by native_decide)
+    (282619435499950 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435790878 / 2 ^ 52 :=
+  omega2_bounds_dead 1000 52 282619435499950 282619435790878 (by native_decide)
 
 /-! The axioms: the soundness theorems use only the standard ones, the kernel-checked
 certificates add none, and each `native_decide` certificate adds the one its call introduces. -/
@@ -64,6 +65,16 @@ info: 'Chaitin.U2.omega2_bounds' depends on axioms: [propext, Classical.choice, 
 #guard_msgs in #print axioms omega2_bounds
 
 /--
+info: 'Chaitin.U2.deadFrom_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms deadFrom_sound
+
+/--
+info: 'Chaitin.U2.omega2_bounds_dead' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega2_bounds_dead
+
+/--
 info: 'Chaitin.U2.omega2_bounds_36' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms omega2_bounds_36
@@ -75,5 +86,21 @@ info: 'Chaitin.U2.omega2_bounds_52' depends on axioms: [propext,
  omega2_bounds_52._native.native_decide.ax_1_1]
 -/
 #guard_msgs in #print axioms omega2_bounds_52
+
+/--
+info: 'Chaitin.U2.omega2_bounds_44' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega2_bounds_44._native.native_decide.ax_1_1]
+-/
+#guard_msgs in #print axioms omega2_bounds_44
+
+/--
+info: 'Chaitin.U2.omega2_bounds_48' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega2_bounds_48._native.native_decide.ax_1_1]
+-/
+#guard_msgs in #print axioms omega2_bounds_48
 
 end Chaitin.U2

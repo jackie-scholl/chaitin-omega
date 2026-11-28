@@ -22,9 +22,12 @@ import Chaitin.U2.Explore
 * `lake exe omega u2-table [maxBits] [fuel]` prints the exact halting counts of the machine U2
   (`Chaitin.U2.countU2`) next to Table 2 of Calude & Dinneen (2007), and the binary digits of
   the partial sums `Ω^k_{U2}`.
-* `lake exe omega u2-bounds [depth] [fuel]` prints the plain bounds on `Ω_U2` from every word
-  of at most `depth` bits (`Chaitin.U2.u2Tally`, proved sound by `omega2_bounds`), how the gap
-  splits, and the bits of `Ω_U2` that the interval fixes.
+* `lake exe omega u2-bounds [depth] [fuel] [cap] [budget]` prints the bounds on `Ω_U2` from
+  every word of at most `depth` bits with the check for unreachable `%`
+  (`Chaitin.U2.u2TallyDeadWith`; the certificates use the defaults `deadCap` and `deadBudget`,
+  proved sound by `omega2_bounds_dead`), how the gap splits, and the bits of `Ω_U2` that the
+  interval fixes.
+  `u2-bounds-plain` does the same without the check (`u2Tally`, `omega2_bounds`).
 -/
 
 open Chaitin
@@ -263,9 +266,9 @@ def u2Table (maxLen fuel : Nat) : IO Unit := do
 
 /-! ### `u2-bounds` -/
 
-def u2BoundsCmd (depth fuel : Nat) : IO Unit := do
+def u2BoundsCmd (dead : Bool) (depth fuel cap budget : Nat) : IO Unit := do
   let t0 ← IO.monoMsNow
-  let t := U2.u2Tally fuel depth
+  let t := if dead then U2.u2TallyDeadWith cap budget fuel depth else U2.u2Tally fuel depth
   let hi := t.hi
   let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
   let d := 2 ^ depth
@@ -284,7 +287,9 @@ def main (args : List String) : IO Unit := do
   | some "compare" => bounds (num 1 28) (num 2 100) (num 3 2) true
   | some "table" => table (num 1 42) (num 2 100)
   | some "u2-table" => u2Table (num 1 50) (num 2 10000)
-  | some "u2-bounds" => u2BoundsCmd (num 1 44) (num 2 1000)
+  | some "u2-bounds" =>
+    u2BoundsCmd true (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget)
+  | some "u2-bounds-plain" => u2BoundsCmd false (num 1 44) (num 2 1000) 0 0
   | some "chunks" =>
     match (args[3]? : Option String) with
     | some root => chunks (num 1 56) (num 2 3) root (num 4 100) (num 5 100)
