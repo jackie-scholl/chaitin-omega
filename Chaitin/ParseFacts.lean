@@ -262,7 +262,6 @@ theorem decode_extend {p u : Word} {s : BState} {bits : List Bool} (hp : parse p
   obtain ⟨P', hP', rfl, rfl⟩ := h
   exact ⟨hP', rfl⟩
 
-
 /-! ## Well-formed bit states -/
 
 /-- The partial character has fewer than 7 bits. -/

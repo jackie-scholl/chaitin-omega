@@ -296,5 +296,4 @@ theorem tailBounds_of_jobsFrom {fuel d r lo q : Nat} (h : jobsFrom fuel d r 0 = 
   simp only [tailBounds, exploreBounds]
   rw [show (mkTables tailRounds).potIf (mkTables tailRounds).ok = basePot from rfl, ← e]
 
-
 end Chaitin

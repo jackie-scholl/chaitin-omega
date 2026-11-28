@@ -113,6 +113,7 @@ theorem runCycle_loops (P : Program) :
 
 theorem start_app (P : Program) (d e : List Bool) : P.start (d ++ e) = (P.start d).app e := rfl
 
+/-- A complete program none of whose data extensions halts: no extension of the word halts. -/
 theorem dead_of_data_extension {p : Word} {s : BState} {bits : List Bool}
     (hp : parse p = some s) (hb : s.ps.mode = .data bits) {P : Program}
     (hP : buildProgram s.ps.done s.ps.nregs = some P)
