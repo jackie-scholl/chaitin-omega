@@ -73,140 +73,55 @@ theorem haltReg_unique {s s' : ℕ} {w : Word} {y y' : ℕ} (h : haltReg s w = s
   · have := run_stopped (by simp) hh' (show s' + 1 ≤ s by omega)
     rw [hc] at this; cases this
 
-theorem run_halt_split {P : Program} : ∀ n c, run P n c = .halt →
-    ∃ k c', k < n ∧ run P k c = .next c' ∧ Chaitin.step P c' = .halt
-  | 0, c, h => by simp [run] at h
-  | n + 1, c, h => by
-    simp only [run] at h
-    cases hs : Chaitin.step P c with
-    | next c1 =>
-      rw [hs] at h
-      obtain ⟨k, c', hk, h1, h2⟩ := run_halt_split n c1 h
-      exact ⟨k + 1, c', by omega, by simp [run, hs, h1], h2⟩
-    | halt => exact ⟨0, c, by omega, rfl, hs⟩
-    | fatal => rw [hs] at h; cases h
-    | eof => rw [hs] at h; cases h
-
 theorem halts_iff {w : Word} : Halts w ↔ ∃ s y, haltReg s w = some y := by
-  constructor
-  · rintro ⟨P, d, hd, n, hn⟩
-    obtain ⟨k, c, -, hk, hs⟩ := run_halt_split n _ hn
-    exact ⟨k, c.get 0, haltReg_eq_some.2 ⟨P, d, hd, c, hk, hs, rfl⟩⟩
-  · rintro ⟨s, y, h⟩
-    obtain ⟨P, d, hd, c, hc, hs, -⟩ := haltReg_eq_some.1 h
-    exact ⟨P, d, hd, s + 1, by rw [run_add, hc]; simp [run, hs]⟩
-
-theorem _root_.Chaitin.Universal.HaltsWith.halts {w : Word} {y : ℕ} (h : HaltsWith w y) : Halts w := by
-  obtain ⟨s, hs⟩ := haltsWith_iff.1 h
-  exact halts_iff.2 ⟨s, y, hs⟩
-
-/-! ## `outVal` as a recursion on numbers -/
-
-/-- `outVal m`, computed digit by digit. -/
-def ov (m : ℕ) : ℕ := if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2)
-decreasing_by omega
-
-theorem ov_eq (m : ℕ) : ov m = if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2) := by
-  rw [ov]
-
-theorem enc_bits (l : List Bool) :
-    TM2C.enc symΓ (l.map bitΓ ++ [Turing.PartrecToTM2.Γ'.cons]) =
-      l.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 := by
-  induction l with
-  | nil => rfl
-  | cons b l ih =>
-    simp only [List.map_cons, List.cons_append, List.foldr_cons, TM2C.enc, ih]
-    cases b <;> rfl
-
-theorem outVal_eq_ov (m : ℕ) : outVal m = ov m := by
-  rw [outVal, show Turing.PartrecToTM2.trList [m] =
-      Turing.PartrecToTM2.trNat m ++ [Turing.PartrecToTM2.Γ'.cons] by
-    simp [Turing.PartrecToTM2.trList], trNat_eq, enc_bits]
-  induction m using Nat.strong_induction_on with
-  | _ m ih =>
-    rw [ov_eq]
-    by_cases h0 : m = 0
-    · subst h0; simp
-    · simp only [h0, ↓reduceIte]; rw [← ih (m / 2) (by omega)]
-      rcases Nat.mod_two_eq_zero_or_one m with hm | hm
-      · have hk : m / 2 ≠ 0 := by omega
-        have : m = 2 * (m / 2) := by omega
-        conv_lhs => rw [this, Nat.bit0_bits _ hk]
-        simp [hm]
-      · have : m = 2 * (m / 2) + 1 := by omega
-        conv_lhs => rw [this, Nat.bit1_bits]
-        simp [hm]
-
-theorem lt_ov (m : ℕ) : m < ov m := by
-  induction m using Nat.strong_induction_on with
-  | _ m ih =>
-    rw [ov_eq]
-    by_cases h0 : m = 0
-    · simp [h0]
-    · simp only [h0, ↓reduceIte]
-      have := ih (m / 2) (by omega)
-      omega
-
-theorem ov_primrec : Primrec ov := by
-  have hg : Primrec₂ fun (_ : Unit) (L : List ℕ) =>
-      if L.length = 0 then some 2 else (L[L.length / 2]?).map fun v => 3 + L.length % 2 + 128 * v :=
-    Primrec.ite (Primrec.eq.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 0))
-      (Primrec.const _)
-      (Primrec.option_map
-        (Primrec.list_getElem?.comp Primrec.snd
-          (Primrec.nat_div.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 2)))
-        (Primrec.nat_add.comp
-          (Primrec.nat_add.comp (Primrec.const 3)
-            (Primrec.nat_mod.comp (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst))
-              (Primrec.const 2)))
-          (Primrec.nat_mul.comp (Primrec.const 128) Primrec.snd)).to₂)
-  have := Primrec.nat_strong_rec (fun (_ : Unit) n => ov n) hg fun _ n => by
-    simp only [List.length_map, List.length_range]
-    by_cases h0 : n = 0
-    · subst h0; simp [ov_eq]
-    · rw [ov_eq n]; simp only [h0, ↓reduceIte]
-      rw [List.getElem?_map, List.getElem?_range (by omega)]
-      simp
-  exact this.comp (Primrec.const ()) Primrec.id
+  simp only [halts_iff_haltsWith, haltsWith_iff]
+  exact exists_comm
 
 /-! ## `U` is partial computable -/
 
-theorem Uf_eq (w : Word) : Uf w = (Nat.rfindOpt fun s => haltReg s w).bind
-    fun r => Nat.rfind fun m => Part.some (decide (ov m = r)) := by
+theorem outDec_primrec : Primrec outDec := by
+  have hg : Primrec₂ fun (_ : Unit) (L : List ℕ) =>
+      if L.length % 128 = 3 ∨ L.length % 128 = 4 then
+        (L[L.length / 128]?).map fun v => 2 * v + (L.length % 128 - 3)
+      else some 0 := by
+    have hmod : Primrec fun p : Unit × List ℕ => p.2.length % 128 :=
+      Primrec.nat_mod.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)
+    refine Primrec.ite
+      (PrimrecPred.or (Primrec.eq.comp hmod (Primrec.const 3)) (Primrec.eq.comp hmod (Primrec.const 4)))
+      (Primrec.option_map
+        (Primrec.list_getElem?.comp Primrec.snd
+          (Primrec.nat_div.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)))
+        (Primrec.nat_add.comp (Primrec.nat_mul.comp (Primrec.const 2) Primrec.snd)
+          (Primrec.nat_sub.comp (hmod.comp Primrec.fst) (Primrec.const 3))).to₂)
+      (Primrec.const _)
+  have := Primrec.nat_strong_rec (fun (_ : Unit) n => outDec n) hg fun _ n => by
+    simp only [List.length_map, List.length_range]
+    rw [outDec_eq n]
+    split
+    · next h =>
+      rw [List.getElem?_map, List.getElem?_range (by omega)]
+      simp
+    · rfl
+  exact this.comp (Primrec.const ()) Primrec.id
+
+theorem Uf_eq (w : Word) : Uf w = (Nat.rfindOpt fun s => haltReg s w).map outDec := by
   refine Part.ext fun m => ?_
-  rw [mem_Uf, Part.mem_bind_iff]
+  rw [mem_Uf, Part.mem_map_iff]
   constructor
-  · intro h
-    obtain ⟨s, hs⟩ := haltsWith_iff.1 h
-    obtain ⟨r, hr⟩ := Part.dom_iff_mem.1 ((Nat.rfindOpt_dom (f := fun s => haltReg s w)).2 ⟨s, outVal m, hs⟩)
+  · rintro ⟨y, hy, rfl⟩
+    obtain ⟨s, hs⟩ := haltsWith_iff.1 hy
+    obtain ⟨r, hr⟩ := Part.dom_iff_mem.1 ((Nat.rfindOpt_dom (f := fun s => haltReg s w)).2 ⟨s, y, hs⟩)
     obtain ⟨s', hs'⟩ := Nat.rfindOpt_spec hr
     obtain ⟨-, rfl⟩ := haltReg_unique hs hs'
-    refine ⟨outVal m, hr, ?_⟩
-    obtain ⟨k, hk, -⟩ := Nat.rfind_min' (p := fun k => decide (ov k = outVal m)) (m := m)
-      (by simp [outVal_eq_ov])
-    have hspec := of_decide_eq_true (Part.mem_some_iff.1 (Nat.rfind_spec hk)).symm
-    rw [← outVal_eq_ov] at hspec
-    obtain rfl := outVal_injective hspec
-    exact hk
-  · rintro ⟨r, hr, hm⟩
+    exact ⟨_, hr, rfl⟩
+  · rintro ⟨r, hr, rfl⟩
     obtain ⟨s, hs⟩ := Nat.rfindOpt_spec hr
-    have hspec := of_decide_eq_true (Part.mem_some_iff.1 (Nat.rfind_spec hm)).symm
-    rw [outVal_eq_ov, hspec]
-    exact haltsWith_iff.2 ⟨s, hs⟩
+    exact ⟨r, haltsWith_iff.2 ⟨s, hs⟩, rfl⟩
 
 theorem Uf_partrec_of (hU : Primrec₂ haltReg) : Partrec Uf := by
-  have hfun : Uf = fun w => (Nat.rfindOpt fun s => haltReg s w).bind
-      fun r => Nat.rfind fun m => Part.some (decide (ov m = r)) := funext Uf_eq
-  rw [hfun]
-  refine (Partrec.rfindOpt (hU.to_comp.comp Computable.snd Computable.fst).to₂).bind ?_
-  refine Partrec.rfind ?_
-  have h : Computable₂ fun (a : Word × ℕ) (m : ℕ) => decide (ov m = a.2) :=
-    (Primrec.eq.comp (ov_primrec.comp Primrec.snd) (Primrec.snd.comp Primrec.fst)).decide.to_comp
-  exact h.partrec₂
-
-theorem Uf_dom_halts {w : Word} (h : (Uf w).Dom) : Halts w := by
-  obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 h
-  exact HaltsWith.halts (mem_Uf.1 hm)
+  rw [funext Uf_eq]
+  exact (Partrec.rfindOpt (hU.to_comp.comp Computable.snd Computable.fst).to₂).map
+    (outDec_primrec.to_comp.comp Computable.snd).to₂
 
 /-! ## Enumerating the halting words -/
 
@@ -296,8 +211,7 @@ theorem val_primrec : Primrec val :=
 
 theorem chaitinM_prefixFree : PrefixFree fun x => (chaitinM x).Dom := by
   intro u v hu huv
-  exact halts_prefixFree u v (Uf_dom_halts (Part.Dom.of_bind hu))
-    (Uf_dom_halts (Part.Dom.of_bind huv))
+  exact halts_prefixFree u v (Uf_dom.1 (Part.Dom.of_bind hu)) (Uf_dom.1 (Part.Dom.of_bind huv))
 
 theorem wordOf_primrec : Primrec wordOf :=
   Primrec.option_getD.comp Primrec.decode (Primrec.const [])
@@ -425,19 +339,18 @@ theorem le_length_of_mem {n s : ℕ} (hs : stageOK n (ΩA n) s = true) {w : Word
     (hw : outs n s + 1 ∈ Uf w) : n ≤ w.length := by
   by_contra hlen
   push Not at hlen
-  have hwith := mem_Uf.1 hw
+  obtain ⟨r, hwith, hr⟩ := mem_Uf.1 hw
   have hfound := mem_found_of_stageOK hs hwith.halts hlen
   obtain ⟨j, hj⟩ := haltsWith_iff.1 hwith
   obtain ⟨-, j', hj', hsome⟩ := mem_found.1 hfound
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 hsome
   obtain ⟨rfl, -⟩ := haltReg_unique hj hy
-  have hin : outVal (outs n s + 1) ≤ ((List.range s).filterMap fun j => haltReg j w).sum :=
+  have hin : r ≤ ((List.range s).filterMap fun j => haltReg j w).sum :=
     List.le_sum_of_mem (List.mem_filterMap.2 ⟨j, List.mem_range.2 hj', hj⟩)
   have hout : ((List.range s).filterMap fun j => haltReg j w).sum ≤ outs n s := by
     refine List.le_sum_of_mem (List.mem_map.2 ⟨w, hfound, ?_⟩)
     simp [hlen]
-  have := lt_ov (outs n s + 1)
-  rw [← outVal_eq_ov] at this
+  have := outDec_le r
   omega
 
 theorem exists_mem_chaitinG_le_K (n : ℕ) :

@@ -130,6 +130,21 @@ example : outVal 5 = 4 + 3 * 128 + 4 * 128 ^ 2 + 2 * 128 ^ 3 := by decide
 
 example : outVal 0 = 2 := by decide
 
+#guard (List.range 64).all fun m => outDec (outVal m) == m
+
+/- `outDec` reads digits `4 3 4` as `101₂` and stops at the first digit that is not `3` or
+`4`, so a number that is not an `outVal` still decodes. -/
+#guard outDec (4 + 3 * 128 + 4 * 128 ^ 2 + 2 * 128 ^ 3) == 5 && outDec 0 == 0 &&
+  outDec (4 + 7 * 128 + 4 * 128 ^ 2) == 1
+
+/-- `%` halts with `a = 0`, which is not an `outVal`: `U` is still defined there, with value
+`outDec 0 = 0`. -/
+example : 0 ∈ Uf prog!"%" :=
+  mem_Uf.2 ⟨0, ⟨⟨#[], #[.halt]⟩, [], by decide, 0, _, rfl, by decide, by decide⟩, by
+    rw [outDec_eq]; simp⟩
+
+example : (Uf prog!"%").Dom := Uf_dom.2 (halts_of_haltsWithin (n := 1) (by decide))
+
 /-- info: 'Chaitin.Universal.U_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Universal.U_turing_universal

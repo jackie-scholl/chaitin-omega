@@ -504,8 +504,7 @@ theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word �
     cases hd
     exact NoHalt.of_reach ⟨j, hj⟩ (hnd hnd') k hk
   · obtain ⟨v, hvx⟩ := Part.dom_iff_mem.1 hd
-    obtain ⟨P, d, hd', k, u', hk, hs', _⟩ := hout v hvx
-    exact ⟨P, d, hd', k + 1, by rw [run_add, hk]; simp [run, hs']⟩
+    exact (hout v hvx).halts
 
 /-! ## Universality -/
 
