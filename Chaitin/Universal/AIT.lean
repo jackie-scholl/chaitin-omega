@@ -113,13 +113,6 @@ theorem enc_num (p : Word) (b : Bool) :
     enc symΓ (trList [num (p ++ [b])]) = enc symΓ (trList [num p]) * 128 + symΓ (bitΓ b) % 128 := by
   rw [num_append, trList_push _ _ (one_le_num p)]
 
-@[simp] theorem get_adv (c : Config) (r : ℕ) : c.adv.get r = c.get r := rfl
-@[simp] theorem regs_adv (c : Config) : c.adv.regs = c.regs := rfl
-@[simp] theorem input_adv (c : Config) : c.adv.input = c.input := rfl
-@[simp] theorem pc_adv (c : Config) : c.adv.pc = c.pc + 1 := rfl
-@[simp] theorem get_withPc (c : Config) (q r : ℕ) : ({ c with pc := q } : Config).get r = c.get r :=
-  rfl
-
 /-! ## Not halting -/
 
 /-- The run from `c` never halts (it may diverge, read past the data, or fail). -/
@@ -199,14 +192,12 @@ theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
   refine Asm.program_WF (by decide) _ (fun f hf => ?_) (by simp [aitFrags, aitStart, AInstr.isSet])
   simp only [aitFrags, List.cons_append, List.mem_cons, List.nil_append, List.mem_append] at hf
   rcases hf with rfl | rfl | rfl | rfl | hf | hf
-  · simp [aitStart, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, hlen]; omega
-  · simp [aitCall, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, hlen]; omega
-  · simp [aitTest, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, hlen]; omega
-  · simp [aitCall, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, hlen]; omega
+  rotate_left 4
   · exact (spec₁ c₁).blocks_ok tr (fun k => by cases k <;> simp [spec₁, specAt, regK]) symΓ_lt
       (by rw [hl₁, hlen]; omega) (by simp [spec₁, specAt, hlen]; omega) f hf
   · exact (spec₂ c₁ c₂).blocks_ok tr (fun k => by cases k <;> simp [spec₂, specAt, regK]) symΓ_lt
       (by rw [hl₂, hlen]) (by simp [spec₂, specAt, hlen]) f hf
+  all_goals (simp [aitStart, aitCall, aitTest, Frag.ok, AInstr.okIn, Lbl.okIn, Operand.ok, hlen]; omega)
 
 theorem supports_specAt (c : ToPartrec.Code) (b h : ℕ) :
     ∀ l ∈ (specAt c b h).labels, TM2.SupportsStmt (specAt c b h).labels.toFinset (tr l) := by
@@ -239,8 +230,7 @@ theorem codeAt_ait (i : ℕ) (hi : i < 4) :
       [aitStart, aitCall (spec₁ c₁) c₁, aitTest, aitCall (spec₂ c₁ c₂) c₂][i]'(by simpa using hi) := by
     simp only [aitFrags, List.append_assoc]
     rw [List.getElem_append_left]
-  rw [he] at h
-  exact h
+  exact he ▸ h
 
 end Prog
 
@@ -540,29 +530,116 @@ theorem U_ait_universal (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree f
 theorem U_ait_computes (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ x : Word, Uf (σ.toBits ++ x) = C x := by
   obtain ⟨σ, hσ⟩ := U_ait_universal C hC hpf
-  refine ⟨σ, fun x => Part.ext fun m => ?_⟩
-  rw [mem_Uf]
-  constructor
-  · intro h
-    have hd : (C x).Dom := (hσ x).1.1 (by
-      obtain ⟨P, d, hd, k, c, hk, hs, _⟩ := h
-      exact ⟨P, d, hd, k + 1, by rw [run_add, hk]; simp [run, hs]⟩)
-    obtain ⟨m', hm'⟩ := Part.dom_iff_mem.1 hd
-    rwa [outVal_injective (HaltsWith.unique h ((hσ x).2 m' hm'))]
-  · exact (hσ x).2 m
+  exact ⟨σ, fun x => Uf_eq_of (hσ x).1 (hσ x).2⟩
+
+/-! ## Turing universality
+
+A partial computable `g : ℕ →. ℕ` read from the data `encIn n` is a partial computable
+function with a prefix-free domain, so `U_ait_universal` gives a program for it. -/
+
+/-- The words `encIn n` are `pairs` of the digits of `n`. -/
+def pairs (L : Word) : Word := L.flatMap (fun b => [true, b]) ++ [false]
+
+theorem pairs_append_inj : ∀ {L L' u u' : Word}, pairs L ++ u = pairs L' ++ u' → L = L' ∧ u = u'
+  | [], [], _, _, h => by simpa [pairs] using h
+  | [], _ :: _, _, _, h => by simp [pairs] at h
+  | _ :: _, [], _, _, h => by simp [pairs] at h
+  | b :: L, b' :: L', u, u', h => by
+    simp only [pairs, List.flatMap_cons, List.cons_append, List.nil_append, List.append_assoc,
+      List.cons.injEq, true_and] at h
+    obtain ⟨rfl, h⟩ := h
+    have := pairs_append_inj (L := L) (L' := L') (u := u) (u' := u') (by simpa [pairs] using h)
+    exact ⟨by rw [this.1], this.2⟩
+
+theorem encIn_eq (n : ℕ) : encIn n = pairs (Nat.bits n).reverse := by simp [encIn, pairs]
+
+theorem bits_reverse_pre : ∀ N, 1 ≤ N → (Nat.bits N).reverse = true :: pre N := by
+  intro N
+  induction N using Nat.strong_induction_on with
+  | _ N ih =>
+    intro hN
+    rcases Nat.lt_or_ge 1 N with h1 | h1
+    · have hd : 1 ≤ N.div2 := by rw [Nat.div2_val]; omega
+      have hb : N.bits = N.bodd :: N.div2.bits := by
+        conv_lhs => rw [← Nat.bit_bodd_div2 N]
+        exact Nat.bits_append_bit _ _ (by omega)
+      rw [pre, hb, List.reverse_cons, ih _ (by rw [Nat.div2_val]; omega) hd]
+      simp [show ¬ N ≤ 1 by omega]
+    · obtain rfl : N = 1 := by omega
+      simp [pre]
+
+theorem encIn_computable : Computable encIn := by
+  have hb : Computable fun n : ℕ => (Nat.bits n).reverse := by
+    have : (fun n : ℕ => (Nat.bits n).reverse) = fun n => bif n == 0 then [] else true :: pre n := by
+      funext n
+      rcases Nat.eq_zero_or_pos n with rfl | hn
+      · rfl
+      · simp [bits_reverse_pre n hn, Nat.ne_of_gt hn]
+    rw [this]
+    exact Computable.cond (Primrec.beq.comp Primrec.id (Primrec.const 0)).to_comp
+      (Computable.const []) (Computable.list_cons.comp (Computable.const true) pre_computable)
+  have hp : Primrec pairs :=
+    Primrec.list_append.comp (Primrec.list_flatMap Primrec.id
+      (Primrec.list_cons.comp (Primrec.const true)
+        (Primrec.list_cons.comp Primrec.snd (Primrec.const []))).to₂)
+      (Primrec.const [false])
+  simpa [Function.comp_def, ← encIn_eq] using hp.to_comp.comp hb
+
+theorem encIn_injective : Function.Injective encIn := by
+  intro n m h
+  rw [encIn_eq, encIn_eq] at h
+  have h' := List.reverse_injective (pairs_append_inj (u := []) (u' := []) (by simpa using h)).1
+  exact Nat.eq_of_testBit_eq fun i => by rw [Nat.testBit_eq_inth, Nat.testBit_eq_inth, h']
+
+/-- `g` read from the data `encIn n`; undefined on other words. -/
+noncomputable def onEncIn (g : ℕ →. ℕ) (x : Word) : Part ℕ :=
+  (Nat.rfind fun n => Part.some (decide (encIn n = x))).bind g
+
+theorem onEncIn_encIn (g : ℕ →. ℕ) (n : ℕ) : onEncIn g (encIn n) = g n := by
+  have : Nat.rfind (fun k => Part.some (decide (encIn k = encIn n))) = Part.some n := by
+    refine Part.eq_some_iff.2 (Nat.mem_rfind.2 ⟨by simp, fun {k} hk => ?_⟩)
+    simpa using fun h => (Nat.ne_of_lt hk) (encIn_injective h)
+  rw [onEncIn, this]
+  exact Part.bind_some _ _
+
+theorem onEncIn_dom {g : ℕ →. ℕ} {x : Word} (h : (onEncIn g x).Dom) : ∃ n, x = encIn n := by
+  obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 h
+  obtain ⟨n, hn, -⟩ := Part.mem_bind_iff.1 hm
+  exact ⟨n, (by simpa using (Nat.mem_rfind.1 hn).1 : encIn n = x).symm⟩
+
+theorem onEncIn_partrec {g : ℕ →. ℕ} (hg : Partrec g) : Partrec (onEncIn g) := by
+  have hp : Computable₂ fun (x : Word) (n : ℕ) => decide (encIn n = x) :=
+    (Primrec.eq.decide.to_comp.comp (encIn_computable.comp Computable.snd) Computable.fst).to₂
+  exact (Partrec.rfind hp.partrec₂).bind (hg.comp Computable.snd).to₂
+
+theorem onEncIn_prefixFree (g : ℕ →. ℕ) : PrefixFree fun x => (onEncIn g x).Dom := by
+  intro u v hu huv
+  obtain ⟨n, rfl⟩ := onEncIn_dom hu
+  obtain ⟨m, hm⟩ := onEncIn_dom huv
+  rw [encIn_eq, encIn_eq] at hm
+  exact (pairs_append_inj (hm.trans (List.append_nil _).symm)).2
+
+/-- **`U` is Turing universal.** Every partial computable `g : ℕ →. ℕ` has a program text `t`
+such that `U` halts on `t` followed by the data `encIn n` exactly when `g n` is defined, and
+then register `a` holds `outVal (g n)`. -/
+theorem U_turing_universal (g : ℕ →. ℕ) (hg : Partrec g) :
+    ∃ t : Text, ∀ n : ℕ,
+      (Halts (t.toBits ++ encIn n) ↔ (g n).Dom) ∧
+      ∀ m ∈ g n, HaltsWith (t.toBits ++ encIn n) (outVal m) := by
+  obtain ⟨σ, hσ⟩ := U_ait_universal _ (onEncIn_partrec hg) (onEncIn_prefixFree g)
+  exact ⟨σ, fun n => by simpa [onEncIn_encIn] using hσ (encIn n)⟩
+
+/-- Milestone 1 as an equation of partial functions. -/
+theorem U_computes (g : ℕ →. ℕ) (hg : Partrec g) :
+    ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n := by
+  obtain ⟨σ, hσ⟩ := U_ait_computes _ (onEncIn_partrec hg) (onEncIn_prefixFree g)
+  exact ⟨σ, fun n => by rw [hσ, onEncIn_encIn]⟩
 
 /-! ## Complexity -/
 
 /-- The prefix complexity of `y` for the machine `V`: the length of a shortest `w` with
 `V w = y`, and `⊤` when there is none. -/
 noncomputable def K (V : Word →. ℕ) (y : ℕ) : ℕ∞ := ⨅ (w : Word) (_ : y ∈ V w), (w.length : ℕ∞)
-
-theorem length_toBits (t : Text) : t.toBits.length = 7 * t.length := by
-  induction t with
-  | nil => rfl
-  | cons c t ih =>
-    simp only [Text.toBits, List.flatMap_cons, List.length_append, List.length_cons] at ih ⊢
-    rw [ih]; simp [Code.toBits]; ring
 
 /-- **Invariance.** For every partial computable `C` with a prefix-free domain, there is a
 program text `σ` with `K_U(y) ≤ K_C(y) + 7·|σ|` for every `y`. -/

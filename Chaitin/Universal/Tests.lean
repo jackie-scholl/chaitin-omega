@@ -8,7 +8,7 @@ Rendered texts are checked against hand-written strings, and `decode` must read 
 
 namespace Chaitin.Universal.Tests
 
-open Chaitin
+open Chaitin Asm
 
 /-- Two registers; the body uses every operand kind and a multi-digit label. -/
 def p1 : Program :=
@@ -48,7 +48,6 @@ example : (⟨#[0], #[.right 1, .halt]⟩ : Program).WF = false := by decide
 
 /-! ## The assembler -/
 
-open Asm in
 /-- Read one bit into `a`; halt if it is `1`, else loop at `loc 2`. The final `halt` is
 fragment 1. -/
 def a1 : List Frag := [[.read 0, .eq 0 (.const 1) (.ext 1), .goto (.loc 2)]]
@@ -64,7 +63,6 @@ example : Halts ((Asm.program 1 a1).render.toBits ++ [true]) :=
 example : haltsWithin 50 ((Asm.program 1 a1).render.toBits ++ [false]) = false := by
   decide +kernel
 
-open Asm in
 /-- Three fragments: push 5 and 6 onto `b`, jump to fragment 1; fragment 1 checks the top is 6,
 pops, checks 5 and jumps to the final `halt` (fragment 2). Local labels in fragment 1 are
 offsets from its own start. -/
@@ -117,70 +115,51 @@ example : Halts (Asm.program 1 (spec1.blocks tm1)).render.toBits :=
 example : haltsWithin 14 (Asm.program 1 (spec1.blocks tm1)).render.toBits = false := by
   decide +kernel
 
-/-! ## Input, output and the reader -/
+/-! ## Input and output -/
 
-open Universal in
 /-- `5 = 101₂`: the digits `1, 0, 1`, each after a `1` flag, then the `0` flag. -/
 example : encIn 5 = [true, true, true, false, true, true, false] := by decide
 
-open Universal in
+example : encIn 5 = pairs [true, false, true] := by decide
+
+#guard (List.range 64).all fun n => (Nat.bits n).reverse = if n = 0 then [] else true :: pre n
+
 /-- `outVal 5` has digits (lowest first) `4 3 4` for `101₂` read from the lowest digit, then
 `2`: `4 + 3·128 + 4·128² + 2·128³`. -/
 example : outVal 5 = 4 + 3 * 128 + 4 * 128 ^ 2 + 2 * 128 ^ 3 := by decide
 
-open Universal in
 example : outVal 0 = 2 := by decide
-
-/- The reader on its own, jumping to the final `%` (fragment 1) when done. -/
-open Universal in
-#guard (Asm.program 5 [reader 1]).render.toString =
-  "&a,0&b,0&c,0&d,0&e,0(a,2!e=e,0,9!e=e,1,7(a,3?1(a,4?1%"
-
-open Universal in
-/-- On `encIn 5` the reader takes 21 steps (1 push, 6 per digit, the last flag and its test)
-and leaves `outVal 5`, the input stack `trList [5]`, in `a`. -/
-example : (match run (Asm.program 5 [reader 1]) 21 ((Asm.program 5 [reader 1]).start (encIn 5)) with
-    | .next c => c.pc == 9 && c.get 0 == outVal 5 && c.input.isEmpty
-    | _ => false) = true := by decide +kernel
-
-open Universal in
-example : Halts ((Asm.program 5 [reader 1]).render.toBits ++ encIn 5) :=
-  halts_of_haltsWithin (n := 22) (by decide +kernel)
 
 /-- info: 'Chaitin.Universal.U_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Universal.U_turing_universal
 
+/-- info: 'Chaitin.Universal.U_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Universal.U_computes
+
 /-! ## Prefix-free machines -/
 
-open Universal in
 /-- The prefix `[true, false]` is `110₂`, and `pre` reads it back. -/
 example : num [true, false] = 6 := by decide
 
-open Universal in
 #guard pre 6 == [true, false]
 
-open Universal in
 #guard pre (num [false, false, true, false]) == [false, false, true, false]
 
-open Universal in
 #guard pre 0 == [] && pre 1 == []
 
-open Universal in
 /-- The loop starts with `e = trList [num []] = [bit1, cons]`, the number `4 + 2·128`, which
 `aitStart` builds with `(e,2(e,4`. -/
 example : TM2C.enc symΓ (Turing.PartrecToTM2.trList [num []]) = 260 := by decide
 
-open Universal in
 /-- Pushing a bit on `e` is appending it to the prefix. -/
 example : TM2C.enc symΓ (Turing.PartrecToTM2.trList [num [true, false]]) =
     TM2C.enc symΓ (Turing.PartrecToTM2.trList [num [true]]) * 128 + symΓ (bitΓ false) := by decide
 
-open Universal in
 /-- The test fragment: `outVal m` ends in the digit `2` exactly when `m = 0`. -/
 example : (List.range 20).all (fun m => (outVal m % 128 == 2) == (m == 0)) = true := by decide
 
-open Universal Asm in
 /-- The loop with stubs for the two machines: the "search" sets `a := 2` (the answer `0`) and
 goes to the test, and the "output machine" goes straight to the final `%`. -/
 def aitStub : List Frag :=
@@ -201,7 +180,6 @@ example : haltsWithin 7 (Asm.program 6 aitStub).render.toBits = false := by deci
 example : haltsWithin 100 ((Asm.program 6 aitStub).render.toBits ++ [true]) = false := by
   decide +kernel
 
-open Universal Asm in
 /-- A stub search that answers "read more" while the last bit read is `1` (the top of `e` is
 the digit `4`, as it is for the empty prefix): the domain is the words `1ᵏ0`. -/
 def aitStub2 : List Frag :=
@@ -225,6 +203,10 @@ example : haltsWithin 200 ((Asm.program 6 aitStub2).render.toBits ++ [true, true
 /-- info: 'Chaitin.Universal.U_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Universal.U_ait_universal
+
+/-- info: 'Chaitin.Universal.U_ait_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Universal.U_ait_computes
 
 /-- info: 'Chaitin.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

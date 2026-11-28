@@ -392,6 +392,9 @@ theorem Code.accBits_toBits : ∀ c : Code, accBits 0 c.toBits = c.val := by dec
 
 theorem Code.toBits_length (c : Code) : c.toBits.length = 7 := by simp [Code.toBits]
 
+theorem length_toBits (t : Text) : t.toBits.length = 7 * t.length := by
+  simp [Text.toBits, List.length_flatMap, Code.toBits_length, List.sum_replicate, mul_comm]
+
 theorem foldlM_lazy_partial (bits : List Bool) :
     ∀ s : BState, s.InProgram → s.n + bits.length < 7 →
       bits.foldlM BState.feedBitLazy s = some ⟨s.ps, s.n + bits.length, accBits s.acc bits⟩ := by

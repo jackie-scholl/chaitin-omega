@@ -185,13 +185,36 @@ theorem program_halt (N : Nat) (fs : List Frag) :
   have := codeAt_assemble (fs ++ [[.halt]]) fs.length (by simp)
   simpa [program, addr, AInstr.resolve] using this 0 (by simp)
 
-/-- One step at an instruction of a fragment. -/
-theorem step_codeAt {P : Program} {A : Nat → Nat} {p : Nat} {f : Frag}
-    (h : CodeAt P.body.toList A p f) {j : Nat} (hj : j < f.length) (c : Config)
-    (hc : c.pc = p + j) : step P c = exec P (f[j].resolve A p) c := by
-  have := h j hj
+/-- One step at instruction `j` of a fragment. -/
+theorem step_frag {P : Program} {A : Nat → Nat} {p : Nat} {f : Frag}
+    (h : CodeAt P.body.toList A p f) {j : Nat} {i : AInstr} (hj : f[j]? = some i)
+    {c : Config} (hc : c.pc = p + j) : step P c = exec P (i.resolve A p) c := by
+  obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.1 hj
+  have := h j hlt
   rw [Array.getElem?_toList] at this
   simp [step, hc, this]
+
+/-! ## Configurations -/
+
+@[simp] theorem get_put_self {c : Config} {r v : Nat} (h : r < c.regs.size) :
+    (c.put r v).get r = v := by
+  simp [Config.get, Config.put, Array.getElem?_setIfInBounds_self_of_lt h]
+
+@[simp] theorem get_put_ne {c : Config} {r r' v : Nat} (h : r ≠ r') :
+    (c.put r v).get r' = c.get r' := by
+  simp [Config.get, Config.put, Array.getElem?_setIfInBounds_ne h]
+
+@[simp] theorem size_put (c : Config) (r v : Nat) : (c.put r v).regs.size = c.regs.size := by
+  simp [Config.put]
+
+@[simp] theorem input_put (c : Config) (r v : Nat) : (c.put r v).input = c.input := rfl
+@[simp] theorem pc_put (c : Config) (r v : Nat) : (c.put r v).pc = c.pc := rfl
+@[simp] theorem get_adv (c : Config) (r : Nat) : c.adv.get r = c.get r := rfl
+@[simp] theorem regs_adv (c : Config) : c.adv.regs = c.regs := rfl
+@[simp] theorem input_adv (c : Config) : c.adv.input = c.input := rfl
+@[simp] theorem pc_adv (c : Config) : c.adv.pc = c.pc + 1 := rfl
+@[simp] theorem get_withPc (c : Config) (q r : Nat) :
+    ({ c with pc := q } : Config).get r = c.get r := rfl
 
 /-! ## Runs -/
 
@@ -341,7 +364,7 @@ theorem program_WF {N : Nat} (hN : N ≤ 26) (fs : List Frag)
     (hfs : ∀ f ∈ fs, f.ok N fs.length)
     (h0 : ((fs.head?.bind List.head?).map AInstr.isSet).getD false = false) :
     (program N fs).WF = true := by
-  obtain ⟨gs, hgs⟩ : ∃ gs, gs = fs ++ [[AInstr.halt]] := ⟨_, rfl⟩
+  set gs := fs ++ [[AInstr.halt]] with hgs
   have hprog : (program N fs).body.toList = assemble gs := by simp [program, hgs]
   have hbody : (program N fs).body.toList =
       assembleAux (offset gs) 0 fs ++ [Instr.halt] := by
