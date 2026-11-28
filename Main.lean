@@ -1,6 +1,8 @@
 import Chaitin.Deciders
 import Chaitin.Explore
 import Chaitin.Count
+import Chaitin.Potential
+import Chaitin.U2.Count
 
 /-!
 * `lake exe omega table [maxBits] [fuel]` enumerates every word of at most `maxBits` bits and
@@ -16,6 +18,9 @@ import Chaitin.Count
   `chars` characters, timed at a depth of at most 63 bits and cut into about `slices` slices
   (default 100) of similar cost, each with its value computed here, so that the build evaluates
   it only once. Running it again resumes: slices that already have a value are kept.
+* `lake exe omega u2-table [maxBits] [fuel]` prints the exact halting counts of the machine U2
+  (`Chaitin.U2.countU2`) next to Table 2 of Calude & Dinneen (2007), and the binary digits of
+  the partial sums `Ω^k_{U2}`.
 -/
 
 open Chaitin
@@ -224,12 +229,41 @@ def chunks (depth chars : Nat) (root : System.FilePath) (k fuel : Nat) : IO Unit
     IO.println s!"computed them in {t1 - t0} ms"
   IO.println s!"wrote {dir}/C*.lean and {dir}.lean; build with `LEAN_NUM_THREADS=N lake build Chaitin.Chunks.{base}`"
 
+/-! ### `u2-table` -/
+
+/-- Table 2 of Calude & Dinneen (2007), halting programs of U2 per length; exact up to 61 bits,
+lower bounds from 62 to 84. Index `k` is `k` bits. -/
+def u2Paper : Array Nat := #[0,
+  0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72, 0,
+  40, 20, 32, 0, 0, 212, 90, 609, 9, 473, 177, 249, 9, 602, 3513, 765, 5325, 1521, 4829, 1669,
+  2037, 9304, 9605, 49957, 7947, 65211, 23011, 58313, 16441, 64205, 242163, 153251, 663543,
+  263032, 832872, 441577, 819167, 805542, 1235011, 5463760, 2229745, 10462631, 6092344,
+  12432992, 4798158, 15074843, 6900489, 9773970, 12471418, 18254686, 11807337, 531661, 879692,
+  5976924]
+
+def u2Table (maxLen fuel : Nat) : IO Unit := do
+  let r := U2.countU2 maxLen fuel
+  IO.println s!"bits  halting  Table2  unknown(fuel {fuel})  Ω^k_U2"
+  let mut total := 1
+  for k in [1:maxLen + 1] do
+    total := 2 * total + r.halts[k]!
+    let p := u2Paper.getD k 0
+    let mark := if k ≤ 61 && p != r.halts[k]! then "  MISMATCH" else ""
+    IO.println s!"{k}  {r.halts[k]!}  {p}  {r.unknown[k]!}  0.{(Nat.toDigits 2 total).drop 1 |> String.ofList}{mark}"
+  IO.println s!"every count below {r.exactBelow} bits is exact"
+  IO.println s!"most `=` executions in a halting run: {r.maxEqs} ({r.maxEqsWord})"
+  unless r.long.isEmpty do
+    IO.println s!"halting words with more than 1000 `=` executions: {r.long}"
+  unless r.samples.isEmpty do
+    IO.println s!"undecided samples: {r.samples}"
+
 def main (args : List String) : IO Unit := do
   let num (i : Nat) (dflt : Nat) := (args[i]? >>= String.toNat?).getD dflt
   match args[0]? with
   | some "bounds" => bounds (num 1 28) (num 2 100) (num 3 2) false
   | some "compare" => bounds (num 1 28) (num 2 100) (num 3 2) true
   | some "table" => table (num 1 42) (num 2 100)
+  | some "u2-table" => u2Table (num 1 50) (num 2 10000)
   | some "chunks" =>
     match (args[3]? : Option String) with
     | some root => chunks (num 1 56) (num 2 3) root (num 4 100) (num 5 100)

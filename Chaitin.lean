@@ -6,6 +6,9 @@ import Chaitin.Count
 import Chaitin.Explore
 import Chaitin.Run
 import Chaitin.ParseFacts
+import Chaitin.U2.Syntax
+import Chaitin.U2.Machine
+import Chaitin.U2.Count
 import Chaitin.Omega
 import Chaitin.Classifier
 import Chaitin.Deciders

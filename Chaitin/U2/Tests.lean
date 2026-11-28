@@ -1,0 +1,188 @@
+import Chaitin.U2.Count
+
+/-!
+# Tests for U2
+
+Hand-checked examples of U2's semantics (`Chaitin.U2.Syntax`), checked by `lake build`. A word
+is the 4-bit encoding of a text up to `%` (`u2!"…"`) followed by raw data bits. If a change is
+meant to alter an expected value, derive the new value by hand before updating it.
+-/
+
+namespace Chaitin.U2.Tests
+
+open Chaitin.U2
+
+/-! ## Halting words, one or more per instruction and branch -/
+
+/-- `%` alone, the shortest halting word (4 bits). -/
+example : Halts u2!"%" := halts_of_haltsWithin (n := 1) (by decide)
+
+/-- `!a` reads the one data bit. -/
+example : Halts (u2!"!a%" ++ [true]) := halts_of_haltsWithin (n := 2) (by decide)
+
+/-- `&a,b`: `b` is read before it is written, and is 0. -/
+example : Halts u2!"&a,b%" := halts_of_haltsWithin (n := 2) (by decide)
+
+/-- `=a,1,a`: `a = 0 ≠ 1`, so it falls through to `%`. Taking the jump would go to label 0. -/
+example : Halts u2!"=a,1,a%" := halts_of_haltsWithin (n := 2) (by decide)
+
+/-- `=b,0,a` takes the jump, to the label held in `a`, which `&a,10` set to 2: the `%`. -/
+example : Halts u2!"&a,10=b,0,a%" := halts_of_haltsWithin (n := 3) (by decide)
+
+/-- `+a,a` doubles: `a` is 1, then 2 (`10`), so `=a,10,b` jumps to label 5 (`101`), the `%`.
+Falling through reaches `=c,c,c`, which jumps to label 0 and repeats the same run forever. -/
+example : Halts u2!"&a,1+a,a&b,101=a,10,b=c,c,c%" := halts_of_haltsWithin (n := 5) (by decide)
+
+/-- `+b,1` with a constant, in a loop: `=c,c,c` jumps back to label 0 until `b = 5`, when
+`=b,101,a` jumps to label 4 (`100`), the `%`. -/
+example : Halts u2!"&a,100+b,1=b,101,a=c,c,c%" := halts_of_haltsWithin (n := 25) (by decide)
+
+/-- Reading until a `1`: `=a,0,a` jumps back to label 0 (the value of `a`) after each `0`. -/
+example : Halts (u2!"!a=a,0,a%" ++ [false, false, true]) :=
+  halts_of_haltsWithin (n := 7) (by decide)
+
+/-! ## Non-halting words, one per failure mode -/
+
+/-- eof: `!a` with no data bit. -/
+example : ¬ Halts u2!"!a%" := not_halts_of_failsWithin (n := 1) (by decide)
+
+/-- Unread data at `%`. -/
+example : ¬ Halts (u2!"%" ++ [false]) := not_halts_of_failsWithin (n := 1) (by decide)
+
+/-- Illegal branch: label 3 is past the `%` (label 2). The text parses; the run fails. -/
+example : (decode u2!"&a,11=b,0,a%").isSome := by decide
+
+example : ¬ Halts u2!"&a,11=b,0,a%" := not_halts_of_failsWithin (n := 2) (by decide)
+
+/-- A jump to label 2, the `%`, is legal (see the halting example above); label 3 is not. -/
+example : failsWithin 2 u2!"&a,10=b,0,a%" = false := by decide
+
+/-- Exact cycle: `=a,a,a` jumps to label 0, itself. -/
+example : ¬ Halts u2!"=a,a,a%" := not_halts_of_cyclesWithin (k := 1) (by decide)
+
+/-- Registers out of order: the first register must be `a`. -/
+example : ¬ Halts u2!"&b,a%" := not_halts_of_failsWithin (n := 0) (by decide)
+example : ¬ Halts (u2!"!b%" ++ [true]) := not_halts_of_failsWithin (n := 0) (by decide)
+
+/-- A leading zero. -/
+example : ¬ Halts u2!"&a,01%" := not_halts_of_failsWithin (n := 0) (by decide)
+
+/-- `aa` before `h` (shortlex order): illegal as the second register. -/
+example : ¬ Halts u2!"&a,aa%" := not_halts_of_failsWithin (n := 0) (by decide)
+
+/-- `aa` is the ninth register, after `a`–`h`, and `ab` the tenth. -/
+example : (decode u2!"=a,b,c=d,e,f=g,h,aa%").isSome := by decide
+example : decode u2!"=a,b,c=d,e,f=g,h,ab%" = none := by decide
+
+/-- A constant as `R3`. -/
+example : ¬ Halts u2!"=a,a,1%" := not_halts_of_failsWithin (n := 0) (by decide)
+example : ¬ Halts u2!"=a,a,0%" := not_halts_of_failsWithin (n := 0) (by decide)
+
+/-! ## The bit-level parser -/
+
+/-- `%` is code 13, `1101`. -/
+example : u2!"%" = [true, true, false, true] := by decide
+
+example : decode (u2!"!a%" ++ [true]) = some (⟨#[.read 0, .halt], 1⟩, [true]) := by decide
+
+example : decode u2!"=a,10,b%" = some (⟨#[.eq 0 (.const 2) 1, .halt], 2⟩, []) := by decide
+
+/-- Early rejection inside a symbol: after `!` only `a` (`0000`) is allowed, so a leading `1`
+bit is rejected at once, and `000` is still viable. -/
+example : parse (u2!"!" ++ [true]) = none ∧ (parse (u2!"!" ++ [false, false, false])).isSome := by
+  decide
+
+/-- A word ending inside a symbol, or inside an instruction, is not a program. -/
+example : decode (u2!"!a" ++ [true, true]) = none ∧ decode u2!"!a" = none := by decide
+
+/-! ## The abstract check
+
+`aDead` (in `countU2`) must prove the counters dead, and must not call dead a start from which
+some data halts. -/
+
+def deadAtStart (w : Word) : Bool :=
+  match decode w with
+  | some (P, _) => aDead P aBudget 0 (Array.replicate P.nregs 0)
+  | none => false
+
+/- `a` grows forever. -/
+#guard deadAtStart u2!"+a,1=b,b,b%"
+/- `a` and `b` grow together and stay equal, so `=a,b,c` always jumps to label 0. Only the
+difference `b - a = 0` shows that. -/
+#guard deadAtStart u2!"+a,1+b,1=a,b,c%"
+#guard deadAtStart u2!"+a,1&b,a=b,a,c%"
+/- Reads forever: `=b,b,b` always jumps back to the read. -/
+#guard deadAtStart u2!"!a=b,b,b%"
+/- Not dead: these halt on some data, or with none. -/
+#guard !deadAtStart u2!"!a=a,0,a%"
+#guard !deadAtStart u2!"&a,100+b,1=b,101,a=c,c,c%"
+#guard !deadAtStart u2!"&a,1+a,a&b,101=a,10,b=c,c,c%"
+
+/-! ## Halting words per bit length, derived by hand
+
+A halting word is a text of `k` symbols ending in its only `%`, then exactly the `m` data bits
+it reads, so its length is `4k + m`. The shortest instructions are `!a` (2 symbols), `&R,X` and
+`+R,X` (4 with one-symbol operands) and `=R1,X,R3` (6). There is no 1- or 3-symbol instruction:
+a second-symbol register name `aa` needs eight registers first. Every halting word of at most
+29 bits:
+
+* `k = 1`: `%`. **4 bits: 1.**
+* `k = 2`: no 1-symbol instruction, so none.
+* `k = 3`: `!a%`, which reads one bit. **13 bits: `!a%0`, `!a%1` (2).**
+* `k = 4`: 3 symbols before `%`: no instruction or pair of instructions has 3 symbols. None.
+* `k = 5`: 4 symbols before `%`:
+  * one 4-symbol instruction: `&a,X` or `+a,X` with `X` ∈ {`a`, `b`, `0`, `1`} (`b` is the
+    next new register, read as 0). All halt with no data. **20 bits: 8.**
+  * `!a!a` or `!a!b`: they read two bits. **22 bits: 2 · 4 = 8.**
+* `k = 6`: 5 symbols before `%`: `&a,X` or `+a,X` with `X` ∈ {`10`, `11`} (`aa` is not
+  allowed, being the ninth name); `2 + 3` and `3 + 2` are impossible. No reads.
+  **24 bits: 4.**
+* `k = 7`: 6 symbols before `%`:
+  * `&a,1xx`, `+a,1xx` (4 + 4), halting with no data;
+  * `=a,X,R`: `X` ∈ {`a`, `0`, `1`} with `R` ∈ {`a`, `b`}, or `X = b` with `R` ∈ {`a`, `b`,
+    `c`}: 9 texts. Every register is 0, so the jump is to label 0, which repeats the run, unless
+    `X = 1`, when it falls through to `%`: `=a,1,a%`, `=a,1,b%`. **28 bits: 4 + 4 + 2 = 10.**
+  * `!a` then `&R,X` or `+R,X`: `R = a` with `X` ∈ {`a`, `b`, `0`, `1`} (4), or `R = b` with
+    `X` ∈ {`a`, `b`, `c`, `0`, `1`} (5): 2 · 9 = 18 texts reading one bit;
+  * `&a,X` or `+a,X` then `!R`: `R` ∈ {`a`, `b`} after `X` ∈ {`a`, `0`, `1`}, `R` ∈ {`a`,
+    `b`, `c`} after `X = b`: 2 · (3 · 2 + 3) = 18 texts reading one bit.
+    **29 bits: (18 + 18) · 2 = 72.**
+  * `!a!R!R'` reads 3 bits (31 bits).
+* Lengths 1–3, 5–12, 14–19, 21, 23 and 25–27 have none: data that is not read is fatal, and the
+  texts of at most 6 symbols read at most 2 bits (`!a!a%`).
+
+All of these agree with Table 2 of the paper.
+-/
+
+#guard haltingWordsU2 4 100 == ["%"]
+#guard haltingWordsU2 13 100 == ["!a%0", "!a%1"]
+#guard haltingWordsU2 20 100 ==
+  ["+a,a%", "+a,b%", "+a,0%", "+a,1%", "&a,a%", "&a,b%", "&a,0%", "&a,1%"]
+#guard haltingWordsU2 22 100 ==
+  ["!a!a%00", "!a!a%01", "!a!a%10", "!a!a%11", "!a!b%00", "!a!b%01", "!a!b%10", "!a!b%11"]
+#guard haltingWordsU2 24 100 == ["+a,10%", "+a,11%", "&a,10%", "&a,11%"]
+#guard haltingWordsU2 28 100 ==
+  ["+a,100%", "+a,101%", "+a,110%", "+a,111%", "=a,1,a%", "=a,1,b%",
+   "&a,100%", "&a,101%", "&a,110%", "&a,111%"]
+#guard (haltingWordsU2 29 100).length == 72
+
+#guard (countU2 29 10000).halts.toList ==
+  [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72]
+#guard (countU2 29 10000).unknown.all (· == 0)
+
+/- The same counts from `bruteU2`, which runs every parsed word with `run` and shares only
+`feed` with `countU2`. -/
+#guard (bruteU2 29 1000).toList ==
+  [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72]
+
+/-! ## Frozen regression values: 30–52 bits
+
+**Frozen from the implementation, not hand-checked.** Every length is exact (no undecided run),
+and every count equals Table 2 of the paper. -/
+
+#guard ((countU2 52 10000).halts.toList.drop 30) ==
+  [0, 40, 20, 32, 0, 0, 212, 90, 609, 9, 473, 177, 249, 9, 602, 3513, 765, 5325, 1521, 4829,
+   1669, 2037, 9304]
+#guard (countU2 52 10000).unknown.all (· == 0)
+
+end Chaitin.U2.Tests

@@ -68,6 +68,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Random/Computable.lean` | `haltReg` is primitive recursive, `U` is partial computable, and its domain is c.e. |
 | `Chaitin/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` |
 | `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin with one bit of slack, and `Ω` is Martin-Löf random |
+| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), and `Tests` |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
@@ -154,7 +155,8 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
     (`aexec`) and that none of them is at `%` with no known data left. `AConf.Rel` relates
     abstract and concrete configurations, and `aexec_sound` shows that the abstract step covers
     the concrete one. So `(a,1?0%` is `dead`: `a` goes 0, 1, 129, then "1 mod 128".
-* **Speed:** `Syntax`, `Machine`, `Decide`, `Count`, `Potential` and `Explore` form the library `ChaitinCore`, which is compiled
+* **Speed:** `Syntax`, `Machine`, `Decide`, `Count`, `Potential`, `Explore` and the U2 modules
+  `U2.Syntax`, `U2.Machine` and `U2.Count` form the library `ChaitinCore`, which is compiled
   with `precompileModules`, so `native_decide` in modules built by `lake build` runs the
   explorer as native code instead of in the interpreter. A scratch file checked with
   `lake env lean` gets this only with
@@ -354,6 +356,53 @@ Programs that use `=`/`#` all first appear at 49 bits, which makes those instruc
 suspect, but no simple reading of them accounts for the counts. The likely sources for the
 missing rule are Shu's thesis, CDMTCS report 167, and the published version; none of them is
 online.
+
+## The machine U2 (Calude & Dinneen 2007)
+
+`Chaitin.U2` is the machine U2 of Calude & Dinneen, *Exact Approximations of Omega Numbers*
+(IJBC 17(6), 2007; CDMTCS report 293): 16 symbols of 4 bits (`a`–`h + , = & ! % 0 1`), the
+instructions `=R1,X,R3` (jump to the label held in `R3` if `R1 = X`), `&R1,X`, `+R1,X`, `!R1`
+(read one raw bit) and `%`, and words of `4·|text| + |data|` bits. It is separate from `U`. The
+decisions on what the paper leaves open, each with its evidence from Table 2, are in the
+docstring of `Chaitin/U2/Syntax.lean`: registers start at 0 and may be read before they are
+written, new register names come in shortlex order (`a, …, h, aa, …`), `R3` is a register,
+a jump to the label of `%` halts and a larger label is an illegal branch, constants have no
+leading zeros, and the data must be read exactly.
+
+`lake exe omega u2-table N` prints the halting counts per length next to Table 2 and the
+partial sums `Ω^k_{U2}`. `countU2` never calls a run non-halting because of a step cutoff:
+between reads a run ends at `%`, an illegal branch, a read, or an exact repeat, and a run still
+going after the fuel must be proved dead by an abstract check (exact-or-lower-bound register
+values plus exact differences between registers), or it is reported as undecided. The check is
+not yet proved sound in Lean. `bruteU2`, which runs every parsed word with `run`, gives the
+same counts up to 29 bits (in the tests).
+
+Results:
+
+* **Every count from 1 to 61 bits equals Table 2**, and every length is exact (no undecided
+  run). So the paper's semantics are the ones above, and no alternative reading was needed.
+  The readings the counts rule out: a constant as `R3` (28 bits would have 15, not 10),
+  plain lexicographic register names, where `aa` comes right after `a` (24 bits would have 6,
+  with `&a,aa%` and `+a,aa%`), and forbidding a read of a register before it is written
+  (20 bits would lose `&a,b%` and `+a,b%`).
+  Single-letter register names give the same counts up to 61 bits, since a ninth register
+  needs at least 20 symbols.
+* **The partial sums `Ω^k_{U2}` agree with all 61 lines printed in §6.**
+* **No halting word of up to 75 bits executes `=` more than 39 times**, so the paper's cutoff
+  of 1000 branches lost nothing in this range. The most is `!a=a,b,a%` with data `0…01`.
+* **Every count up to 75 bits is exact.** From 62 bits the paper gives lower bounds. Ours are
+  the paper's plus 9 at each of 62–67 bits, which fits the 9 prefixes of 61 bits (§6, `M'_61`)
+  that it did not extend and that halt once per further length, and larger from 68 bits, where
+  its unextended prefixes of 67 bits start to count:
+
+  | bits | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74 | 75 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | exact | 153260 | 663552 | 263041 | 832881 | 441586 | 819176 | 1012067 | 1376864 | 5930765 | 2600862 | 11538156 | 7063669 | 15704835 | 9097745 |
+  | Table 2 (lower bound) | 153251 | 663543 | 263032 | 832872 | 441577 | 819167 | 805542 | 1235011 | 5463760 | 2229745 | 10462631 | 6092344 | 12432992 | 4798158 |
+
+  At 76 bits 4 runs are undecided, such as `+a,b+c,b+b,1=a,c,d%`: `a` and `c` both grow by
+  the growing `b`, so they stay equal, which differences known only from exact values cannot
+  show. A relational domain (linear equalities between registers) would settle them.
 
 ## Next steps
 
