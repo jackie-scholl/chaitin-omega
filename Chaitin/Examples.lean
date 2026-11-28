@@ -109,13 +109,13 @@ theorem omega_bounds_42 :
     (34636701093 : ℝ≥0∞) / 2 ^ 42 ≤ Ω ∧ Ω ≤ 4648859516974925312 / (tailE * 2 ^ 42) :=
   omega_bounds_base 100 42 34636701093 4648859516974925312 (by native_decide)
 
-/-- Every word of at most 49 bits (about 0.5 s natively). The interval fixes the first 32 bits
+/-- Every word of at most 49 bits. The interval fixes the first 32 bits
 of `Ω`: `0.00000010000001000010000010000111`. The plain bound fixed 27. -/
 theorem omega_bounds_49 :
     (4433497744722 : ℝ≥0∞) / 2 ^ 49 ≤ Ω ∧ Ω ≤ 595053996467295808768 / (tailE * 2 ^ 49) :=
   omega_bounds_base 100 49 4433497744722 595053996467295808768 (by native_decide)
 
-/-- Every word of at most 56 bits (8 characters; about 5 s natively). The interval fixes the
+/-- Every word of at most 56 bits (8 characters). The interval fixes the
 first 37 bits of `Ω`: `0.0000001000000100001000001000011101110`. -/
 theorem omega_bounds_56 :
     (567487711359294 : ℝ≥0∞) / 2 ^ 56 ≤ Ω ∧
