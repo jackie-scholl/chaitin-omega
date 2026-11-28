@@ -82,9 +82,45 @@ theorem omega_bounds_21_override : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω �
 theorem omega_bounds_28 : (2114054 : ℝ≥0∞) / 2 ^ 28 ≤ Ω ∧ Ω ≤ 2116555 / 2 ^ 28 :=
   omega_bounds (.base 100) 28 2114054 2116555 (by native_decide)
 
-/-- Every word of at most 49 bits. -/
+/-- Every word of at most 42 bits. -/
+theorem omega_bounds_42 : (34636701093 : ℝ≥0∞) / 2 ^ 42 ≤ Ω ∧ Ω ≤ 34636995425 / 2 ^ 42 :=
+  omega_bounds (.base 100) 42 34636701093 34636995425 (by native_decide)
+
+/-- Every word of at most 49 bits. The interval fixes the first 26 bits of `Ω`. -/
 theorem omega_bounds_49 :
     (4433497744722 : ℝ≥0∞) / 2 ^ 49 ≤ Ω ∧ Ω ≤ 4433500986609 / 2 ^ 49 :=
   omega_bounds (.base 100) 49 4433497744722 4433500986609 (by native_decide)
+
+/-- Every word of at most 51 bits (about 7 s). The interval fixes the first 27 bits of `Ω`:
+`0.000000100000010000100000100…`. -/
+theorem omega_bounds_51 :
+    (17733990979832 : ℝ≥0∞) / 2 ^ 51 ≤ Ω ∧ Ω ≤ 17734000738540 / 2 ^ 51 :=
+  omega_bounds (.base 100) 51 17733990979832 17734000738540 (by native_decide)
+
+/-! The axioms behind the headline results: `omega_bounds` uses only the standard ones, and each
+certificate adds the one axiom its `native_decide` call introduces. -/
+
+/--
+info: 'Chaitin.omega_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega_bounds
+
+/--
+info: 'Chaitin.omega_bounds_51' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega_bounds_51._native.native_decide.ax_1_1]
+-/
+#guard_msgs in #print axioms omega_bounds_51
+
+/--
+info: 'Chaitin.decode_eq_decodeLazy' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms decode_eq_decodeLazy
+
+/--
+info: 'Chaitin.halts_prefixFree' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms halts_prefixFree
 
 end Chaitin
