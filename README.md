@@ -40,7 +40,8 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Omega.lean` | `Ω`, `tail p`, Kraft's inequality over a finite alphabet, prefix-freeness of the domain |
 | `Chaitin/Bounds.lean` | parser lemmas, `Classifier`, `explore`, `explore_sound`, `exploreS_eq`, `omega_bounds`, hand-proof lemmas |
 | `Chaitin/Examples.lean` | worked examples and the certified bounds |
-| `Main.lean` | `lake exe omega`: halting counts per bit length, the Table 1 regression check, and bounds |
+| `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
+| `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
 Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
 `Text.toBits` gives its 7-bit encoding. Write a word as `prog!"!a%" ++ [true]`: the bits of
@@ -93,7 +94,6 @@ compiler-trust axiom, `<theorem>._native.native_decide.ax_1_1`.
 
 ```
 lake exe omega table 56     # halting counts per bit length
-lake exe omega table7 6     # regression: the old 7-bit-data accounting vs Table 1
 lake exe omega bounds 51    # ~4 s natively
 ```
 
@@ -113,12 +113,23 @@ lake exe omega bounds 51    # ~4 s natively
 
   Every other length up to 56 has none.
 
-### Regression check of the program-text semantics
+### Tests
 
-`omega table7` enumerates with the new parser and counts a halting word with `k` program
-characters and `m` data bits as an old word of `k + m` characters. It reproduces the paper's
-Table 1 for 7–42 bits (1, 1, 3, 8, 50, 311), and also this repo's earlier counts of 1034 at 49
-bits and 4460 at 56. So the program-text semantics is unchanged.
+`Chaitin/Tests.lean` is part of `lake build`, so a failing test fails the build. It has:
+
+* a halting word for each instruction (both branches of `=` and `#`, both operand kinds of
+  `(`), the static `&` prefix and its labels, registers read before they are written, data
+  reads, and the paper's §5 example, each with a comment saying why it halts;
+* a non-halting word for each failure mode: eof, unread data, a bad `@` target, an exact
+  cycle, a counter (by a hand invariant), a label out of range, non-canonical registers, a
+  leading zero, a constant above 127, a character outside the alphabet, and a partial
+  character no alphabet character extends;
+* `decode` and `parse` spot checks, including early rejection of partial characters;
+* the halting words of every length up to 29 bits, derived by hand and listed in the file;
+* counts for 30–44 bits, frozen from the implementation (not hand-checked).
+
+If a semantics change alters an expected value, derive the new value by hand before updating
+the test.
 
 ## Historical: the paper's 7-bit data
 
@@ -140,9 +151,12 @@ of `Chaitin/Syntax.lean`:
   of static `&` instructions;
 * the data must be read exactly (now as raw bits; in the paper as `0`/`1` characters).
 
-With these choices, the 7-bit-data halting counts match Table 1 exactly for 7–42 bits (1, 1,
-3, 8, 50, 311). From 49 bits on they don't: 1034 vs 1012 at 49 bits, 4460 vs 4382 at 56, and
-19822 vs 19164 at 63. Table 1 is consistent with the paper's printed Ω approximations, so the
+With these choices, the 7-bit-data halting counts matched Table 1 exactly for 7–42 bits (1, 1,
+3, 8, 50, 311). From 49 bits on they didn't: 1034 vs 1012 at 49 bits, 4460 vs 4382 at 56, and
+19822 vs 19164 at 63. After the switch to raw bits, the old accounting (a word with `k` program
+characters and `m` data bits counted as `k + m` characters) still gave these counts up to 56
+bits, so the program-text semantics did not change. That check has since been replaced by
+`Chaitin/Tests.lean`. Table 1 is consistent with the paper's printed Ω approximations, so the
 paper's interpreter has some rule this one doesn't, and that rule first matters for
 7-character programs. Also, arXiv v1 printed different Ω bits from v3, so the authors'
 implementation changed between versions.

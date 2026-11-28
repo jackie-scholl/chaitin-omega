@@ -38,8 +38,8 @@ in decimal. The 48-symbol alphabet is
 `X` is a register or a constant `0..127`. The paper's leading run of `&` instructions is
 "static" preloading, and the first non-static instruction gets label `0`.
 
-Decisions on points the paper leaves open. With the paper's 7-bit data, these reproduce
-Table 1 for 7–42 bits; `lake exe omega table7` re-checks that with the old accounting.
+Decisions on points the paper leaves open. With the paper's 7-bit data, these reproduced
+Table 1 for 7–42 bits. `Chaitin.Tests` checks each of them.
 * Registers start at `0`; reading a register before writing it is allowed.
 * Canonical register names: the `k`-th distinct register to appear (textually) is the
   `k`-th letter. Multi-character register names are never canonical.
