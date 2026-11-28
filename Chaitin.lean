@@ -8,4 +8,5 @@ import Chaitin.Tests
 import Chaitin.Universal.Render
 import Chaitin.Universal.Asm
 import Chaitin.Universal.TM2
+import Chaitin.Universal.Partrec
 import Chaitin.Universal.Tests
