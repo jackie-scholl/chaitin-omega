@@ -14,6 +14,7 @@ import Chaitin.Universal.Uf
 import Chaitin.Universal.Partrec
 import Chaitin.Universal.Search
 import Chaitin.Universal.AIT
+import Chaitin.Universal.Turing
 import Chaitin.Random.Defs
 import Chaitin.Random.Chaitin
 import Chaitin.Random.Primcodable

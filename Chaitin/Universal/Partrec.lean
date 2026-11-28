@@ -9,8 +9,7 @@ import Chaitin.Universal.Uf
 The `U` programs for partial computable functions run Mathlib's `PartrecToTM2` machine for a
 `ToPartrec.Code`, compiled by `TM2C` with the layout `specAt`.
 
-* **Input.** `encIn n` is each binary digit of `n`, most significant first, after a `1`, and
-  then a `0`: `2·(number of digits) + 1` bits.
+* **Input.** Register `a` holds `enc symΓ (trList [n])` for input `n`.
 * **Output.** `outVal m = enc symΓ (trList [m])`: the base-128 number whose digits, lowest
   first, are `4` or `3` for the binary digits of `m` (lowest first), then `2`.
 * **Registers.** `a b c d` hold the machine's stacks `main rev aux stack`.
@@ -38,10 +37,6 @@ def regK : K' → Nat
   | .stack => 3
 
 def bitΓ (b : Bool) : Γ' := if b then .bit1 else .bit0
-
-/-- The data for input `n`: its binary digits, most significant first, each after a `1`, then
-a `0`. -/
-def encIn (n : ℕ) : Word := (Nat.bits n).reverse.flatMap (fun b => [true, b]) ++ [false]
 
 /-- What register `a` holds when the program for `g` halts with value `m`. -/
 def outVal (m : ℕ) : ℕ := enc symΓ (trList [m])
