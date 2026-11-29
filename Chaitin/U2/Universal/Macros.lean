@@ -178,9 +178,8 @@ theorem dbl_run {P : Program} {r : Nat} :
   | 0, q, _, c, hc, _ => ⟨c, Reach.refl _ _, by simp [hc], rfl, rfl, by simp, fun _ _ => rfl⟩
   | k + 1, q, h, c, hc, hr => by
     rw [List.replicate_succ] at h
-    have h1 := (show List.replicate k (Instr.add r (.reg r)) = List.replicate k _ from rfl) ▸
-      CodeAt.right (is := [.add r (.reg r)]) h
-    obtain ⟨c', r', p', i', z', g', k'⟩ := dbl_run k (q + 1) h1 (c.put r (c.get r + c.get r)).adv
+    obtain ⟨c', r', p', i', z', g', k'⟩ := dbl_run k (q + 1)
+      (codeAt_right (is := [.add r (.reg r)]) h rfl) (c.put r (c.get r + c.get r)).adv
       (by simp [hc]) (by regs; omega)
     refine ⟨c', Reach.at (is := [.add r (.reg r)] ++ _) h (j := 0) rfl (by simp [hc])
       (exec_add _ _ _ _) r', by rw [p']; omega, by rw [i']; regs, by rw [z']; regs, ?_,

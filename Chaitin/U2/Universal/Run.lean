@@ -154,6 +154,10 @@ theorem CodeAt.right {P : Program} {p : Nat} {is js : List Instr} (h : CodeAt P 
   rw [← Nat.add_assoc] at this
   simpa [List.getElem_append_right] using this
 
+/-- `CodeAt.right`, at a label given by an equation. -/
+theorem codeAt_right {P : Program} {p q : Nat} {is js : List Instr} (h : CodeAt P p (is ++ js))
+    (hq : q = p + is.length) : CodeAt P q js := hq ▸ h.right
+
 theorem CodeAt.lt_size {P : Program} {p : Nat} {is : List Instr} (h : CodeAt P p is) {j : Nat}
     (hj : j < is.length) : p + j < P.body.size := by
   have := h j hj

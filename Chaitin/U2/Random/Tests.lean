@@ -7,9 +7,7 @@ import Chaitin.U2.Random.MartinLof
 * the axioms of the headline theorems.
 -/
 
-namespace Chaitin.U2.Random.Tests
-
-open Chaitin.U2
+namespace Chaitin.U2.Tests
 
 /-! ## `haltReg` -/
 
@@ -54,4 +52,4 @@ example : decode [false, true, false, true] = none := by decide
 #guard_msgs in
 #print axioms omega_mlRandom
 
-end Chaitin.U2.Random.Tests
+end Chaitin.U2.Tests

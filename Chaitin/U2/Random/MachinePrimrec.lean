@@ -3,8 +3,8 @@ import Chaitin.U2.Random.Primcodable
 /-!
 # U2's `step` and `run` are primitive recursive
 
-As for `U`: `execS` is `exec` written with eliminators
-(`exec_eq`), and `run` is an iteration of one step on `Result` (`run_eq_iterate`).
+`execS` is `exec` written with eliminators (`exec_eq`), so `exec` and `step` are primitive
+recursive, and `run` is an iteration of one step on `Result` (`run_eq_iterate`), so it is too.
 -/
 
 namespace Chaitin.U2
@@ -31,32 +31,32 @@ section Config
 variable {α : Type*} [Primcodable α] {c : α → Config} (hc : Primrec c)
 include hc
 
-theorem Primrec.config_get {r : α → ℕ} (hr : Primrec r) : Primrec fun a => (c a).get (r a) :=
-  (_root_.Primrec.array_getD 0).comp (Primrec.config_regs.comp hc) hr
+theorem config_get_primrec {r : α → ℕ} (hr : Primrec r) : Primrec fun a => (c a).get (r a) :=
+  (Primrec.array_getD 0).comp (config_regs_primrec.comp hc) hr
 
-theorem Primrec.config_val {x : α → Arg} (hx : Primrec x) : Primrec fun a => (c a).val (x a) :=
-  (Primrec.arg_elim (f := fun a r => (c a).get r) (g := fun _ k => k) hx
-    (Primrec.config_get (hc.comp _root_.Primrec.fst) _root_.Primrec.snd).to₂
-    _root_.Primrec₂.right).of_eq fun a => by cases x a <;> rfl
+theorem config_val_primrec {x : α → Arg} (hx : Primrec x) : Primrec fun a => (c a).val (x a) :=
+  (arg_elim_primrec (f := fun a r => (c a).get r) (g := fun _ k => k) hx
+    (config_get_primrec (hc.comp Primrec.fst) Primrec.snd).to₂
+    Primrec₂.right).of_eq fun a => by cases x a <;> rfl
 
-theorem Primrec.config_put {r v : α → ℕ} (hr : Primrec r) (hv : Primrec v) :
+theorem config_put_primrec {r v : α → ℕ} (hr : Primrec r) (hv : Primrec v) :
     Primrec fun a => (c a).put (r a) (v a) :=
-  Primrec.config_mk (Primrec.config_pc.comp hc)
-    (_root_.Primrec.array_setIfInBounds.comp (Primrec.config_regs.comp hc)
-      (_root_.Primrec.pair hr hv))
-    (Primrec.config_input.comp hc)
+  config_mk_primrec (config_pc_primrec.comp hc)
+    (Primrec.array_setIfInBounds.comp (config_regs_primrec.comp hc)
+      (Primrec.pair hr hv))
+    (config_input_primrec.comp hc)
 
-theorem Primrec.config_adv : Primrec fun a => (c a).adv :=
-  Primrec.config_mk (_root_.Primrec.succ.comp (Primrec.config_pc.comp hc))
-    (Primrec.config_regs.comp hc) (Primrec.config_input.comp hc)
+theorem config_adv_primrec : Primrec fun a => (c a).adv :=
+  config_mk_primrec (Primrec.succ.comp (config_pc_primrec.comp hc))
+    (config_regs_primrec.comp hc) (config_input_primrec.comp hc)
 
-theorem Primrec.config_withPc {l : α → ℕ} (hl : Primrec l) :
+theorem config_withPc_primrec {l : α → ℕ} (hl : Primrec l) :
     Primrec fun a => { c a with pc := l a } :=
-  Primrec.config_mk hl (Primrec.config_regs.comp hc) (Primrec.config_input.comp hc)
+  config_mk_primrec hl (config_regs_primrec.comp hc) (config_input_primrec.comp hc)
 
-theorem Primrec.config_withInput {d : α → List Bool} (hd : Primrec d) :
+theorem config_withInput_primrec {d : α → List Bool} (hd : Primrec d) :
     Primrec fun a => { c a with input := d a } :=
-  Primrec.config_mk (Primrec.config_pc.comp hc) (Primrec.config_regs.comp hc) hd
+  config_mk_primrec (config_pc_primrec.comp hc) (config_regs_primrec.comp hc) hd
 
 end Config
 
@@ -71,32 +71,32 @@ private theorem ctx_config {β : Type*} [Primcodable β] : Primrec fun p : Ctx �
 
 theorem execS_primrec : Primrec fun p : Program × Instr × Config => execS p.1 p.2.1 p.2.2 := by
   unfold execS
-  have nxt := Primrec.result_next
+  have nxt := result_next_primrec
   have c := ctx_config (β := ℕ)
   have c3 := ctx_config (β := ℕ × Arg × ℕ)
   have c2 := ctx_config (β := ℕ × Arg)
   have r2 := Primrec.fst.comp (Primrec.snd (α := Ctx) (β := ℕ × Arg))
-  refine Primrec.instr_elim (Primrec.fst.comp Primrec.snd) ?_ ?_ ?_ ?_ ?_
-  · have ht := Primrec.config_get c3 (Primrec.snd.comp (Primrec.snd.comp Primrec.snd))
-    exact Primrec.ite (Primrec.eq.comp (Primrec.config_get c3 (Primrec.fst.comp Primrec.snd))
-        (Primrec.config_val c3 (Primrec.fst.comp (Primrec.snd.comp Primrec.snd))))
+  refine instr_elim_primrec (Primrec.fst.comp Primrec.snd) ?_ ?_ ?_ ?_ ?_
+  · have ht := config_get_primrec c3 (Primrec.snd.comp (Primrec.snd.comp Primrec.snd))
+    exact Primrec.ite (Primrec.eq.comp (config_get_primrec c3 (Primrec.fst.comp Primrec.snd))
+        (config_val_primrec c3 (Primrec.fst.comp (Primrec.snd.comp Primrec.snd))))
       (Primrec.ite (Primrec.nat_lt.comp ht
-          (Primrec.array_size.comp (Primrec.program_body.comp ctx_prog)))
-        (nxt.comp (Primrec.config_withPc c3 ht)) (Primrec.const _))
-      (nxt.comp (Primrec.config_adv c3))
-  · exact nxt.comp (Primrec.config_adv (Primrec.config_put c2 r2
-      (Primrec.config_val c2 (Primrec.snd.comp Primrec.snd))))
-  · exact nxt.comp (Primrec.config_adv (Primrec.config_put c2 r2
-      (Primrec.nat_add.comp (Primrec.config_get c2 r2)
-        (Primrec.config_val c2 (Primrec.snd.comp Primrec.snd)))))
+          (Primrec.array_size.comp (program_body_primrec.comp ctx_prog)))
+        (nxt.comp (config_withPc_primrec c3 ht)) (Primrec.const _))
+      (nxt.comp (config_adv_primrec c3))
+  · exact nxt.comp (config_adv_primrec (config_put_primrec c2 r2
+      (config_val_primrec c2 (Primrec.snd.comp Primrec.snd))))
+  · exact nxt.comp (config_adv_primrec (config_put_primrec c2 r2
+      (Primrec.nat_add.comp (config_get_primrec c2 r2)
+        (config_val_primrec c2 (Primrec.snd.comp Primrec.snd)))))
   · refine Primrec.list_casesOn (h := fun (p : Ctx × ℕ) (q : Bool × List Bool) =>
       .next { (p.1.2.2.put p.2 q.1.toNat).adv with input := q.2 })
-      (Primrec.config_input.comp c) (Primrec.const Result.eof) ?_
+      (config_input_primrec.comp c) (Primrec.const Result.eof) ?_
     have c' := c.comp (Primrec.fst (β := Bool × List Bool))
-    exact nxt.comp (Primrec.config_withInput (Primrec.config_adv (Primrec.config_put c'
+    exact nxt.comp (config_withInput_primrec (config_adv_primrec (config_put_primrec c'
       (Primrec.snd.comp Primrec.fst) ((Primrec.dom_bool Bool.toNat).comp
         (Primrec.fst.comp Primrec.snd)))) (Primrec.snd.comp Primrec.snd))
-  · exact Primrec.ite (Primrec.eq.comp (Primrec.config_input.comp (Primrec.snd.comp Primrec.snd))
+  · exact Primrec.ite (Primrec.eq.comp (config_input_primrec.comp (Primrec.snd.comp Primrec.snd))
       (Primrec.const [])) (Primrec.const _) (Primrec.const _)
 
 theorem exec_primrec : Primrec fun p : Program × Instr × Config => exec p.1 p.2.1 p.2.2 :=
@@ -104,8 +104,8 @@ theorem exec_primrec : Primrec fun p : Program × Instr × Config => exec p.1 p.
 
 theorem step_primrec : Primrec₂ step := by
   refine (Primrec.option_casesOn (g := fun (p : Program × Config) (i : Instr) => exec p.1 i p.2)
-    (Primrec.array_getElem?.comp (Primrec.program_body.comp Primrec.fst)
-      (Primrec.config_pc.comp Primrec.snd))
+    (Primrec.array_getElem?.comp (program_body_primrec.comp Primrec.fst)
+      (config_pc_primrec.comp Primrec.snd))
     (Primrec.const Result.fatal)
     (exec_primrec.comp (Primrec.pair (Primrec.fst.comp Primrec.fst)
       (Primrec.pair Primrec.snd (Primrec.snd.comp Primrec.fst))))).of_eq fun p => ?_
@@ -130,20 +130,20 @@ theorem run_eq_iterate (P : Program) (n : ℕ) (c : Config) :
     | eof => exact (Function.iterate_fixed (f := runF P) rfl n).symm
 
 theorem runF_primrec : Primrec₂ runF :=
-  Primrec.result_elim Primrec.snd (step_primrec.comp (Primrec.fst.comp Primrec.fst) Primrec.snd)
+  result_elim_primrec Primrec.snd (step_primrec.comp (Primrec.fst.comp Primrec.fst) Primrec.snd)
     (Primrec.const _) (Primrec.const _) (Primrec.const _)
 
 theorem run_primrec : Primrec fun p : Program × ℕ × Config => run p.1 p.2.1 p.2.2 :=
   (Primrec.nat_iterate (h := fun (p : Program × ℕ × Config) => runF p.1)
     (Primrec.fst.comp Primrec.snd)
-    (Primrec.result_next.comp (Primrec.snd.comp Primrec.snd))
+    (result_next_primrec.comp (Primrec.snd.comp Primrec.snd))
     (runF_primrec.comp (Primrec.fst.comp Primrec.fst) Primrec.snd)).of_eq
     fun _ => (run_eq_iterate _ _ _).symm
 
 theorem start_primrec : Primrec₂ Program.start :=
-  Primrec.config_mk (Primrec.const 0)
+  config_mk_primrec (Primrec.const 0)
     (Primrec.list_toArray.comp (Primrec.list_map (Primrec.list_range.comp
-      (Primrec.program_nregs.comp Primrec.fst)) (Primrec.const 0).to₂))
+      (program_nregs_primrec.comp Primrec.fst)) (Primrec.const 0).to₂))
     Primrec.snd |>.of_eq fun p => by
       simp only [Program.start]
       congr 1
