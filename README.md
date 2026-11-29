@@ -30,7 +30,7 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 |---|---|
 | `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U` (namespace `Chaitin`; `Chaitin.Random` for randomness, `Chaitin.Universal` for compiling universal programs): `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet, `tailOf` and `tailOf_nil_lt_one` (`Kraft`); the prefix complexity `K` and `K_le_of_prefix` (`Output`); a partial computable function run for a bounded time, `boundedEval` (`Evaln`); words as numbers (`val`, `num`) and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn`, `onEncIn` and `turing_of_ait` (`EncIn`); a machine as a partial function, `HaltSpec.fn`, partial computable when its output register is primitive recursive (`Machine`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`); `coverMeasure` is the fair-coin product measure of the open set a test level generates (`coverMeasure_eq` in `Measure`); and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
 | `Chaitin/Compile/*.lean` | machine-independent pieces of the compilers from Mathlib's machines, shared by U2 and `U` (namespace `Chaitin.Universal`): stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal`, read back by `outDec` (`outDec_outVal`, `PartrecTM2`) |
-| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), the first bits of Ω_U2 from a certificate `Digits` (`Ω2pre_of_bounds`), and the certificates `Examples` |
+| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), the first bits of Ω_U2 from a certificate `Digits` (`Ω2pre_of_bounds`), the bounds on the halting mass in data mode `DataBound` (`dataBound`, `exploreTPB`, `u2BoundsPotB`) and their soundness `DataBoundSound` (`tailOf_eq_hmass`, `dataBound_sound`, `omega2_bounds_potB`), and the certificates `Examples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 bits with the check for unreachable `%` (`U2Omega56` to `U2Omega68`), and the kernel-checked 44-bit ones, without the check and with it (`U2Omega44`, `U2Omega44Dead`) |
@@ -238,6 +238,53 @@ from the start for each longer data prefix. `exploreDR_eq` proves that it gives 
 tally of `exploreD`, so every certificate is unchanged. Most of the remaining time goes to the
 check for unreachable `%` at each read past the data.
 
+**Data-mode bounds.** A complete program still reading at the cutoff need not count at full
+weight. Let `h(pc, regs)` be the halting mass from a configuration over fair-coin input: the sum
+of `2^{-|x|}` over the bit strings `x` with which the run from `⟨pc, regs, x⟩` halts (`hmass`,
+in `Chaitin/U2/DataBoundSound.lean`). Below a data prefix `p` whose run is at `c` with all its
+data read, the halting words weigh `2^{-|p|} · h(c.pc, c.regs)` (`tailOf_eq_hmass`).
+`dataBound P prm pc regs` (`Chaitin/U2/DataBound.lean`) gives `(lo, hi)` with
+`lo ≤ 2^32 · h ≤ hi` (`dataBound_sound`). Its nodes are the abstract configurations of
+`deadFrom`, which are the concrete ones while no value reaches the cap and no `≥` value appears.
+A read averages its two successors, `%` is worth 1, and the other instructions choose among the
+successors of the abstract step, one of which is the concrete one. A worklist collects up to
+`budget` nodes, and `DGraph.ok` checks the graph against the step. `lo` comes from in-place
+Bellman updates from 0, rounding down and taking the minimum at a choice (0 where the step may
+be an illegal branch). Each update keeps `lo ≤ 2^32 · h` because `h` satisfies the same equations,
+so no fixed-point argument is needed. `hi` starts at 0 on the nodes that cannot reach `%` and at
+`2^32` elsewhere, iterates down rounding up and taking the maximum, and is then checked to be a
+super-solution. That gives `hi ≥ 2^32 · h` by induction on the number of steps. `deadFrom` is
+the case `hi = 0`.
+
+`exploreTPB` is `exploreTP` with these bounds at the runs still reading at `r + k` bits, and at
+runs still going after `fuel` steps with all data read. `lo` goes into the lower bound and `hi`
+into the upper one, in units of `2^{-(r+k)}/2^32`, with the lower bound rounded down and the upper
+one rounded up. Each program gets one table, built at its first read past the data with at most
+`dbLazy` bits left, and later configurations are looked up in it. The walk stops at a read past
+the data whose interval is exact up to rounding. `omega2_bounds_potB` certifies
+`u2BoundsPotB fuel r k`, and `omega2_bounds_potB_with` does so for any cap, budget and number of
+rounds. `lake exe omega u2-bounds-b r [fuel] [cap] [budget] [k] [lazy] [loRounds] [hiRounds]`
+prints the bounds. The certificates `omega2_bounds_28_b` and `omega2_bounds_44_b` in `Examples`
+use `native_decide`. At 44 bits the gap drops from 3069 to 374, which fixes 35 bits, as many as
+48 bits without these bounds. The gap, in units of `2^{-(r+k)}`, with the bits fixed:
+
+| text depth `r` | `k` | `u2-bounds` gap (bits) | `u2-bounds-b` gap (bits) | still reading left |
+|---|---|---|---|---|
+| 52 | 0 | 26038 (36) | 3778 (38) | 1 |
+| 52 | 4 | 70809 (38) | 60427 (38) | 1 |
+| 56 | 0 | 56553 (38) | 24587 (41) | 1 |
+| 56 | 4 | 425306 (41) | 393374 (41) | 1 |
+| 60 | 0 | 324136 (41) | 40583 (44) | 5 |
+| 60 | 4 | 1124974 (43) | 649311 (44) | 65 |
+| 64 | 0 | 1010448 (43) | 266465 (45) | 69 |
+| 68 | 0 | 4303179 (44) | 466600 (48) | 1847 |
+
+What is left is almost all open text: 40578 of the 40583 at 60 bits. The bounds also settle the
+runs still going after `fuel` steps (4 at 60 bits). With them a data margin no longer helps, since
+it only refines the still-reading mass. At 68 bits without a margin they fix 48 bits, as many as
+the headline certificate at 72 bits with `k = 4`. The results do not change for caps from 16 to
+256, budgets from 200 to 5000, rounds from 50 to 400, or `lazy` from 0 to 64 at 60 bits.
+
 **Chunked certificates.** `lake exe omega u2-chunks r k root [slices] [fuel]` writes the
 certificate for text depth `r` and margin `k` as modules under `root/Chaitin/U2/Chunks/` (target
 `ChaitinChunks`, not in the default build): `Jobs.lean` holds the frontier, the text prefixes
@@ -304,8 +351,8 @@ Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use
 
 ## Next steps
 
-* Ω_U2: most of the gap is complete programs still reading (94% at 76 bits), which would need a
-  potential in data mode, since the check for unreachable `%` no longer removes them.
+* Ω_U2: with the data-mode bounds (`u2-bounds-b`) almost all of the gap is open text, so the
+  next gains are a sharper potential on text, or deeper text.
 * Randomness: the converse direction of Levin–Schnorr, and Ω not dyadic as a corollary. The
   converse does not need the exact Kraft–Chaitin theorem: the test `V_k = {σ | K(encode σ) ≤ |σ| − k}` has measure
   at most `2^{-k}·Ω`, which needs only Kraft's inequality over shortest programs and a missing

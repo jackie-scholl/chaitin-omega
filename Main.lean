@@ -19,6 +19,10 @@ The machine U2:
   `2^{-(depth+k)}`. `u2-bounds-dead` does the same with open text at full weight
   (`u2TallyDeadWith`, `omega2_bounds_dead_with`), and `u2-bounds-plain` with neither the check
   nor the potential (`u2Tally`, `omega2_bounds`).
+* `lake exe omega u2-bounds-b [depth] [fuel] [cap] [budget] [k] [lazy] [loRounds] [hiRounds]`
+  is `u2-bounds` with the bounds on the halting mass in data mode at the runs still reading
+  (`Chaitin.U2.u2TallyPotB`, `omega2_bounds_potB_with`); `cap`, `budget` and the rounds are those
+  of `dataBound`, and the check for unreachable `%` keeps its defaults.
 
 The commands for the deprecated machine `U` are in `Chaitin.U.Cli`, under the prefix `u`.
 -/
@@ -509,6 +513,7 @@ def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
 
 def usage : String :=
   "usage: omega (u2-table [maxBits] [fuel] | u2-bounds [depth] [fuel] [cap] [budget] [k] | " ++
+  "u2-bounds-b [depth] [fuel] [cap] [budget] [k] [lazy] [loRounds] [hiRounds] | " ++
   "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel] | " ++
   "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads])\n" ++
   "  `u2-estimate` estimates the time and result of `u2-chunks r k` from sampled runs, within\n" ++
