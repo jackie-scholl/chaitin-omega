@@ -21,21 +21,25 @@ guess.
 
 The project's machine is U2 (`Chaitin/U2/`), with the machine-independent theory in
 `Chaitin/Computability/` and the machine-independent compiler pieces (TM2 stacks, the
-`PartrecToTM2` layout) in `Chaitin/Compile/`. The `omega` executable is `Main.lean`, which runs
-U2's commands from the table in `Chaitin/U2/Cli.lean`, with helpers in `Chaitin/Cli.lean` and the
-certificate text of `u2-chunks-best` in `Chaitin/U2/ChunkGen.lean`. After changing that text,
-rerun `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest` from the repository root,
-or `Chaitin/U2/CliTests.lean` fails.
+`PartrecToTM2` layout) in `Chaitin/Compile/`. The certificates are in `Certificates/` (the slow
+ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the tests in
+`ChaitinTest/` and `ChaitinFileTest/`, and the auditor's restatements in `Statements.lean`. The
+`omega` executable is `Main.lean`, which runs U2's commands from the table in
+`Chaitin/U2/Cli.lean`, with helpers in `Chaitin/Cli.lean` and the certificate text of
+`u2-chunks-best` in `Chaitin/U2/ChunkGen.lean`. After changing that text, rerun
+`omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks` from the repository root, or
+`ChaitinTest/U2/Cli.lean` fails.
 
-- Build everything: `lake build` (U2, Computability and Compile, with their tests, and the `omega`
-  executable). Then run `.lake/build/bin/omega u2-table N` or `.lake/build/bin/omega u2-best R`.
+- Build everything: `lake build` (the library, `ChaitinCert`, the certificates, `Statements` and
+  the `omega` executable); `lake test` builds the tests and `lake lint` runs Batteries' linters.
+  Then run `.lake/build/bin/omega u2-table N` or `.lake/build/bin/omega u2-best R`.
 - Check a single file: `lake env lean Chaitin/U2/Foo.lean`. Rebuild its imports first
   (`lake build Chaitin.U2.Bar`), or it sees stale `.olean`s.
 - `lake build` runs Mathlib's standard linters on the modules that import Mathlib (the ones
   turned off, and why, are in `lakefile.toml`). Keep the build free of their warnings.
-- Commit after every tested change: once `lake build` (which runs the tests in
-  `Chaitin/U2/Tests.lean` and the other test modules, and builds `omega`) succeeds, commit right
-  away with a short message. Never commit an untested or failing tree. Subagents follow the same rule unless their brief says otherwise.
+- Commit after every tested change: once `lake build` and `lake test` (the tests in
+  `ChaitinTest/` and `ChaitinFileTest/`) succeed, and `lake lint` if declarations changed, commit
+  right away with a short message. Never commit an untested or failing tree. Subagents follow the same rule unless their brief says otherwise.
 - Remove a worktree (e.g. under `~/wt/`) as soon as nobody is changing it any more, i.e. once its
   branch is merged or abandoned. Keep the branch, or a tag for unmerged work (e.g.
   `archive/<name>`), in git so nothing is lost. Before removing a worktree, commit or archive any
@@ -44,10 +48,10 @@ or `Chaitin/U2/CliTests.lean` fails.
   fine for certificates; prefer `decide` for small facts.
 - Keep the computational core free of Mathlib: U2's `Syntax`, `Machine`, `Count`, `Dead`,
   `DeadFast`, `Tally`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `LowPot` and
-  `Best` (library `ChaitinCore`). `Chaitin/U2/CoreTests.lean` checks this: a new core module goes
+  `Best` (library `ChaitinCore`). `ChaitinFileTest/Core.lean` checks this: a new core module goes
   in the `ChaitinCore` roots in `lakefile.toml` and in the imports of that test.
 - Any change to the semantics in U2's `Syntax.lean` or `Machine.lean` must keep its tests
-  (`Chaitin/U2/Tests.lean`) passing (via `lake build`), must update the "decisions" list in
+  (`ChaitinTest/U2/Basic.lean`) passing (via `lake test`), must update the "decisions" list in
   the `Syntax.lean` docstring (and the README's one-sentence summary of it, under "The machine
   U2", if a decision changes), and must keep the `*_primrec` proofs in `Chaitin/U2/Random/`
   passing. Most of them unfold the original definition and run `primrec`; `run` and
