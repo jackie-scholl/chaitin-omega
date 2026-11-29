@@ -45,7 +45,7 @@ theorem exists_le_K_Ω2pre_add :
 
 /-- **Kraft–Chaitin for U2.** -/
 theorem kraft_chaitin {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
-    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    (hW : ∑' i, reqWeight (req i) ≤ 1) :
     ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K Uf y ≤ (d + c : ℕ) :=
   Uf_isOptimal.kraft_chaitin hreq hW
 

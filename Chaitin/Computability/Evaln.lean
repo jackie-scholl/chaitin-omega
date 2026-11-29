@@ -133,6 +133,24 @@ theorem exists_mem_rfindB {i : ℕ} (h : b a i = true) : ∃ k ∈ rfindB b a, b
 theorem rfindB_partrec [Primcodable β] (hb : Computable₂ b) : Partrec (rfindB b) :=
   Partrec.rfind hb.partrec₂
 
+/-- A predicate `∃ x, b a x = true` with `b` computable is c.e. -/
+theorem _root_.REPred.of_exists_computable {α β : Type*} [Primcodable α] [Primcodable β]
+    {b : α → β → Bool} (hb : Computable₂ b) : REPred fun a => ∃ x, b a x = true := by
+  let b' : α → ℕ → Bool := fun a n => ((decode (α := β) n).map (b a)).getD false
+  have hb' : Computable₂ b' :=
+    (Computable.option_getD (Computable.option_map (Computable.decode.comp Computable.snd)
+      (hb.comp (Computable.fst.comp Computable.fst) Computable.snd).to₂)
+      (Computable.const false)).to₂
+  refine (rfindB_partrec hb').dom_re.of_eq fun a => ⟨fun h => ?_, fun ⟨x, hx⟩ => ?_⟩
+  · obtain ⟨k, hk⟩ := Part.dom_iff_mem.1 h
+    have := rfindB_spec hk
+    rcases hd : decode (α := β) k with _ | x
+    · simp [b', hd] at this
+    · exact ⟨x, by simpa [b', hd] using this⟩
+  · obtain ⟨k, hk, -⟩ := exists_mem_rfindB (b := b') (a := a) (i := encode x)
+      (by simp [b', Encodable.encodek, hx])
+    exact Part.dom_iff_mem.2 ⟨k, hk⟩
+
 end Search
 
 end Chaitin

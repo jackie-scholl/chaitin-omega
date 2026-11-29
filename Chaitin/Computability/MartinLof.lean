@@ -149,8 +149,8 @@ private theorem testReq_primrec : Primrec (testReq T) := by
   unfold testReq firstCovered coveredAt; primrec
 
 open Classical in
-private theorem testReq_elim (k : ℕ) (τ : List Bool) :
-    (testReq T (k, τ)).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) =
+private theorem reqWeight_testReq (k : ℕ) (τ : List Bool) :
+    AIT.reqWeight (testReq T (k, τ)) =
       if 1 ≤ k ∧ firstCovered T (2 * k) τ = true then 2⁻¹ ^ (τ.length - k) else 0 := by
   by_cases h : 1 ≤ k ∧ firstCovered T (2 * k) τ = true <;> simp [testReq, h]
 
@@ -175,10 +175,10 @@ private theorem tsum_level_le (k : ℕ) :
 
 /-- The requests have total weight at most `∑_{k ≥ 1} 2^{-k} = 1`. -/
 private theorem tsum_testReq_le :
-    ∑' p, (testReq T p).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
+    ∑' p, AIT.reqWeight (testReq T p) ≤ 1 := by
   classical
   rw [tsum_prod']
-  simp only [testReq_elim]
+  simp only [reqWeight_testReq]
   calc ∑' k, ∑' τ, (if 1 ≤ k ∧ firstCovered T (2 * k) τ = true then
         (2⁻¹ : ℝ≥0∞) ^ (τ.length - k) else 0)
       ≤ ∑' k : ℕ, (if 1 ≤ k then (2⁻¹ : ℝ≥0∞) ^ k else 0) := by

@@ -26,6 +26,13 @@ open scoped ENNReal
 
 namespace Chaitin.AIT
 
+/-- The weight `2^{-d}` of a request `some (d, y)`; `none` weighs `0`. -/
+noncomputable def reqWeight (r : Option (ℕ × ℕ)) : ℝ≥0∞ := r.elim 0 fun p => 2⁻¹ ^ p.1
+
+@[simp] theorem reqWeight_none : reqWeight none = 0 := rfl
+
+@[simp] theorem reqWeight_some (p : ℕ × ℕ) : reqWeight (some p) = 2⁻¹ ^ p.1 := rfl
+
 /-! ## Codewords -/
 
 section Requests
@@ -72,17 +79,17 @@ private theorem reqMass_succ (i : ℕ) : reqMass req (i + 1) = reqMass req i + r
   Finset.sum_range_succ _ _
 
 private theorem ofReal_reqWt (i : ℕ) :
-    ENNReal.ofReal (reqWt req i) = (req i).elim 0 fun p => 2⁻¹ ^ p.1 := by
+    ENNReal.ofReal (reqWt req i) = reqWeight (req i) := by
   unfold reqWt reqLen
   rcases req i with _ | ⟨d, y⟩
   · simp
   · simp only [Option.isSome_some, ↓reduceIte, Option.map_some, Option.getD_some,
-      Option.elim_some]
+      reqWeight_some]
     rw [ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_inv_of_pos (by norm_num)]
     norm_num
 
 /-- The hypothesis of `kraft_chaitin` bounds the real partial sums. -/
-private theorem reqMass_le_one (h : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1)
+private theorem reqMass_le_one (h : ∑' i, reqWeight (req i) ≤ 1)
     (n : ℕ) :
     reqMass req n ≤ 1 := by
   refine ENNReal.ofReal_le_one.1 ?_
@@ -274,7 +281,7 @@ end Requests
 
 /-- The Kraft–Chaitin machine for requests indexed by `ℕ`. -/
 private theorem exists_kraftChaitin_machine_nat {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
-    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    (hW : ∑' i, reqWeight (req i) ≤ 1) :
     ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
       ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := by
   have hS := reqMass_le_one req hW
@@ -288,13 +295,13 @@ prefix-free domain. A primitive recursive `req` is no loss over a computable or 
 requests: `exists_kraftChaitin_machine_re` takes a c.e. set and lists its elements with a
 primitive recursive `req` (`reqRE`), padding with `none`. -/
 theorem exists_kraftChaitin_machine {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)}
-    (hreq : Primrec req) (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    (hreq : Primrec req) (hW : ∑' i, reqWeight (req i) ≤ 1) :
     ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
       ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := by
   let req' : ℕ → Option (ℕ × ℕ) := fun n => (Encodable.decode₂ ι n).bind req
-  have hW' : ∑' n, (req' n).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
+  have hW' : ∑' n, reqWeight (req' n) ≤ 1 := by
     rw [← Function.Injective.tsum_eq (Encodable.encode_injective (α := ι))
-      (f := fun n => (req' n).elim 0 fun p => (2⁻¹ : ℝ≥0∞) ^ p.1)]
+      (f := fun n => reqWeight (req' n))]
     · simpa [req', Encodable.encodek₂] using hW
     · intro n hn
       rcases hd : Encodable.decode₂ ι n with _ | i
@@ -308,7 +315,7 @@ theorem exists_kraftChaitin_machine {ι : Type*} [Primcodable ι] {req : ι → 
 at most `1` are met by `M` up to a constant (`exists_kraftChaitin_machine` and invariance). -/
 theorem IsOptimal.kraft_chaitin {M : List Bool →. ℕ} (hM : IsOptimal M)
     {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)} (hreq : Primrec req)
-    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    (hW : ∑' i, reqWeight (req i) ≤ 1) :
     ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
   obtain ⟨C, hC, hpf, hK⟩ := exists_kraftChaitin_machine hreq hW
   obtain ⟨c, hc⟩ := hM.invariance C hC hpf
@@ -357,7 +364,7 @@ private theorem reqRE_primrec : Primrec (reqRE hW) := by
 
 open Classical in
 private theorem tsum_reqRE (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
-    ∑' q, (reqRE hW q).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
+    ∑' q, reqWeight (reqRE hW q) ≤ 1 := by
   refine le_trans (le_of_eq ?_) hwt
   rw [tsum_prod']
   refine tsum_congr fun p => ?_
@@ -407,22 +414,11 @@ section Computable
 variable {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)}
 
 private theorem range_re (hreq : Computable req) : REPred fun p => ∃ i, req i = some p := by
-  let b : ℕ × ℕ → ℕ → Bool := fun p n => decide ((Encodable.decode (α := ι) n).bind req = some p)
-  have hg : Computable fun n : ℕ => (Encodable.decode (α := ι) n).bind req :=
-    Computable.option_bind Computable.decode (hreq.comp Computable.snd).to₂
   have he : Computable₂ fun a b : Option (ℕ × ℕ) => decide (a = b) :=
     (by primrec : Primrec₂ fun a b : Option (ℕ × ℕ) => decide (a = b)).to_comp
-  have hb : Computable₂ b :=
-    (he.comp (hg.comp Computable.snd) (Computable.option_some.comp Computable.fst)).to₂
-  refine (rfindB_partrec hb).dom_re.of_eq fun p => ⟨fun h => ?_, fun ⟨i, hi⟩ => ?_⟩
-  · obtain ⟨k, hk⟩ := Part.dom_iff_mem.1 h
-    have := rfindB_spec hk
-    simp only [b, decide_eq_true_eq, Option.bind_eq_some_iff] at this
-    obtain ⟨i, -, hi⟩ := this
-    exact ⟨i, hi⟩
-  · obtain ⟨k, hk, -⟩ := exists_mem_rfindB (b := b) (a := p) (i := Encodable.encode i)
-      (by simp [b, Encodable.encodek, hi])
-    exact Part.dom_iff_mem.2 ⟨k, hk⟩
+  exact (REPred.of_exists_computable (b := fun p i => decide (req i = some p))
+    (he.comp (hreq.comp Computable.snd) (Computable.option_some.comp Computable.fst)).to₂).of_eq
+    fun p => by simp
 
 omit [Primcodable ι] in
 open Classical in
@@ -447,7 +443,7 @@ private theorem tsum_range_le (f : ℕ × ℕ → ℝ≥0∞) :
 
 /-- **The Kraft–Chaitin machine for computable requests.** -/
 theorem exists_kraftChaitin_machine_computable (hreq : Computable req)
-    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    (hW : ∑' i, reqWeight (req i) ≤ 1) :
     ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
       ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := by
   classical
@@ -457,7 +453,7 @@ theorem exists_kraftChaitin_machine_computable (hreq : Computable req)
 
 /-- **Kraft–Chaitin for computable requests**, for an optimal machine `M`. -/
 theorem IsOptimal.kraft_chaitin_computable {M : List Bool →. ℕ} (hM : IsOptimal M)
-    (hreq : Computable req) (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    (hreq : Computable req) (hW : ∑' i, reqWeight (req i) ≤ 1) :
     ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
   classical
   obtain ⟨c, hc⟩ := hM.kraft_chaitin_re (range_re hreq) ((tsum_range_le _).trans hW)
