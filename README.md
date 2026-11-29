@@ -41,13 +41,14 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Decide.lean` | the deciders: `runCycle` (exact-repeat detection), `classify`, the unreachable-`%` decider `cfgDead`, the counter decider `counterDead`, their combination `stateVerdict` and `baseVerdict`, and `classifyFull` |
 | `Chaitin/Count.lean` | halting and unknown counts per bit length: `Counts`, `countFrom`, `countWords`, `haltingWords` |
 | `Chaitin/Potential.lean` | parser keys (`PState.norm`, `allKeys`), the per-key tables `mkTables`, their check `Tables.ok`, the potential `Tables.pot` and `Tables.potIf` |
-| `Chaitin/Explore.lean` | the per-character explorer `exploreC` (`charTable`, `sumChars`, `addPair`), `tailBounds`, the parallel explorer (`frontier`, `sumPar`, `tailBoundsBasePar`, `tailBoundsBasePar_eq`), and the chunk sums `baseJobs`, `chunkSum`, `jobsFrom` with `jobsFrom_step` and `tailBounds_of_jobsFrom` |
+| `Chaitin/Explore.lean` | the per-character explorer `exploreC` (`charTable`, `sumChars`, `addPair`), `tailBounds`, the fused explorer `exploreF` (`mkFused`, `Fused.leaves`), the parallel explorer (`frontier`, `sumPar`, `tailBoundsBasePar`), and the chunk sums `baseJobs`, `chunkSum`, `jobsFrom` with `jobsFrom_step` |
 | `Chaitin/Run.lean` | facts about `run`: appending input (`Config.app`, `step_app`, `run_app`, `run_app_not_halt`), `run_add`, `run_stopped`, `Diverges`, `diverges_of_period`, `never_halts_of_reach`, `never_halts_of_step`, `never_halts_of_inv`, register simp lemmas (`Config.get_put_self`, …) |
 | `Chaitin/ParseFacts.lean` | parser lemmas: `parse_append`, early rejection `decode_eq_decodeLazy`, `not_halts_of_prog`, data after `%` (`foldlM_feedBit_data`, `decode_app`, `decode_extend`), `BState.WF` and `parse_wf`, reading a character's 7 bits (`parse_char`, `not_halts_inside`), `feed_badLetter` |
 | `Chaitin/Omega.lean` | `Ω`, `tail p`, Kraft's inequality over a finite alphabet, prefix-freeness of the domain `halts_prefixFree`, `tail_le_weight`, `tail_eq` |
 | `Chaitin/Classifier.lean` | `Dead`, `Verdict.Holds`, `Classifier`, `Classifier.override`, soundness of `runCycle` and `classify`, `Classifier.cycle`, `Classifier.withFuel`, the hand-proof lemma `not_halts_of_closed` |
-| `Chaitin/Tail.lean` | `feed_norm`, `pot_step`, the cutoff sum `tailN`, and the potential bound `tail_le_pot` |
-| `Chaitin/CharStep.lean` | splitting `tail` over a character (`tail_eq_chars`), `charsFor_eq`, `exploreC_sound`, `omega_bounds_of`, `omega_bounds_char`, `omega_bounds_base`, `omega_bounds_chunked`, `omega_bounds_plain` |
+| `Chaitin/Tail.lean` | `feed_norm` and its converse `feed_isSome_of_norm` (with the invariant `PState.ArgsFit`), `pot_step`, the cutoff sum `tailN`, and the potential bound `tail_le_pot` |
+| `Chaitin/Fused.lean` | `charsFor_eq`, `exploreF_eq` (the fused explorer equals `exploreC` on parsed states, through `leaves_eq`), `tailBoundsBasePar_eq`, `tailBounds_of_jobsFrom` |
+| `Chaitin/CharStep.lean` | splitting `tail` over a character (`tail_eq_chars`), `exploreC_sound`, `omega_bounds_of`, `omega_bounds_char`, `omega_bounds_base`, `omega_bounds_chunked`, `omega_bounds_plain` |
 | `Chaitin/Deciders.lean` | soundness of the unreachable-`%` and counter deciders (`dead_of_cfgDead`, `counterDead_sound`, `stateVerdict_sound`), `Classifier.base`, `classifyFull_sound` |
 | `Chaitin/Chunked.lean` | the commands `chunk_cert` and `chunked_bounds` for certificates split over many modules, written by `omega chunks` |
 | `Chaitin/Examples.lean` | worked examples and the certified bounds |
@@ -121,6 +122,16 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
   never asked about a partial character, so an override on a word that ends inside one has no
   effect. `tailBoundsBasePar` runs the subtrees below the first 3 characters in parallel, and
   `tailBoundsBasePar_eq` proves it equal to `tailBounds`.
+* **The last character, fused:** most nodes are leaves one character below a boundary with 7
+  bits left. `tailBoundsBasePar` and the chunk sums run `exploreF`, which at such a boundary
+  sums those leaves from per-key tables (`mkFused`) instead of feeding and classifying each
+  one. A leaf in program text is worth its potential, which depends only on its key, unless it
+  is dead, and in program text only a *closing* character (one that finishes an instruction or
+  starts one) can make it dead; all closing characters but `/` leave the same finished
+  instructions, so one call to `extraDead` decides them together. `%` and `/` go through
+  `feed`. `exploreF_eq` proves it equal to `exploreC` on parsed states, using
+  `feed_isSome_of_norm`, the converse of `feed_norm`: on a parsed state the parser accepts every
+  character its key accepts, except letters past the next new register.
 * **The potential bound** (`tail_le_pot`, the technique of the paper's §7): a halting word must
   finish its program text, so the words extending an unfinished text weigh much less than
   `2^{-|p|}`. At most 47 characters other than `%` keep the text going and `%` ends it, so at a

@@ -18,6 +18,7 @@ import Chaitin.Omega
 import Chaitin.Classifier
 import Chaitin.Deciders
 import Chaitin.Tail
+import Chaitin.Fused
 import Chaitin.CharStep
 import Chaitin.Universal.Render
 import Chaitin.Universal.Asm

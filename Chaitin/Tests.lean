@@ -374,6 +374,15 @@ only enters the open part. -/
     exploreC (baseVerdict 100) tb.pot true r [] BState.init == x &&
       (exploreC (baseVerdict 100) (fun _ => 1) false r [] BState.init).1 == x.1
 
+/- The fused explorer, which sums the leaves below the last character from per-key tables, gives
+what `exploreC` gives (`exploreF_eq`), with or without the potential; it fuses the last
+character at the depths that are multiples of 7. -/
+#guard
+  let tb := mkTables tailRounds
+  [false, true].all fun ok => (List.range 36).all fun r =>
+    exploreF 100 (mkFused tb ok) r BState.init ==
+      exploreC (baseVerdict 100) (tb.potIf ok) false r [] BState.init
+
 /- An override at a character boundary. Calling `/` `unknown` (always a valid verdict) makes
 the explorer stop there and count the potential of `/` instead of exploring below it. That
 loosens both bounds: the upper one grows, and the lower one loses the halting words below `/`

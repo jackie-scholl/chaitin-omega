@@ -1,6 +1,5 @@
 import Chaitin.Deciders
-import Chaitin.Tail
-import Chaitin.Explore
+import Chaitin.Fused
 
 /-!
 # Soundness of the explorer, and the certified bounds on Ω
@@ -10,16 +9,17 @@ soundness rests on splitting `tail p` over the next 7 bits (`tail_eq_chars`): at
 boundary in program text, `tail p` is the sum of `tail (p ++ c.toBits)` over the alphabet
 characters `c`, because no word that ends inside the character halts and the other 80
 characters are rejected. `parse_char` shows that `parse` reads the 7 bits of `c` exactly as
-`feed` reads `c`, and `charsFor_eq` that the candidates the explorer tries include every
-character the parser accepts. `exploreC_sound` is then an induction on the bit budget; between
+`feed` reads `c`, and `charsFor_eq` (in `Chaitin.Fused`) that the candidates the explorer tries
+include every character the parser accepts. `exploreC_sound` is then an induction on the bit budget; between
 boundaries, and in data mode, it splits `tail p` over the next bit (`tail_eq`).
 
 With `keep = false` the explorer doesn't build the words, only the parser states; that is sound
 for classifiers that ignore the word (`Classifier.StateOnly`), such as `Classifier.base`.
 
 `omega_bounds_of` turns the explorer's result into bounds on Ω for any potential;
-`omega_bounds_char` (and `omega_bounds_base` for `Classifier.base`) uses the potential of
-`Chaitin.Tail`, and `omega_bounds_plain` the full weight `2^{-|p|}` of every open prefix.
+`omega_bounds_char` (and `omega_bounds_base` for `Classifier.base`, computed by the fused
+explorer of `Chaitin.Fused`) uses the potential of `Chaitin.Tail`, and `omega_bounds_plain` the
+full weight `2^{-|p|}` of every open prefix.
 -/
 
 open scoped ENNReal
@@ -70,23 +70,6 @@ theorem tail_eq_chars {p : Word} {s : BState} (hp : parse p = some s) (hs : s.In
   have := parse_char hp hs hn c
   rw [feed_eq_none_of_not_inAlphabet _ _ hc] at this
   exact not_halts_of_parse_none this
-
-/-! ## The candidate characters -/
-
-theorem allModes_idx_ok : (allModes.zipIdx.all fun (m, i) => m.idx == i) = true := by
-  decide +kernel
-
-theorem allModes_getElem_idx (m : Mode) (hm : ∀ b, m ≠ .data b) : allModes[m.idx]? = some m.norm := by
-  obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp (m.norm_mem_allModes hm)
-  have := List.all_eq_true.mp allModes_idx_ok (m.norm, i) (List.mem_zipIdx_iff_getElem?.mpr ?_)
-  · simp only [beq_iff_eq, Mode.idx_norm] at this
-    rw [this, List.getElem?_eq_getElem hi, hget]
-  · simp [List.getElem?_eq_getElem hi, hget]
-
-/-- The candidates are the alphabet minus characters that the parser rejects. -/
-theorem charsFor_eq (ps : PState) (hp : ∀ b, ps.mode ≠ .data b) :
-    charsFor ps = alphaBits.filter fun cb => (feed ps.norm cb.1).isSome := by
-  simp [charsFor, charTable, allModes_getElem_idx _ hp, PState.norm]
 
 /-! ## Soundness -/
 
