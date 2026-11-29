@@ -1,4 +1,4 @@
-import Chaitin.U.Cli
+import Chaitin.Cli
 import Chaitin.U2.Count
 import Chaitin.U2.HeadroomCli
 import Chaitin.U2.Best
@@ -22,8 +22,6 @@ The machine U2:
   from sampled runs (untrusted).
 * `lake exe omega u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`,
   untrusted) measure how much of the open text charge is real halting mass.
-
-The commands for the deprecated machine `U` are in `Chaitin.U.Cli`, under the prefix `u`.
 -/
 
 open Chaitin Chaitin.Cli
@@ -591,14 +589,11 @@ def usage : String :=
   "u2-headroom r extra [top] | u2-hfrac L extra)\n" ++
   "  `u2-estimate-best` estimates the time and result of `u2-chunks-best R t td` from sampled\n" ++
   "  runs, within 3 minutes; it is untrusted (timings and sampling, not a proof).\n" ++
-  "  `table` is `u2-table`, and `u2-bounds` and `bounds` are `u2-best`.\n" ++
-  "Deprecated machine U: omega u (table [maxBits] [fuel] | bounds [depth] [fuel] [chars] | " ++
-  "compare [depth] [fuel] [chars] | chunks depth chars root [slices] [fuel])"
+  "  `table` is `u2-table`, and `u2-bounds` and `bounds` are `u2-best`."
 
 def main (args : List String) : IO Unit := do
   let num (i : Nat) (dflt : Nat) := (args[i]? >>= String.toNat?).getD dflt
   match args[0]? with
-  | some "u" => U.Cli.uMain usage args.tail
   | some "u2-table" | some "table" => u2Table (num 1 50) (num 2 10000)
   | some "u2-best" | some "u2-bounds" | some "bounds" =>
     u2BestCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
@@ -611,6 +606,4 @@ def main (args : List String) : IO Unit := do
     | none => IO.println "usage: omega u2-chunks-best R t td root [slices] [fuel]"
   | some "u2-headroom" => U2.Headroom.u2Headroom (num 1 40) (num 2 16) (num 3 20)
   | some "u2-hfrac" => U2.Headroom.u2HaltFrac (num 1 12) (num 2 16)
-  | some "compare" | some "chunks" =>
-    IO.println s!"`{args[0]!}` is a command of the deprecated machine U: run `omega u {args[0]!} …`"
   | _ => IO.println usage

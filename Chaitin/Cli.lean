@@ -1,6 +1,5 @@
 /-!
-Helpers shared by the commands of `omega` (`Main.lean`) for U2 and for the deprecated machine `U`
-(`Chaitin.U.Cli`).
+Helpers for the commands of `omega` (`Main.lean`).
 -/
 
 namespace Chaitin.Cli

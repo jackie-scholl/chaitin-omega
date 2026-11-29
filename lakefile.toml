@@ -1,6 +1,6 @@
 name = "chaitin"
 version = "0.1.0"
-defaultTargets = ["Chaitin", "ChaitinTests", "ChaitinU", "ChaitinUTests"]
+defaultTargets = ["Chaitin", "ChaitinTests"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -33,25 +33,6 @@ roots = ["Chaitin.U2.Tests", "Chaitin.U2.Examples", "Chaitin.U2.BestExamples",
   "Chaitin.U2.Universal.Tests", "Chaitin.U2.Random.Tests", "Chaitin.U2.TextDeadTests",
   "Chaitin.U2.LowPotTests"]
 
-# Deprecated: the machine U (Calude, Dinneen & Shu 2002), kept for reference and not extended.
-# Still in the default build, so that breakage shows.
-[[lean_lib]]
-name = "ChaitinU"
-roots = ["Chaitin.U"]
-
-# The Mathlib-free computational core of U, compiled to native code like `ChaitinCore`. Listed
-# after `ChaitinU`, so it owns these modules.
-[[lean_lib]]
-name = "ChaitinUCore"
-roots = ["Chaitin.U.Syntax", "Chaitin.U.Machine", "Chaitin.U.Decide", "Chaitin.U.Count",
-  "Chaitin.U.Potential", "Chaitin.U.Explore"]
-precompileModules = true
-
-# Tests and certificates for U, built by default.
-[[lean_lib]]
-name = "ChaitinUTests"
-roots = ["Chaitin.U.Examples", "Chaitin.U.Tests", "Chaitin.U.Universal.Tests"]
-
 [[lean_exe]]
 name = "omega"
 root = "Main"
@@ -61,17 +42,6 @@ root = "Main"
 [[lean_lib]]
 name = "ChaitinDeep"
 globs = ["Chaitin.Deep.+"]
-
-# U's certificates too slow for the default build: `lake build ChaitinUDeep`.
-[[lean_lib]]
-name = "ChaitinUDeep"
-globs = ["Chaitin.U.Deep.+"]
-
-# U's chunked certificates written by `omega u chunks` (see `Chaitin/U/Chunked.lean`), one
-# directory per depth. Not built by default: `lake build Chaitin.U.Chunks.D<depth>` builds one.
-[[lean_lib]]
-name = "ChaitinUChunks"
-globs = ["Chaitin.U.Chunks.+"]
 
 # U2's chunked certificates written by `omega u2-chunks-best` (see `Chaitin/U2/Jobs.lean`), one
 # directory per depth and thresholds. Not built by default:
