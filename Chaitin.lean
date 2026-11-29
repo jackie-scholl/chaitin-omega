@@ -40,6 +40,7 @@ import Chaitin.U2.Universal.Partrec
 import Chaitin.U2.Universal.AIT
 import Chaitin.U2.Universal.Turing
 import Chaitin.U2.Universal.Iff
+import Chaitin.U2.Universal.Acceptable
 import Chaitin.Computability.Random
 import Chaitin.Computability.Binary
 import Chaitin.Computability.Measure

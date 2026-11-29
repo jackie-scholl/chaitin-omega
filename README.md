@@ -413,6 +413,11 @@ optimizations pay off by far more than a depth step.
   `U2_turing_universal_iff : Partrec g ↔ ∃ t, evalNat t = g` and
   `U2_ait_universal_iff : (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔
   ∃ σ, ∀ x, Uf (σ.toBits ++ x) = C x`.
+* `U2_acceptable`: U2 texts are an acceptable numbering (Rogers), with primitive recursive
+  translations both ways to Mathlib's `Nat.Partrec.Code`. The compiler is
+  `c ↦ σ ++ numText (encode c)` for one fixed text `σ`, a universal prefix-free machine that
+  reads the code number written after it (`U2_compile`); the way back is Mathlib's `curry`
+  (`U2_decompile`).
 
 `Uf w` is register `a` at the halt, with no decoding: the compiled program turns the
 machine's base-128 output into the number itself (`aitOut`) before its `%`.

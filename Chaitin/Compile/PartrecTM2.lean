@@ -173,25 +173,32 @@ theorem mem_codeSuppL {c : ToPartrec.Code} {k : Cont'} {l : Λ'} :
     l ∈ codeSuppL c k ↔ l ∈ codeSupp c k := by
   simp [codeSuppL, codeSupp, mem_codeSuppL', mem_contSuppL]
 
-/-- The compiler's data for code `c`, with block 0 at fragment `base` and halting going to
-fragment `onHalt`. -/
-def specAt (c : ToPartrec.Code) (base onHalt : ℕ) : Spec K' Γ' Λ' (Option Γ') where
+/-- The encoding of the machine's stacks and states. -/
+def stacksΓ : Stacks K' Γ' (Option Γ') where
   reg := regK
   syms := [.consₗ, .cons, .bit0, .bit1]
   sym := symΓ
-  labels := codeSuppL c Cont'.halt
   states := statesΓ
+
+theorem stacksΓ_valid : stacksΓ.Valid where
+  reg_inj := by intro a b h; cases a <;> cases b <;> simp_all [stacksΓ, regK]
+  syms_complete := by intro γ; cases γ <;> simp [stacksΓ]
+  sym_pos := by intro γ; cases γ <;> simp [stacksΓ, symΓ]
+  sym_lt := symΓ_lt
+  sym_inj := by intro a b h; cases a <;> cases b <;> simp_all [stacksΓ, symΓ]
+  states_complete := mem_statesΓ
+
+/-- The compiler's data for code `c`, with block 0 at fragment `base` and halting going to
+fragment `onHalt`. -/
+def specAt (c : ToPartrec.Code) (base onHalt : ℕ) : Spec K' Γ' Λ' (Option Γ') where
+  toStacks := stacksΓ
+  labels := codeSuppL c Cont'.halt
   base := base
   onHalt := onHalt
 
 /-- The layout `specAt` meets the compiler's conditions. -/
-theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base onHalt).Valid where
-  reg_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, regK]
-  syms_complete := by intro γ; cases γ <;> simp [specAt]
-  sym_pos := by intro γ; cases γ <;> simp [specAt, symΓ]
-  sym_lt := symΓ_lt
-  sym_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, symΓ]
-  states_complete := mem_statesΓ
+theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base onHalt).Valid :=
+  stacksΓ_valid
 
 /-! ## The output -/
 

@@ -11,7 +11,8 @@ local state `σ` is compiled to register-machine code in which each stack `k` li
 digits `sym γ ∈ 1..127`, so the lowest digit is `0` exactly when the stack is empty.
 
 The local state is resolved at compile time: there is one block for each pair (label, state),
-numbered by `Spec.blk`, and `Spec.blocksOf` lists the blocks in that order. A compiler for a
+numbered by `Spec.blk`, and `Spec.blocksOf` lists the blocks in that order. The encoding of
+stacks, symbols and states is a `Stacks`; a `Spec` adds the layout of the blocks. A compiler for a
 particular machine (`Chaitin.U2.Universal.TM2ToU2` for U2) supplies the code of a block.
 -/
 
@@ -61,33 +62,40 @@ theorem enc_cons {sym : Γ → Nat} (hs : ∀ γ, sym γ < 128) (γ : Γ) (l : L
 
 /-! ## The compiler data -/
 
-/-- The data the compiler needs besides the machine: register and digit assignments, the
-labels and states that get blocks, and the fragment indices of block 0 and of the code to run
-when the machine halts. -/
-structure Spec (K Γ Λ σ : Type*) where
+/-- How the machine's data is encoded: the register of each stack, the digit of each symbol,
+and the local states, each of which gets its own blocks. -/
+structure Stacks (K Γ σ : Type*) where
   /-- The register that holds stack `k`. -/
   reg : K → Nat
   /-- Every stack symbol. -/
   syms : List Γ
   /-- The base-128 digit of a stack symbol. -/
   sym : Γ → Nat
-  /-- The labels that get blocks. -/
-  labels : List Λ
   /-- Every local state. -/
   states : List σ
+
+/-- The assumptions on the encoding under which the compiled code simulates the machine. -/
+structure Stacks.Valid (E : Stacks K Γ σ) : Prop where
+  reg_inj : Function.Injective E.reg
+  syms_complete : ∀ γ, γ ∈ E.syms
+  sym_pos : ∀ γ, 0 < E.sym γ
+  sym_lt : ∀ γ, E.sym γ < 128
+  sym_inj : Function.Injective E.sym
+  states_complete : ∀ v, v ∈ E.states
+
+/-- The data the compiler needs besides the machine: the encoding, and the layout, that is the
+labels that get blocks and the fragment indices of block 0 and of the code to run when the
+machine halts. -/
+structure Spec (K Γ Λ σ : Type*) extends Stacks K Γ σ where
+  /-- The labels that get blocks. -/
+  labels : List Λ
   /-- The fragment index of block 0. -/
   base : Nat
   /-- The fragment index of the code to run when the machine halts. -/
   onHalt : Nat
 
-/-- The assumptions under which the compiled code simulates the machine. -/
-structure Spec.Valid (S : Spec K Γ Λ σ) : Prop where
-  reg_inj : Function.Injective S.reg
-  syms_complete : ∀ γ, γ ∈ S.syms
-  sym_pos : ∀ γ, 0 < S.sym γ
-  sym_lt : ∀ γ, S.sym γ < 128
-  sym_inj : Function.Injective S.sym
-  states_complete : ∀ v, v ∈ S.states
+/-- The encoding is valid. -/
+abbrev Spec.Valid (S : Spec K Γ Λ σ) : Prop := S.toStacks.Valid
 
 theorem topCode_ne {S : Spec K Γ Λ σ} (hS : S.Valid) {o : Option Γ} {γ : Γ} (h : o ≠ some γ) :
     topCode S.sym o ≠ S.sym γ := by

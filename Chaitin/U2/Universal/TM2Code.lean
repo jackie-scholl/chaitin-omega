@@ -133,8 +133,8 @@ theorem length_compile (S : Spec K Γ Λ σ) (M : Nat) (A A' : Nat → Nat) :
 theorem compile_ne_nil (S : Spec K Γ Λ σ) (M : Nat) (A : Nat → Nat) :
     ∀ (Q : TM2.Stmt (fun _ : K => Γ) Λ σ) (v : σ) (p : Nat), compile S M A Q v p ≠ []
   | .push k f q, v, p => by simp [compile, pushCode]
-  | .peek k f q, v, p => by simp [compile, readTop, divmodPop, divmod]
-  | .pop k f q, v, p => by simp [compile, readTop, divmodPop, divmod]
+  | .peek k f q, v, p => by simp [compile, readTop, divmodPop, divmod, divInit]
+  | .pop k f q, v, p => by simp [compile, readTop, divmodPop, divmod, divInit]
   | .load a q, v, p => compile_ne_nil S M A q (a v) p
   | .branch f q₁ q₂, v, p => by
     simp only [compile]
@@ -162,7 +162,8 @@ theorem dispatch_ok (S : Spec K Γ Λ σ) {M N : Nat} (hN : M + 3 < N)
 
 theorem divmod_ok {M a x N : Nat} (hx : x < N) (hN : M + 4 < N) :
     ∀ i ∈ divmod M a x, i.ok N = true :=
-  List.all_eq_true.1 (by simp [divmod, Instr.ok, Arg.ok]; omega)
+  List.all_eq_true.1 (by
+    simp [divmod, divInit, divStep, divCarry, jmpTo, Instr.ok, Arg.ok]; omega)
 
 theorem jmpTo_ok {M v N : Nat} (hN : M < N) : ∀ i ∈ jmpTo M v, i.ok N = true :=
   List.all_eq_true.1 (by simp [jmpTo, Instr.ok, Arg.ok, hN])
