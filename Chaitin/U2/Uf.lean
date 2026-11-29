@@ -1,4 +1,5 @@
 import Chaitin.Computability.Machine
+import Chaitin.Compile.PartrecTM2
 import Chaitin.U2.RunFacts
 
 /-!
@@ -39,13 +40,13 @@ def haltSpec : HaltSpec := ⟨Halts, HaltsWith, fun _ => halts_iff_haltsWith, Ha
 
 /-- U2 as a partial function: defined exactly when `w` halts, with value `outDec` of register
 `a` at the halt. -/
-noncomputable def Uf : Word →. ℕ := haltSpec.fn
+noncomputable def Uf : Word →. ℕ := haltSpec.fn outDec
 
 theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m :=
   HaltSpec.mem_fn
 
 theorem Uf_eq_of {w : Word} {f : Part ℕ} (h1 : Halts w ↔ f.Dom)
     (h2 : ∀ m ∈ f, HaltsWith w (outVal m)) : Uf w = f :=
-  HaltSpec.fn_eq_of h1 h2
+  HaltSpec.fn_eq_of outDec_outVal h1 h2
 
 end Chaitin.U2

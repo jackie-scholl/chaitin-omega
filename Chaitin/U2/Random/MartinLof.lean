@@ -7,7 +7,8 @@ import Chaitin.U2.Digits
 # Ω_U2 is Martin-Löf random
 
 U2 is a `UniversalMachine` (`U2_universal`): it is partial computable (`Uf_partrec`), its domain
-is prefix-free (`halts_prefixFree`), and `K_invariance` holds with overhead `4·|σ|`. The
+is prefix-free (`halts_prefixFree`), and it runs every partial computable prefix-free machine
+after a fixed program (`U2_ait_universal`). The
 general theorems of `Chaitin.Random` apply: Chaitin's bound (`chaitin`), Kraft–Chaitin
 (`kraft_chaitin`), Schnorr's direction of Levin–Schnorr (`mlRandom_of_K`), and the
 Martin-Löf randomness of the binary expansion `Ω2bit` of `Ω_U2` (`omega_mlRandom`).
@@ -21,12 +22,10 @@ open Chaitin.Random Chaitin.U2.Universal
 
 /-! ## U2 is a universal machine -/
 
-theorem U2_universal : UniversalMachine Uf where
-  partrec := Uf_partrec
-  prefixFree := halts_prefixFree
-  invariance C hC hpf := by
-    obtain ⟨σ, hσ⟩ := K_invariance C hC hpf
-    exact ⟨4 * σ.length, fun y => by exact_mod_cast hσ y⟩
+theorem U2_universal : UniversalMachine Uf :=
+  .of_simulation Uf_partrec halts_prefixFree fun C hC hpf =>
+    let ⟨σ, hσ⟩ := U2_ait_universal C hC hpf
+    ⟨σ.toBits, hσ⟩
 
 /-- The halting probability of `Uf` is `Ω_U2`. -/
 theorem ΩOf_Uf : ΩOf Uf = Ω_U2 := rfl

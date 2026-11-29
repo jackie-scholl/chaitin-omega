@@ -1,5 +1,7 @@
 import Mathlib.Data.Nat.Bitwise
-import Chaitin.Computability.Search
+import Chaitin.Computability.Evaln
+import Chaitin.Computability.Kraft
+import Chaitin.Computability.Words
 
 /-!
 # Self-delimiting numbers
@@ -31,48 +33,50 @@ theorem pairs_append_inj :
     have := pairs_append_inj (L := L) (L' := L') (u := u) (u' := u') (by simpa [pairs] using h)
     exact ⟨by rw [this.1], this.2⟩
 
-theorem encIn_computable : Computable encIn := by
-  have hb : Computable fun n : ℕ => (Nat.bits n).reverse := by
-    have : (fun n : ℕ => (Nat.bits n).reverse) = fun n => bif n == 0 then [] else true :: pre n := by
+theorem encIn_primrec : Primrec encIn := by
+  have hb : Primrec fun n : ℕ => (Nat.bits n).reverse := by
+    have : (fun n : ℕ => (Nat.bits n).reverse) =
+        fun n => bif n == 0 then [] else true :: pre n := by
       funext n
       rcases Nat.eq_zero_or_pos n with rfl | hn
       · rfl
       · simp [bits_reverse_pre n hn, Nat.ne_of_gt hn]
     rw [this]
-    exact Computable.cond (Primrec.beq.comp Primrec.id (Primrec.const 0)).to_comp
-      (Computable.const []) (Computable.list_cons.comp (Computable.const true) pre_computable)
+    exact Primrec.cond (Primrec.beq.comp Primrec.id (Primrec.const 0))
+      (Primrec.const []) (Primrec.list_cons.comp (Primrec.const true) pre_primrec)
   have hp : Primrec pairs :=
     Primrec.list_append.comp (Primrec.list_flatMap Primrec.id
       (Primrec.list_cons.comp (Primrec.const true)
         (Primrec.list_cons.comp Primrec.snd (Primrec.const []))).to₂)
       (Primrec.const [false])
-  exact hp.to_comp.comp hb
+  exact hp.comp hb
 
 theorem encIn_injective : Function.Injective encIn := by
   intro n m h
-  have h' := List.reverse_injective (pairs_append_inj (u := []) (u' := []) (by simpa [encIn] using h)).1
+  have h' := List.reverse_injective
+    (pairs_append_inj (u := []) (u' := []) (by simpa [encIn] using h)).1
   exact Nat.eq_of_testBit_eq fun i => by rw [Nat.testBit_eq_inth, Nat.testBit_eq_inth, h']
 
 /-- `g` read from the data `encIn n`; undefined on other words. -/
 noncomputable def onEncIn (g : ℕ →. ℕ) (x : List Bool) : Part ℕ :=
-  (Nat.rfind fun n => Part.some (decide (encIn n = x))).bind g
+  (rfindB (fun x n => decide (encIn n = x)) x).bind g
 
 theorem onEncIn_encIn (g : ℕ →. ℕ) (n : ℕ) : onEncIn g (encIn n) = g n := by
-  have : Nat.rfind (fun k => Part.some (decide (encIn k = encIn n))) = Part.some n := by
-    refine Part.eq_some_iff.2 (Nat.mem_rfind.2 ⟨by simp, fun {k} hk => ?_⟩)
-    simpa using fun h => (Nat.ne_of_lt hk) (encIn_injective h)
+  have : rfindB (fun x k => decide (encIn k = x)) (encIn n) = Part.some n :=
+    Part.eq_some_iff.2 (mem_rfindB.2 ⟨by simp, fun k hk => by
+      simpa using fun h => (Nat.ne_of_lt hk) (encIn_injective h)⟩)
   rw [onEncIn, this]
   exact Part.bind_some _ _
 
 theorem onEncIn_dom {g : ℕ →. ℕ} {x : List Bool} (h : (onEncIn g x).Dom) : ∃ n, x = encIn n := by
   obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 h
   obtain ⟨n, hn, -⟩ := Part.mem_bind_iff.1 hm
-  exact ⟨n, (by simpa using (Nat.mem_rfind.1 hn).1 : encIn n = x).symm⟩
+  exact ⟨n, (by simpa using rfindB_spec hn : encIn n = x).symm⟩
 
 theorem onEncIn_partrec {g : ℕ →. ℕ} (hg : Partrec g) : Partrec (onEncIn g) := by
-  have hp : Computable₂ fun (x : List Bool) (n : ℕ) => decide (encIn n = x) :=
-    (Primrec.eq.decide.to_comp.comp (encIn_computable.comp Computable.snd) Computable.fst).to₂
-  exact (Partrec.rfind hp.partrec₂).bind (hg.comp Computable.snd).to₂
+  have hp : Primrec₂ fun (x : List Bool) (n : ℕ) => decide (encIn n = x) :=
+    (Primrec.eq.comp (encIn_primrec.comp Primrec.snd) Primrec.fst).decide
+  exact (rfindB_partrec hp.to_comp).bind (hg.comp Computable.snd).to₂
 
 theorem onEncIn_prefixFree (g : ℕ →. ℕ) : PrefixFree fun x => (onEncIn g x).Dom := by
   intro u v hu huv

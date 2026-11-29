@@ -1,5 +1,6 @@
 import Chaitin.Computability.Machine
-import Chaitin.Computability.Output
+import Chaitin.Computability.Complexity
+import Chaitin.Computability.Search
 import Chaitin.U2.Uf
 import Chaitin.U2.Universal.Partrec
 

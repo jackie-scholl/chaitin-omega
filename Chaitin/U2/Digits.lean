@@ -1,5 +1,6 @@
 import Chaitin.U2.Omega
 import Chaitin.Computability.KraftChaitin
+import Chaitin.Computability.Binary
 
 /-!
 # Fixed bits of Ω_U2

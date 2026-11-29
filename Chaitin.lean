@@ -17,7 +17,8 @@ import Chaitin.U2.TextDeadSound
 import Chaitin.U2.Adaptive
 import Chaitin.U2.AdaptiveSound
 import Chaitin.Computability.Kraft
-import Chaitin.Computability.Output
+import Chaitin.Computability.Words
+import Chaitin.Computability.Complexity
 import Chaitin.Computability.Evaln
 import Chaitin.Compile.TM2
 import Chaitin.Computability.Search
@@ -34,6 +35,7 @@ import Chaitin.U2.Universal.Partrec
 import Chaitin.U2.Universal.AIT
 import Chaitin.U2.Universal.Turing
 import Chaitin.Computability.Random
+import Chaitin.Computability.Binary
 import Chaitin.Computability.Measure
 import Chaitin.Computability.Primrec
 import Chaitin.Computability.ChaitinBound
@@ -52,3 +54,15 @@ import Chaitin.U2.LowPot
 import Chaitin.U2.LowPotSound
 import Chaitin.U2.Best
 import Chaitin.U2.BestSound
+
+/-!
+# Chaitin's Ω in Lean
+
+The library `Chaitin`: the machine U2 of Calude & Dinneen (2007) (`Chaitin/U2/`), its halting
+probability `Ω_U2`, the explorers that bound it with their soundness proofs, its universality
+(`Chaitin.U2.Universal.U2_turing_universal`, `Chaitin.U2.Universal.U2_ait_universal`) and randomness
+(`Chaitin.U2.omega_mlRandom`); the theory that does not depend on the machine
+(`Chaitin/Computability/`); and the pieces of the compilers from Mathlib's machines
+(`Chaitin/Compile/`). The tests, the certificates and the `omega` commands are outside it (see
+`lakefile.toml` and the README).
+-/

@@ -1,12 +1,15 @@
 import Chaitin.Computability.Random
-import Chaitin.Computability.Primrec
+import Chaitin.Computability.Evaln
 
 /-!
 # Kraft–Chaitin
 
 `req i = some (d, y)` asks for a program of length about `d` with output `y`. If the requests
-are primitive recursive and `∑ 2^{-dᵢ} ≤ 1`, then `K_M(y) ≤ d + c` for every request and every
-`UniversalMachine M` (`UniversalMachine.kraft_chaitin`).
+are primitive recursive (indexed by any `Primcodable` type) and `∑ 2^{-dᵢ} ≤ 1`, then
+`K_M(y) ≤ d + c` for every request and every `UniversalMachine M`
+(`UniversalMachine.kraft_chaitin`). The same holds for a c.e. set of requests `(d, y)` of total
+weight at most `1` (`UniversalMachine.kraft_chaitin_re`): each request is issued at the first
+stage at which the set's enumeration lists it.
 
 The construction spends one bit of slack. Request `i` gets the codeword `cw req i`: the
 `(dᵢ + 1)`-bit numeral of `⌈Sᵢ 2^{dᵢ+1}⌉`, where `Sᵢ = ∑_{j<i} 2^{-dⱼ}` (`reqMass req i`, a
@@ -20,30 +23,6 @@ open scoped ENNReal
 namespace Chaitin.Random
 
 open Chaitin
-
-/-! ## Numerals -/
-
-/-- The `l`-bit numeral of `t`, most significant bit first. -/
-def numeral (l t : ℕ) : List Bool := (List.range l).reverse.map fun k => decide (t / 2 ^ k % 2 = 1)
-
-theorem length_numeral (l t : ℕ) : (numeral l t).length = l := by simp [numeral]
-
-theorem val_numeral (l t : ℕ) : val (numeral l t) = t % 2 ^ l := by
-  induction l with
-  | zero => simp [numeral, val, Nat.mod_one]
-  | succ l ih =>
-    have h : numeral (l + 1) t = decide (t / 2 ^ l % 2 = 1) :: numeral l t := by
-      simp [numeral, List.range_succ]
-    rw [h, val_cons, ih, length_numeral, Nat.mod_pow_succ]
-    rcases Nat.mod_two_eq_zero_or_one (t / 2 ^ l) with h2 | h2
-    · simp [h2]
-    · simp [h2]; ring
-
-theorem numeral_primrec : Primrec₂ numeral :=
-  Primrec.list_map (Primrec.list_reverse.comp (Primrec.list_range.comp Primrec.fst))
-    (Primrec.eq.comp (Primrec.nat_mod.comp (Primrec.nat_div.comp
-      (Primrec.snd.comp Primrec.fst) (Primrec.nat_pow.comp (Primrec.const 2) Primrec.snd))
-        (Primrec.const 2)) (Primrec.const 1)).decide.to₂
 
 /-! ## Codewords -/
 
@@ -65,7 +44,8 @@ def commonExp (i : ℕ) : ℕ := reqLen req i + 1 + ((List.range i).map (reqLen 
 
 /-- `2^{commonExp i} · Sᵢ`. -/
 def scaledMass (i : ℕ) : ℕ :=
-  ((List.range i).map fun j => bif (req j).isSome then 2 ^ (commonExp req i - reqLen req j) else 0).sum
+  ((List.range i).map fun j =>
+    bif (req j).isSome then 2 ^ (commonExp req i - reqLen req j) else 0).sum
 
 /-- `⌈Sᵢ 2^{dᵢ+1}⌉`. -/
 def codeVal (i : ℕ) : ℕ :=
@@ -144,12 +124,14 @@ theorem codeVal_bounds (i : ℕ) :
   have hKpos : (0 : ℝ) < K := by exact_mod_cast hK1
   have hN := scaledMass_cast req i
   constructor
-  · have : (scaledMass req i : ℝ) ≤ codeVal req i * K := by exact_mod_cast h1
+  · refine le_of_mul_le_mul_right ?_ hKpos
+    have : (scaledMass req i : ℝ) ≤ codeVal req i * K := by exact_mod_cast h1
     rw [hN, hE] at this
-    nlinarith
-  · have : (codeVal req i : ℝ) * K < scaledMass req i + K := by exact_mod_cast h2
+    linarith
+  · refine lt_of_mul_lt_mul_right ?_ hKpos.le
+    have : (codeVal req i : ℝ) * K < scaledMass req i + K := by exact_mod_cast h2
     rw [hN, hE] at this
-    nlinarith
+    linarith
 
 theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
     (codeVal req i : ℝ) + 1 ≤ reqMass req (i + 1) * 2 ^ (d + 1) := by
@@ -209,13 +191,14 @@ theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ} (hi 
 
 /-- Search for the request whose codeword is `x`, and output its value. -/
 noncomputable def kcM (x : List Bool) : Part ℕ :=
-  (Nat.rfind fun i => Part.some ((req i).isSome && decide (cw req i = x))).map
+  (rfindB (fun x i => (req i).isSome && decide (cw req i = x)) x).map
     fun i => ((req i).map Prod.snd).getD 0
 
 theorem mem_kcM (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (hi : req i = some (d, y)) :
     y ∈ kcM req (cw req i) := by
-  obtain ⟨k, hk, hspec⟩ := exists_mem_rfind_some
-    (b := fun k => (req k).isSome && decide (cw req k = cw req i)) (i := i) (by simp [hi])
+  obtain ⟨k, hk, hspec⟩ := exists_mem_rfindB
+    (b := fun x k => (req k).isSome && decide (cw req k = x)) (a := cw req i) (i := i)
+    (by simp [hi])
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hspec
   obtain ⟨⟨⟨dk, yk⟩, hk'⟩, hcw⟩ := hspec
   obtain rfl := cw_prefix req hS hk' hi (v := []) (by simpa using hcw)
@@ -225,8 +208,9 @@ theorem mem_kcM (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (hi : req i = so
 
 theorem kcM_dom {x : List Bool} (h : (kcM req x).Dom) :
     ∃ i d y, req i = some (d, y) ∧ cw req i = x := by
-  obtain ⟨k, hk⟩ := Part.dom_iff_mem.1 (show (Nat.rfind _).Dom from h)
-  have hspec := rfind_some_spec hk
+  obtain ⟨k, hk⟩ := Part.dom_iff_mem.1
+    (show (rfindB (fun x i => (req i).isSome && decide (cw req i = x)) x).Dom from h)
+  have hspec := rfindB_spec hk
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hspec
   obtain ⟨⟨⟨d, y⟩, hk'⟩, hcw⟩ := hspec
   exact ⟨k, d, y, hk', hcw⟩
@@ -268,11 +252,9 @@ theorem cw_primrec : Primrec (cw req) := by
       (Primrec.const 1)) hK)
 
 theorem kcM_partrec : Partrec (kcM req) := by
-  refine Partrec.map (Partrec.rfind ?_) ?_
-  · have h : Computable₂ fun (x : List Bool) (i : ℕ) => (req i).isSome && decide (cw req i = x) :=
-      (Primrec.and.comp (Primrec.option_isSome.comp (hreq.comp Primrec.snd))
-        (Primrec.eq.comp ((cw_primrec hreq).comp Primrec.snd) Primrec.fst).decide).to_comp
-    exact h.partrec₂
+  refine Partrec.map (rfindB_partrec ?_) ?_
+  · exact (Primrec.and.comp (Primrec.option_isSome.comp (hreq.comp Primrec.snd))
+      (Primrec.eq.comp ((cw_primrec hreq).comp Primrec.snd) Primrec.fst).decide).to_comp
   · exact (Primrec.option_getD.comp (Primrec.option_map (hreq.comp Primrec.snd)
       (Primrec.snd.comp Primrec.snd).to₂) (Primrec.const 0)).to_comp.to₂
 
@@ -280,14 +262,7 @@ end Computability
 
 end Requests
 
-/-- **Kraft–Chaitin** for a universal machine `M`: primitive recursive requests of total weight
-at most `1` are met by `M` up to a constant.
-
-The textbook version takes a c.e. set of requests. Asking for `Primrec req` loses nothing: a c.e.
-set is enumerated with `none` at the stages where nothing new appears, and that padded
-enumeration is primitive recursive. `testReq` is built this way, running the test's enumeration
-for a bounded number of steps. -/
-theorem UniversalMachine.kraft_chaitin {M : List Bool →. ℕ} (hM : UniversalMachine M)
+private theorem kraft_chaitin_nat {M : List Bool →. ℕ} (hM : UniversalMachine M)
     {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
     (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
     ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
@@ -301,5 +276,104 @@ theorem UniversalMachine.kraft_chaitin {M : List Bool →. ℕ} (hM : UniversalM
   calc K M y ≤ K (kcM req) y + c := hc y
     _ ≤ (d + 1 : ℕ) + c := by gcongr
     _ = _ := by push_cast; ring
+
+/-- **Kraft–Chaitin** for a universal machine `M`: primitive recursive requests of total weight
+at most `1` are met by `M` up to a constant. -/
+theorem UniversalMachine.kraft_chaitin {M : List Bool →. ℕ} (hM : UniversalMachine M)
+    {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)} (hreq : Primrec req)
+    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
+  let req' : ℕ → Option (ℕ × ℕ) := fun n => (Encodable.decode₂ ι n).bind req
+  have hW' : ∑' n, (req' n).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
+    rw [← Function.Injective.tsum_eq (Encodable.encode_injective (α := ι))
+      (f := fun n => (req' n).elim 0 fun p => (2⁻¹ : ℝ≥0∞) ^ p.1)]
+    · simpa [req', Encodable.encodek₂] using hW
+    · intro n hn
+      rcases hd : Encodable.decode₂ ι n with _ | i
+      · simp [req', hd] at hn
+      · exact ⟨i, Encodable.mem_decode₂.1 hd⟩
+  obtain ⟨c, hc⟩ := kraft_chaitin_nat hM
+    (Primrec.option_bind Primrec.decode₂ (hreq.comp Primrec.snd).to₂) hW'
+  exact ⟨c, fun i d y hi => hc (Encodable.encode i) d y (by simp [hi])⟩
+
+/-! ## A c.e. set of requests -/
+
+section RE
+
+variable {W : ℕ × ℕ → Prop} (hW : REPred W)
+
+/-- Stage `s` is the first at which the enumeration of `W` lists `p`. -/
+noncomputable def firstAt (p : ℕ × ℕ) (s : ℕ) : Bool :=
+  (boundedEval hW s p).isSome && (List.range s).all fun t => !(boundedEval hW t p).isSome
+
+/-- Request `p` at the first stage at which `W` lists it. -/
+noncomputable def reqRE (q : (ℕ × ℕ) × ℕ) : Option (ℕ × ℕ) :=
+  bif firstAt hW q.1 q.2 then some q.1 else none
+
+theorem firstAt_iff {p : ℕ × ℕ} {s : ℕ} : firstAt hW p s = true ↔
+    (boundedEval hW s p).isSome ∧ ∀ t < s, (boundedEval hW t p).isSome = false := by
+  simp [firstAt]
+
+theorem firstAt_unique {p : ℕ × ℕ} {s s' : ℕ} (h : firstAt hW p s = true)
+    (h' : firstAt hW p s' = true) : s = s' := by
+  rw [firstAt_iff] at h h'
+  rcases lt_trichotomy s s' with hl | rfl | hl
+  · simp [h'.2 s hl] at h
+  · rfl
+  · simp [h.2 s' hl] at h'
+
+theorem mem_of_firstAt {p : ℕ × ℕ} {s : ℕ} (h : firstAt hW p s = true) : W p := by
+  obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 ((firstAt_iff hW).1 h).1
+  exact (Part.mem_assert_iff.1 (boundedEval_sound hW hu)).1
+
+theorem exists_firstAt {p : ℕ × ℕ} (h : W p) : ∃ s, firstAt hW p s = true := by
+  classical
+  have hex : ∃ s, (boundedEval hW s p).isSome := by
+    obtain ⟨s, hs⟩ := boundedEval_complete hW (a := p) (Part.mem_assert_iff.2 ⟨h, Part.mem_some ()⟩)
+    exact ⟨s, by simp [hs]⟩
+  exact ⟨Nat.find hex, (firstAt_iff hW).2 ⟨Nat.find_spec hex, fun t ht => by
+    simpa using Nat.find_min hex ht⟩⟩
+
+theorem reqRE_primrec : Primrec (reqRE hW) := by
+  have he := boundedEval_primrec hW
+  refine Primrec.cond
+    (Primrec.and.comp (Primrec.option_isSome.comp (he.comp Primrec.snd Primrec.fst))
+    (Primrec.list_all (Primrec.list_range.comp Primrec.snd) (Primrec.not.comp
+      (Primrec.option_isSome.comp (he.comp Primrec.snd (Primrec.fst.comp Primrec.fst)))).to₂))
+    (Primrec.option_some.comp Primrec.fst) (Primrec.const none)
+
+open Classical in
+theorem tsum_reqRE (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
+    ∑' q, (reqRE hW q).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
+  refine le_trans (le_of_eq ?_) hwt
+  rw [tsum_prod']
+  refine tsum_congr fun p => ?_
+  by_cases hp : W p
+  · obtain ⟨s, hs⟩ := exists_firstAt hW hp
+    rw [tsum_eq_single s]
+    · simp [reqRE, hs, hp]
+    · intro t ht
+      have : firstAt hW p t = false := by
+        by_contra h
+        exact ht (firstAt_unique hW (by simpa using h) hs)
+      simp [reqRE, this]
+  · have : ∀ s, firstAt hW p s = false := fun s => by
+      by_contra h
+      exact hp (mem_of_firstAt hW (by simpa using h))
+    simp [reqRE, this, hp]
+
+end RE
+
+open Classical in
+/-- **Kraft–Chaitin for a c.e. set of requests.** If `W` is a c.e. set of pairs `(d, y)` with
+`∑_{(d, y) ∈ W} 2^{-d} ≤ 1`, then `K_M(y) ≤ d + c` for every `(d, y) ∈ W`. -/
+theorem UniversalMachine.kraft_chaitin_re {M : List Bool →. ℕ} (hM : UniversalMachine M)
+    {W : ℕ × ℕ → Prop} (hW : REPred W)
+    (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
+    ∃ c : ℕ, ∀ d y, W (d, y) → K M y ≤ (d + c : ℕ) := by
+  obtain ⟨c, hc⟩ := hM.kraft_chaitin (reqRE_primrec hW) (tsum_reqRE hW hwt)
+  refine ⟨c, fun d y h => ?_⟩
+  obtain ⟨s, hs⟩ := exists_firstAt hW h
+  exact hc ((d, y), s) d y (by simp [reqRE, hs])
 
 end Chaitin.Random

@@ -6,11 +6,16 @@ import Mathlib.Computability.PartrecCode
 `boundedEval hf s a` runs a fixed code for the partial computable `f` on `a` for `s` steps
 (`Nat.Partrec.Code.evaln`). It is sound, complete and monotone in `s`, and primitive recursive
 in `(s, a)`, so it enumerates the graph of `f`.
+
+`rfindB b a` is the first `n` with `b a n = true`, partial computable when `b` is computable
+(`rfindB_partrec`).
 -/
 
 namespace Chaitin
 
 open Encodable (encode decode)
+
+section Bounded
 
 variable {α σ : Type*} [Primcodable α] [Primcodable σ] {f : α →. σ}
 
@@ -60,5 +65,35 @@ theorem dom_iff_boundedEval {a : α} : (f a).Dom ↔ ∃ s, (boundedEval hf s a)
   · rintro ⟨s, hs⟩
     obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 hs
     exact Part.dom_iff_mem.2 ⟨y, boundedEval_sound hf hy⟩
+
+end Bounded
+
+/-! ## Unbounded search for a total test -/
+
+section Search
+
+/-- The first `n` with `b a n = true`. -/
+def rfindB {β : Type*} (b : β → ℕ → Bool) (a : β) : Part ℕ :=
+  Nat.rfind fun n => Part.some (b a n)
+
+variable {β : Type*} {b : β → ℕ → Bool} {a : β}
+
+theorem mem_rfindB {k : ℕ} : k ∈ rfindB b a ↔ b a k = true ∧ ∀ m < k, b a m = false := by
+  refine (Nat.mem_rfind (p := fun n => Part.some (b a n))).trans ?_
+  simp only [Part.mem_some_iff]
+  exact ⟨fun h => ⟨h.1.symm, fun _ hm => (h.2 hm).symm⟩,
+    fun h => ⟨h.1.symm, fun hm => (h.2 _ hm).symm⟩⟩
+
+theorem rfindB_spec {k : ℕ} (h : k ∈ rfindB b a) : b a k = true := (mem_rfindB.1 h).1
+
+theorem exists_mem_rfindB {i : ℕ} (h : b a i = true) : ∃ k ∈ rfindB b a, b a k = true := by
+  obtain ⟨k, hk⟩ := Part.dom_iff_mem.1
+    ((Nat.rfind_dom (p := fun n => Part.some (b a n))).2 ⟨i, by simpa using h, fun _ => trivial⟩)
+  exact ⟨k, hk, rfindB_spec hk⟩
+
+theorem rfindB_partrec [Primcodable β] (hb : Computable₂ b) : Partrec (rfindB b) :=
+  Partrec.rfind hb.partrec₂
+
+end Search
 
 end Chaitin
