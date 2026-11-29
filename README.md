@@ -61,6 +61,7 @@ lake build ChaitinDeep        # U2 at 44 and 56 to 68 bits
 lake exe omega u2-table 61    # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-bounds 76   # bounds on Ω_U2
 lake exe omega u2-estimate 80 4  # estimated cost, gap and bits of a certificate, from samples
+lake exe omega u2-profile 60 4   # where the gap and the time of u2-bounds 60 … 4 go
 lake exe omega u bounds 49    # bounds on Ω of the deprecated machine U
 ```
 
@@ -264,6 +265,16 @@ increment, and the bits fixed, about `r + k − ⌈log2 gap⌉`. Runs still goin
 count at their elapsed time, and the output then marks the times as lower bounds. It is untrusted: timings and
 sampling, not a proof. With `samples` at least the number of jobs it runs every job and reproduces
 the tally of `u2-bounds` exactly.
+
+**Profile.** `lake exe omega u2-profile r k [top] [fuel] [cap] [budget]` walks the tree of
+`u2-bounds r fuel cap budget k` with an instrumented copy of the explorer
+(`Chaitin/U2/ProfileCli.lean`), checks that its tally equals that of `u2-bounds`, and prints the
+gap split; the `top` (default 30) complete programs by mass still reading or undecided, each with
+whether the configurations `(pc, regs)` reachable from its start over all data form a finite set
+(at most 10000), and the share of the gap held by such programs; the open text by parser key and
+by its first 5 and 8 symbols; and the time of the potential table, `brentS` and `deadFrom`, their
+call counts, the steps of `brentS`, the text and data nodes, and the slowest data walks. It is
+untrusted, like `u2-estimate`.
 
 ### U2 is universal
 
