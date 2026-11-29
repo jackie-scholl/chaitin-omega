@@ -42,7 +42,7 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 
 * a **certificate**, a Lean theorem `lo/2^r ≤ Ω_U2 ≤ hi/2^r` whose computation `native_decide`
   checks (or the kernel, for the plain certificates), or, for a chunked certificate
-  (`lake build Chaitin.U2.Chunks.<name>.Total`), the `u2_slice%` command computes, or
+  (`lake build Certificates.Chunks.<name>.Total`), the `u2_slice%` command computes, or
 * a **proved-program run**, the compiled `omega` binary evaluating the same proved function and
   printing its result (`omega u2-run R`), with the theorem it relies on named in the output.
 
@@ -105,8 +105,9 @@ The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the
 * `ChaitinReadme`: `ChaitinFileTest/Readme.lean`, rerun whenever `README.md` changes.
 * `ChaitinDeep`: the slow kernel-checked certificates at depth 44 in `Certificates/Deep/`, not
   in the default build.
-* `ChaitinChunks`: chunked certificates written by `omega u2-chunks-best` (none at present),
-  not in the default build: `lake build Chaitin.U2.Chunks.B<R>T<t>D<td>.Total`.
+* `ChaitinChunks`: chunked certificates written by `omega u2-chunks-best` in
+  `Certificates/Chunks/` (none at present), not in the default build:
+  `lake build Certificates.Chunks.B<R>T<t>D<td>.Total`.
 
 `lake lint` runs Batteries' environment linters (`runLinter`) on the library and the `omega`
 commands.
@@ -132,7 +133,7 @@ Deep commands; estimate them with `u2-estimate-best R t td` first:
 lake exe omega u2-run 72                # the headline bounds
 lake exe omega u2-best 68               # the combined explorer at depth 68
 lake exe omega u2-chunks-best 72 72 0 . # a chunked certificate, then
-                                        #   lake build Chaitin.U2.Chunks.B72T72D0.Total
+                                        #   lake build Certificates.Chunks.B72T72D0.Total
 lake exe omega u2-table 61              # the exact counts up to the paper's 61 bits
 lake build ChaitinDeep                  # the kernel-checked certificates at depth 44
 ```
@@ -151,8 +152,9 @@ lake build ChaitinDeep                  # the kernel-checked certificates at dep
 * `Chaitin/U2/Universal/`: universality of U2.
 * `Chaitin/U2/Random/`: randomness of `Ω_U2`.
 * `Chaitin/Cli.lean`: the argument parser, number formatting and a worker pool with a deadline.
-* `Certificates/`: the certificates (`KernelExamples`, `Examples`, `BestExamples`), and in
-  `Certificates/Deep/` those of `ChaitinDeep`.
+* `Certificates/`: the certificates (`KernelExamples`, `Examples`, `BestExamples`), in
+  `Certificates/Deep/` those of `ChaitinDeep`, and in `Certificates/Chunks/` the chunked ones that
+  `omega u2-chunks-best` writes (`ChaitinChunks`).
 * `Statements.lean`: the headline statements, for an auditor.
 * `ChaitinTest/`: the tests, with their helpers in `ChaitinTest/Helpers.lean` and the small
   chunked certificate in `ChaitinTest/Chunks/`.
@@ -384,9 +386,9 @@ precision 53.82; without the lower bound on open text it reproduced `omega2_boun
 exactly.
 
 **Chunked certificates.** `omega u2-chunks-best R t td root [slices] [fuel] [module]` writes the
-certificate `<module>.B<R>T<t>D<td>` as modules under `root`, without computing anything: a jobs
-module with the settings and the frontier, one slice module per range of jobs whose
-`u2_slice%` computes its value when it is built, and a root module `<module>.B<R>T<t>D<td>.Total`
+certificate `<module>.B<R>T<t>D<td>` (`module` is `Certificates.Chunks` by default) as modules
+under `root`, without computing anything: a jobs module with the settings and the frontier, one
+slice module per range of jobs whose `u2_slice%` computes its value when it is built, and a root module `<module>.B<R>T<t>D<td>.Total`
 whose `u2_total%` adds them up into bounds by `omega2_bounds_jobs` (`Chaitin/U2/ChunkGen.lean`,
 `Chaitin/U2/SliceCmd.lean`, `Chaitin/U2/TotalCmd.lean`, the library `ChaitinCert`). The
 jobs are cut into `slices` slices of similar predicted cost (with `slices = 0`, the default, it

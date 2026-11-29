@@ -31,7 +31,7 @@ def parsed (name : String) (args : List String) : Option (List String) :=
 #guard parsed "u2-run" ["1", "2", "3", "4", "5", "6"] == none
 #guard parsed "bounds" ["48"] == some ["48", "48", "0", "1000"]
 #guard parsed "u2-chunks-best" ["32", "32", "0", "."] ==
-  some ["32", "32", "0", ".", "0", "1000", "Chaitin.U2.Chunks"]
+  some ["32", "32", "0", ".", "0", "1000", "Certificates.Chunks"]
 #guard parsed "u2-chunks-best" ["32", "32", "0"] == none
 #guard parsed "table" [] == some ["50", "10000"]
 
@@ -40,19 +40,18 @@ def parsed (name : String) (args : List String) : Option (List String) :=
 #guard numsOf "a12 b3,4" == [12, 3, 4]
 #guard numsOf "" == []
 
-def mode : ChunkMode Tally := u2BestMode "ChaitinTest.Chunks" 1000 32 32 0 3
+def mode : ChunkCert := ⟨"ChaitinTest.Chunks", 1000, 32, 32, 0, 3⟩
 
 #guard parseJobs mode (jobsFile mode [[], [3, 12]] #[(0, 5), (5, 7)]) ==
   some ([[], [3, 12]], #[(0, 5), (5, 7)])
 #guard parseJobs mode (jobsFile mode [] #[(0, 1)]) == some ([], #[(0, 1)])
 -- Other settings do not resume.
-#guard parseJobs (u2BestMode "ChaitinTest.Chunks" 1000 32 32 0 4)
+#guard parseJobs { mode with slices := 4 }
   (jobsFile mode [[]] #[(0, 1)]) == none
 
 -- Every generated line fits in 100 columns.
 #guard ((sliceFile mode "C000" 0 3 1000000 2000000).splitOn "\n").all (·.length ≤ 100)
-#guard ((mode.top (sliceNames 300) ((Array.range 300).map fun i => (i, 1)) 300).splitOn
-  "\n").all (·.length ≤ 100)
+#guard ((topFile mode (sliceNames 300) 300).splitOn "\n").all (·.length ≤ 100)
 #guard ((jobsFile mode ((List.range 200).map fun i => [i % 16, 15, 15, 15, 15, 15])
   ((Array.range 300).map fun i => (1000 * i, 1000))).splitOn "\n").all (·.length ≤ 100)
 

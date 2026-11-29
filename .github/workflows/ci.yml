@@ -59,7 +59,7 @@ jobs:
         run: |
           git ls-files 'Chaitin/*.lean' 'Certificates/*.lean' 'ChaitinTest/*.lean' \
               'ChaitinFileTest/*.lean' Statements.lean \
-            | grep -v -e '^Certificates/Deep/' -e '^Chaitin/U2/Chunks/' \
+            | grep -v -e '^Certificates/Deep/' -e '^Certificates/Chunks/' \
             | sed -e 's/\.lean$//' -e 's|/|.|g' > modules.txt
           awk 'NR == FNR { all[$0]; next }
                { for (m in all) if (index(m, $0 ".") == 1) next; print }' \

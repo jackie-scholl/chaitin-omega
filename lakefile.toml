@@ -102,8 +102,8 @@ name = "ChaitinDeep"
 globs = ["Certificates.Deep.+"]
 
 # U2's chunked certificates written by `omega u2-chunks-best` (see `Chaitin/U2/Jobs.lean`), one
-# directory per depth and thresholds. Not built by default:
-# `lake build Chaitin.U2.Chunks.B<R>T<t>D<td>.Total`.
+# directory per depth and thresholds in `Certificates/Chunks/`. Not built by default:
+# `lake build Certificates.Chunks.B<R>T<t>D<td>.Total`. Listed after `Certificates`, so it owns them.
 [[lean_lib]]
 name = "ChaitinChunks"
-globs = ["Chaitin.U2.Chunks.+"]
+globs = ["Certificates.Chunks.+"]
