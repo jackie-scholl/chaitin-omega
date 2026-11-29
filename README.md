@@ -50,6 +50,7 @@ lake build                    # U2, Computability and U, with their tests
 lake build ChaitinDeep        # U2 at 44, 56 to 68 and 76 bits
 lake exe omega u2-table 61    # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-bounds 76   # bounds on Ω_U2
+lake exe omega u2-estimate 80 4  # estimated cost, gap and bits of a certificate, from samples
 lake exe omega u bounds 49    # bounds on Ω of the deprecated machine U
 ```
 
@@ -213,6 +214,17 @@ fewer text bits, exceeds a quarter of a slice's share), and each slice module `C
 The top module chains the slices with `u2JobsFrom_step` and applies `omega2_bounds_jobs`; any
 frontier gives the same sum (`sumT_frontier`). Running the generator again keeps the frontier,
 the cuts and every slice already written.
+
+**Estimates.** `lake exe omega u2-estimate r k [samples] [threads]` predicts what
+`u2-chunks r k` would cost and give, within 3 minutes, without running it. It builds the same
+frontier, runs every job with 8 fewer text bits (with 68 text bits above `r = 76`), sorts the jobs into 8 strata by that cost and
+runs a seeded random sample of each stratum (default 256 jobs, at most 60 s) at full depth. It
+prints the estimated CPU and wall time with 95% intervals, the estimated gap and its split, a
+lower bound on `lo` that is exact (the halting mass with fewer text bits, scaled) plus a sampled
+increment, and the bits fixed, about `r + k − ⌈log2 gap⌉`. Runs still going when time is up
+count at their elapsed time, and the output then marks the times as lower bounds. It is untrusted: timings and
+sampling, not a proof. With `samples` at least the number of jobs it runs every job and reproduces
+the tally of `u2-bounds` exactly.
 
 ### U2 is universal
 

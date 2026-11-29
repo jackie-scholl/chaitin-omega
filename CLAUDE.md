@@ -8,7 +8,8 @@ permission from the owner.** This covers builds, certificate generation and `ome
 people and by agents. Agents wrap every long command in `timeout 180`, and when it hits the
 limit, they stop and report it instead of retrying with a longer one. The only reason for a long
 run is a specific bound the owner asked for; everything else must be fast. To learn what a deep
-run would cost, estimate it, don't run it.
+run would cost, estimate it, don't run it: before any deep run, run
+`omega u2-estimate r k` (itself well under 3 minutes) and show the owner the estimate.
 
 The project's machine is U2 (`Chaitin/U2/`), with the machine-independent theory in
 `Chaitin/Computability/`. The machine `U` (`Chaitin/U/`, namespace `Chaitin.U`) is deprecated:
