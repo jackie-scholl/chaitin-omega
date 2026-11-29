@@ -27,6 +27,8 @@ noncomputable def binBit (n : ℕ) : Bool := decide (binA x (n + 1) % 2 = 1)
 /-- The first `n` bits of `x`. -/
 noncomputable def binPre (n : ℕ) : List Bool := prefixOf (binBit x) n
 
+@[simp] theorem length_binPre (n : ℕ) : (binPre x n).length = n := length_prefixOf _ _
+
 theorem binA_succ (n : ℕ) : binA x (n + 1) = 2 * binA x n + (binBit x n).toNat := by
   have hdiv : binA x n = binA x (n + 1) / 2 := by
     rw [binA, binA, ← Nat.floor_div_natCast]

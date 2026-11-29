@@ -56,7 +56,9 @@ private theorem isUnary_prefixFree : PrefixFree fun x => isUnary x = true := by
     obtain ⟨-, hb⟩ := List.append_inj' huv rfl
     simp only [List.cons.injEq, and_true] at hb
     subst hb
-    simp [List.count_append, List.map_const', List.count_replicate] at h1 h2
+    simp only [List.map_const', List.length_range, List.count_append, List.count_replicate,
+      List.count_singleton_self, beq_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+      List.length_append, List.length_cons, List.length_nil] at h1 h2
     omega
 
 namespace IsOptimal
@@ -88,29 +90,15 @@ private noncomputable def found (s : ℕ) : List (List Bool) :=
 
 private theorem mem_found {s : ℕ} {w : List Bool} :
     w ∈ hM.found s ↔ Encodable.encode w < s ∧ ∃ j < s, (hM.out j w).isSome := by
-  simp only [found, List.mem_filterMap, List.mem_range, Option.bind_eq_some_iff,
-    Encodable.decode₂_eq_some, List.any_eq_true, Bool.cond_eq_ite]
-  constructor
-  · rintro ⟨k, hk, w', rfl, h⟩
-    split at h
-    · next hj =>
-      cases h
-      obtain ⟨j, hj, hj'⟩ := hj
-      exact ⟨hk, j, hj, hj'⟩
-    · cases h
-  · rintro ⟨hk, j, hj, hj'⟩
-    refine ⟨_, hk, w, rfl, ?_⟩
-    have hc : ∃ x < s, (hM.out x w).isSome = true := ⟨j, hj, hj'⟩
-    simp [hc]
+  simp [found, Option.bind_eq_some_iff, Encodable.decode₂_eq_some, Bool.cond_eq_ite]
 
 private theorem nodup_found (s : ℕ) : (hM.found s).Nodup := by
   refine List.Nodup.filterMap ?_ (List.nodup_range)
   intro a a' b hb hb'
   simp only [Option.mem_def, Option.bind_eq_some_iff, Encodable.decode₂_eq_some,
-    Bool.cond_eq_ite] at hb hb'
-  obtain ⟨w, rfl, h⟩ := hb
-  obtain ⟨w', rfl, h'⟩ := hb'
-  split at h <;> split at h' <;> cases h <;> cases h'
+    Bool.cond_eq_ite, Option.ite_none_right_eq_some, Option.some.injEq] at hb hb'
+  obtain ⟨w, rfl, -, rfl⟩ := hb
+  obtain ⟨w', rfl, -, rfl⟩ := hb'
   rfl
 
 private theorem halts_of_mem_found {s : ℕ} {w : List Bool} (h : w ∈ hM.found s) : (M w).Dom := by
@@ -152,10 +140,13 @@ private noncomputable def outSum (n s : ℕ) : ℕ :=
     bif decide (w.length < n) then ((List.range s).filterMap fun j => hM.out j w).sum
     else 0).sum
 
-/-- On a code of `p`, search for a late enough stage and output `outSum + 1`. -/
+/-- For `q = (n, A)`, search for a late enough stage and output `outSum + 1`. -/
+private noncomputable def searchOut (q : ℕ × ℕ) : Part ℕ :=
+  (rfindB (fun q s => hM.stageOK q.1 q.2 s) q).map fun s => hM.outSum q.1 s + 1
+
+/-- On a code of `p`, run `searchOut` for `n = |p|` and `A = val p`. -/
 private noncomputable def chaitinG (y : ℕ) : Part ℕ :=
-  (rfindB (fun y s => hM.stageOK (wordOf y).length (val (wordOf y)) s) y).map
-    fun s => hM.outSum (wordOf y).length s + 1
+  hM.searchOut ((wordOf y).length, val (wordOf y))
 
 /-- Run `M`, then `chaitinG`. -/
 private noncomputable def chaitinM (x : List Bool) : Part ℕ := (M x).bind hM.chaitinG
@@ -196,14 +187,14 @@ private theorem outSum_primrec : Primrec₂ hM.outSum := by
     (Primrec.list_range.comp (Primrec.snd.comp Primrec.fst))
     (hM.out_primrec.comp Primrec.snd (Primrec.snd.comp Primrec.fst)).to₂)
 
-private theorem chaitinG_partrec : Partrec hM.chaitinG := by
-  have hw := wordOf_primrec
-  refine Partrec.map (rfindB_partrec ?_) ?_
-  · exact (hM.stageOK_primrec.comp
-      (Primrec.pair (Primrec.pair (Primrec.list_length.comp (hw.comp Primrec.fst))
-        (val_primrec.comp (hw.comp Primrec.fst))) Primrec.snd)).to_comp
-  · exact (Primrec.succ.comp (hM.outSum_primrec.comp
-      (Primrec.list_length.comp (hw.comp Primrec.fst)) Primrec.snd)).to_comp.to₂
+private theorem searchOut_partrec : Partrec hM.searchOut :=
+  Partrec.map (rfindB_partrec hM.stageOK_primrec.to_comp)
+    (Primrec.succ.comp (hM.outSum_primrec.comp (Primrec.fst.comp Primrec.fst)
+      Primrec.snd)).to_comp.to₂
+
+private theorem chaitinG_partrec : Partrec hM.chaitinG :=
+  hM.searchOut_partrec.comp (Primrec.pair (Primrec.list_length.comp wordOf_primrec)
+    (val_primrec.comp wordOf_primrec)).to_comp
 
 private theorem chaitinM_partrec : Partrec hM.chaitinM :=
   hM.partrec.bind (hM.chaitinG_partrec.comp Computable.snd).to₂
@@ -244,37 +235,47 @@ private theorem mem_found_of_stageOK {n s : ℕ} (hs : hM.stageOK n (binA (ΩOf 
     mod_cast (by omega : binA (ΩOf M) n + 1 ≤ binA (ΩOf M) n - 1 + 2)
   exact absurd (lt_binA hM.omega_ne_top n) (not_lt.2 (h2.trans h1))
 
-/-- A late enough stage exists. -/
-private theorem exists_stage (n : ℕ) : ∃ s, hM.stageOK n (binA (ΩOf M) n) s = true := by
+private theorem found_mono {s t : ℕ} (h : s ≤ t) : hM.found s ⊆ hM.found t := fun w hw => by
+  obtain ⟨hk, j, hj, hj'⟩ := hM.mem_found.1 hw
+  exact hM.mem_found.2 ⟨by omega, j, by omega, hj'⟩
+
+/-- The mass found by stage `s` increases to `Ω`. -/
+private theorem iSup_foundWeight : ⨆ s, ∑ w ∈ (hM.found s).toFinset, weight w = ΩOf M := by
   classical
-  by_cases hA : binA (ΩOf M) n = 0
-  · exact ⟨n, hM.stageOK_iff.2 ⟨le_rfl, by simp [hA]⟩⟩
-  have hlt : ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n <
-      ∑' w, (if (M w).Dom then weight w else 0) := by
-    have hΩ : ∑' w, (if (M w).Dom then weight w else 0) = ΩOf M := rfl
-    rw [hΩ]
-    have h1 : ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) < ΩOf M * 2 ^ n := by
-      refine lt_of_lt_of_le ?_ (binA_le hM.omega_ne_top n)
-      exact_mod_cast (by omega : binA (ΩOf M) n - 1 < binA (ΩOf M) n)
-    calc ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n < ΩOf M * 2 ^ n * 2⁻¹ ^ n :=
-          (ENNReal.mul_lt_mul_iff_left (by simp) (by simp)).2 h1
-      _ = ΩOf M := by rw [mul_assoc, pow_mul_inv_pow, mul_one]
-  rw [tsum_eq_iSup_sum, lt_iSup_iff] at hlt
-  obtain ⟨G, hG⟩ := hlt
+  refine le_antisymm (iSup_le fun s => ΩOf_eq_tailOf M ▸ weight_le_tailOf_nil_of_finset _
+    fun w hw => hM.halts_of_mem_found (List.mem_toFinset.1 hw)) ?_
+  rw [ΩOf, tsum_eq_iSup_sum]
+  refine iSup_le fun G => ?_
   obtain ⟨t, ht⟩ := Filter.eventually_atTop.1 <|
     (Filter.eventually_all_finset (G.filter fun w => (M w).Dom) (l := Filter.atTop)).2
       fun w hw => Filter.eventually_atTop.2 (hM.mem_found_of_halts (Finset.mem_filter.1 hw).2)
+  refine le_iSup_of_le t ?_
+  rw [← Finset.sum_filter]
+  exact Finset.sum_le_sum_of_subset fun w hw => List.mem_toFinset.2 (ht t le_rfl w hw)
+
+/-- A late enough stage exists. -/
+private theorem exists_stage (n : ℕ) : ∃ s, hM.stageOK n (binA (ΩOf M) n) s = true := by
+  by_cases hA : binA (ΩOf M) n = 0
+  · exact ⟨n, hM.stageOK_iff.2 ⟨le_rfl, by simp [hA]⟩⟩
+  have h1 : ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) < ΩOf M * 2 ^ n := by
+    refine lt_of_lt_of_le ?_ (binA_le hM.omega_ne_top n)
+    exact_mod_cast (by omega : binA (ΩOf M) n - 1 < binA (ΩOf M) n)
+  have hlt : ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n <
+      ⨆ s, ∑ w ∈ (hM.found s).toFinset, weight w := by
+    rw [hM.iSup_foundWeight]
+    calc ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n < ΩOf M * 2 ^ n * 2⁻¹ ^ n :=
+          (ENNReal.mul_lt_mul_iff_left (by simp) (by simp)).2 h1
+      _ = ΩOf M := by rw [mul_assoc, pow_mul_inv_pow, mul_one]
+  obtain ⟨t, ht⟩ := lt_iSup_iff.1 hlt
   refine ⟨max n t, hM.stageOK_iff.2 ⟨le_max_left _ _, ?_⟩⟩
-  have hsub : ∑ w ∈ G, (if (M w).Dom then weight w else 0) ≤
-      ∑ w ∈ (hM.found (max n t)).toFinset, weight w := by
-    rw [← Finset.sum_filter]
-    exact Finset.sum_le_sum_of_subset fun w hw =>
-      List.mem_toFinset.2 (ht _ (le_max_right _ _) w hw)
-  have := hG.le.trans hsub
+  have hsub : ∑ w ∈ (hM.found t).toFinset, weight w ≤
+      ∑ w ∈ (hM.found (max n t)).toFinset, weight w :=
+    Finset.sum_le_sum_of_subset fun w hw =>
+      List.mem_toFinset.2 (hM.found_mono (le_max_right _ _) (List.mem_toFinset.1 hw))
   calc ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞)
       = ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n * 2 ^ n := by
         rw [mul_assoc, mul_comm (2⁻¹ ^ n), pow_mul_inv_pow, mul_one]
-    _ ≤ _ := by gcongr
+    _ ≤ _ := by gcongr; exact ht.le.trans hsub
 
 /-- The output at a late enough stage has no `M`-program shorter than `n`. -/
 private theorem le_length_of_mem {n s : ℕ} (hs : hM.stageOK n (binA (ΩOf M) n) s = true)
@@ -292,27 +293,31 @@ private theorem le_length_of_mem {n s : ℕ} (hs : hM.stageOK n (binA (ΩOf M) n
     simp [hlen]
   omega
 
+/-- For `A = ⌊2ⁿ Ω⌋`, `searchOut` outputs a number with no `M`-program shorter than `n`. -/
+private theorem exists_mem_searchOut_le_K {n A : ℕ} (hA : A = binA (ΩOf M) n) :
+    ∃ z ∈ hM.searchOut (n, A), (n : ℕ∞) ≤ K M z := by
+  subst hA
+  obtain ⟨s0, hs0⟩ := hM.exists_stage n
+  obtain ⟨s, hs, hspec⟩ := exists_mem_rfindB
+    (b := fun q s => hM.stageOK q.1 q.2 s) (a := (n, binA (ΩOf M) n)) hs0
+  exact ⟨_, Part.mem_map _ hs, le_K_iff.2 fun w hw => mod_cast hM.le_length_of_mem hspec hw⟩
+
 /-! ## `Ω < 1`
 
-If `Ω = 1`, then `binA Ω n = 2ⁿ`, and the search of `chaitinG` for `n = 2^{m+1}` and
+If `Ω = 1`, then `binA Ω n = 2ⁿ`, and `searchOut` for `n = 2^{m+1}` and
 `A = 2ⁿ`, run on the `(m + 1)`-bit word `1ᵐ0`, outputs a number with no `M`-program shorter than
 `2^{m+1}` (`le_length_of_mem`). These words are prefix-free, so invariance bounds `2^{m+1}` by
 `m + 1 + c` for every `m`. -/
 
 /-- On `1ᵐ0`, search for a late enough stage for `n = 2^{m+1}` and `A = 2ⁿ`. -/
 private noncomputable def unaryM (x : List Bool) : Part ℕ :=
-  bif isUnary x then
-    (rfindB (fun x s => hM.stageOK (2 ^ x.length) (2 ^ 2 ^ x.length) s) x).map
-      fun s => hM.outSum (2 ^ x.length) s + 1
-  else Part.none
+  bif isUnary x then hM.searchOut (2 ^ x.length, 2 ^ 2 ^ x.length) else Part.none
 
 private theorem unaryM_partrec : Partrec hM.unaryM := by
   have hn : Primrec fun x : List Bool => 2 ^ x.length :=
     Primrec.nat_pow.comp (Primrec.const 2) Primrec.list_length
-  refine Partrec.cond isUnary_primrec.to_comp (Partrec.map (rfindB_partrec ?_) ?_) Partrec.none
-  · exact (hM.stageOK_primrec.comp (Primrec.pair (Primrec.pair (hn.comp Primrec.fst)
-      (Primrec.nat_pow.comp (Primrec.const 2) (hn.comp Primrec.fst))) Primrec.snd)).to_comp
-  · exact (Primrec.succ.comp (hM.outSum_primrec.comp (hn.comp Primrec.fst) Primrec.snd)).to_comp.to₂
+  exact Partrec.cond isUnary_primrec.to_comp (hM.searchOut_partrec.comp
+    (Primrec.pair hn (Primrec.nat_pow.comp (Primrec.const 2) hn)).to_comp) Partrec.none
 
 private theorem unaryM_prefixFree : PrefixFree fun x => (hM.unaryM x).Dom := by
   have hd : ∀ {x}, (hM.unaryM x).Dom → isUnary x = true := by
@@ -326,16 +331,9 @@ private theorem unaryM_prefixFree : PrefixFree fun x => (hM.unaryM x).Dom := by
 `2^{m+1}`. -/
 private theorem exists_mem_unaryM_le_K (h1 : ΩOf M = 1) (m : ℕ) :
     ∃ z ∈ hM.unaryM (List.replicate m true ++ [false]), ((2 ^ (m + 1) : ℕ) : ℕ∞) ≤ K M z := by
-  have hlen : (List.replicate m true ++ [false]).length = m + 1 := by simp
-  have hA : binA (ΩOf M) (2 ^ (m + 1)) = 2 ^ 2 ^ (m + 1) := by rw [h1, binA_one]
-  obtain ⟨s0, hs0⟩ := hM.exists_stage (2 ^ (m + 1))
-  rw [hA] at hs0
-  obtain ⟨s, hs, hspec⟩ := exists_mem_rfindB
-    (b := fun (_ : Unit) s => hM.stageOK (2 ^ (m + 1)) (2 ^ 2 ^ (m + 1)) s) (a := ()) hs0
-  refine ⟨hM.outSum (2 ^ (m + 1)) s + 1, ?_, ?_⟩
-  · simp only [unaryM, isUnary_replicate, Bool.cond_true, rfindB, hlen]
-    exact Part.mem_map _ hs
-  · exact le_K_iff.2 fun w hw => by exact_mod_cast hM.le_length_of_mem (hA ▸ hspec) hw
+  have hA : 2 ^ 2 ^ (m + 1) = binA (ΩOf M) (2 ^ (m + 1)) := by rw [h1, binA_one]
+  obtain ⟨z, hz, hK⟩ := hM.exists_mem_searchOut_le_K hA
+  exact ⟨z, by simpa [unaryM, isUnary_replicate] using hz, mod_cast hK⟩
 
 /-- The halting probability of an optimal machine is below `1`. -/
 theorem omega_lt_one : ΩOf M < 1 := by
@@ -357,14 +355,8 @@ private theorem exists_mem_chaitinG_le_K (n : ℕ) :
     ∃ z, z ∈ hM.chaitinG (Encodable.encode (binPre (ΩOf M) n)) ∧ (n : ℕ∞) ≤ K M z := by
   have hword : wordOf (Encodable.encode (binPre (ΩOf M) n)) = binPre (ΩOf M) n := by
     simp [wordOf, Encodable.encodek]
-  obtain ⟨s0, hs0⟩ := hM.exists_stage n
-  obtain ⟨s, hs, hspec⟩ :=
-    exists_mem_rfindB (b := fun (_ : Unit) s => hM.stageOK n (binA (ΩOf M) n) s) (a := ()) hs0
-  refine ⟨hM.outSum n s + 1, ?_, ?_⟩
-  · rw [chaitinG, rfindB, hword, show (binPre (ΩOf M) n).length = n from length_prefixOf _ _,
-      val_binPre hM.omega_lt_one]
-    exact Part.mem_map _ hs
-  · exact le_K_iff.2 fun w hw => by exact_mod_cast hM.le_length_of_mem hspec hw
+  rw [chaitinG, hword, length_binPre]
+  exact hM.exists_mem_searchOut_le_K (val_binPre hM.omega_lt_one n)
 
 /-- **Chaitin's theorem** for an optimal machine `M`: the first `n` bits of its halting
 probability have prefix complexity at least `n − c`. -/
