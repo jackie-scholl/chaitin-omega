@@ -13,19 +13,29 @@ jobs:
       - uses: actions/checkout@v4
 
       # Installs elan and the toolchain of `lean-toolchain`, fetches Mathlib's cache
-      # (`lake exe cache get`), runs `lake build` (the default targets: `Chaitin`, `ChaitinTests`
-      # with the certificates and tests, and `omega`), then replays every module's declarations
-      # in the toolchain's `leanchecker`. `LEAN_NUM_THREADS` caps the parallel checks, each of
-      # which loads its module's imports, Mathlib included.
+      # (`lake exe cache get`) and runs `lake build` (the default targets: `Chaitin`,
+      # `ChaitinTests` with the certificates and tests, and `omega`).
       - uses: leanprover/lean-action@v1.6.2
-        env:
-          LEAN_NUM_THREADS: "1"
         with:
           use-mathlib-cache: true
           build: true
           test: false
           lint: false
-          leanchecker: true
+
+      # Replays each built module's declarations in the toolchain's kernel checker, one process
+      # per module: `leanchecker` given two modules that import Mathlib segfaults. It reads each
+      # argument as a module prefix, so a module that prefixes others (`Chaitin`, the root of
+      # the test chunk certificate) would check them together and is left out. The modules of
+      # `ChaitinDeep` and `ChaitinChunks` are not built by default, so they are left out too.
+      - name: leanchecker
+        run: |
+          git ls-files 'Chaitin/*.lean' \
+            | grep -v -e '^Chaitin/Deep/' -e '^Chaitin/U2/Chunks/' \
+            | sed -e 's/\.lean$//' -e 's|/|.|g' > modules.txt
+          awk 'NR == FNR { all[$0]; next }
+               { for (m in all) if (index(m, $0 ".") == 1) next; print }' \
+            modules.txt modules.txt \
+            | xargs -P 3 -I{} sh -c 'lake env leanchecker {} > /dev/null || { echo "::error::leanchecker failed on {}"; exit 255; }'
 
       # `sorry` is only a warning, so the build passes with one. Lake replays the messages of
       # every module, so the no-op rebuild below lists them all.
