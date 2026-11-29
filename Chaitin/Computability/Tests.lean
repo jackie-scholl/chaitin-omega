@@ -168,9 +168,9 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms turing_of_ait
 
-/-- info: 'Chaitin.Compile.outDec_outVal'
+/-- info: 'Chaitin.Compile.outVal_eq'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Compile.outDec_outVal
+#print axioms Compile.outVal_eq
 
 end Chaitin.Tests

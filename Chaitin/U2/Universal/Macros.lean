@@ -1,4 +1,4 @@
-import Chaitin.U2.Universal.Run
+import Chaitin.U2.Universal.CodeAt
 
 /-!
 # U2 macros
@@ -17,30 +17,6 @@ namespace Chaitin.U2.Universal
 
 open Chaitin.U2
 
-/-- Finish a register goal: rewrite `get` of `put`, discharging bounds and inequalities with
-`omega`. -/
-macro (name := regsDisch) "regs_disch" : tactic =>
-  `(tactic| first | omega | (simp only [size_put, regs_adv, Config.adv]; omega))
-
-/-- Simplify register reads and writes (`get` of `put` and `adv`, sizes, `pc` and `input`),
-with the side conditions discharged by `regs_disch`. -/
-macro "regs" : tactic => `(tactic| simp (disch := regs_disch) only [get_put_self, get_put_ne,
-  get_adv, get_mk, size_put, regs_adv, input_put, input_adv, pc_put, pc_adv, val_reg, val_const])
-
-theorem exec_set (P : Program) (r : Nat) (x : Arg) (c : Config) :
-    exec P (.set r x) c = .next (c.put r (c.val x)).adv := rfl
-
-theorem exec_add (P : Program) (r : Nat) (x : Arg) (c : Config) :
-    exec P (.add r x) c = .next (c.put r (c.get r + c.val x)).adv := rfl
-
-theorem exec_eq_jump (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get r = c.val x)
-    (ht : c.get t < P.body.size) : exec P (.eq r x t) c = .next { c with pc := c.get t } := by
-  simp [exec, h, ht]
-
-theorem exec_eq_next (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get r ≠ c.val x) :
-    exec P (.eq r x t) c = .next c.adv := by
-  simp [exec, h]
-
 /-! ## Jumps -/
 
 /-- Jump to label `v`, using register `M` as scratch. -/
@@ -58,7 +34,8 @@ theorem jmpTo_run {P : Program} {M v q : Nat} (h : CodeAt P q (jmpTo M v)) {c : 
 /-! ## Division by 128 -/
 
 /-- Code at label `a` that divides register `x` by 128, leaving the quotient in `M + 2` and the
-remainder in `M + 3`, with scratch registers `M` and `M + 4` (see `DivOut`). -/
+remainder in `M + 3`, with scratch registers `M` and `M + 4` (see `DivOut`). The loop test is at
+`a + 3`, the carry (`D := 0`, `Q := Q + 1`) at `a + 11`, and the code ends at `a + 15`. -/
 def divmod (M a x : Nat) : List Instr :=
   [.set (M + 2) (.const 0), .set (M + 3) (.const 0), .set (M + 4) (.const 0),
    .set M (.const (a + 15)), .eq (M + 4) (.reg x) M,
@@ -158,36 +135,35 @@ theorem divmod_loop {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
 theorem divmod_run {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
     (hsz : a + 15 < P.body.size) (hx : x < M) {c : Config} (hc : c.pc = a)
     (hM : M + 4 < c.regs.size) : ∃ c', Reach1 P c c' ∧ DivOut M a x c c' := by
-  obtain ⟨c1, r1, p1, i1, z1, k1, d1, s1, q1⟩ : ∃ c1, Reach P c c1 ∧ c1.pc = a + 3 ∧
-      c1.input = c.input ∧ c1.regs.size = c.regs.size ∧ (∀ r, Kept M r → c1.get r = c.get r) ∧
-      c1.get (M + 3) = 0 ∧ c1.get (M + 4) = 0 ∧ c1.get (M + 2) = 0 :=
-    ⟨_, Reach.at h (j := 0) rfl (by simp [hc]) (exec_set _ _ _ _) <|
-      Reach.at h (j := 1) rfl (by simp [hc]) (exec_set _ _ _ _) <|
-      Reach.at h (j := 2) rfl (by simp [hc]) (exec_set _ _ _ _) (Reach.refl _ _),
-      by regs; omega, by regs, by regs, fun r ⟨h1, h2, h3, h4⟩ => by regs, by regs, by regs,
-      by regs⟩
-  obtain ⟨c', r2, hout⟩ := divmod_loop h hsz hx hM (c.get x) c1 p1 i1 z1 k1 (by omega)
-    (by rw [d1, s1, q1]) (by rw [s1]; omega)
+  have r1 := straight_run (CodeAt.left (is := [.set (M + 2) (.const 0), .set (M + 3) (.const 0),
+    .set (M + 4) (.const 0)]) (js := (divmod M a x).drop 3) h) rfl hc
+  obtain ⟨c', r2, hout⟩ := divmod_loop h hsz hx hM (c.get x) (execStraight [.set (M + 2) (.const 0),
+    .set (M + 3) (.const 0), .set (M + 4) (.const 0)] c) (by simp [hc]) (by simp) (by simp)
+    (fun r ⟨h1, h2, h3, h4⟩ => by regs) (by regs; omega) (by regs) (by regs; omega)
   exact ⟨c', r1.trans1 r2, hout⟩
 
+theorem get_execStraight_dbl {r : Nat} (k : Nat) {c : Config} (hr : r < c.regs.size) (r' : Nat) :
+    (execStraight (List.replicate k (.add r (.reg r))) c).get r' =
+      if r' = r then c.get r * 2 ^ k else c.get r' := by
+  induction k generalizing c with
+  | zero => split <;> simp_all
+  | succ k ih =>
+    rw [List.replicate_succ, execStraight_cons, ih (by simpa using hr)]
+    by_cases e : r' = r
+    · subst r'
+      simp only [↓reduceIte, stepStraight_add, get_adv, val_reg, get_put_self hr]
+      rw [Nat.pow_succ, Nat.mul_comm (2 ^ k) 2, ← Nat.mul_assoc, Nat.mul_two]
+    · simp only [e, ↓reduceIte, stepStraight_add, get_adv]
+      exact get_put_ne (Ne.symm e)
+
 /-- `k` doublings of register `r`. -/
-theorem dbl_run {P : Program} {r : Nat} :
-    ∀ (k q : Nat), CodeAt P q (List.replicate k (.add r (.reg r))) → ∀ c : Config, c.pc = q →
-      r < c.regs.size → ∃ c', Reach P c c' ∧ c'.pc = q + k ∧ c'.input = c.input ∧
+theorem dbl_run {P : Program} {r k q : Nat}
+    (h : CodeAt P q (List.replicate k (.add r (.reg r)))) {c : Config} (hc : c.pc = q)
+    (hr : r < c.regs.size) :
+    ∃ c', Reach P c c' ∧ c'.pc = q + k ∧ c'.input = c.input ∧
         c'.regs.size = c.regs.size ∧ c'.get r = c.get r * 2 ^ k ∧
-        ∀ r', r' ≠ r → c'.get r' = c.get r'
-  | 0, q, _, c, hc, _ => ⟨c, Reach.refl _ _, by simp [hc], rfl, rfl, by simp, fun _ _ => rfl⟩
-  | k + 1, q, h, c, hc, hr => by
-    rw [List.replicate_succ] at h
-    obtain ⟨c', r', p', i', z', g', k'⟩ := dbl_run k (q + 1)
-      (codeAt_right (is := [.add r (.reg r)]) h rfl) (c.put r (c.get r + c.get r)).adv
-      (by simp [hc]) (by regs; omega)
-    refine ⟨c', Reach.at (is := [.add r (.reg r)] ++ _) h (j := 0) rfl (by simp [hc])
-      (exec_add _ _ _ _) r', by rw [p']; omega, by rw [i']; regs, by rw [z']; regs, ?_,
-      fun r'' hr'' => by rw [k' r'' hr'']; regs⟩
-    rw [g']
-    regs
-    rw [Nat.pow_succ, show c.get r + c.get r = c.get r * 2 by omega, Nat.mul_assoc,
-      Nat.mul_comm 2 (2 ^ k)]
+        ∀ r', r' ≠ r → c'.get r' = c.get r' :=
+  ⟨_, straight_run h (by simp [Instr.straight]) hc, by simp [hc], by simp, by simp,
+    by simp [get_execStraight_dbl k hr], fun r' hr' => by simp [get_execStraight_dbl k hr, hr']⟩
 
 end Chaitin.U2.Universal

@@ -122,4 +122,91 @@ theorem halt_config_unique {P : Program} {c0 c c' : Config} {n n' : Nat}
   · rw [h] at h'; cases h'; rfl
   · exact absurd hl (early h' hs' h)
 
+/-! ## Straight-line code -/
+
+/-- `&` and `+`: the instructions that write a register and fall through. -/
+def Instr.straight : Instr → Bool
+  | .set _ _ | .add _ _ => true
+  | _ => false
+
+/-- One straight-line instruction. -/
+def stepStraight (c : Config) : Instr → Config
+  | .set r x => (c.put r (c.val x)).adv
+  | .add r x => (c.put r (c.get r + c.val x)).adv
+  | _ => c.adv
+
+/-- The configuration after the straight-line code `is`. -/
+def execStraight (is : List Instr) (c : Config) : Config := is.foldl stepStraight c
+
+section Straight
+
+variable {c : Config} {i : Instr} {is js : List Instr}
+
+@[simp] theorem stepStraight_set (r : Nat) (x : Arg) :
+    stepStraight c (.set r x) = (c.put r (c.val x)).adv := rfl
+
+@[simp] theorem stepStraight_add (r : Nat) (x : Arg) :
+    stepStraight c (.add r x) = (c.put r (c.get r + c.val x)).adv := rfl
+
+@[simp] theorem pc_stepStraight : (stepStraight c i).pc = c.pc + 1 := by cases i <;> rfl
+
+@[simp] theorem input_stepStraight : (stepStraight c i).input = c.input := by cases i <;> rfl
+
+@[simp] theorem size_stepStraight : (stepStraight c i).regs.size = c.regs.size := by
+  cases i <;> simp [stepStraight, Config.adv]
+
+@[simp] theorem execStraight_nil : execStraight [] c = c := rfl
+
+@[simp] theorem execStraight_cons : execStraight (i :: is) c = execStraight is (stepStraight c i) :=
+  rfl
+
+@[simp] theorem execStraight_append :
+    execStraight (is ++ js) c = execStraight js (execStraight is c) := List.foldl_append
+
+@[simp] theorem pc_execStraight : (execStraight is c).pc = c.pc + is.length := by
+  induction is generalizing c with
+  | nil => rfl
+  | cons i is ih => simp [ih]; omega
+
+@[simp] theorem input_execStraight : (execStraight is c).input = c.input := by
+  induction is generalizing c with
+  | nil => rfl
+  | cons i is ih => simp [ih]
+
+@[simp] theorem size_execStraight : (execStraight is c).regs.size = c.regs.size := by
+  induction is generalizing c with
+  | nil => rfl
+  | cons i is ih => simp [ih]
+
+end Straight
+
+/-! ## One instruction -/
+
+/-- Finish a register goal: rewrite `get` of `put`, discharging bounds and inequalities with
+`omega`. -/
+macro (name := regsDisch) "regs_disch" : tactic =>
+  `(tactic| first | omega |
+    (simp only [size_put, regs_adv, Config.adv, size_stepStraight, size_execStraight]; omega))
+
+/-- Simplify register reads and writes (`get` of `put` and `adv`, sizes, `pc` and `input`),
+with the side conditions discharged by `regs_disch`. -/
+macro "regs" : tactic => `(tactic| simp (disch := regs_disch) only [get_put_self, get_put_ne,
+  get_adv, get_mk, size_put, regs_adv, input_put, input_adv, pc_put, pc_adv, val_reg, val_const,
+  execStraight_nil, execStraight_cons, execStraight_append, stepStraight_set, stepStraight_add,
+  size_execStraight, input_execStraight, pc_execStraight])
+
+theorem exec_set (P : Program) (r : Nat) (x : Arg) (c : Config) :
+    exec P (.set r x) c = .next (c.put r (c.val x)).adv := rfl
+
+theorem exec_add (P : Program) (r : Nat) (x : Arg) (c : Config) :
+    exec P (.add r x) c = .next (c.put r (c.get r + c.val x)).adv := rfl
+
+theorem exec_eq_jump (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get r = c.val x)
+    (ht : c.get t < P.body.size) : exec P (.eq r x t) c = .next { c with pc := c.get t } := by
+  simp [exec, h, ht]
+
+theorem exec_eq_next (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get r ≠ c.val x) :
+    exec P (.eq r x t) c = .next c.adv := by
+  simp [exec, h]
+
 end Chaitin.U2

@@ -1,6 +1,6 @@
 import Chaitin.U2.Examples
 import Chaitin.U2.ParRun
-import Chaitin.U2.Universal.Turing
+import Chaitin.U2.Universal.Iff
 import Chaitin.U2.Random.MartinLof
 import Chaitin.U2.Random.Corollaries
 import Chaitin.Computability.Measure
@@ -651,17 +651,11 @@ fun w y ↦
 #guard_msgs in
 #print HaltsWith
 
-/-- The output decoding: `outDec y` reads `y` in base 128, digit `3` as bit `0` and digit `4`
-as bit `1`, from the least significant digit, up to the first other digit. -/
-example (y : ℕ) : outDec y =
-    if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0 := by
-  rw [outDec]
-
 /-- `Uf`, U2 as a partial function, is defined exactly on the words on which U2 halts. -/
-example (w : List Bool) : (Uf w).Dom ↔ Halts w := Iff.rfl
+example (w : List Bool) : (Uf w).Dom ↔ Halts w := dom_Uf
 
-/-- Its value is `outDec` of register `a` at the halt. -/
-example (w : List Bool) (m : ℕ) : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m := mem_Uf
+/-- Its value is register `a` at the halt. -/
+example (w : List Bool) (m : ℕ) : m ∈ Uf w ↔ HaltsWith w m := mem_Uf
 
 /--
 info: def Chaitin.Random.ΩOf : (List Bool →. ℕ) → ℝ≥0∞ :=
@@ -673,29 +667,31 @@ fun M ↦ ∑' (w : List Bool), if (M w).Dom then weight w else 0
 /-- The halting probability of `Uf` as a partial function is `Ω_U2`. -/
 example : ΩOf Uf = Ω_U2 := ΩOf_Uf
 
-/-- U2 is a universal Turing machine: every partial computable function is computed by a text,
-with the argument encoded by `encIn` as data. -/
-example (g : ℕ →. ℕ) (hg : Partrec g) :
-    ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n :=
-  U2_turing_universal g hg
+/-- U2 is a universal Turing machine: the functions computed by U2 texts, with the argument
+encoded by `encIn` as data, are exactly the partial computable functions. -/
+example (g : ℕ →. ℕ) :
+    Partrec g ↔ ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n := by
+  rw [U2_turing_universal_iff]
+  exact ⟨fun ⟨t, h⟩ => ⟨t, congrFun h⟩, fun ⟨t, h⟩ => ⟨t, funext h⟩⟩
 
 /--
-info: 'Chaitin.U2.Universal.U2_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Universal.U2_turing_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms U2_turing_universal
+#print axioms U2_turing_universal_iff
 
-/-- U2 is a universal prefix-free machine: every partial computable function with a prefix-free
-domain is simulated by a text. -/
-example (C : List Bool →. ℕ) (hC : Partrec C) (hpf : ∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) :
-    ∃ σ : Text, ∀ x : List Bool, Uf (σ.toBits ++ x) = C x :=
-  U2_ait_universal C hC hpf
+/-- U2 is a universal prefix-free machine: the machines that U2 runs after a text are exactly
+the partial computable functions with a prefix-free domain. -/
+example (C : List Bool →. ℕ) :
+    (Partrec C ∧ ∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) ↔
+      ∃ σ : Text, ∀ x : List Bool, Uf (σ.toBits ++ x) = C x :=
+  U2_ait_universal_iff C
 
 /--
-info: 'Chaitin.U2.Universal.U2_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Universal.U2_ait_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms U2_ait_universal
+#print axioms U2_ait_universal_iff
 
 /--
 info: def Chaitin.K : (List Bool →. ℕ) → ℕ → ℕ∞ :=
@@ -708,13 +704,13 @@ fun V y ↦ ⨅ w, ⨅ (_ : y ∈ V w), ↑w.length
 machine plus a constant. -/
 example (C : List Bool →. ℕ) (hC : Partrec C) (hpf : ∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 4 * σ.length :=
-  K_invariance C hC hpf
+  U2_K_invariance C hC hpf
 
 /--
-info: 'Chaitin.U2.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Universal.U2_K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms K_invariance
+#print axioms U2_K_invariance
 
 /-! ## Randomness -/
 

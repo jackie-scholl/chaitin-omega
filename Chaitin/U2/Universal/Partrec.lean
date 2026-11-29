@@ -4,16 +4,17 @@ import Chaitin.U2.Universal.TM2
 /-!
 # Compiled `ToPartrec.Code` machines on U2
 
-The U2 programs for partial computable functions run Mathlib's `PartrecToTM2` machine for a
-`ToPartrec.Code`, compiled by `Chaitin.U2.Universal.TM2C` with the layout `specAt`
-(`Chaitin.Compile.PartrecTM2`): registers `a b c d` hold the stacks, `a` holds the input
-`enc symΓ (trList [n])` and, when the machine stops, the output `outVal m` (`machine_run`).
+`machine_run`: Mathlib's `PartrecToTM2` machine for a `ToPartrec.Code`, compiled by
+`Chaitin.U2.Universal.TM2ToU2` with the layout `specAt` (`Chaitin.Compile.PartrecTM2`) and
+started with the input `enc symΓ (trList [n])` in `a`, never halts when the code's function is
+undefined at `n`, and otherwise stops at its `onHalt` piece with `outVal m` in `a`. Registers
+`a b c d` hold the machine's stacks.
 -/
 
 namespace Chaitin.U2.Universal
 
 open Turing PartrecToTM2 Chaitin.U2 Chaitin.Compile Chaitin.Compile.TM2C
-  Chaitin.U2.Universal.TM2C
+  Chaitin.U2.Universal.TM2ToU2
 
 /-- Where the machine stops with value `m`, having started at `u`: at piece `onHalt` with
 `outVal m` in `a`, the other stacks empty, and the input and the registers from `e` up to the
@@ -58,14 +59,15 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
   refine ⟨fun hnd => ?_, fun m hm => ?_⟩
   · have hnd' : ¬ (StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n])).Dom := by
       rw [hev]; exact hnd
-    exact diverges_sim (specAt_valid c _ _) hreg hsz hC hnd' hrel
+    exact diverges_sim (specAt_valid c _ _) hreg hsz hC (supports_specAt c _ _) hnd' hrel
   · have hmem : PartrecToTM2.halt [m] ∈
         StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n]) := by
       rw [hev]; exact Part.mem_map _ (Part.mem_map _ hm)
-    obtain ⟨u', hr, _, hpc', hT, hF⟩ := eval_sim (specAt_valid c _ _) hreg hsz hC hmem hrel
+    obtain ⟨u', hr, _, hpc', hT, hF⟩ :=
+      eval_sim (specAt_valid c _ _) hreg hsz hC (supports_specAt c _ _) hmem hrel
     refine ⟨u', hr, ⟨by simpa [PartrecToTM2.halt, target, S, specAt] using hpc',
       (hT .main).2.trans ?_, (hT .rev).2.trans ?_, (hT .aux).2.trans ?_, (hT .stack).2.trans ?_,
-      hF.1, hF.2.1, fun r hr4 hrM => hF.2.2 r hrM fun k => ((hreg4 k).trans_le hr4).ne⟩⟩
+      hF.input, hF.size, fun r hr4 hrM => hF.get r hrM fun k => ((hreg4 k).trans_le hr4).ne⟩⟩
     all_goals simp [PartrecToTM2.halt, specAt, outVal, enc]
 
 end Chaitin.U2.Universal

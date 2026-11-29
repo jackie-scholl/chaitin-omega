@@ -7,7 +7,7 @@ import Chaitin.U2.Digits
 /-!
 # Ω_U2 is Martin-Löf random
 
-U2 is an optimal machine, `IsOptimal` (`U2_universal`): it is partial computable
+U2 is an optimal machine, `IsOptimal` (`Uf_isOptimal`): it is partial computable
 (`Uf_partrec`), its domain is prefix-free (`halts_prefixFree`), and it runs every partial
 computable prefix-free machine after a fixed program (`U2_ait_universal`). The
 general theorems of `Chaitin.Random` apply: Chaitin's bound (`chaitin`), Kraft–Chaitin
@@ -24,32 +24,34 @@ open Chaitin.Random Chaitin.U2.Universal
 
 /-! ## U2 is an optimal machine -/
 
-theorem U2_universal : IsOptimal Uf :=
-  .of_simulation Uf_partrec halts_prefixFree fun C hC hpf =>
+theorem Uf_isOptimal : IsOptimal Uf :=
+  .of_simulation Uf_partrec (by simpa only [dom_Uf] using halts_prefixFree) fun C hC hpf =>
     let ⟨σ, hσ⟩ := U2_ait_universal C hC hpf
     ⟨σ.toBits, hσ⟩
 
 /-- The halting probability of `Uf` is `Ω_U2`. -/
-theorem ΩOf_Uf : ΩOf Uf = Ω_U2 := rfl
+theorem ΩOf_Uf : ΩOf Uf = Ω_U2 := by
+  rw [ΩOf_eq_tailOf, show (fun w => (Uf w).Dom) = Halts from funext fun _ => propext dom_Uf]
+  rfl
 
 /-! ## Randomness -/
 
 /-- **Chaitin's theorem for U2.** The first `n` bits of `Ω_U2` have prefix complexity at least
 `n − c` on U2. -/
 theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (Ω2pre n)) + c := by
-  simpa only [ΩOf_Uf, Ω2pre] using U2_universal.chaitin
+  simpa only [ΩOf_Uf, Ω2pre] using Uf_isOptimal.chaitin
 
 /-- **Kraft–Chaitin for U2.** -/
 theorem kraft_chaitin {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
     (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
     ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K Uf y ≤ (d + c : ℕ) :=
-  U2_universal.kraft_chaitin hreq hW
+  Uf_isOptimal.kraft_chaitin hreq hW
 
 /-- **Schnorr's direction of Levin–Schnorr, for U2.** -/
 theorem mlRandom_of_K {x : ℕ → Bool}
     (hx : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (prefixOf x n)) + c) :
     MLRandom x :=
-  U2_universal.mlRandom_of_K hx
+  Uf_isOptimal.mlRandom_of_K hx
 
 /-- **`Ω_U2` is Martin-Löf random.** -/
 theorem omega_mlRandom : MLRandom Ω2bit := mlRandom_of_K chaitin

@@ -25,11 +25,12 @@ import Chaitin.Computability.Words
 import Chaitin.Computability.Complexity
 import Chaitin.Computability.Evaln
 import Chaitin.Compile.TM2
+import Chaitin.Compile.Sim
 import Chaitin.Computability.Search
 import Chaitin.Compile.PartrecTM2
 import Chaitin.Computability.EncIn
 import Chaitin.Computability.Machine
-import Chaitin.U2.Universal.Run
+import Chaitin.U2.Universal.CodeAt
 import Chaitin.U2.Universal.Macros
 import Chaitin.U2.Universal.Layout
 import Chaitin.U2.Universal.TM2Code
@@ -37,6 +38,7 @@ import Chaitin.U2.Universal.TM2
 import Chaitin.U2.Universal.Partrec
 import Chaitin.U2.Universal.AIT
 import Chaitin.U2.Universal.Turing
+import Chaitin.U2.Universal.Iff
 import Chaitin.Computability.Random
 import Chaitin.Computability.Binary
 import Chaitin.Computability.Measure

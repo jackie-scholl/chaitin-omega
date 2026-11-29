@@ -1,4 +1,5 @@
 import Mathlib.Tactic.Ring
+import Mathlib.Data.Nat.Digits.Defs
 import Mathlib.Computability.TuringMachine.StackTuringMachine
 
 /-!
@@ -11,7 +12,7 @@ digits `sym γ ∈ 1..127`, so the lowest digit is `0` exactly when the stack is
 
 The local state is resolved at compile time: there is one block for each pair (label, state),
 numbered by `Spec.blk`, and `Spec.blocksOf` lists the blocks in that order. A compiler for a
-particular machine (`Chaitin.U2.Universal.TM2C` for U2) supplies the code of a block.
+particular machine (`Chaitin.U2.Universal.TM2ToU2` for U2) supplies the code of a block.
 -/
 
 namespace Chaitin.Compile.TM2C
@@ -26,6 +27,13 @@ variable {K Γ Λ σ : Type*}
 def enc (sym : Γ → Nat) : List Γ → Nat
   | [] => 0
   | γ :: l => sym γ + 128 * enc sym l
+
+/-- `enc` reads the digits of the symbols in base 128, top first. -/
+theorem enc_eq_ofDigits (sym : Γ → Nat) (l : List Γ) :
+    enc sym l = Nat.ofDigits 128 (l.map sym) := by
+  induction l with
+  | nil => rfl
+  | cons γ l ih => simp [enc, Nat.ofDigits_cons, ih]
 
 /-- The lowest digit of a stack: `0` when it is empty. -/
 def topCode (sym : Γ → Nat) : Option Γ → Nat

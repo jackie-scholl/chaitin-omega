@@ -21,7 +21,7 @@ a proof of non-halting.
   (depth 72, precision 50.74, 49 fixed bits) and `omega2_bounds_D72K4` (49.36, 48 fixed bits)
   are at the tag `archive/explorers-v1`.
 * **U2 is universal**, both as a Turing machine (`U2_turing_universal`) and as a prefix-free
-  machine (`U2_ait_universal`, with `K_invariance`), so `Ω_U2` is a Chaitin Ω.
+  machine (`U2_ait_universal`, with `U2_K_invariance`), so `Ω_U2` is a Chaitin Ω.
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
   Chaitin's bound `K(Ω↾n) ≥ n − c` (`chaitin`; Chaitin 1975) on the way, and so irrational
   (`omega2_irrational`).
@@ -399,21 +399,26 @@ optimizations pay off by far more than a depth step.
 `Quot.sound`:
 
 * `U2_turing_universal`: every partial computable `g : ℕ →. ℕ` has a U2 text `t` with
-  `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `outVal (g n)` at the `%`
-  (`U2_turing_haltsWith`).
+  `evalNat t = g`, that is `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `g n` at the
+  `%` (`U2_turing_haltsWith`).
 * `U2_ait_universal`: every partial computable `C` with a prefix-free domain has a U2 text `σ`
   with `Uf (σ.toBits ++ x) = C x` for all `x` (`U2_ait_haltsWith` with registers), so
-  `K_invariance` gives `K Uf y ≤ K C y + 4·|σ|`.
+  `U2_K_invariance` gives `K Uf y ≤ K C y + 4·|σ|`.
+* With the converses (U2 is partial computable and its domain is prefix-free), both are
+  characterizations, like Mathlib's `Nat.Partrec.Code.exists_code`:
+  `U2_turing_universal_iff : Partrec g ↔ ∃ t, evalNat t = g` and
+  `U2_ait_universal_iff : (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔
+  ∃ σ, ∀ x, Uf (σ.toBits ++ x) = C x`.
 
-`Uf` reads its output register through the compiler's base-128 decoder `outDec`, so universality
-and `K Uf` are relative to that decoder, while `Ω_U2` depends only on the domain of U2.
+`Uf w` is register `a` at the halt, with no decoding: the compiled program turns the
+machine's base-128 output into the number itself (`aitOut`) before its `%`.
 
 Mathlib's `PartrecToTM2` machine (`Turing.PartrecToTM2` in
 `Mathlib.Computability.TuringMachine.ToPartrec`, a `Turing.TM2` machine) is compiled to U2
-(`Chaitin.U2.Universal.TM2C`, `stmt_sim`, `eval_sim`, `diverges_sim`), and a read-on-demand loop
-over `!f` runs the compiled domain search on the prefix read so far, reading one more bit until
-the search answers that the prefix is in the domain, and then runs the compiled machine
-(`aitProg_spec`). Each TM2 stack lives in a register as a base-128 numeral, top symbol lowest. A
+(`Chaitin.U2.Universal.TM2ToU2`, `stmt_sim`, `eval_sim`, `diverges_sim`; the compiler is
+computable, and the tests compile and run small codes), and a read-on-demand loop over `!f`
+runs the compiled domain search on the prefix read so far, reading one more bit until the search
+answers that the prefix is in the domain, and then runs the compiled machine (`aitProg_spec`). Each TM2 stack lives in a register as a base-128 numeral, top symbol lowest. A
 push is seven doublings `+R,R` and an addition; a pop or a peek runs `divmod`, a loop that counts
 up to the value using only equality tests, and then dispatches on the digit with a chain of
 `&t,L=D,s,t`. A jump loads its target label into a scratch register first (`&t,L=t,t,t`). Code
@@ -425,9 +430,9 @@ that the parser reads the printed program back.
 ### Ω_U2 is Martin-Löf random
 
 `Chaitin.U2.omega_mlRandom : MLRandom Ω2bit`, where `Ω2bit` is the binary expansion of `Ω_U2`
-read with floors. U2 is an optimal machine (`IsOptimal`, `U2_universal`): `Uf_partrec`
+read with floors. U2 is an optimal machine (`IsOptimal`, `Uf_isOptimal`): `Uf_partrec`
 (from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree` and
-`K_invariance`. Every optimal machine has halting probability below `1`
+`U2_K_invariance`. Every optimal machine has halting probability below `1`
 (`IsOptimal.omega_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
 `(m + 1)`-bit words `1ᵐ0`, would output numbers of complexity at least `2^{m+1}`); for U2 this is
 also `omega2_lt_one` directly, from `omega2_le_half`. Tests are measured with `coverMeasure`, the
