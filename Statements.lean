@@ -1,5 +1,6 @@
 import Certificates.Examples
 import Chaitin.U2.ParRun
+import Chaitin.U2.CountCorrect
 import Chaitin.U2.Universal.Iff
 import Chaitin.U2.Universal.Acceptable
 import Chaitin.U2.Random.MartinLof
@@ -572,6 +573,85 @@ info: 'Chaitin.U2.halts_table2_28' depends on axioms: [propext, Classical.choice
 -/
 #guard_msgs in
 #print axioms halts_table2_28
+
+/-! ### The counts of `omega u2-table`
+
+`countU2 R fuel` is the proved counter that `omega u2-table` runs. When it reports no undecided
+run, its counts are the numbers of halting words of each length up to `R` bits; otherwise every
+length below the first undecided one (`Counts.exactBelow`, which `u2-table` prints) is exact. Its
+`maxEqs` is then the most executions of `=` (`eqsRun`) in the run of a halting word (`HaltEqs`).
+The dead check it uses, `aDead`, is sound. -/
+
+example {R fuel : ℕ} (h : (countU2 R fuel).unknown.all (· == 0) = true) :
+    (countU2 R fuel).halts.toList =
+      (List.range (R + 1)).map fun L => {w : Word | w.length = L ∧ Halts w}.ncard :=
+  countU2_halts h
+
+example {R fuel L : ℕ} (hL : L ≤ R) (h : L < (countU2 R fuel).exactBelow) :
+    (countU2 R fuel).halts.getD L 0 = {w : Word | w.length = L ∧ Halts w}.ncard :=
+  countU2_exactBelow hL h
+
+/--
+info: def Chaitin.U2.eqAt : Program → Config → ℕ :=
+fun P c ↦
+  match P.body[c.pc]? with
+  | some (Instr.eq r x t) => 1
+  | x => 0
+-/
+#guard_msgs in
+#print eqAt
+
+/-! `eqsRun P n c` counts the executions of `=` among the first `n` steps of the run. -/
+
+example (P : Program) (c : Config) : eqsRun P 0 c = 0 := rfl
+
+example (P : Program) (n : ℕ) (c : Config) :
+    eqsRun P (n + 1) c = match step P c with
+      | .next c' => eqAt P c + eqsRun P n c'
+      | _ => 0 := rfl
+
+/--
+info: def Chaitin.U2.HaltEqs : Word → ℕ → Prop :=
+fun w e ↦ ∃ P d n, decode w = some (P, d) ∧ run P n (P.start d) = Result.halt ∧ eqsRun P n (P.start d) = e
+-/
+#guard_msgs in
+#print HaltEqs
+
+example {R fuel L : ℕ} (hL : L ≤ R) (hu : ∀ k ≤ L, (countU2 R fuel).unknown.getD k 0 = 0) :
+    (∀ w e, w.length ≤ L → HaltEqs w e → e ≤ (countU2 R fuel).maxEqs) ∧
+      ((countU2 R fuel).maxEqs = 0 ∨
+        ∃ w, w.length ≤ R ∧ HaltEqs w (countU2 R fuel).maxEqs) :=
+  countU2_maxEqs hL hu
+
+example {w : Word} {e e' : ℕ} (h : HaltEqs w e) (h' : HaltEqs w e') : e = e' := h.unique h'
+
+example {P : Program} {budget pc : ℕ} {regs : Array ℕ} (h : aDead P budget pc regs = true)
+    (input : List Bool) (m : ℕ) : run P m ⟨pc, regs, input⟩ ≠ .halt :=
+  aDead_sound h input m
+
+/--
+info: 'Chaitin.U2.countU2_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms countU2_halts
+
+/--
+info: 'Chaitin.U2.countU2_exactBelow' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms countU2_exactBelow
+
+/--
+info: 'Chaitin.U2.countU2_maxEqs' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms countU2_maxEqs
+
+/--
+info: 'Chaitin.U2.aDead_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms aDead_sound
 
 /-! ## Bounds -/
 
