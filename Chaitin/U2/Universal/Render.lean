@@ -19,20 +19,17 @@ namespace Chaitin.U2
 
 /-! ## Rendering -/
 
-/-- The bijective base-8 digits (`0`–`7`) of `v ≥ 1`, most significant first, when
-`v ≤ fuel`. -/
-def nameDigitsF : Nat → Nat → List Nat
-  | 0, v => [v - 1]
-  | f + 1, v => if v ≤ 8 then [v - 1] else nameDigitsF f ((v - 1) / 8) ++ [(v - 1) % 8]
+/-- The digits of `v` in base `b`, most significant first, when `v ≤ fuel`: with offset `o = 0`
+the ordinary digits, with `o = 1` the bijective ones of `v ≥ 1` (digit `d` standing for `d + 1`). -/
+def digitsF (b o : Nat) : Nat → Nat → List Nat
+  | 0, v => [v - o]
+  | f + 1, v => if v < b + o then [v - o] else digitsF b o f ((v - o) / b) ++ [(v - o) % b]
 
-def nameDigits (v : Nat) : List Nat := nameDigitsF v v
+/-- The bijective base-8 digits (`0`–`7`) of `v ≥ 1`. -/
+def nameDigits (v : Nat) : List Nat := digitsF 8 1 v v
 
-/-- Binary digits, most significant first, when `k ≤ fuel`. -/
-def binDigitsF : Nat → Nat → List Nat
-  | 0, k => [k]
-  | f + 1, k => if k < 2 then [k] else binDigitsF f (k / 2) ++ [k % 2]
-
-def binDigits (k : Nat) : List Nat := binDigitsF k k
+/-- Binary digits. -/
+def binDigits (k : Nat) : List Nat := digitsF 2 0 k k
 
 def letterCode (d : Nat) : Code := ⟨d % 8, by omega⟩
 
@@ -81,55 +78,44 @@ def Program.WF (P : Program) : Bool :=
 
 /-! ## Digits -/
 
-theorem nameDigitsF_fuel : ∀ f g v, v ≤ f → v ≤ g → nameDigitsF f v = nameDigitsF g v
+theorem digitsF_fuel {b o : Nat} (hb : 2 ≤ b) :
+    ∀ f g v, v ≤ f → v ≤ g → digitsF b o f v = digitsF b o g v
   | 0, 0, _, _, _ => rfl
   | 0, g + 1, v, h, _ => by
     have : v = 0 := by omega
-    subst this; simp [nameDigitsF]
+    subst this; simp [digitsF]; omega
   | f + 1, 0, v, _, h => by
     have : v = 0 := by omega
-    subst this; simp [nameDigitsF]
+    subst this; simp [digitsF]; omega
   | f + 1, g + 1, v, hf, hg => by
-    simp only [nameDigitsF]
+    simp only [digitsF]
     split
     · rfl
-    · rw [nameDigitsF_fuel f g ((v - 1) / 8) (by omega) (by omega)]
+    · have := Nat.div_lt_self (n := v - o) (by omega) (show 1 < b by omega)
+      rw [digitsF_fuel hb f g ((v - o) / b) (by omega) (by omega)]
+
+theorem digitsF_eq {b o : Nat} (hb : 2 ≤ b) (v : Nat) :
+    digitsF b o v v = if v < b + o then [v - o] else
+      digitsF b o ((v - o) / b) ((v - o) / b) ++ [(v - o) % b] := by
+  cases v with
+  | zero => simp [digitsF]; omega
+  | succ m =>
+    simp only [digitsF]
+    split
+    · rfl
+    · have := Nat.div_lt_self (n := m + 1 - o) (by omega) (show 1 < b by omega)
+      rw [digitsF_fuel hb m _ _ (by omega) (Nat.le_refl _)]
 
 theorem nameDigits_eq (v : Nat) :
     nameDigits v = if v ≤ 8 then [v - 1] else nameDigits ((v - 1) / 8) ++ [(v - 1) % 8] := by
-  unfold nameDigits
-  cases v with
-  | zero => rfl
-  | succ m =>
-    simp only [nameDigitsF]
-    split
-    · rfl
-    · rw [nameDigitsF_fuel m ((m + 1 - 1) / 8) ((m + 1 - 1) / 8) (by omega) (Nat.le_refl _)]
-
-theorem binDigitsF_fuel : ∀ f g k, k ≤ f → k ≤ g → binDigitsF f k = binDigitsF g k
-  | 0, 0, _, _, _ => rfl
-  | 0, g + 1, k, h, _ => by
-    have : k = 0 := by omega
-    subst this; simp [binDigitsF]
-  | f + 1, 0, k, _, h => by
-    have : k = 0 := by omega
-    subst this; simp [binDigitsF]
-  | f + 1, g + 1, k, hf, hg => by
-    simp only [binDigitsF]
-    split
-    · rfl
-    · rw [binDigitsF_fuel f g (k / 2) (by omega) (by omega)]
+  rw [nameDigits, digitsF_eq (by decide)]
+  simp only [show v < 8 + 1 ↔ v ≤ 8 by omega]
+  rfl
 
 theorem binDigits_eq (k : Nat) :
     binDigits k = if k < 2 then [k] else binDigits (k / 2) ++ [k % 2] := by
-  unfold binDigits
-  cases k with
-  | zero => rfl
-  | succ m =>
-    simp only [binDigitsF]
-    split
-    · rfl
-    · rw [binDigitsF_fuel m ((m + 1) / 2) ((m + 1) / 2) (by omega) (Nat.le_refl _)]
+  rw [binDigits, digitsF_eq (by decide)]
+  rfl
 
 /-! ## Reading symbols -/
 
