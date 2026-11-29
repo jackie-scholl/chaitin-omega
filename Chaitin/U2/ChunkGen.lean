@@ -2,26 +2,27 @@ import Chaitin.Cli
 import Chaitin.U2.Best
 
 /-!
-The text of the chunked certificates that `omega u2-chunks-best` writes, and the parsers that
-read the settings, cuts and slice values back when it resumes. Untrusted: the certificates are
-checked by Lean when they are built.
+The text of the chunked certificates that `omega u2-chunks-best` writes, and the parser that
+reads the settings and cuts back when it runs again. Untrusted: the certificates are checked by
+Lean when they are built.
 
 A certificate `<pkg>.<base>` has a jobs module `<pkg>.<base>.Jobs` (the frontier `splits` and
-the thresholds), one module per slice `<pkg>.<base>.C<i>` (the value of a range of jobs, by
-`native_decide`), and a root module `<pkg>.<base>` that adds them up with `u2JobsFrom_step`
-and `u2JobsFrom_of_length` into a bound on `Ω_U2` by `omega2_bounds_jobs`.
+the thresholds), one module per slice `<pkg>.<base>.C<i>`, which states and computes the value of
+a range of jobs with `u2_slice%` (`Chaitin.U2.SliceCmd`) while it is built, and a root module
+`<pkg>.<base>` whose `u2_total%` adds them up with `u2JobsFrom_step` and `u2JobsFrom_of_length`
+into a bound on `Ω_U2` by `omega2_bounds_jobs`. The generator computes no slice value.
 -/
 
 namespace Chaitin.U2.ChunkGen
 
 open Chaitin.Cli
 
-/-- What `u2-chunks-best` writes: the job value, its slice statements and the root module. -/
+/-- What `u2-chunks-best` writes: the job value, its slice commands and the root module. -/
 structure ChunkMode (τ : Type) where
   /-- The module prefix of the certificate. -/
   pkg : String
   base : String
-  /-- The line of the jobs file that names the settings, to resume only with the same ones. -/
+  /-- The line of the jobs file that names the settings, to run again only with the same ones. -/
   header : String
   /-- The command, for the docstrings. -/
   cmd : String
@@ -34,14 +35,10 @@ structure ChunkMode (τ : Type) where
   cost : τ → Nat
   /-- Definitions of the jobs file besides `splits`. -/
   defs : String
-  /-- The statement of slice `(a, n)`. -/
-  stmt : Nat → Nat → τ → String
-  /-- The `(a, n)` and value of a slice module written by `stmt`, if its settings match. -/
-  read : String → Option (Nat × Nat × τ)
-  /-- The root module from the slice names, their values, the cuts and the number of jobs. -/
-  top : Array String → Array τ → Array (Nat × Nat) → Nat → String
-  /-- The bounds `(lo, hi)` in units of `2^{-n}`, and a line on the gap. -/
-  summary : τ → Nat × Nat × String
+  /-- The command of slice `(a, n)`. -/
+  stmt : Nat → Nat → String
+  /-- The root module from the slice names, the cuts and the number of jobs. -/
+  top : Array String → Array (Nat × Nat) → Nat → String
 
 /-- The numerals of a string, ignoring everything else. -/
 def numsOf (l : String) : List Nat :=
@@ -53,14 +50,6 @@ def numsOf (l : String) : List Nat :=
   go l.toList none
 
 def showPath (p : List Nat) : String := "[" ++ ", ".intercalate (p.map toString) ++ "]"
-
-def showTally (t : Tally) : List String :=
-  [t.halt, t.undec, t.text, t.dlo, t.dhi, t.tnodes, t.dnodes].map toString
-
-/-- A tally as `⟨…⟩`, the first line starting with `first`, wrapped below it. -/
-def wrapTally (first : String) (t : Tally) (tail : String) : String :=
-  wrapList (first ++ "⟨") (String.ofList (List.replicate (first.length + 1) ' ')) (showTally t)
-    (100 - tail.length - 1) ++ "⟩" ++ tail
 
 /-- The text after `pre` in `s` up to `post`. -/
 def between (s pre post : String) : Option String :=
@@ -116,25 +105,25 @@ def parseJobs {τ : Type} (m : ChunkMode τ) (text : String) : Option (List (Lis
     | _ => none
   return (paths, (pairs cutNums).toArray)
 
-def sliceFile {τ : Type} (m : ChunkMode τ) (c : String) (i count a n : Nat) (v : τ) : String :=
-  s!"import {m.full}.Jobs\n\n" ++
-  doc s!"Slice {i} of {count} of `{m.full}`, written by `omega {m.cmd}`: jobs {a} to {a + n - 1}." ++
+def sliceFile {τ : Type} (m : ChunkMode τ) (c : String) (i count a n : Nat) : String :=
+  s!"import {m.full}.Jobs\nimport Chaitin.U2.SliceCmd\n\n" ++
+  doc s!"Slice {i} of {count} of `{m.full}`, written by `omega {m.cmd}`: jobs {a} to {a + n - 1}, computed once by `u2_slice%` when the module is built." ++
   s!"\n\nnamespace {m.full}.{c}\n\nopen Chaitin.U2\n\n" ++
-  s!"{m.stmt a n v}\n\nend {m.full}.{c}\n"
+  s!"{m.stmt a n}\n\nend {m.full}.{c}\n"
 
-/-- The `have` chain from the last slice down to the first. -/
-def chunkHaves (base step : String) (names : Array String) : String :=
-  String.join ((List.range names.size).reverse.map fun i =>
-    s!"  have e{i} := {step} {base}.{names[i]!}.chunk e{i + 1}\n")
+/-- The order of `#print axioms` (`Lean.Name.lt`): fewer components first, then the components
+from the root. -/
+def nameLt (a b : String) : Bool :=
+  let ca := a.splitOn "."
+  let cb := b.splitOn "."
+  ca.length < cb.length || ca.length == cb.length && decide (ca < cb)
 
-/-- A check that the headline theorem `thm` of a certificate `pkg.base` depends only on the
-standard axioms and on `nat` axioms of `native_decide` in its own modules. -/
-def axiomCheck (full thm : String) (nat : Nat) : String :=
-  s!"open Lean in\nrun_cmd do\n  let axs ← collectAxioms ``{thm}\n" ++
-  s!"  let own := axs.filter (`{full}).isPrefixOf\n" ++
-  s!"  unless own.size == {nat} && axs.all fun a =>\n" ++
-  s!"      own.contains a || [``propext, ``Classical.choice, ``Quot.sound].contains a do\n" ++
-  s!"    throwError \"unexpected axioms: \{axs}\"\n\n"
+/-- A `#guard_msgs` check that the theorem `thm` depends on exactly the standard axioms and the
+axioms `own`. -/
+def axiomCheck (thm : String) (own : List String) : String :=
+  let axs := (["propext", "Classical.choice", "Quot.sound"] ++ own).toArray.qsort nameLt
+  s!"/--\ninfo: '{thm}' depends on axioms: [" ++ ",\n ".intercalate axs.toList ++ "]\n-/\n" ++
+  s!"#guard_msgs in\n#print axioms {thm}\n"
 
 /-- How the thresholds stop the walk, for the docstrings. -/
 def stopsText (t td : Nat) : String :=
@@ -152,52 +141,34 @@ def u2BestMode (pkg : String) (fuel R t td slices : Nat) : ChunkMode Tally :=
     val := u2JobVal fuel (u2Thresh R t) (u2Thresh R td),
     cost := fun x => x.tnodes + x.dnodes
     defs := s!"def E : Nat := Chaitin.U2.u2Thresh {R} {t}\n\ndef Ed : Nat := Chaitin.U2.u2Thresh {R} {td}\n"
-    stmt := fun a n v =>
-      s!"theorem chunk :\n    u2ChunkSum {fuel} E Ed {R} splits {a} {n} =\n" ++
-      wrapTally "      " v " := by" ++ "\n  native_decide"
-    read := fun text => do
-      let s ← between text "theorem chunk :" ":= by"
-      let s ← s.trimAscii.toString.dropPrefix? "u2ChunkSum"
-      match numsOf s.toString with
-      | [f, r, a, n, h, u, x, dl, dh, tn, dn] =>
-        if f == fuel && r == R then some (a, n, ⟨h, u, x, dl, dh, tn, dn⟩) else none
-      | _ => none
-    top := fun names vals cuts njobs =>
-      let total := vals.foldr (· + ·) 0
+    stmt := fun a n => s!"u2_slice% chunk : u2ChunkSum {fuel} E Ed {R} splits {a} {n}"
+    top := fun names _ njobs =>
       let imports := String.join (names.toList.map fun c => s!"import {full}.{c}\n")
       let m := names.size
-      let fn := s!"u2JobsFrom {fuel} {base}.E {base}.Ed {R} {base}.splits"
-      s!"import Chaitin.U2.BestSound\n{imports}\n" ++
+      let thm := s!"{pkg}.omega2_bounds_{base}"
+      s!"import Chaitin.U2.BestSound\nimport Chaitin.U2.SliceCmd\n{imports}\n" ++
       doc (s!"The certificate for Ω_U2 from the combined explorer with depth at most {R}, " ++
         s!"{stopsText t td}, from {m} slices of the {njobs} jobs of `{base}.splits`, written by " ++
-        s!"`omega u2-chunks-best {R} {t} {td}`. Build it with `lake build {full}`.") ++
-      s!"\n\nopen scoped ENNReal\n\nnamespace {pkg}\n\nopen Chaitin.U2\n\n" ++
+        s!"`omega u2-chunks-best {R} {t} {td}`. Build it with `lake build {full}`: " ++
+        "`u2_total%` adds up the values of the slices and states the bounds " ++
+        s!"`omega2_bounds_{base}`, which it prints.") ++
+      s!"\n\nnamespace {pkg}\n\nopen Chaitin.U2\n\n" ++
       s!"theorem {base}.length : (u2Jobs {base}.splits {R}).length = {njobs} := by native_decide\n\n" ++
-      s!"theorem {base}.total :\n    {fn} 0 =\n" ++ wrapTally "      " total " := by" ++ "\n" ++
-      s!"  have e{m} : {fn} {(cuts.back?.map fun (a, n) => a + n).getD 0} = 0 :=\n" ++
-      s!"    u2JobsFrom_of_length (Nat.le_of_eq {base}.length)\n" ++
-      s!"{chunkHaves base "u2JobsFrom_step" names}  exact e0.trans rfl\n\n" ++
-      s!"theorem omega2_bounds_{base} :\n" ++
-      wrap "    " "      " [s!"({total.lo potD} : ℝ≥0∞) / 2 ^ {R} ≤ Ω_U2 ∧",
-        s!"Ω_U2 ≤ {total.hi potD} / 2 ^ {R} :="] ++
-      s!"\n  omega2_bounds_jobs {base}.total rfl rfl\n\n" ++
-      axiomCheck full s!"omega2_bounds_{base}" (m + 1) ++
-      s!"end {pkg}\n"
-    summary := fun x =>
-      let up (n : Nat) := (n + potD - 1) / potD
-      (x.lo potD, x.hi potD,
-        s!"open text and data leaves {up (x.text + x.dhi - x.dlo)} (open text above {up x.text}), undecided {x.undec}") }
+      wrap "u2_total% " "  " ([s!"{base}.total,", s!"omega2_bounds_{base}", "from",
+        s!"{base}.length"] ++ names.toList.map fun c => s!"{base}.{c}.chunk") ++
+      s!"\n\nend {pkg}\n\n" ++
+      axiomCheck thm (s!"{full}.length._native.native_decide.ax_1_1" ::
+        names.toList.map fun c => s!"{full}.{c}.chunk._native.u2_slice.ax_1") }
 
-/-- Every file of a certificate, relative to the package root, from its frontier, cuts and slice
-values. -/
-def certFiles {τ : Type} [Add τ] [Zero τ] (m : ChunkMode τ) (splits : List (List Nat))
-    (cuts : Array (Nat × Nat)) (vals : Array τ) : List (System.FilePath × String) :=
+/-- Every file of a certificate, relative to the package root, from its frontier and cuts. -/
+def certFiles {τ : Type} (m : ChunkMode τ) (splits : List (List Nat))
+    (cuts : Array (Nat × Nat)) : List (System.FilePath × String) :=
   let names := sliceNames cuts.size
   let njobs := (u2Jobs splits m.n).length
   [(m.dir / "Jobs.lean", jobsFile m splits cuts)] ++
   (List.range cuts.size).map (fun i =>
     let (a, n) := cuts[i]!
-    (m.dir / s!"{names[i]!}.lean", sliceFile m names[i]! i cuts.size a n (vals.getD i 0))) ++
-  [(m.topPath, m.top names vals cuts njobs)]
+    (m.dir / s!"{names[i]!}.lean", sliceFile m names[i]! i cuts.size a n)) ++
+  [(m.topPath, m.top names cuts njobs)]
 
 end Chaitin.U2.ChunkGen
