@@ -10,8 +10,9 @@ import Chaitin.U2.Digits
 U2 is an optimal machine, `IsOptimal` (`Uf_isOptimal`): it is partial computable
 (`Uf_partrec`), its domain is prefix-free (`halts_prefixFree`), and it runs every partial
 computable prefix-free machine after a fixed program (`U2_ait_universal`). The
-general theorems of `Chaitin.Random` apply: Chaitin's bound (`chaitin`), Kraft–Chaitin
-(`kraft_chaitin`), Schnorr's direction of Levin–Schnorr (`mlRandom_of_K`), and the
+general theorems of `Chaitin.AIT` and `Chaitin.Random` apply: Chaitin's bound
+(`exists_le_K_Ω2pre_add`), Kraft–Chaitin (`kraft_chaitin`), Schnorr's direction of
+Levin–Schnorr (`mlRandom_of_K`), and the
 Martin-Löf randomness of the binary expansion `Ω2bit` of `Ω_U2` (`omega_mlRandom`, and against
 the fair-coin measure on Cantor space, `omega_mlRandom_cantor`).
 -/
@@ -20,7 +21,7 @@ open scoped ENNReal
 
 namespace Chaitin.U2
 
-open Chaitin.Random Chaitin.U2.Universal
+open Chaitin.AIT Chaitin.Random Chaitin.U2.Universal
 
 /-! ## U2 is an optimal machine -/
 
@@ -30,16 +31,17 @@ theorem Uf_isOptimal : IsOptimal Uf :=
     ⟨σ.toBits, hσ⟩
 
 /-- The halting probability of `Uf` is `Ω_U2`. -/
-theorem ΩOf_Uf : ΩOf Uf = Ω_U2 := by
-  rw [ΩOf_eq_tailOf, show (fun w => (Uf w).Dom) = Halts from funext fun _ => propext dom_Uf]
+theorem haltingProb_Uf : haltingProb Uf = Ω_U2 := by
+  rw [haltingProb_eq_tailOf, show (fun w => (Uf w).Dom) = Halts from funext fun _ => propext dom_Uf]
   rfl
 
 /-! ## Randomness -/
 
 /-- **Chaitin's theorem for U2.** The first `n` bits of `Ω_U2` have prefix complexity at least
 `n − c` on U2. -/
-theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (Ω2pre n)) + c := by
-  simpa only [ΩOf_Uf, Ω2pre] using Uf_isOptimal.chaitin
+theorem exists_le_K_Ω2pre_add :
+    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (Ω2pre n)) + c := by
+  simpa only [haltingProb_Uf, Ω2pre] using Uf_isOptimal.exists_le_K_binPre_add
 
 /-- **Kraft–Chaitin for U2.** -/
 theorem kraft_chaitin {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
@@ -54,7 +56,7 @@ theorem mlRandom_of_K {x : ℕ → Bool}
   Uf_isOptimal.mlRandom_of_K hx
 
 /-- **`Ω_U2` is Martin-Löf random.** -/
-theorem omega_mlRandom : MLRandom Ω2bit := mlRandom_of_K chaitin
+theorem omega_mlRandom : MLRandom Ω2bit := mlRandom_of_K exists_le_K_Ω2pre_add
 
 /-- **`Ω_U2` is Martin-Löf random**, in the textbook form: for every uniformly c.e. family of open
 sets `Vₖ` of fair-coin measure at most `2^{-k}`, the binary expansion of `Ω_U2` is outside some

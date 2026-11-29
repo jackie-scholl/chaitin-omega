@@ -49,9 +49,10 @@ example : decode [false, true, false, true] = none := by decide
 #guard_msgs in
 #print axioms Uf_isOptimal
 
-/-- info: 'Chaitin.U2.chaitin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms chaitin
+/-- info: 'Chaitin.U2.exists_le_K_Ω2pre_add'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms exists_le_K_Ω2pre_add
 
 /-- info: 'Chaitin.U2.kraft_chaitin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

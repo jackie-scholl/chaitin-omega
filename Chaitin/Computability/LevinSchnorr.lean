@@ -45,6 +45,12 @@ theorem REPred.of_exists_computable {α β : Type*} [Primcodable α] [Primcodabl
       (by simp [b', Encodable.encodek, hx])
     exact Part.dom_iff_mem.2 ⟨k, hk⟩
 
+end Chaitin.Random
+
+namespace Chaitin.AIT
+
+open Chaitin.Random
+
 variable {M : List Bool →. ℕ}
 
 /-- `σ` has an `M`-program at least `k` bits shorter than `σ`. -/
@@ -88,7 +94,7 @@ private theorem tsum_compressible_le (hM : IsOptimal M) (k : ℕ) :
             ite_eq_left hτ, ite_eq_left (Part.dom_iff_mem.2 ⟨_, hτ⟩)]
         · have : ∀ τ : List Bool, Encodable.encode τ ∉ M w := fun τ hτ => h ⟨τ, hτ⟩
           simp [this]
-    _ = 2⁻¹ ^ k * ΩOf M := ENNReal.tsum_mul_left
+    _ = 2⁻¹ ^ k * haltingProb M := ENNReal.tsum_mul_left
     _ ≤ 2⁻¹ ^ k * 1 := by gcongr; exact hM.omega_le_one
     _ = 2⁻¹ ^ k := mul_one _
 
@@ -113,4 +119,4 @@ theorem IsOptimal.mlRandom_iff_K (hM : IsOptimal M) {x : ℕ → Bool} :
     MLRandom x ↔ ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (prefixOf x n)) + c :=
   ⟨hM.K_of_mlRandom, hM.mlRandom_of_K⟩
 
-end Chaitin.Random
+end Chaitin.AIT

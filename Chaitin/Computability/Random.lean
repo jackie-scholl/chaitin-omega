@@ -11,10 +11,10 @@ import Chaitin.Computability.Words
   test is a uniformly c.e. family `V k` with `coverMeasure (V k) ≤ 2^{-k}` (`MLTest`).
   `Chaitin.Computability.Measure` proves that `coverMeasure S` is the measure of that open set
   for the fair-coin product measure on `ℕ → Bool` (`coverMeasure_eq`).
-* `IsOptimal M`: what the randomness proofs need of a machine `M`: it is partial
+* `Chaitin.AIT.IsOptimal M`: what the randomness proofs need of a machine `M`: it is partial
   computable, its domain is prefix-free, and its complexity `K M` is optimal up to a constant.
   A machine that simulates every partial computable prefix-free machine after a fixed prefix
-  is one (`IsOptimal.of_simulation`).
+  is one (`IsOptimal.of_simulation`). Its halting probability is `haltingProb M`.
 -/
 
 open scoped ENNReal
@@ -59,13 +59,19 @@ structure MLTest where
 def MLRandom (x : ℕ → Bool) : Prop :=
   ∀ T : MLTest, ∃ k, ∀ n, ¬ T.V k (prefixOf x n)
 
+end Chaitin.Random
+
+namespace Chaitin.AIT
+
 /-! ## Optimal machines -/
 
 open Classical in
 /-- The halting probability of a machine `M`: the weight of its domain. -/
-noncomputable def ΩOf (M : List Bool →. ℕ) : ℝ≥0∞ := ∑' w, if (M w).Dom then weight w else 0
+noncomputable def haltingProb {β : Type*} (M : List Bool →. β) : ℝ≥0∞ :=
+  ∑' w, if (M w).Dom then weight w else 0
 
-theorem ΩOf_eq_tailOf (M : List Bool →. ℕ) : ΩOf M = tailOf (fun w => (M w).Dom) [] := rfl
+theorem haltingProb_eq_tailOf {β : Type*} (M : List Bool →. β) :
+    haltingProb M = tailOf (fun w => (M w).Dom) [] := rfl
 
 /-- An optimal prefix-free machine: `M` is partial computable, its domain is prefix-free, and
 its prefix complexity is optimal: for every partial computable prefix-free machine `C`,
@@ -87,7 +93,7 @@ theorem IsOptimal.of_simulation {M : List Bool →. ℕ} (hM : Partrec M)
 
 /-- Kraft's inequality for the domain. -/
 theorem IsOptimal.omega_le_one {M : List Bool →. ℕ} (hM : IsOptimal M) :
-    ΩOf M ≤ 1 :=
+    haltingProb M ≤ 1 :=
   kraft _ hM.prefixFree
 
-end Chaitin.Random
+end Chaitin.AIT

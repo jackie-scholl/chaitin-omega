@@ -628,6 +628,7 @@ theorem U2_ait_universal (C : Word →. ℕ) (hC : Partrec C)
 
 /-! ## Complexity -/
 
+open Chaitin.AIT in
 /-- **Invariance.** For every partial computable `C` with a prefix-free domain, there is a U2
 text `σ` with `K_{U2}(y) ≤ K_C(y) + 4·|σ|` for every `y`. -/
 theorem U2_K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :

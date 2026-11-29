@@ -30,7 +30,7 @@ open scoped ENNReal
 
 namespace Chaitin.Statements
 
-open Chaitin Chaitin.Random Chaitin.U2 Chaitin.U2.Universal Chaitin.Compile
+open Chaitin Chaitin.AIT Chaitin.Random Chaitin.U2 Chaitin.U2.Universal Chaitin.Compile
 
 /-! ## Ω_U2 -/
 
@@ -672,14 +672,14 @@ example (w : List Bool) : (Uf w).Dom ↔ Halts w := dom_Uf
 example (w : List Bool) (m : ℕ) : m ∈ Uf w ↔ HaltsWith w m := mem_Uf
 
 /--
-info: def Chaitin.Random.ΩOf : (List Bool →. ℕ) → ℝ≥0∞ :=
-fun M ↦ ∑' (w : List Bool), if (M w).Dom then weight w else 0
+info: def Chaitin.AIT.haltingProb.{u_1} : {β : Type u_1} → (List Bool →. β) → ℝ≥0∞ :=
+fun {β} M ↦ ∑' (w : List Bool), if (M w).Dom then weight w else 0
 -/
 #guard_msgs in
-#print ΩOf
+#print haltingProb
 
 /-- The halting probability of `Uf` as a partial function is `Ω_U2`. -/
-example : ΩOf Uf = Ω_U2 := ΩOf_Uf
+example : haltingProb Uf = Ω_U2 := haltingProb_Uf
 
 /-- U2 is a universal Turing machine: the functions computed by U2 texts, with the argument
 encoded by `encIn` as data, are exactly the partial computable functions. -/
@@ -723,11 +723,11 @@ info: 'Chaitin.U2.Universal.U2_acceptable' depends on axioms: [propext, Classica
 #print axioms U2_acceptable
 
 /--
-info: def Chaitin.K : (List Bool →. ℕ) → ℕ → ℕ∞ :=
-fun V y ↦ ⨅ w, ⨅ (_ : y ∈ V w), ↑w.length
+info: def Chaitin.AIT.prefixComplexity.{u_1} : {β : Type u_1} → (List Bool →. β) → β → ℕ∞ :=
+fun {β} V y ↦ ⨅ w, ⨅ (_ : y ∈ V w), ↑w.length
 -/
 #guard_msgs in
-#print K
+#print prefixComplexity
 
 /-- The invariance theorem: the prefix complexity on U2 is at most that on any prefix-free
 machine plus a constant. -/
@@ -746,13 +746,13 @@ info: 'Chaitin.U2.Universal.U2_K_invariance' depends on axioms: [propext, Classi
 /-- Chaitin's theorem: the first `n` bits of `Ω_U2` have prefix complexity at least `n - c`. -/
 example : ∃ c : ℕ, ∀ n : ℕ,
     (n : ℕ∞) ≤ K Uf (Encodable.encode ((List.range n).map (binBit Ω_U2))) + c :=
-  chaitin
+  exists_le_K_Ω2pre_add
 
 /--
-info: 'Chaitin.U2.chaitin' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.exists_le_K_Ω2pre_add' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms chaitin
+#print axioms exists_le_K_Ω2pre_add
 
 /--
 info: structure Chaitin.Random.MLTest : Type
@@ -872,7 +872,7 @@ example {ι : Type} [Primcodable ι] {req : ι → Option (ℕ × ℕ)} (hreq : 
   exists_kraftChaitin_machine hreq hW
 
 /--
-info: 'Chaitin.Random.exists_kraftChaitin_machine' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.AIT.exists_kraftChaitin_machine' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms exists_kraftChaitin_machine

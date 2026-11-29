@@ -6,7 +6,7 @@ import Chaitin.Computability.KraftChaitin
 
 Schnorr's direction of the Levin–Schnorr theorem, for every sequence and every
 `IsOptimal M` (`IsOptimal.mlRandom_of_K`): if `n ≤ K_M(x↾n) + c` for all `n`,
-then `x` is Martin-Löf random. With `IsOptimal.chaitin` this gives
+then `x` is Martin-Löf random. With `IsOptimal.exists_le_K_binPre_add` this gives
 `IsOptimal.omega_mlRandom`. Suppose a test `T` covers `x`.
 
 * `firstCovered T j τ`: some prefix of `τ` is enumerated into `T.V j` within `|τ|` steps, and
@@ -201,6 +201,12 @@ private theorem length_of_firstCovered {k : ℕ} {τ : List Bool} (h : firstCove
 
 end Test
 
+end Chaitin.Random
+
+namespace Chaitin.AIT
+
+open Chaitin.Random
+
 /-- **Schnorr's direction of Levin–Schnorr** for an optimal machine `M`. A sequence whose
 prefixes are incompressible is Martin-Löf random. -/
 theorem IsOptimal.mlRandom_of_K {M : List Bool →. ℕ} (hM : IsOptimal M) {x : ℕ → Bool}
@@ -227,7 +233,7 @@ theorem IsOptimal.mlRandom_of_K {M : List Bool →. ℕ} (hM : IsOptimal M) {x :
 
 /-- **The halting probability of an optimal machine is Martin-Löf random.** -/
 theorem IsOptimal.omega_mlRandom {M : List Bool →. ℕ} (hM : IsOptimal M) :
-    MLRandom (binBit (ΩOf M)) :=
-  hM.mlRandom_of_K hM.chaitin
+    MLRandom (binBit (haltingProb M)) :=
+  hM.mlRandom_of_K hM.exists_le_K_binPre_add
 
-end Chaitin.Random
+end Chaitin.AIT

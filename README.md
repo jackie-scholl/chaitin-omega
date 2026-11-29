@@ -23,8 +23,8 @@ a proof of non-halting.
 * **U2 is universal**, both as a Turing machine (`U2_turing_universal`) and as a prefix-free
   machine (`U2_ait_universal`, with `U2_K_invariance`), so `Ω_U2` is a Chaitin Ω.
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
-  Chaitin's bound `K(Ω↾n) ≥ n − c` (`chaitin`; Chaitin 1975) on the way, and so irrational
-  (`omega2_irrational`).
+  Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_Ω2pre_add`; Chaitin 1975) on the way, and so
+  irrational (`omega2_irrational`).
 
 To audit the statements, read `Chaitin/Statements.lean`: it restates each headline theorem with
 the definitions unfolded, prints the definitions it uses and pins the axioms of each theorem.
@@ -439,16 +439,20 @@ that the parser reads the printed program back.
 ### Ω_U2 is Martin-Löf random
 
 `Chaitin.U2.omega_mlRandom : MLRandom Ω2bit`, where `Ω2bit` is the binary expansion of `Ω_U2`
-read with floors. U2 is an optimal machine (`IsOptimal`, `Uf_isOptimal`): `Uf_partrec`
-(from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree` and
-`U2_K_invariance`. Every optimal machine has halting probability below `1`
+read with floors. The machine-independent theory of prefix complexity is in `Chaitin.AIT`:
+`K V y` is notation for `prefixComplexity V y` (scoped to `Chaitin.AIT`), `haltingProb M` is the
+halting probability of `M`, and `IsOptimal M` says that `M` is an optimal prefix-free machine;
+randomness (`MLTest`, `MLRandom`, `coverMeasure`) is in `Chaitin.Random`. U2 is an optimal
+machine (`Uf_isOptimal`): `Uf_partrec` (from `decode`, `step` and `run` being primitive
+recursive), `halts_prefixFree` and `U2_K_invariance`, and `haltingProb Uf = Ω_U2`
+(`haltingProb_Uf`). Every optimal machine has halting probability below `1`
 (`IsOptimal.omega_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
 `(m + 1)`-bit words `1ᵐ0`, would output numbers of complexity at least `2^{m+1}`); for U2 this is
 also `omega2_lt_one` directly, from `omega2_le_half`. Tests are measured with `coverMeasure`, the
 weight of the minimal words of a level; `coverMeasure_eq` proves it equals the measure, under
 Mathlib's product of fair coins `Measure.infinitePi`, of the sequences with a prefix in that
-level. The general theorems then give `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c`
-(Chaitin 1975), `kraft_chaitin` (Chaitin 1975) and `mlRandom_iff_K` (the Levin–Schnorr
+level. The general theorems (Chaitin's bound `IsOptimal.exists_le_K_binPre_add`, …) then give
+`exists_le_K_Ω2pre_add : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c` (Chaitin 1975), `kraft_chaitin` (Chaitin 1975) and `mlRandom_iff_K` (the Levin–Schnorr
 theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. The Kraft–Chaitin machine itself is
 public: `exists_kraftChaitin_machine` gives, for primitive recursive requests `(d, y)` of total
 weight at most `1`, a partial computable prefix-free machine with a program of length `d + 1`

@@ -16,9 +16,9 @@ open scoped ENNReal
 
 namespace Chaitin.U2
 
-open Chaitin.Random
+open Chaitin.AIT Chaitin.Random
 
-theorem omega2_pos : 0 < Ω_U2 := ΩOf_Uf ▸ Uf_isOptimal.omega_pos
+theorem omega2_pos : 0 < Ω_U2 := haltingProb_Uf ▸ Uf_isOptimal.omega_pos
 
 /-- **The Levin–Schnorr theorem for U2.** -/
 theorem mlRandom_iff_K {x : ℕ → Bool} :
@@ -29,14 +29,14 @@ theorem mlRandom_iff_K {x : ℕ → Bool} :
 theorem Ω2bit_not_computable : ¬ Computable Ω2bit := omega_mlRandom.not_computable
 
 /-- **`Ω_U2` is irrational.** -/
-theorem omega2_irrational : Irrational Ω_U2.toReal := ΩOf_Uf ▸ Uf_isOptimal.omega_irrational
+theorem omega2_irrational : Irrational Ω_U2.toReal := haltingProb_Uf ▸ Uf_isOptimal.omega_irrational
 
 theorem omega2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k :=
-  ΩOf_Uf ▸ Uf_isOptimal.omega_ne_dyadic m k
+  haltingProb_Uf ▸ Uf_isOptimal.omega_ne_dyadic m k
 
 /-- `bitsVal (Ω2pre n) < 2ⁿ Ω_U2`: the bits of `Ω2bit` after any prefix are not all `0`. -/
 theorem bitsVal_Ω2pre_lt (n : ℕ) : (bitsVal (Ω2pre n) : ℝ≥0∞) < Ω_U2 * 2 ^ n :=
-  bitsVal_binPre omega2_lt_one n ▸ ΩOf_Uf ▸ Uf_isOptimal.binFloor_lt n
+  bitsVal_binPre omega2_lt_one n ▸ haltingProb_Uf ▸ Uf_isOptimal.binFloor_lt n
 
 /-- `Ω2bit` is a binary expansion of `Ω_U2`. -/
 theorem bitsValue_Ω2bit : bitsValue Ω2bit = Ω_U2 := bitsValue_binBit omega2_lt_one
@@ -44,8 +44,8 @@ theorem bitsValue_Ω2bit : bitsValue Ω2bit = Ω_U2 := bitsValue_binBit omega2_l
 /-- **`Ω2bit` is the only binary expansion of `Ω_U2`.** -/
 theorem eq_Ω2bit_of_bitsValue {b : ℕ → Bool} (h : bitsValue b = Ω_U2) : b = Ω2bit :=
   by
-    have := Uf_isOptimal.eq_binBit_of_bitsValue (h.trans ΩOf_Uf.symm)
-    rw [ΩOf_Uf] at this
+    have := Uf_isOptimal.eq_binBit_of_bitsValue (h.trans haltingProb_Uf.symm)
+    rw [haltingProb_Uf] at this
     exact this
 
 end Chaitin.U2

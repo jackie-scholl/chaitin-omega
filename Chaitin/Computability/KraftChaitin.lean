@@ -24,9 +24,7 @@ searches for the request whose codeword is its input.
 
 open scoped ENNReal
 
-namespace Chaitin.Random
-
-open Chaitin
+namespace Chaitin.AIT
 
 /-! ## Codewords -/
 
@@ -118,23 +116,23 @@ private theorem codeVal_bounds (i : ℕ) :
       (codeVal req i : ℝ) < reqMass req i * 2 ^ (reqLen req i + 1) + 1 := by
   set l := reqLen req i + 1
   set E := commonExp req i
-  set K := 2 ^ (E - l) with hK
-  have hK1 : 1 ≤ K := Nat.one_le_two_pow
-  have h1 : scaledMass req i ≤ codeVal req i * K :=
-    mul_comm K _ ▸ (ceilDiv_le_iff_le_mul hK1).1 le_rfl
-  have h2 : codeVal req i * K < scaledMass req i + K :=
-    (Nat.div_mul_le_self (scaledMass req i + K - 1) K).trans_lt (by omega)
-  have hE : (2 : ℝ) ^ E = (K : ℝ) * 2 ^ l := by
-    rw [hK, Nat.cast_pow, Nat.cast_ofNat, ← pow_add, Nat.sub_add_cancel (le_commonExp req i)]
-  have hKpos : (0 : ℝ) < K := by exact_mod_cast hK1
+  set D := 2 ^ (E - l) with hD
+  have hD1 : 1 ≤ D := Nat.one_le_two_pow
+  have h1 : scaledMass req i ≤ codeVal req i * D :=
+    mul_comm D _ ▸ (ceilDiv_le_iff_le_mul hD1).1 le_rfl
+  have h2 : codeVal req i * D < scaledMass req i + D :=
+    (Nat.div_mul_le_self (scaledMass req i + D - 1) D).trans_lt (by omega)
+  have hE : (2 : ℝ) ^ E = (D : ℝ) * 2 ^ l := by
+    rw [hD, Nat.cast_pow, Nat.cast_ofNat, ← pow_add, Nat.sub_add_cancel (le_commonExp req i)]
+  have hDpos : (0 : ℝ) < D := by exact_mod_cast hD1
   have hN := scaledMass_cast req i
   constructor
-  · refine le_of_mul_le_mul_right ?_ hKpos
-    have : (scaledMass req i : ℝ) ≤ codeVal req i * K := by exact_mod_cast h1
+  · refine le_of_mul_le_mul_right ?_ hDpos
+    have : (scaledMass req i : ℝ) ≤ codeVal req i * D := by exact_mod_cast h1
     rw [hN, hE] at this
     linarith
-  · refine lt_of_mul_lt_mul_right ?_ hKpos.le
-    have : (codeVal req i : ℝ) * K < scaledMass req i + K := by exact_mod_cast h2
+  · refine lt_of_mul_lt_mul_right ?_ hDpos.le
+    have : (codeVal req i : ℝ) * D < scaledMass req i + D := by exact_mod_cast h2
     rw [hN, hE] at this
     linarith
 
@@ -467,4 +465,4 @@ theorem IsOptimal.kraft_chaitin_computable {M : List Bool →. ℕ} (hM : IsOpti
 
 end Computable
 
-end Chaitin.Random
+end Chaitin.AIT
