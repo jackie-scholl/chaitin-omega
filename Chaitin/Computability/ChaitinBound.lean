@@ -6,8 +6,8 @@ import Chaitin.Computability.Evaln
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`
 
 The bound holds for every `IsOptimal M` (`IsOptimal.exists_le_K_binPre_add`). The same search also
-shows `haltingProb M < 1` (`IsOptimal.omega_lt_one`), which the bound needs. A code for `M` run
-for a bounded number of steps enumerates its domain. The machines and lemmas of the proof are
+shows `haltingProb M < 1` (`IsOptimal.haltingProb_lt_one`), which the bound needs. A code for `M`
+run for a bounded number of steps enumerates its domain. The machines and lemmas of the proof are
 private.
 
 The machine `chaitinM` reads a program `x` for `M` and runs it. When `M x = encode p`, with
@@ -62,7 +62,8 @@ namespace IsOptimal
 variable {M : List Bool →. ℕ} (hM : IsOptimal M)
 include hM
 
-theorem omega_ne_top : haltingProb M ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hM.omega_le_one
+theorem haltingProb_ne_top : haltingProb M ≠ ⊤ :=
+  ne_top_of_le_ne_top ENNReal.one_ne_top hM.haltingProb_le_one
 
 /-! ## Running the machine for a bounded time -/
 
@@ -205,7 +206,7 @@ private theorem mem_found_of_stageOK {n s : ℕ}
   have h2 : ((binFloor (haltingProb M) n : ℕ) : ℝ≥0∞) + 1 ≤
       ((binFloor (haltingProb M) n - 1 : ℕ) : ℝ≥0∞) + 2 :=
     mod_cast (by omega : binFloor (haltingProb M) n + 1 ≤ binFloor (haltingProb M) n - 1 + 2)
-  exact absurd (lt_binFloor hM.omega_ne_top n) (not_lt.2 (h2.trans h1))
+  exact absurd (lt_binFloor hM.haltingProb_ne_top n) (not_lt.2 (h2.trans h1))
 
 private theorem found_mono {s t : ℕ} (h : s ≤ t) : hM.found s ⊆ hM.found t := fun w hw => by
   obtain ⟨hk, j, hj, hj'⟩ := hM.mem_found.1 hw
@@ -230,7 +231,7 @@ private theorem exists_stage (n : ℕ) : ∃ s, hM.stageOK n (binFloor (haltingP
   by_cases hA : binFloor (haltingProb M) n = 0
   · exact ⟨n, hM.stageOK_iff.2 ⟨le_rfl, by simp [hA]⟩⟩
   have h1 : ((binFloor (haltingProb M) n - 1 : ℕ) : ℝ≥0∞) < haltingProb M * 2 ^ n := by
-    refine lt_of_lt_of_le ?_ (binFloor_le hM.omega_ne_top n)
+    refine lt_of_lt_of_le ?_ (binFloor_le hM.haltingProb_ne_top n)
     exact_mod_cast (by omega : binFloor (haltingProb M) n - 1 < binFloor (haltingProb M) n)
   have hlt : ((binFloor (haltingProb M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n <
       ⨆ s, ∑ w ∈ (hM.found s).toFinset, weight w := by
@@ -308,8 +309,8 @@ private theorem exists_mem_unaryM_le_K (h1 : haltingProb M = 1) (m : ℕ) :
   exact ⟨z, by simpa [unaryM, isUnary_replicate] using hz, mod_cast hK⟩
 
 /-- The halting probability of an optimal machine is below `1`. -/
-theorem omega_lt_one : haltingProb M < 1 := by
-  refine lt_of_le_of_ne hM.omega_le_one fun h1 => ?_
+theorem haltingProb_lt_one : haltingProb M < 1 := by
+  refine lt_of_le_of_ne hM.haltingProb_le_one fun h1 => ?_
   obtain ⟨c, hc⟩ := hM.invariance hM.unaryM hM.unaryM_partrec hM.unaryM_prefixFree
   obtain ⟨z, hz, hK⟩ := hM.exists_mem_unaryM_le_K h1 c
   have h2 : ((2 ^ (c + 1) : ℕ) : ℕ∞) ≤ ((c + 1 + c : ℕ) : ℕ∞) :=
@@ -329,7 +330,7 @@ private theorem exists_mem_chaitinG_le_K (n : ℕ) :
       binPre (haltingProb M) n := by
     simp [wordOf, Encodable.encodek]
   rw [chaitinG, hword, length_binPre]
-  exact hM.exists_mem_searchOut_le_K (bitsVal_binPre hM.omega_lt_one n)
+  exact hM.exists_mem_searchOut_le_K (bitsVal_binPre hM.haltingProb_lt_one n)
 
 /-- **Chaitin's theorem** for an optimal machine `M`: the first `n` bits of its halting
 probability have prefix complexity at least `n − c`. -/

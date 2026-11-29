@@ -16,8 +16,6 @@ open scoped ENNReal
 
 namespace Chaitin.U2
 
-open Chaitin.Random
-
 /-! ## The binary expansion of `Ω_U2` -/
 
 /-- Bit `n` of `Ω_U2` (bit `0` is the coefficient of `1/2`). -/

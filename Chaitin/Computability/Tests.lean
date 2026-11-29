@@ -89,25 +89,25 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms IsOptimal.mlRandom_iff_K
 
-/-- info: 'Chaitin.AIT.IsOptimal.omega_pos'
+/-- info: 'Chaitin.AIT.IsOptimal.haltingProb_pos'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms IsOptimal.omega_pos
+#print axioms IsOptimal.haltingProb_pos
 
 /-- info: 'Chaitin.Random.MLRandom.not_computable'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms MLRandom.not_computable
 
-/-- info: 'Chaitin.AIT.IsOptimal.omega_irrational'
+/-- info: 'Chaitin.AIT.IsOptimal.haltingProb_irrational'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms IsOptimal.omega_irrational
+#print axioms IsOptimal.haltingProb_irrational
 
-/-- info: 'Chaitin.AIT.IsOptimal.omega_ne_dyadic'
+/-- info: 'Chaitin.AIT.IsOptimal.haltingProb_ne_dyadic'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms IsOptimal.omega_ne_dyadic
+#print axioms IsOptimal.haltingProb_ne_dyadic
 
 /-- info: 'Chaitin.AIT.IsOptimal.binFloor_lt'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -129,10 +129,10 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms IsOptimal.exists_le_K_binPre_add
 
-/-- info: 'Chaitin.AIT.IsOptimal.omega_mlRandom'
+/-- info: 'Chaitin.AIT.IsOptimal.haltingProb_mlRandom'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms IsOptimal.omega_mlRandom
+#print axioms IsOptimal.haltingProb_mlRandom
 
 /-- info: 'Chaitin.Random.MLTest.ofCantor'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -149,15 +149,15 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms IsOptimal.mlRandom_of_K
 
-/-- info: 'Chaitin.AIT.IsOptimal.omega_lt_one'
+/-- info: 'Chaitin.AIT.IsOptimal.haltingProb_lt_one'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms IsOptimal.omega_lt_one
+#print axioms IsOptimal.haltingProb_lt_one
 
-/-- info: 'Chaitin.AIT.IsOptimal.omega_le_one'
+/-- info: 'Chaitin.AIT.IsOptimal.haltingProb_le_one'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms IsOptimal.omega_le_one
+#print axioms IsOptimal.haltingProb_le_one
 
 /-- info: 'Chaitin.exists_domSearch'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/

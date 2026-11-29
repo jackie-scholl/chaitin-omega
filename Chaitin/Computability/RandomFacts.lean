@@ -4,13 +4,13 @@ import Chaitin.Computability.LevinSchnorr
 /-!
 # Facts about random sequences and halting probabilities
 
-* The halting probability of an optimal machine is positive (`IsOptimal.omega_pos`): a
+* The halting probability of an optimal machine is positive (`IsOptimal.haltingProb_pos`): a
   one-request Kraft–Chaitin machine outputs `0`, so `M` outputs `0` on some word.
 * A Martin-Löf random sequence is not computable (`MLRandom.not_computable`): level `k` of the
   test of a computable `x` is its prefix of length `k`.
-* The halting probability of an optimal machine is irrational (`IsOptimal.omega_irrational`):
+* The halting probability of an optimal machine is irrational (`IsOptimal.haltingProb_irrational`):
   the bits of a rational `a / b` are `⌊2ⁿ a / b⌋ mod 2`, which is computable. So it is not
-  dyadic (`IsOptimal.omega_ne_dyadic`), and `2ⁿ Ω` is never a whole number
+  dyadic (`IsOptimal.haltingProb_ne_dyadic`), and `2ⁿ Ω` is never a whole number
   (`IsOptimal.binFloor_lt`).
 * Binary expansions: `bitsValue b = ∑ bₙ 2^{-(n+1)}`. The floor expansion `binBit x` is one
   for `x < 1` (`bitsValue_binBit`), and the only one when no `2ⁿ x` is a whole number
@@ -167,7 +167,7 @@ open Chaitin.Random
 variable {M : List Bool →. ℕ}
 
 /-- **The halting probability of an optimal machine is positive.** -/
-theorem IsOptimal.omega_pos (hM : IsOptimal M) : 0 < haltingProb M := by
+theorem IsOptimal.haltingProb_pos (hM : IsOptimal M) : 0 < haltingProb M := by
   classical
   obtain ⟨c, hc⟩ := hM.kraft_chaitin (ι := Unit) (req := fun _ => some (0, 0))
     (Primrec.const _) (by simp)
@@ -182,15 +182,16 @@ theorem IsOptimal.omega_pos (hM : IsOptimal M) : 0 < haltingProb M := by
     _ ≤ haltingProb M := le_tsum (fun w => if (M w).Dom then weight w else 0) w
 
 /-- **The halting probability of an optimal machine is irrational.** -/
-theorem IsOptimal.omega_irrational (hM : IsOptimal M) : Irrational (haltingProb M).toReal := by
+theorem IsOptimal.haltingProb_irrational (hM : IsOptimal M) :
+    Irrational (haltingProb M).toReal := by
   rintro ⟨q, hq⟩
-  exact hM.omega_mlRandom.not_computable (binBit_computable_of_rat hq)
+  exact hM.haltingProb_mlRandom.not_computable (binBit_computable_of_rat hq)
 
 /-- **The halting probability of an optimal machine is not dyadic.** -/
-theorem IsOptimal.omega_ne_dyadic (hM : IsOptimal M) (m k : ℕ) :
+theorem IsOptimal.haltingProb_ne_dyadic (hM : IsOptimal M) (m k : ℕ) :
     haltingProb M ≠ (m : ℝ≥0∞) / 2 ^ k := by
   intro h
-  refine hM.omega_irrational ⟨(m / 2 ^ k : ℚ), ?_⟩
+  refine hM.haltingProb_irrational ⟨(m / 2 ^ k : ℚ), ?_⟩
   rw [h, ENNReal.toReal_div, ENNReal.toReal_pow]
   push_cast
   rfl
@@ -198,13 +199,13 @@ theorem IsOptimal.omega_ne_dyadic (hM : IsOptimal M) (m k : ℕ) :
 /-- `2ⁿ Ω` is not a whole number, so `⌊2ⁿ Ω⌋ < 2ⁿ Ω`. -/
 theorem IsOptimal.binFloor_lt (hM : IsOptimal M) (n : ℕ) :
     (binFloor (haltingProb M) n : ℝ≥0∞) < haltingProb M * 2 ^ n := by
-  refine lt_of_le_of_ne (binFloor_le hM.omega_ne_top n) fun h =>
-    hM.omega_ne_dyadic (binFloor (haltingProb M) n) n ?_
+  refine lt_of_le_of_ne (binFloor_le hM.haltingProb_ne_top n) fun h =>
+    hM.haltingProb_ne_dyadic (binFloor (haltingProb M) n) n ?_
   rw [ENNReal.eq_div_iff (by simp) (by simp), mul_comm, h]
 
 /-- **The binary expansion of the halting probability of an optimal machine is unique.** -/
 theorem IsOptimal.eq_binBit_of_bitsValue (hM : IsOptimal M) {b : ℕ → Bool}
     (h : bitsValue b = haltingProb M) : b = binBit (haltingProb M) :=
-  Chaitin.eq_binBit_of_bitsValue hM.omega_lt_one hM.binFloor_lt h
+  Chaitin.eq_binBit_of_bitsValue hM.haltingProb_lt_one hM.binFloor_lt h
 
 end Chaitin.AIT

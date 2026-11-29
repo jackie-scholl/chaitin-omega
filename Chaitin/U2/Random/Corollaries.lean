@@ -18,7 +18,7 @@ namespace Chaitin.U2
 
 open Chaitin.AIT Chaitin.Random
 
-theorem omega2_pos : 0 < Ω_U2 := haltingProb_Uf ▸ Uf_isOptimal.omega_pos
+theorem omega2_pos : 0 < Ω_U2 := haltingProb_Uf ▸ Uf_isOptimal.haltingProb_pos
 
 /-- **The Levin–Schnorr theorem for U2.** -/
 theorem mlRandom_iff_K {x : ℕ → Bool} :
@@ -29,10 +29,11 @@ theorem mlRandom_iff_K {x : ℕ → Bool} :
 theorem Ω2bit_not_computable : ¬ Computable Ω2bit := omega_mlRandom.not_computable
 
 /-- **`Ω_U2` is irrational.** -/
-theorem omega2_irrational : Irrational Ω_U2.toReal := haltingProb_Uf ▸ Uf_isOptimal.omega_irrational
+theorem omega2_irrational : Irrational Ω_U2.toReal :=
+  haltingProb_Uf ▸ Uf_isOptimal.haltingProb_irrational
 
 theorem omega2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k :=
-  haltingProb_Uf ▸ Uf_isOptimal.omega_ne_dyadic m k
+  haltingProb_Uf ▸ Uf_isOptimal.haltingProb_ne_dyadic m k
 
 /-- `bitsVal (Ω2pre n) < 2ⁿ Ω_U2`: the bits of `Ω2bit` after any prefix are not all `0`. -/
 theorem bitsVal_Ω2pre_lt (n : ℕ) : (bitsVal (Ω2pre n) : ℝ≥0∞) < Ω_U2 * 2 ^ n :=

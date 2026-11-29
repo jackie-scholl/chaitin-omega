@@ -446,7 +446,7 @@ randomness (`MLTest`, `MLRandom`, `coverMeasure`) is in `Chaitin.Random`. U2 is 
 machine (`Uf_isOptimal`): `Uf_partrec` (from `decode`, `step` and `run` being primitive
 recursive), `halts_prefixFree` and `U2_K_invariance`, and `haltingProb Uf = Ω_U2`
 (`haltingProb_Uf`). Every optimal machine has halting probability below `1`
-(`IsOptimal.omega_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
+(`IsOptimal.haltingProb_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
 `(m + 1)`-bit words `1ᵐ0`, would output numbers of complexity at least `2^{m+1}`); for U2 this is
 also `omega2_lt_one` directly, from `omega2_le_half`. Tests are measured with `coverMeasure`, the
 weight of the minimal words of a level; `coverMeasure_eq` proves it equals the measure, under

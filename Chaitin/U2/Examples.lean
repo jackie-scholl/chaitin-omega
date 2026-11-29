@@ -53,12 +53,10 @@ theorem omega2_bounds_56 :
 
 /-! The fixed bits as theorems about `Ω2pre`, the first bits of Ω_U2 (`Ω2pre_of_bounds`). -/
 
-open Chaitin.Random in
 /-- The 20 bits fixed by `omega2_bounds_plain_36`, a kernel-checked certificate. -/
 theorem omega2_pre_20 : Ω2pre 20 = numeral 20 0b00010000000100001010 :=
   Ω2pre_of_bounds (by decide) omega2_bounds_plain_36 (by decide) (by decide)
 
-open Chaitin.Random in
 /-- 38 of the bits fixed by `omega2_bounds_56`. -/
 theorem omega2_pre_38 : Ω2pre 38 = numeral 38 0b00010000000100001010011101110000111110 :=
   Ω2pre_of_bounds (by decide) omega2_bounds_56 (by decide) (by decide)

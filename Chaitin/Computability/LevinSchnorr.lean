@@ -99,7 +99,7 @@ private theorem tsum_compressible_le (hM : IsOptimal M) (k : ℕ) :
         · have : ∀ τ : List Bool, Encodable.encode τ ∉ M w := fun τ hτ => h ⟨τ, hτ⟩
           simp [this]
     _ = 2⁻¹ ^ k * haltingProb M := ENNReal.tsum_mul_left
-    _ ≤ 2⁻¹ ^ k * 1 := by gcongr; exact hM.omega_le_one
+    _ ≤ 2⁻¹ ^ k * 1 := by gcongr; exact hM.haltingProb_le_one
     _ = 2⁻¹ ^ k := mul_one _
 
 /-- The test of the words compressible by `k` bits. -/

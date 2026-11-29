@@ -76,7 +76,7 @@ theorem haltingProb_eq_tailOf {β : Type*} (M : List Bool →. β) :
 /-- An optimal prefix-free machine: `M` is partial computable, its domain is prefix-free, and
 its prefix complexity is optimal: for every partial computable prefix-free machine `C`,
 `K M ≤ K C + c` for a constant `c`. A universal machine is optimal (`IsOptimal.of_simulation`).
-Its halting probability is below `1` (`IsOptimal.omega_lt_one`). -/
+Its halting probability is below `1` (`IsOptimal.haltingProb_lt_one`). -/
 structure IsOptimal (M : List Bool →. ℕ) : Prop where
   partrec : Partrec M
   prefixFree : PrefixFree fun w => (M w).Dom
@@ -92,7 +92,7 @@ theorem IsOptimal.of_simulation {M : List Bool →. ℕ} (hM : Partrec M)
   ⟨hM, hpf, fun C hC hpfC => K_le_of_computes (hsim C hC hpfC)⟩
 
 /-- Kraft's inequality for the domain. -/
-theorem IsOptimal.omega_le_one {M : List Bool →. ℕ} (hM : IsOptimal M) :
+theorem IsOptimal.haltingProb_le_one {M : List Bool →. ℕ} (hM : IsOptimal M) :
     haltingProb M ≤ 1 :=
   kraft _ hM.prefixFree
 
