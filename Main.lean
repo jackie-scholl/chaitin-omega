@@ -166,6 +166,46 @@ def u2BestCmd (R t td fuel : Nat) : IO Unit := do
   IO.println s!"  nodes: text {x.tnodes}, data {x.dnodes}"
   IO.println (sharedLine R lo hi)
 
+/-! ### `u2-run` -/
+
+/-- Splits for `u2Jobs`: refine every unfinished job with at least 8 text bits left, level by
+level, until there are at least `target` jobs. Any splits give sound bounds
+(`omega2_bounds_jobsBest`), but a job does not apply the text check at its own root, so finer
+splits lose a little: at 60 bits, 460 jobs give the bounds of `u2-best`, 1352 a slightly wider
+gap. -/
+def runSplits (R target : Nat) : List (List Nat) := Id.run do
+  let mut splits : List (List Nat) := []
+  for _ in [0:R / 4] do
+    let jobs := U2.u2Jobs splits R
+    if jobs.length ≥ target then break
+    let more := jobs.filter fun (_, b, s) => b ≥ 8 && s.finish.isNone
+    if more.isEmpty then break
+    splits := splits ++ more.map (·.1)
+  return splits
+
+/-- The proved program, run: `u2JobsFromBest fuel E Ed R splits 0` with the jobs evaluated in
+parallel. `omega2_bounds_jobsBest` proves that its `lo` and `hi` bound `Ω_U2`. The only code
+here outside the proved definitions is the parallel map, which evaluates the same list
+`(u2Jobs splits R).map (u2JobValBest fuel E Ed)` and sums it with the same `foldr`. -/
+def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let E := u2Thresh R t
+  let Ed := u2Thresh R td
+  let splits := runSplits R target
+  let jobs := U2.u2Jobs splits R
+  IO.println s!"{jobs.length} jobs"
+  (← IO.getStdout).flush
+  let tasks := jobs.map fun j => Task.spawn (prio := .dedicated) fun _ => U2.u2JobValBest fuel E Ed j
+  let x := (tasks.map Task.get).foldr (· + ·) 0
+  let lo := x.lo U2.potD
+  let hi := x.hi U2.potD
+  let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
+  IO.println s!"{lo} / 2^{R} ≤ Ω_U2 ≤ {hi} / 2^{R}   ({t1 - t0} ms)"
+  let up (n : Nat) := (n + U2.potD - 1) / U2.potD
+  IO.println s!"  gap {hi - lo} / 2^{R}: open text {up x.text}, data leaves {up (x.dhi - x.dlo)}, undecided after {fuel} steps {x.undec}"
+  IO.println (sharedLine R lo hi)
+  IO.println s!"  by omega2_bounds_jobsBest: u2JobsFromBest {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (runSplits {R} {target}) 0"
+
 /-! ### `u2-chunks` -/
 
 /-- What `u2-chunks` and `u2-chunks-best` write: the job value, its slice statements and the root
@@ -719,6 +759,7 @@ def main (args : List String) : IO Unit := do
     | none => IO.println "usage: omega u2-chunks depth k root [slices] [fuel]"
   | some "u2-adaptive" => u2AdaptiveCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
   | some "u2-best" => u2BestCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
+  | some "u2-run" => u2RunCmd (num 1 60) (num 2 (num 1 60)) (num 3 0) (num 4 1000) (num 5 300)
   | some "u2-estimate" => u2Estimate (num 1 76) (num 2 4) (num 3 256) (num 4 0) 1000
   | some "u2-estimate-best" =>
     u2EstimateBest (num 1 72) (num 2 72) (num 3 0) (num 4 256) (num 5 0) 1000
