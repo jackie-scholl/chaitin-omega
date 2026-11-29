@@ -175,11 +175,11 @@ def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
 the lower potential `potLoWith F prm` and `qOf` cached (`Chaitin.U2.jobValQ_sound`). -/
 def jobValQ {α : Type} (K : Parts α) (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat)
     (j : Job) : Tally :=
-  match j.2.2.finish with
-  | some (P, d) => exploreDataS K.dead potD K.ch Ed P fuel j.2.1 d
+  match j.state.finish with
+  | some (P, d) => exploreDataS K.dead potD K.ch Ed P fuel j.bits d
   | none =>
-    if K.chk j.2.2 then 0
-    else exploreTextQ K fuel F prm E Ed j.2.1 (j.2.2.done, qOf prm j.2.2.done) j.2.2
+    if K.chk j.state then 0
+    else exploreTextQ K fuel F prm E Ed j.bits (j.state.done, qOf prm j.state.done) j.state
 
 /-- The tally of a job with the default instance of the combined explorer. -/
 def u2JobVal (fuel E Ed : Nat) (j : Job) : Tally :=
@@ -220,9 +220,9 @@ def runSplits (R target : Nat) : List (List Nat) := Id.run do
   for _ in [0:R / 4] do
     let jobs := u2Jobs splits R
     if jobs.length ≥ target then break
-    let more := jobs.filter fun (_, b, s) => b ≥ 8 && s.finish.isNone
+    let more := jobs.filter fun j => j.bits ≥ 8 && j.state.finish.isNone
     if more.isEmpty then break
-    splits := splits ++ more.map (·.1)
+    splits := splits ++ more.map (·.path)
   return splits
 
 end Chaitin.U2

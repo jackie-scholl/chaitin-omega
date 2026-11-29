@@ -139,9 +139,9 @@ def valWith {α : Type} (c : Variant) (ch : Charger α) (E Ed : Nat) (j : Job) :
   let K := c.parts ch
   if c.low then jobValQ K slTable c.db c.fuel E Ed j
   else
-    match j.2.2.finish with
-    | some (P, d) => exploreDataS K.dead potD K.ch Ed P c.fuel j.2.1 d
-    | none => if K.chk j.2.2 then 0 else exploreText K c.fuel E Ed j.2.1 j.2.2
+    match j.state.finish with
+    | some (P, d) => exploreDataS K.dead potD K.ch Ed P c.fuel j.bits d
+    | none => if K.chk j.state then 0 else exploreText K c.fuel E Ed j.bits j.state
 
 /-- What the children of a text node that finish the same instruction share: the finished code
 `B` and its registers, whether the text check holds, `qOf B`, and the program `Q = B%` with its
@@ -222,11 +222,11 @@ def Variant.val (c : Variant) (R : Nat) (j : Job) : Tally :=
   if c.data && (c.share > 0 || c.width) then
     let dead := c.deadCheck
     let chk := c.textCheck
-    match j.2.2.finish with
-    | some (P, d) => exploreDataS dead potD (chargerTable c.db) Ed P c.fuel j.2.1 d
+    match j.state.finish with
+    | some (P, d) => exploreDataS dead potD (chargerTable c.db) Ed P c.fuel j.bits d
     | none =>
-      if chk j.2.2 then 0
-      else walkShare c dead chk E Ed j.2.1 (j.2.2.done, qOf c.db j.2.2.done) j.2.2
+      if chk j.state then 0
+      else walkShare c dead chk E Ed j.bits (j.state.done, qOf c.db j.state.done) j.state
   else if c.data then valWith c (chargerTable c.db) E Ed j else valWith c Charger.full E Ed j
 
 /-! ### Estimates -/
@@ -328,7 +328,7 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   let stragglers ← IO.mkRef false
   let force (x : Tally) := x.halt + x.text == 0
   let measure (todo : Array Job) : IO (Option (Array (Nat × Tally × Tally))) := do
-    let items := todo.flatMap fun (p, b, s) => #[((p, b - shift, s), false), ((p, b - shift, s), true)]
+    let items := todo.flatMap fun j => #[(j.dropBits shift, false), (j.dropBits shift, true)]
     let (out, going) ← pool workers items (fun (j, w) => (if w then cb else ca).val (R - shift) (freshJob j))
       force (tStart + budget / 4) (tStart + budget / 3)
     unless going.isEmpty do stragglers.set true
@@ -347,7 +347,7 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   -- Strata of similar total weight, where a job weighs its shares of the proxy's nodes and of
   -- the proxy's gaps under `A` and under `B`: the few jobs that carry much of either are in small
   -- strata, which the sample takes whole.
-  let scale := jobs.map fun (_, b, _) => (2 ^ (min b shift) : Nat).toFloat
+  let scale := jobs.map fun j => (2 ^ (min j.bits shift) : Nat).toFloat
   let share (f : Nat → Float) : Nat → Float :=
     let t := sumF ((Array.range jobs.size).map f)
     fun j => if t > 0 then f j / t else 0

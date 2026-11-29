@@ -32,18 +32,18 @@ shared list should value its fresh copy: the shared states are marked as shared 
 so that every reference count change on them, and on the instructions of every program built
 from them, is atomic, and contended between the tasks of sibling jobs. -/
 def freshJob (j : Job) : Job :=
-  match feedPath PState.init j.1 with
-  | some s => (j.1, j.2.1, s)
+  match feedPath PState.init j.path with
+  | some s => { j with state := s }
   | none => j
 
 theorem frontier_feedPath (chk : TextCheck) (splits : List (List Nat)) :
     ∀ (b : Nat) (path : List Nat) (s : PState) (j : Job), j ∈ frontier chk splits path b s →
-      ∃ q, j.1 = path ++ q ∧ feedPath s q = some j.2.2 := by
+      ∃ q, j.path = path ++ q ∧ feedPath s q = some j.state := by
   intro b
   induction b using Nat.strongRecOn with
   | _ b ih =>
   intro path s j h
-  have base : j = (path, b, s) → ∃ q, j.1 = path ++ q ∧ feedPath s q = some j.2.2 := by
+  have base : j = ⟨path, b, s⟩ → ∃ q, j.path = path ++ q ∧ feedPath s q = some j.state := by
     rintro rfl
     exact ⟨[], by simp, rfl⟩
   obtain ⟨n, rfl⟩ | hb : (∃ n, b = n + 4) ∨ b < 4 := by
@@ -68,7 +68,7 @@ theorem frontier_feedPath (chk : TextCheck) (splits : List (List Nat)) :
           · obtain ⟨q, hq, hf⟩ := ih n (by omega) _ _ _ hc
             exact ⟨c.val :: q, by simp [hq], by simp [feedPath, hcv, hs', hf]⟩
     · exact base (List.mem_singleton.mp h)
-  · have : frontier chk splits path b s = [(path, b, s)] := by
+  · have : frontier chk splits path b s = [⟨path, b, s⟩] := by
       match b, hb with
       | 0, _ | 1, _ | 2, _ | 3, _ => simp [frontier]
     rw [this] at h

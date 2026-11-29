@@ -18,8 +18,18 @@ Also here: the dead check `u2Dead` of the certificates.
 
 namespace Chaitin.U2
 
-/-- A job: the path of symbols, the text bits left, and the parser state. -/
-abbrev Job := List Nat × Nat × PState
+/-- A job: a text prefix just after a symbol. -/
+structure Job where
+  /-- The path of symbols from the empty text. -/
+  path : List Nat
+  /-- The text bits left. -/
+  bits : Nat
+  /-- The parser state after the path. -/
+  state : PState
+  deriving Inhabited
+
+/-- The job with `n` fewer text bits left. -/
+def Job.dropBits (j : Job) (n : Nat) : Job := { j with bits := j.bits - n }
 
 /-- The dead check of the certificates: `deadFrom` with its default cap and budget. -/
 def u2Dead : DeadCheck := fun P pc regs => deadFrom P deadCap deadBudget pc regs
@@ -35,10 +45,10 @@ def frontier (chk : TextCheck) (splits : List (List Nat)) : List Nat → Nat →
         | none => []
         | some s' =>
           match s'.finish with
-          | some _ => [(path ++ [c.val], b, s')]
+          | some _ => [⟨path ++ [c.val], b, s'⟩]
           | none => if chk s' then [] else frontier chk splits (path ++ [c.val]) b s'
-    else [(path, b + 4, s)]
-  | path, b, s => [(path, b, s)]
+    else [⟨path, b + 4, s⟩]
+  | path, b, s => [⟨path, b, s⟩]
 
 theorem foldr_append_eq_flatMap {α β : Type} (l : List α) (f : α → List β) :
     l.foldr (fun c acc => f c ++ acc) [] = l.flatMap f := by
@@ -51,7 +61,7 @@ less than appending the children's lists one by one. -/
 theorem frontier_eq_walkText (chk : TextCheck) (splits : List (List Nat)) :
     ∀ b path s, frontier chk splits path b s =
       walkText [] (· ++ ·) [] chk (fun _ path _ => splits.contains path)
-        (fun b path s => [(path, b, s)]) (fun b path c s' _ _ => [(path ++ [c.val], b, s')])
+        (fun b path s => [⟨path, b, s⟩]) (fun b path c s' _ _ => [⟨path ++ [c.val], b, s'⟩])
         (fun path c _ => path ++ [c.val]) b path s
   | b + 4, path, s => by
     rw [frontier, walkText]

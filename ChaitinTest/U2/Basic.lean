@@ -358,11 +358,11 @@ Splitting only the empty text gives one job per accepted first symbol, in code o
 data and halts on the empty data, so its 4 bits of data count `2^4`, in one data node.
 Splitting nothing leaves the root as the only job. -/
 
-#guard (u2Jobs [[]] 8).map (fun j => (j.1, j.2.1)) ==
+#guard (u2Jobs [[]] 8).map (fun j => (j.path, j.bits)) ==
   [([8], 4), ([10], 4), ([11], 4), ([12], 4), ([13], 4)]
 #guard u2ChunkSum 1000 0 0 8 [[]] 4 1 == ⟨16, 0, 0, 0, 0⟩
 #guard ((u2Jobs [[]] 8).drop 4).map (u2JobVal 1000 0 0) == [Tally.dnode + .ofHalt 16]
-#guard (u2Jobs [] 8).map (fun j => (j.1, j.2.1)) == [([], 8)]
+#guard (u2Jobs [] 8).map (fun j => (j.path, j.bits)) == [([], 8)]
 #guard u2JobsFrom 1000 0 0 20 [[], [12], [12, 0]] 0 ==
   u2ChunkSum 1000 0 0 20 [[], [12], [12, 0]] 0 3 + u2JobsFrom 1000 0 0 20 [[], [12], [12, 0]] 3
 

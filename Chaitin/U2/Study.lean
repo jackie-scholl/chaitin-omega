@@ -323,13 +323,13 @@ partial def sText (env : Env) : Nat → List Instr × Nat → PState → SM Unit
 
 /-- `jobValQ` with the default instance, counting. -/
 def sJob (env : Env) (j : Job) : SM Unit :=
-  match j.2.2.finish with
+  match j.state.finish with
   | some (P, d) => do
     bump 20
-    sData env P none j.2.1 env.fuel (P.start d) (P.start d) 1 0
+    sData env P none j.bits env.fuel (P.start d) (P.start d) 1 0
   | none => do
-    if ← sCheck j.2.2 then pure ()
-    else sText env j.2.1 (j.2.2.done, ← sQ j.2.2.done) j.2.2
+    if ← sCheck j.state then pure ()
+    else sText env j.bits (j.state.done, ← sQ j.state.done) j.state
 
 /-- The complete programs below a text node, by the path of their text, with the width of their
 data charges (and `potD` per undecided unit), where it is positive. -/
@@ -379,7 +379,7 @@ def printTimes (jobs : Array Job) (ts : Array Nat) (every : Nat) : IO Unit := do
   IO.println s!"  largest jobs: {(sorted.extract 0 10).toList.map s} s; the largest 1% of the jobs take {pct (sorted.extract 0 (max 1 (ts.size / 100))) cpu}% of the CPU, the largest 10% {pct (sorted.extract 0 (max 1 (ts.size / 10))) cpu}%"
   let order := (Array.range ts.size).qsort fun a b => ts[a]! > ts[b]!
   for i in order.extract 0 5 do
-    let (p, b, st) := jobs[i]!
+    let ⟨p, b, st⟩ := jobs[i]!
     IO.println s!"    job {i} of {ts.size}: {s ts[i]!} s, {b} bits left, path {pathText p}, {Headroom.showKey st}"
 where
   /-- The share of `cpu` that the times `a` take, in percent. -/
@@ -431,7 +431,7 @@ def study (R every seed extra msample target : Nat) : IO UInt32 := do
   -- Each job starts its leaf count at an offset from its path, so that the first leaf of every
   -- job is not always sampled.
   let start (j : Job) : Stats :=
-    (Array.replicate nStats 0).set! cLeafSeq ((hash j.1).toNat % env.msample)
+    (Array.replicate nStats 0).set! cLeafSeq ((hash j.path).toNat % env.msample)
   let (out, going) ← pool 16 jobs (fun j => ((sJob env (freshJob j)).run (start j)).2)
     (fun st => st[0]! == 0) (t0 + 165000) (t0 + 170000)
   unless going.isEmpty do
@@ -468,14 +468,14 @@ def study (R every seed extra msample target : Nat) : IO UInt32 := do
   let byW := (Array.range jobs.size).qsort fun a b => dw[a]! > dw[b]!
   IO.println s!"data width by job (unscaled, units 2^-{R}): total {fmtF (u totW) 0}"
   for i in byW.extract 0 8 do
-    IO.println s!"  job {i}: {fmtF (u dw[i]!) 0} ({Headroom.pct dw[i]!.toFloat totW.toFloat}), path {pathText jobs[i]!.1}"
+    IO.println s!"  job {i}: {fmtF (u dw[i]!) 0} ({Headroom.pct dw[i]!.toFloat totW.toFloat}), path {pathText jobs[i]!.path}"
   for i in byW.extract 0 3 do
     let j := freshJob jobs[i]!
-    let ps := match j.2.2.finish with
+    let ps := match j.state.finish with
       | some (P, d) =>
-        let t := exploreDataS u2Dead potD u2Charger env.Ed P env.fuel j.2.1 d
-        #[(t.dhi - t.dlo + potD * t.undec, j.1)]
-      | none => progWidths env j.1 j.2.1 (j.2.2.done, qOf dbDefault j.2.2.done) j.2.2
+        let t := exploreDataS u2Dead potD u2Charger env.Ed P env.fuel j.bits d
+        #[(t.dhi - t.dlo + potD * t.undec, j.path)]
+      | none => progWidths env j.path j.bits (j.state.done, qOf dbDefault j.state.done) j.state
     let ps := ps.qsort fun a b => a.1 > b.1
     IO.println s!"  programs of job {i} by data width: {ps.size} with a positive width"
     for (w, p) in ps.extract 0 6 do
@@ -513,13 +513,13 @@ def studyData (R top target : Nat) : IO UInt32 := do
   let t0 ← IO.monoMsNow
   let val (j : Job) : Array (Nat × List Nat) :=
     let j := freshJob j
-    match j.2.2.finish with
+    match j.state.finish with
     | some (P, d) =>
-      let t := exploreDataS u2Dead potD u2Charger env.Ed P env.fuel j.2.1 d
-      if t.dhi - t.dlo + potD * t.undec > 0 then #[(t.dhi - t.dlo + potD * t.undec, j.1)] else #[]
+      let t := exploreDataS u2Dead potD u2Charger env.Ed P env.fuel j.bits d
+      if t.dhi - t.dlo + potD * t.undec > 0 then #[(t.dhi - t.dlo + potD * t.undec, j.path)] else #[]
     | none =>
-      if textCheck j.2.2 then #[]
-      else progWidths env j.1 j.2.1 (j.2.2.done, qOf dbDefault j.2.2.done) j.2.2
+      if textCheck j.state then #[]
+      else progWidths env j.path j.bits (j.state.done, qOf dbDefault j.state.done) j.state
   let (out, going) ← pool 16 jobs val (fun _ => false) (t0 + 165000) (t0 + 170000)
   unless going.isEmpty do
     IO.println s!"cut short at 170 s with {going.size} jobs still going"

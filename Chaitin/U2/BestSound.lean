@@ -325,7 +325,7 @@ theorem omega2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo,
 theorem jobValQ_sound {α : Type} (K : Kit α) {F : Array Nat} {prm : DBParams}
     (hF : K.potL = potLoWith F prm) (fuel E Ed : Nat) (path : List Nat) (b : Nat) (s : PState)
     (p : Word) (hp : parse p = some ⟨s, 0, 0⟩) :
-    (jobValQ K.toParts F prm fuel E Ed (path, b, s)).Bounds potD p
+    (jobValQ K.toParts F prm fuel E Ed ⟨path, b, s⟩).Bounds potD p
       (p.length + b) := by
   unfold jobValQ
   split
@@ -338,7 +338,7 @@ theorem jobValQ_sound {α : Type} (K : Kit α) {F : Array Nat} {prm : DBParams}
 /-- The values `f` of the jobs of any frontier bound the mass below its root, if each bounds the
 mass below its job. -/
 theorem frontier_bounds {D : Nat} {chk : TextCheck} (hchk : chk.Sound) {f : Job → Tally}
-    (hf : ∀ path b s p, parse p = some ⟨s, 0, 0⟩ → (f (path, b, s)).Bounds D p (p.length + b))
+    (hf : ∀ path b s p, parse p = some ⟨s, 0, 0⟩ → (f ⟨path, b, s⟩).Bounds D p (p.length + b))
     (splits : List (List Nat)) (b : Nat) (path : List Nat) (s : PState) (p : Word)
     (ho : OpenText p s) :
     ((frontier chk splits path b s).map f).sum.Bounds D p (p.length + b) := by

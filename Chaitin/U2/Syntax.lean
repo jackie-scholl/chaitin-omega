@@ -166,6 +166,8 @@ structure PState where
 /-- The parser before any symbol: nothing finished, no registers, expecting an opcode. -/
 def PState.init : PState := ⟨[], 0, .idle⟩
 
+instance : Inhabited PState := ⟨PState.init⟩
+
 /-- The opcode a symbol stands for (`=`, `&`, `+`, `!`), if any. -/
 def opOf (c : Code) : Option Op :=
   match c.val with

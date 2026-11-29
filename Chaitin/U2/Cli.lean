@@ -28,8 +28,6 @@ namespace Chaitin.U2.Cli
 
 open Chaitin.Cli Chaitin.U2.ChunkGen Chaitin.U2.Estimate
 
-instance : Inhabited PState := ⟨PState.init⟩
-
 /-! ### `u2-table` -/
 
 /-- Table 2 of Calude & Dinneen (2007), halting programs of U2 per length; exact up to 61 bits,
@@ -103,26 +101,26 @@ def refineFrontier {α : Type} [Inhabited α] (depth share : Nat)
   let mut splits : List (List Nat) := []
   for _ in [0:12] do
     if (u2Jobs splits depth).length ≥ 256 then break
-    splits := splits ++ ((u2Jobs splits depth).filter fun (p, b, s) =>
-      b ≥ 4 && s.finish.isNone && !splits.contains p).map (·.1)
+    splits := splits ++ ((u2Jobs splits depth).filter fun j =>
+      j.bits ≥ 4 && j.state.finish.isNone && !splits.contains j.path).map (·.path)
   let mut known : Std.HashMap (List Nat) (Nat × α) := {}
   let mut best := none
   let mut round := 0
   repeat
     let jobs := (u2Jobs splits depth).toArray
-    let todo := jobs.filter fun j => !known.contains j.1
+    let todo := jobs.filter fun j => !known.contains j.path
     let some c ← measure todo | break
     for j in todo, x in c do
-      known := known.insert j.1 x
-    let px := jobs.map fun j => known.getD j.1 default
+      known := known.insert j.path x
+    let px := jobs.map fun j => known.getD j.path default
     best := some (splits, jobs, px)
     let total := px.foldl (· + ·.1) 0
-    let big := (jobs.zip px).filter fun ((_, b, s), (x, _)) =>
-      4 * share * x > total && b ≥ 4 && s.finish.isNone
+    let big := (jobs.zip px).filter fun (j, (x, _)) =>
+      4 * share * x > total && j.bits ≥ 4 && j.state.finish.isNone
     report jobs.size total big.size
     round := round + 1
     if big.isEmpty || !(← more round) then break
-    splits := splits ++ big.toList.map (·.1.1)
+    splits := splits ++ big.toList.map (·.1.path)
   return best
 
 /-! ### `u2-chunks-best` -/
@@ -140,7 +138,7 @@ def planSlices {τ : Type} (m : ChunkMode τ) (slices : Nat) :
   let shift := min 8 m.n
   let far := (← IO.monoMsNow) + 1000000000000
   let measure (todo : Array Job) : IO (Option (Array (Nat × Nat))) := do
-    let (out, _) ← pool hw (todo.map fun (p, b, s) => (p, b - shift, s)) (fun j => m.cost (m.val (freshJob j)))
+    let (out, _) ← pool hw (todo.map (·.dropBits shift)) (fun j => m.cost (m.val (freshJob j)))
       (· == 0) far far
     return out.mapM fun o => o.map fun (ns, c) => (c, ns)
   let report (n total big : Nat) : IO Unit := do
@@ -149,7 +147,7 @@ def planSlices {τ : Type} (m : ChunkMode τ) (slices : Nat) :
   let run (share : Nat) := refineFrontier m.n share measure (fun _ => pure true) report
   let predict (jobs : Array Job) (px : Array (Nat × Nat)) : IO Nat := do
     let c1 := px.foldl (· + ·.1) 0
-    let c2 := (parMap (fun (p, b, s) => m.cost (m.val (freshJob (p, b - 2 * shift, s)))) jobs.toList).foldl
+    let c2 := (parMap (fun j => m.cost (m.val (freshJob (j.dropBits (2 * shift))))) jobs.toList).foldl
       (· + ·) 0
     let g := c1.toFloat / (max 1 c2).toFloat
     let ns := px.map (·.2)
@@ -222,7 +220,7 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   let stragglers ← IO.mkRef false
   let force (x : Tally) := x.halt + x.text == 0
   let measure (todo : Array Job) : IO (Option (Array (Nat × Tally))) := do
-    let (out, going) ← pool workers (todo.map fun (p, b, s) => (p, b - shift, s))
+    let (out, going) ← pool workers (todo.map (·.dropBits shift))
       (fun j => jv (freshJob j)) force
       (tStart + 40000) (tStart + 60000)
     unless going.isEmpty do stragglers.set true
@@ -238,7 +236,7 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   if ← stragglers.get then
     IO.println "  the last refinement round did not finish in time and was dropped"
   (← IO.getStdout).flush
-  let scale := jobs.map fun (_, b, _) => 2 ^ (min b shift)
+  let scale := jobs.map fun j => 2 ^ (min j.bits shift)
   let lo0 := (Array.range jobs.size).foldl (fun a i => a + scale[i]! * px[i]!.2.lo potD) 0
   -- Strata: the jobs sorted by proxy cost, cut into ranges of similar total proxy cost.
   let order := (Array.range jobs.size).qsort fun a b => px[a]!.1 < px[b]!.1
