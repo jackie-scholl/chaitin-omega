@@ -14,18 +14,16 @@ run would cost, estimate it, don't run it: before any deep run, run
 The project's machine is U2 (`Chaitin/U2/`), with the machine-independent theory in
 `Chaitin/Computability/` and the machine-independent compiler pieces (TM2 stacks, the
 `PartrecToTM2` layout) in `Chaitin/Compile/`. The `omega` executable is `Main.lean` (U2's commands), with
-helpers shared by both machines in `Chaitin/Cli.lean` and `U`'s commands in `Chaitin/U/Cli.lean`.
-The machine `U` (`Chaitin/U/`, namespace `Chaitin.U`) is deprecated:
-keep it building and its tests passing, but don't extend it.
+helpers in `Chaitin/Cli.lean`.
 
-- Build the library: `lake build` (U2, Computability and `U`, with their tests). Build the
+- Build the library: `lake build` (U2, Computability and Compile, with their tests). Build the
   enumerator: `lake build omega`, then run `.lake/build/bin/omega u2-table N` or
-  `.lake/build/bin/omega u2-bounds N` (`U`'s commands: `omega u table N`, `omega u bounds N`).
+  `.lake/build/bin/omega u2-bounds N`.
 - Check a single file: `lake env lean Chaitin/U2/Foo.lean`. Rebuild its imports first
   (`lake build Chaitin.U2.Bar`), or it sees stale `.olean`s.
 - Commit after every tested change: once `lake build` (which runs the tests in
-  `Chaitin/U2/Tests.lean`, `Chaitin/U/Tests.lean` and the other test modules) and `lake build omega`,
-  if `Main.lean`, a `Cli.lean` or a core changed, succeed, commit right away with a short message. Never commit
+  `Chaitin/U2/Tests.lean` and the other test modules) and `lake build omega`,
+  if `Main.lean`, a `Cli.lean` or the core changed, succeed, commit right away with a short message. Never commit
   an untested or failing tree. Subagents follow the same rule unless their brief says otherwise.
 - Remove a worktree (e.g. under `~/wt/`) as soon as nobody is changing it any more, i.e. once its
   branch is merged or abandoned. Keep the branch, or a tag for unmerged work (e.g.
@@ -33,13 +31,12 @@ keep it building and its tests passing, but don't extend it.
   uncommitted work in it.
 - No `sorry` in committed code. Run `#print axioms` on new headline theorems. `native_decide` is
   fine for certificates; prefer `decide` for small facts.
-- Keep the computational cores free of Mathlib: U2's `Syntax`, `Machine`, `Count`, `Dead`,
+- Keep the computational core free of Mathlib: U2's `Syntax`, `Machine`, `Count`, `Dead`,
   `DeadFast`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `Adaptive`, `LowPot` and
-  `Best` (library `ChaitinCore`), and `U`'s `Syntax`, `Machine`, `Decide`,
-  `Count`, `Potential` and `Explore` (library `ChaitinUCore`).
-- Any change to the semantics in a machine's `Syntax.lean` or `Machine.lean` must keep that
-  machine's tests (`Chaitin/U2/Tests.lean`, `Chaitin/U/Tests.lean`) passing (via `lake build`), and
-  must update the "decisions" list in that `Syntax.lean` docstring and in the README. If the
+  `Best` (library `ChaitinCore`).
+- Any change to the semantics in U2's `Syntax.lean` or `Machine.lean` must keep its tests
+  (`Chaitin/U2/Tests.lean`) passing (via `lake build`), and must update the "decisions" list in
+  the `Syntax.lean` docstring and in the README. If the
   change alters an expected test value, derive the new value by hand; never just copy what the
   code now gives.
 - Mathlib has deprecated the `ENNReal.`-prefixed tsum lemmas. Use the generic names

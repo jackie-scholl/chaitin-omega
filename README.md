@@ -30,9 +30,7 @@ inequality (Kraft 1949), prefix complexity (Chaitin 1975), Martin-Löf tests (Ma
 the compilation of Mathlib's `PartrecToTM2` machine) is in `Chaitin/Computability/` and
 `Chaitin/Compile/`.
 
-The project started with a different machine, `U`, after Calude, Dinneen & Shu (2002). `U` is
-**deprecated**: it is kept for reference, still builds and is still tested, but it is not being
-extended and may be removed. See [Deprecated: the machine U](#deprecated-the-machine-u).
+The earlier machine `U` (Calude, Dinneen & Shu 2002) lives at the tag `archive/u-final`.
 
 ## How results are trusted
 
@@ -59,8 +57,8 @@ below give precision first and fixed bits second.
 
 | file | contents |
 |---|---|
-| `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U` (namespace `Chaitin`; `Chaitin.Random` for randomness, `Chaitin.Universal` for compiling universal programs): `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet, `tailOf` and `tailOf_nil_lt_one` (`Kraft`); the prefix complexity `K` and `K_le_of_prefix` (`Output`); a partial computable function run for a bounded time, `boundedEval` (`Evaln`); words as numbers (`val`, `num`) and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn`, `onEncIn` and `turing_of_ait` (`EncIn`); a machine as a partial function, `HaltSpec.fn`, partial computable when its output register is primitive recursive (`Machine`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`); `coverMeasure` is the fair-coin product measure of the open set a test level generates (`coverMeasure_eq` in `Measure`); and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
-| `Chaitin/Compile/*.lean` | machine-independent pieces of the compilers from Mathlib's machines, shared by U2 and `U` (namespace `Chaitin.Universal`): stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal`, read back by `outDec` (`outDec_outVal`, `PartrecTM2`) |
+| `Chaitin/Computability/*.lean` | machine-independent pieces (namespace `Chaitin`; `Chaitin.Random` for randomness, `Chaitin.Universal` for compiling universal programs): `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet, `tailOf` and `tailOf_nil_lt_one` (`Kraft`); the prefix complexity `K` and `K_le_of_prefix` (`Output`); a partial computable function run for a bounded time, `boundedEval` (`Evaln`); words as numbers (`val`, `num`) and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn`, `onEncIn` and `turing_of_ait` (`EncIn`); a machine as a partial function, `HaltSpec.fn`, partial computable when its output register is primitive recursive (`Machine`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`); `coverMeasure` is the fair-coin product measure of the open set a test level generates (`coverMeasure_eq` in `Measure`); and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
+| `Chaitin/Compile/*.lean` | machine-independent pieces of the compilers from Mathlib's machines (namespace `Chaitin.Universal`): stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal`, read back by `outDec` (`outDec_outVal`, `PartrecTM2`) |
 | `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`), its soundness `DeadSound` (`deadFrom_sound`) and its compiled form `DeadFast` (`deadFrom_eq_fast`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), the first bits of Ω_U2 from a certificate `Digits` (`Ω2pre_of_bounds`), the dead check on unfinished text `TextDead` (`textDead`, `exploreTPX`, `u2BoundsPotX`), its soundness `TextDeadSound` (`done_prefix_body`, `textDead_sound`, `omega2_bounds_potX`) and `TextDeadTests`, the bounds on the halting mass in data mode `DataBound` (`dataBound`, `exploreTPB`, `u2BoundsPotB`) and their soundness `DataBoundSound` (`tailOf_eq_hmass`, `dataBound_sound`, `omega2_bounds_potB`), the adaptive explorer `Adaptive` (`exploreTA`, `exploreDA`, `u2BoundsA`, `u2JobValA`) and its soundness `AdaptiveSound` (`omega2_bounds_adaptive`, `omega2_bounds_jobsA`, `u2BoundsA_zero`), the lower bound on open text `LowPot` (`slTable`, `qOf`, `potLo`, `exploreTPL`, `u2BoundsPotL`) and its soundness `LowPotSound` (`feed_map_key`, `hmass_straight`, `tailOf_ge_potLo`, `exploreTPL_sound`, `omega2_bounds_potL`), the combined explorer `Best` (`exploreTB`, `exploreTBC`, `exploreDBt`, `Charger`, `chargerTable`, `u2BoundsBest`, `u2JobValBest`, and `u2BoundsBest0`, `u2JobsFromBest0` without the lower bound) and its soundness `BestSound` (`haltMass_eq_hmass`, `chargeData_sound`, `chargerTable_sound`, `exploreTBC_eq`, `omega2_bounds_best`, `omega2_bounds_jobsBest`, `omega2_bounds_best0`, `omega2_bounds_jobsBest0`, `exploreTB_none`), and the certificates `Examples`, `AdaptiveExamples`, `LowPotTests` and `BestExamples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
@@ -69,8 +67,7 @@ below give precision first and fixed bits second.
 | `Chaitin/U2/Chunks/B72T72D0Digits.lean` | the 49 bits that `omega2_bounds_B72T72D0` fixes (`omega2_pre_49`), written by hand, also in `ChaitinChunks` |
 | `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the previous certificate, chunked, at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks` |
 | `Chaitin/U2/Chunks/D72K4Digits.lean` | the 48 bits that `omega2_bounds_D72K4` fixes (`omega2_pre_48`), written by hand, also in `ChaitinChunks` and not in the default build |
-| `Chaitin/U.lean`, `Chaitin/U/**` | the deprecated machine `U` (namespace `Chaitin.U`); see [its layout](#layout-of-u) |
-| `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2 and (under `omega u`, in `Chaitin/U/Cli.lean`) for `U`; helpers shared by both in `Chaitin/Cli.lean`; the untrusted profiler of `u2-profile` in `Chaitin/U2/ProfileCli.lean`, and the untrusted measurements of `u2-headroom` and `u2-hfrac` in `Chaitin/U2/HeadroomCli.lean`; `u2-run`, the proved bounds function run in parallel (`u2RunCmd`) |
+| `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2; helpers in `Chaitin/Cli.lean`; the untrusted profiler of `u2-profile` in `Chaitin/U2/ProfileCli.lean`, and the untrusted measurements of `u2-headroom` and `u2-hfrac` in `Chaitin/U2/HeadroomCli.lean`; `u2-run`, the proved bounds function run in parallel (`u2RunCmd`) |
 
 ## Building
 
@@ -83,12 +80,9 @@ The Lean libraries (see `lakefile.toml`):
 * `ChaitinChunks`: U2's chunked certificates written by `omega u2-chunks`, not in the default
   build: `lake build Chaitin.U2.Chunks.B72T72D0` and the hand-written `B72T72D0Digits` on top of
   it (`omega2_pre_49`); the earlier `D72K4` and `D72K4Digits` (`omega2_pre_48`).
-* `ChaitinU` (root `Chaitin/U.lean`), `ChaitinUCore`, `ChaitinUTests`, `ChaitinUDeep`,
-  `ChaitinUChunks`: the same for the deprecated `U`. `ChaitinU` and `ChaitinUTests` are still in
-  the default build, so that breakage shows; `ChaitinUDeep` and `ChaitinUChunks` are not.
 
 ```
-lake build                    # U2, Computability and U, with their tests
+lake build                    # U2, Computability and Compile, with their tests
 lake exe omega u2-run 72         # the proved bounds function at depth 72, jobs in parallel
 lake build Chaitin.U2.Chunks.B72T72D0Digits  # the certificate at depth 72 and its 49 bits
 lake build ChaitinDeep        # U2 certificates at depths 44 and 56 to 68
@@ -103,18 +97,16 @@ lake exe omega u2-best 68 68 0   # the combined explorer: every bound at once, d
 lake exe omega u2-estimate-best 76 76 0  # estimated cost and gap of u2-chunks-best 76 76 0
 lake exe omega u2-estimate 80 4  # estimated cost and gap of a certificate, from samples
 lake exe omega u2-profile 60 4   # where the gap and the time of u2-bounds 60 … 4 go
-lake exe omega u bounds 49    # bounds on Ω of the deprecated machine U
 ```
 
-`omega table` and `omega bounds` are `u2-table` and `u2-bounds`. `U`'s commands (`table`,
-`bounds`, `compare`, `chunks`) take the prefix `u`.
+`omega table` and `omega bounds` are `u2-table` and `u2-bounds`.
 
 ## The machine U2 (Calude & Dinneen 2007)
 
 `Chaitin.U2` is the machine U2 of Calude & Dinneen, *Exact Approximations of Omega Numbers*
 (IJBC 17(6), 2007, 1937–1954; CDMTCS report 293; see [References](#references)): 16 symbols of 4 bits (`a`–`h + , = & ! % 0 1`), the
 instructions `=R1,X,R3` (jump to the label held in `R3` if `R1 = X`), `&R1,X`, `+R1,X`, `!R1`
-(read one raw bit) and `%`, and words of `4·|text| + |data|` bits. It is separate from `U`. The
+(read one raw bit) and `%`, and words of `4·|text| + |data|` bits. The
 decisions on what the paper leaves open, each with its evidence from Table 2, are in the
 docstring of `Chaitin/U2/Syntax.lean`: registers start at 0 and may be read before they are
 written, new register names come in shortlex order (`a, …, h, aa, …`), `R3` is a register,
@@ -188,8 +180,7 @@ program, the verdicts of the check by configuration, since the runs on different
 often stop at the same one (`exploreDR_eq_memo` in `Explore`). The unproved abstract check of
 `countU2` is not used.
 
-Open text is bounded by a potential, the U2 analogue of `U`'s per-state tables
-(`Chaitin/U2/Potential.lean`, sound by `tailOf_le_pot` in `Chaitin/U2/PotentialSound.lean`). A
+Open text is bounded by a potential (`Chaitin/U2/Potential.lean`, sound by `tailOf_le_pot` in `Chaitin/U2/PotentialSound.lean`). A
 halting word must finish its text, and the parser accepts few symbols in most states (after an
 opcode only the `nregs + 1` allowed register names). The key of a parser state keeps the number
 of registers (up to 8), the opcode, the slot and the register name in progress, and whether a
@@ -553,8 +544,7 @@ with slices `u2ChunkSumBest … = ⟨…⟩` by `native_decide` and a top module
 
 ### U2 is universal
 
-`Chaitin.U2.Universal` proves U2 universal, with the statements of `U`'s theorems and only
-`propext`, `Classical.choice` and `Quot.sound`:
+`Chaitin.U2.Universal` proves U2 universal, with only `propext`, `Classical.choice` and `Quot.sound`:
 
 * `U2_turing_universal` and `U2_computes`: every partial computable `g : ℕ →. ℕ` has a U2 text
   `t` with `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `outVal (g n)` at the `%`.
@@ -562,8 +552,7 @@ with slices `u2ChunkSumBest … = ⟨…⟩` by `native_decide` and a top module
   domain has a U2 text `σ` with `Uf (σ.toBits ++ x) = C x` for all `x`, so `K_invariance`
   gives `K Uf y ≤ K C y + 4·|σ|`.
 
-The proof compiles straight to U2 and does not use `U` (no U2 module imports a `U` module).
-It follows `U`'s proof, on the shared pieces of `Chaitin/Computability` and `Chaitin/Compile`: Mathlib's
+The proof uses the machine-independent pieces of `Chaitin/Computability` and `Chaitin/Compile`: Mathlib's
 `PartrecToTM2` machine (`Turing.PartrecToTM2` in `Mathlib.Computability.TuringMachine.ToPartrec`,
 a `Turing.TM2` machine from `Mathlib.Computability.TuringMachine.StackTuringMachine`) is compiled to U2 (`Chaitin.U2.Universal.TM2C`, `stmt_sim`,
 `eval_sim`, `diverges_sim`), and a read-on-demand loop over `!f` runs the compiled domain
@@ -581,7 +570,7 @@ printed program back.
 ### Ω_U2 is Martin-Löf random
 
 `Chaitin.U2.omega_mlRandom : MLRandom Ω2bit`, where `Ω2bit` is the binary expansion of `Ω_U2`
-read with floors, as for `U`. U2 is a `UniversalMachine` (`U2_universal`): `Uf_partrec`
+read with floors. U2 is a `UniversalMachine` (`U2_universal`): `Uf_partrec`
 (from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree` and
 `K_invariance`. Every `UniversalMachine` has halting probability below `1`
 (`UniversalMachine.omega_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
@@ -618,7 +607,7 @@ Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use
   of Randomness*, Experimental Mathematics 11(3) (2002), 361–370,
   [doi:10.1080/10586458.2002.10504481](https://doi.org/10.1080/10586458.2002.10504481);
   [arXiv nlin/0112022](https://arxiv.org/abs/nlin/0112022). Also CDMTCS Research Report 167
-  (December 2001), <https://hdl.handle.net/2292/3675>. The machine `U`.
+  (December 2001), <https://hdl.handle.net/2292/3675>. The machine `U` (tag `archive/u-final`).
 * **Shu 2003.** C.-K. Shu, *Computing exact approximations of a Chaitin omega number*, PhD
   thesis, University of Auckland, 2003, <https://hdl.handle.net/2292/38> (restricted access).
 * **Chaitin 1975.** G. J. Chaitin, *A Theory of Program Size Formally Identical to Information
@@ -649,389 +638,3 @@ Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use
   <https://github.com/leanprover-community/mathlib4> (here `v4.36.0`). The universality proofs
   build on `Turing.PartrecToTM2` (`Mathlib.Computability.TuringMachine.ToPartrec`) and
   `Turing.TM2` (`Mathlib.Computability.TuringMachine.StackTuringMachine`).
-
-## Deprecated: the machine U
-
-**`U` is deprecated.** Everything below is about the project's first machine, kept for
-reference. It lives in `Chaitin/U/` (namespace `Chaitin.U`, libraries `ChaitinU`,
-`ChaitinUCore`, `ChaitinUTests`, `ChaitinUDeep`, `ChaitinUChunks`), still builds and is still
-tested by `lake build`, but it is not being extended, and it may be removed if it becomes
-annoying to maintain. Its headline definitions and theorems carry `@[deprecated]`. No U2 or
-`Computability` or `Compile` module imports a `U` module.
-
-`U` is a register machine based on the one that Calude, Dinneen & Shu used in *Computing a
-Glimpse of Randomness* (Experimental Mathematics 11:3, 2002, 361–370;
-[arXiv nlin/0112022](https://arxiv.org/abs/nlin/0112022); see [References](#references)) to get the first 64 bits of their Ω
-from all programs of up to 84 bits. The certified bounds fix 41 bits of its Ω (35 significant);
-`U` is universal and its Ω is Martin-Löf random, as for U2.
-
-### Layout of U
-
-| file | contents |
-|---|---|
-| `Chaitin/U.lean` | the root of `ChaitinU`, which imports every module below except the tests and certificates |
-| `Chaitin/U/Syntax.lean` | the 48-symbol alphabet, instructions, the character parser `feed`, the bit parsers `BState.feedBit` and `BState.feedBitLazy`, `parse`, `decode`, `decodeLazy` |
-| `Chaitin/U/Machine.lean` | `step`, `run`, `Halts`, `haltsWithin` |
-| `Chaitin/U/Decide.lean` | the deciders: `runCycle` (exact-repeat detection), `classify`, the unreachable-`%` decider `cfgDead`, the counter decider `counterDead`, their combination `stateVerdict` and `baseVerdict`, and `classifyFull` |
-| `Chaitin/U/Count.lean` | halting and unknown counts per bit length: `Counts`, `countFrom`, `countWords`, `haltingWords` |
-| `Chaitin/U/Potential.lean` | parser keys (`PState.norm`, `allKeys`), the per-key tables `mkTables`, their check `Tables.ok`, the potential `Tables.pot` and `Tables.potIf` |
-| `Chaitin/U/Explore.lean` | the per-character explorer `exploreC` (`charTable`, `sumChars`, `addPair`), `tailBounds`, the fused explorer `exploreF` (`mkFused`, `Fused.leaves`), the parallel explorer (`frontier`, `sumPar`, `tailBoundsBasePar`), and the chunk sums `baseJobs`, `chunkSum`, `jobsFrom` with `jobsFrom_step` |
-| `Chaitin/U/Run.lean` | facts about `run`: appending input (`Config.app`, `step_app`, `run_app`, `run_app_not_halt`), `run_add`, `run_stopped`, `Diverges`, `diverges_of_period`, `never_halts_of_reach`, `never_halts_of_step`, `never_halts_of_inv`, register simp lemmas (`Config.get_put_self`, …) |
-| `Chaitin/U/ParseFacts.lean` | parser lemmas: `parse_append`, early rejection `decode_eq_decodeLazy`, `not_halts_of_prog`, data after `%` (`foldlM_feedBit_data`, `decode_app`, `decode_extend`), `BState.WF` and `parse_wf`, reading a character's 7 bits (`parse_char`, `not_halts_inside`), `feed_badLetter` |
-| `Chaitin/U/Omega.lean` | `Ω`, `tail p`, prefix-freeness of the domain `halts_prefixFree`, `tail_le_weight`, `tail_eq` |
-| `Chaitin/U/Classifier.lean` | `Dead`, `Verdict.Holds`, `Classifier`, `Classifier.override`, soundness of `runCycle` and `classify`, `Classifier.cycle`, `Classifier.withFuel`, the hand-proof lemma `not_halts_of_closed` |
-| `Chaitin/U/Tail.lean` | `feed_norm` and its converse `feed_isSome_of_norm` (with the invariant `PState.ArgsFit`), `pot_step`, the cutoff sum `tailN`, and the potential bound `tail_le_pot` |
-| `Chaitin/U/Fused.lean` | `charsFor_eq`, `exploreF_eq` (the fused explorer equals `exploreC` on parsed states, through `leaves_eq`), `tailBoundsBasePar_eq`, `tailBounds_of_jobsFrom` |
-| `Chaitin/U/CharStep.lean` | splitting `tail` over a character (`tail_eq_chars`), `exploreC_sound`, `omega_bounds_of`, `omega_bounds_char`, `omega_bounds_base`, `omega_bounds_chunked`, `omega_bounds_plain` |
-| `Chaitin/U/Deciders.lean` | soundness of the unreachable-`%` and counter deciders (`dead_of_cfgDead`, `counterDead_sound`, `stateVerdict_sound`), `Classifier.base`, `classifyFull_sound` |
-| `Chaitin/U/Chunked.lean` | the commands `chunk_cert` and `chunked_bounds` for certificates split over many modules, written by `omega u chunks` |
-| `Chaitin/U/Examples.lean` | worked examples and the certified bounds |
-| `Chaitin/U/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
-| `Chaitin/U/Deep/*` | in the non-default target `ChaitinUDeep`, one module each: the 51-, 52- and 63-bit certificates (`omega_bounds_51`, `omega_bounds_52`, `omega_bounds_63`), the 49-bit halting counts, and the check of the chunked 56-bit demo |
-| `Chaitin/U/Chunks/D56.lean`, `Chaitin/U/Chunks/D56/*` | the chunked 56-bit demo written by `omega u chunks`, in the non-default target `ChaitinUChunks` |
-| `Chaitin/U/Universal/Render.lean` | `Program.render`, `Program.WF`, and the round trip `decode_render` |
-| `Chaitin/U/Universal/Asm.lean` | `Chaitin.U.Universal.Asm`: fragments with symbolic labels, `assemble`, the layout lemma `codeAt_assemble`, `step_frag`, `Reach`, `program_WF` |
-| `Chaitin/U/Universal/TM2.lean` | a compiler from Mathlib's TM2 machines to `U`, with its simulation proof (`eval_sim`, `diverges_sim`); as methods of `Spec` it stays in `Spec`'s namespace `Chaitin.Universal.TM2C` |
-| `Chaitin/U/Universal/Uf.lean` | `HaltsWith`, `U` as a partial function `Uf` (a `HaltSpec`), `mem_Uf` |
-| `Chaitin/U/Universal/Partrec.lean` | compiled `ToPartrec.Code` machines on `U` (`machine_run`), `Uf_eq_of` |
-| `Chaitin/U/Universal/AIT.lean` | the read-on-demand loop `aitProg`, `U_ait_universal`, `U_ait_computes`, `K_invariance` |
-| `Chaitin/U/Universal/Turing.lean` | `U_turing_universal`, `U_computes` |
-| `Chaitin/U/Universal/Tests.lean` | tests of the printer, the assembler, the compiler, the reader and the loop |
-| `Chaitin/U/Random/Defs.lean` | `0 < Ω < 1` and the binary expansion `Ωbit`/`Ωpre` of `Ω` |
-| `Chaitin/U/Random/Primcodable.lean`, `MachinePrimrec.lean`, `ParserPrimrec.lean` | `decode`, `step` and `run` are primitive recursive |
-| `Chaitin/U/Random/Computable.lean` | `haltReg` is primitive recursive, `U` is partial computable, its domain is c.e., and `U` is a `UniversalMachine` (`U_universal`) |
-| `Chaitin/U/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` for `U` |
-| `Chaitin/U/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin for `U`, and `Ω` is Martin-Löf random |
-
-### Raw-bit data
-
-An input to `U` is a bit string. The program text is 7-bit ASCII characters, most significant
-bit first, read up to and including the first `%`. After that, every bit is a data bit and
-costs one bit. So a program of `k` characters with `m` data bits is a word of `7k + m` bits,
-and `Ω = ∑_{w halts} 2^{-|w|}` in `ℝ≥0∞`.
-
-The paper writes each data bit as the character `0` or `1`, so each one costs 7 bits. That
-machine is not universal in the algorithmic-information sense. Only 48 of the 128 characters
-are valid, so at most about `48^{L/7} ≈ 2^{0.8 L}` words of length at most `L` are programs.
-A universal prefix-free machine must give each of the `2^n` strings of length `n` a halting
-program of length `n + O(log n)`, which is more than that. So the paper's Ω need not be a
-Chaitin Ω (a halting probability of a universal machine, which is random).
-
-With raw data bits, a fixed program text can read any self-delimiting input bit by bit and
-simulate any prefix-free machine on it. That is the argument that this `U` is universal, so
-that its Ω is a Chaitin Ω. **Both Turing universality and universality for prefix-free
-machines are proved in Lean** (`U_turing_universal` and `U_ait_universal`, below), and so is
-**the Martin-Löf randomness of Ω** (`omega_mlRandom`), with Chaitin's bound
-`K(Ω↾n) ≥ n − c` (`chaitin`) on the way.
-
-Everything else is as before: the instructions, canonical form, labels, the static `&`
-prefix, `eof`/`fatal`, and exact data consumption.
-
-Words are `List Bool`. Program text is `Text = List Code` (`Code = Fin 128`), and
-`Text.toBits` gives its 7-bit encoding. Write a word as `prog!"!a%" ++ [true]`: the bits of
-the text `!a%`, then the data bit `1`.
-
-### The parser
-
-`BState.feedBit` reads one bit. In program mode it collects 7 bits into a character and passes
-it to the character parser `feed`; in data mode the bit is appended to the data.
-
-* A partial character is rejected as soon as no character of the 48-symbol alphabet starts
-  with the bits read so far (`viable`). For example, no character starts with `0000`. This
-  keeps the search tree small. `decode_eq_decodeLazy` proves it sound: `decode` agrees on
-  every word with `decodeLazy`, which waits for all 7 bits before rejecting.
-* A word that fails to parse has no extension that parses (`parse_eq_none_append`).
-
-### Proving things
-
-* **A word halts:** `halts_of_haltsWithin (n := steps) (by decide)`. Long words may need
-  `decide +kernel`.
-* **A word doesn't halt, or no extension of it halts:**
-  `classifyFull_split (fuel := n) (by decide)` proves `¬ Halts w` from
-  `classifyFull n w = .split`, and `classifyFull_dead` proves `Dead w` from `= .dead`. Long
-  words may need `decide +kernel`. `classify_split` and `classify_dead` are the same for the
-  exact-cycle classifier alone.
-* **Hand proofs:** `not_halts_of_closed` takes an invariant on configurations that is closed under
-  `step`. For "no extension halts", prove `Dead w` and add it to a classifier with
-  `Classifier.override`. `Classifier.withFuel` re-runs one word with more fuel.
-* **Bounds on Ω:** `omega_bounds_char C keep r lo hi (by native_decide)` gives
-  `lo / 2^r ≤ Ω ∧ Ω ≤ hi / (tailE · 2^r)`, where `r` is a depth in bits and `tailE = 2^27`.
-  `omega_bounds_base fuel r lo hi (by native_decide)` is the same for `Classifier.base fuel`,
-  computed by the parallel explorer. To get `lo` and `hi`, run `lake exe omega u bounds r`. For
-  every prefix `p` that `C` can't settle, the explorer adds the potential bound on `tail p`
-  (below) to the upper bound. `omega_bounds_plain` adds the full weight `2^{-|p|}` instead,
-  which is Kraft's inequality (Kraft 1949) on the prefix-free domain, and gives
-  `lo / 2^r ≤ Ω ∧ Ω ≤ hi / 2^r`.
-* **The explorer, one character at a time:** `exploreC` walks the tree of prefixes. At a
-  character boundary in program text with at least 7 bits left it feeds whole characters to
-  `feed`, so it never visits the partial characters, which would be most of the nodes (at 49
-  bits, about 22M of them against 3.5M boundaries). It only tries the characters the state's
-  key accepts (`charTable`), minus letters past the next new register. In data mode, and with
-  fewer than 7 bits left, it reads bit by bit. `tail_eq_chars` is the step: at a boundary in
-  program text, `tail p` is the sum over the alphabet of `tail (p ++ c)`, because no word ending
-  inside the character halts and the 80 other 7-bit strings are rejected; `exploreC_sound`
-  proves the explorer sound. With `keep = true` the explorer builds the words, so
-  `omega_bounds_char` works for any classifier; with `keep = false` it skips that, which needs a
-  classifier that ignores the word (`Classifier.StateOnly`, which `base` is). The classifier is
-  never asked about a partial character, so an override on a word that ends inside one has no
-  effect. `tailBoundsBasePar` runs the subtrees below the first 3 characters in parallel, and
-  `tailBoundsBasePar_eq` proves it equal to `tailBounds`.
-* **The last character, fused:** most nodes are leaves one character below a boundary with 7
-  bits left. `tailBoundsBasePar` and the chunk sums run `exploreF`, which at such a boundary
-  sums those leaves from per-key tables (`mkFused`) instead of feeding and classifying each
-  one. A leaf in program text is worth its potential, which depends only on its key, unless it
-  is dead, and in program text only a *closing* character (one that finishes an instruction or
-  starts one) can make it dead; all closing characters but `/` leave the same finished
-  instructions, so one call to `extraDead` decides them together. `%` and `/` go through
-  `feed`. `exploreF_eq` proves it equal to `exploreC` on parsed states, using
-  `feed_isSome_of_norm`, the converse of `feed_norm`: on a parsed state the parser accepts every
-  character its key accepts, except letters past the next new register.
-* **The potential bound** (`tail_le_pot`, the technique of the paper's §7): a halting word must
-  finish its program text, so the words extending an unfinished text weigh much less than
-  `2^{-|p|}`. At most 47 characters other than `%` keep the text going and `%` ends it, so at a
-  character boundary `tail p ≤ 2^{-|p|} / 81` (`c = 1/128 + 47c/128`). The grammar is tighter
-  in most states, so the bound is a table per parser *key*: the mode, with the finished
-  instructions dropped, all 26 registers allowed, finished operands replaced by placeholders
-  and numbers capped at 13, which leaves 433 keys (at most 2 operands are finished, since `,`
-  needs a slot after it). `feed_norm` proves that whatever `feed` accepts on a parsed state it
-  accepts on the state's key, with the same key afterwards. The table `T`
-  comes from value iteration; `Tables.ok` checks that it is a super-solution,
-  `∑_c T(key after c) ≤ 128 · T(key)` with `T = 1` after `%`, and that the partial sums `Q`
-  used inside a character add up. Then `tail p · tailE ≤ 2^{-|p|} · pot s` by induction on a
-  length cutoff, like `kraft_bounded`. The check runs inside `tailBounds`, once per call, and if
-  it failed the bound would fall back to `2^{-|p|}`, so `omega_bounds_char` needs no extra
-  hypothesis. `T(idle) ≈ 1/126.3`, after `?` it is about `1/1500`, and after `=` or `#`,
-  which need a run of operands, it is below `2^{-20}`.
-* **Classifiers:** `C.f rev s` is the verdict on the word `rev.reverse` given its parser state
-  `s`, so `exploreC` never re-parses: it carries the parser state down the tree and feeds each
-  child one character or one bit. `Classifier.override` and `withFuel` are keyed by word.
-* **The deciders in `Classifier.base`:** `Classifier.cycle` (parser failure, a run to `%`,
-  `fatal` or `eof` within the fuel, an exact repeat of a configuration), then:
-  * *Unreachable `%`* (`cfgDead`, sound by `dead_of_cfgDead`). The finished instructions after
-    the static `&` prefix (`knownBody`) are a prefix of the body of every program that extends
-    the word (`body_of_extend`). If the labels reachable from label 0 in their control-flow
-    graph stay inside them, and none is `%` or `@`, no extension halts. This works on
-    incomplete program text, for example `?0/…` or `!a?0(…`, and on complete programs that read
-    forever, such as `!a?0%`. `@R` counts as a jump anywhere, so it always fails the check.
-  * *Counters* (`counterDead`, sound by `counterDead_sound`), on complete programs. An abstract
-    configuration (`AConf`) has a label, abstract registers, and the data bits known to come
-    next, after which the input is arbitrary. A register is an exact value, a value known only
-    mod 128, or anything. Comparisons and `(` only look at the low 7 bits, `)` of a non-exact
-    value is anything, and exact values of at least `128·128` are widened to their low 7 bits.
-    A worklist search (`aReach`, at most 1000 steps) collects the reachable abstract
-    configurations; `aClosed` then checks that the set is closed under the abstract step
-    (`aexec`) and that none of them is at `%` with no known data left. `AConf.Rel` relates
-    abstract and concrete configurations, and `aexec_sound` shows that the abstract step covers
-    the concrete one. So `(a,1?0%` is `dead`: `a` goes 0, 1, 129, then "1 mod 128".
-* **Speed:** `U.Syntax`, `U.Machine`, `U.Decide`, `U.Count`, `U.Potential` and `U.Explore` form
-  the library `ChaitinUCore` (U2's core is `ChaitinCore`), which is compiled with
-  `precompileModules`, so `native_decide` in modules built by `lake build` runs the explorer as
-  native code instead of in the interpreter. A scratch file checked with `lake env lean` gets
-  this only with `--load-dynlib=.lake/build/lib/libchaitin_ChaitinUCore.dylib` (for U2,
-  `libchaitin_ChaitinCore.dylib`); rebuild that file with `lake build ChaitinUCore:shared` after
-  changing the core.
-* **A lower bound from explicit halting words:** `weight_le_omega_of_finset`.
-
-Everything is proved; there is no `sorry`. `#print axioms` (checked with `#guard_msgs` in
-`Chaitin/U/Examples.lean` and `Chaitin/U/Universal/Tests.lean`) shows only `propext`, `Classical.choice` and
-`Quot.sound` for `omega_bounds_char`, `omega_bounds_base`, `omega_bounds_plain`, `tail_le_pot`,
-`tail_eq_chars`, `decode_eq_decodeLazy`, `stateVerdict_sound`, `decode_render`,
-`U_turing_universal`, `U_computes`, `U_ait_universal`, `U_ait_computes` and `K_invariance`, and
-for the kernel-checked certificates `omega_bounds_21_plain` and `omega_bounds_21_cycle`;
-`halts_prefixFree` needs only `propext` and `Quot.sound`. Each `native_decide` certificate adds
-one compiler-trust axiom, `<theorem>._native.native_decide.ax_1_1` (checked for
-`omega_bounds_56`).
-
-### Turing universality
-
-`U_turing_universal`: for every partial computable `g : ℕ →. ℕ` there is a program text `t`
-such that for every `n`, `U` halts on `t.toBits ++ encIn n` exactly when `g n` is defined, and
-then, at the `%` that halts it, register `a` holds `outVal (g n)`. Equivalently
-(`U_computes`), `Uf (t.toBits ++ encIn n) = g n`, where `Uf` is `U` as a partial function.
-
-* `encIn n` is the binary digits of `n`, most significant first, each after a `1` bit, then a
-  `0` bit.
-* `outVal m` is the base-128 number whose digits, lowest first, are `4`/`3` for the binary
-  digits of `m` (lowest first) and then `2`. It is injective (`outVal_injective`).
-
-The proof compiles Mathlib's verified chain `Partrec` → `ToPartrec.Code` → a TM2 machine
-(`Turing.PartrecToTM2`, in `Mathlib.Computability.TuringMachine.ToPartrec`) into `U`. Each of the machine's four stacks is a register holding a
-base-128 numeral, top symbol lowest, so push is `(R,s`, pop is `)R` and peek is a chain of
-`=R,s,L`. The machine's local state is resolved at compile time, with one code block per
-(label, state). A static prologue `&a,0&b,0…` declares the registers in canonical order, and
-`decode_render` proves the parser reads the printed program back. The program for `g` is
-noncomputable (it enumerates a `Finset` of labels), so it can't be printed; the tests compile
-small hand-written TM2 machines instead.
-
-### Universality for prefix-free machines
-
-`U_ait_universal`: for every partial computable `C : Word →. ℕ` whose domain is prefix-free
-there is a program text `σ` such that for every `x`, `U` halts on `σ.toBits ++ x` exactly when
-`C x` is defined, and then register `a` holds `outVal (C x)`. Equivalently (`U_ait_computes`),
-`Uf (σ.toBits ++ x) = C x`. With `K V y` the length of a shortest `w` with `y ∈ V w` (in `ℕ∞`),
-`K_invariance` gives `K Uf y ≤ K C y + 7·|σ|` for every `y`.
-
-The program `σ` keeps the prefix `p` read so far in a register, as the number `num p` (the
-binary digits `1`, then `p`), and loops: it runs a compiled domain search on `p`, which looks
-by dovetailing over `Nat.Partrec.Code.evaln` for an extension of `p` in the domain of `C` and
-returns how many bits it adds. If that is `0`, `p` is in the domain, and `σ` runs a compiled
-machine for `C` on `p` and stops at its `%`; otherwise it reads one more bit and loops.
-Prefix-freeness means that on a proper prefix of a word in the domain the search never
-answers `0`, so `σ` reads exactly that word. No blocking-read characterization of prefix-free
-machines is needed.
-
-### Ω of U is Martin-Löf random
-
-`Ωpre n` is the first `n` bits of `Ω`, read with floors (`val (Ωpre n) = ⌊2ⁿ Ω⌋`), so no
-dyadic case split is needed. A Martin-Löf test (Martin-Löf 1966) is a uniformly c.e. family `V k` of sets of
-words whose open sets have measure at most `2^{-k}`, the measure being the weight of the
-minimal elements. Proved, in `Chaitin.U.Random` (the general theory in `Chaitin.Random`):
-
-* `omega_pos`, `omega_lt_one`: `0 < Ω < 1`.
-* `Uf_partrec`, `halts_re`: `U` is partial computable and its domain is c.e., because
-  `decode` and `run` are primitive recursive.
-* `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ωpre n)) + c` (Chaitin 1975): from `Ω↾n` a machine
-  finds every halting word shorter than `n` and outputs a number with no shorter program.
-* `kraft_chaitin` (Chaitin 1975): primitive recursive requests `(dᵢ, yᵢ)` with `∑ᵢ 2^{-dᵢ} ≤ 1` are met with
-  `K(yᵢ) ≤ dᵢ + c` for one constant `c`. (The codewords have `dᵢ + 1` bits, one bit of slack,
-  which `c` absorbs.)
-* `mlRandom_of_K`: Schnorr's direction of Levin–Schnorr (Levin 1973, Schnorr 1973, Chaitin
-  1975), for every sequence: if
-  `n ≤ K(x↾n) + c` for all `n`, then `x` is Martin-Löf random, since a test covering `x` would
-  compress `x↾m` by any constant.
-* `omega_mlRandom : MLRandom Ωbit`: `mlRandom_of_K chaitin`.
-
-`chaitin`, `kraft_chaitin` and `mlRandom_of_K` are proved for any `UniversalMachine M`: a
-partial computable `M : Word →. ℕ` with a prefix-free domain, invariance
-(`K M y ≤ K C y + c` for every partial computable prefix-free `C`); these imply `ΩOf M < 1`
-(`UniversalMachine.omega_lt_one`). `U` is one
-(`U_universal`), and the theorems above are that case.
-
-### Current results
-
-```
-lake exe omega u table 56     # halting counts per bit length
-lake exe omega u bounds 56    # the potential bound
-lake exe omega u compare 49   # also the plain bound
-lake build ChaitinUDeep       # the 51-, 52- and 63-bit certificates, the 49-bit counts, the chunked 56-bit demo
-```
-
-* `Chaitin/U/Examples.lean` certifies depths 21, 28, 42, 49 and 56 bits; `Chaitin/U/Deep/`
-  (target `ChaitinUDeep`) certifies 51, 52 and 63. Every certificate with the potential bound
-  (`omega_bounds_base`, 21 to 63 bits) trusts the compiled evaluator (`native_decide` plus
-  `precompileModules`); only the plain 21-bit bounds `omega_bounds_21_plain` and
-  `omega_bounds_21_cycle` are checked by the kernel.
-* Ω lies between `2^{-7}` (the 7-bit program `%`) and `2^{-6}`, so its first 6 bits are zeros
-  that any bound gets for free; "significant bits" below are the fixed bits after them. Bit
-  counts depend on how a machine encodes programs: a shortest halting program of `h` bits, or a
-  mandatory header of `h` bits, makes about `h` leading bits known for free. For comparison, the
-  2002 paper fixed 64 bits from all programs of up to 84 bits, with 7-bit data and a
-  non-universal machine; Calude & Dinneen's 2007 *Exact Approximations of Omega Numbers* got 40
-  bits (37 significant) for its 4-bit-per-character machine U2 and 43 for U16, neither with a
-  rigorous proof of non-halting. Our certificates fix 49 bits of Ω_U2 (46 significant), see
-  [Certified bounds on Ω_U2](#certified-bounds-on-ω_u2).
-* Depth 63 fixes 41 bits (35 significant):
-  `0.00000010000001000010000010000111011100110`. Depth 49 gives
-  `4433497744722/2^49 ≤ Ω ≤ 595053996467295808768/(2^27·2^49)`, which fixes the first 32 bits
-  of Ω (26 significant): `0.00000010000001000010000010000111`. The gap is
-  `15479.2/2^49`; the plain bound's was `3170349/2^49` (27 bits), so the potential bound makes
-  it 205 times smaller. Of what is left, 241 is complete programs with no data bits yet (counted
-  at full weight) and the rest is unfinished text.
-
-  | depth | plain upper bound | bits | potential upper bound | bits | gap, plain → potential |
-  |---|---|---|---|---|---|
-  | 21 | `16759/2^21` | 12 | `2216882494848/(2^27·2^21)` | 18 | 244 → 2.06 |
-  | 28 | `2116507/2^28` | 16 | `283745378741120/(2^27·2^28)` | 23 | 2453 → 13.8 |
-  | 42 | `34636991559/2^42` | 23 | `4648859516974925312/(2^27·2^42)` | 28 | 290466 → 1422.0 |
-  | 49 | `4433500915071/2^49` | 27 | `595053996467295808768/(2^27·2^49)` | 32 | 3170349 → 15479.2 |
-  | 51 | `17734000490176/2^51` | 27 | `2380215985868370457700/(2^27·2^51)` | 32 | 9510344 → 60966.8 |
-  | 52 | `35468000980352/2^52` | 27 | `4760431971736740915400/(2^27·2^52)` | 32 | 19020648 → 121893.6 |
-  | 56 | `567487746066533/2^56` | 28 | `76166911309161889361792/(2^27·2^56)` | 37 | 34707239 → 168365.7 |
-  | 63 | `72638427054198582/2^63` (lower) | – | `9749364644954594548334720/(2^27·2^63)` | 41 | – → 1835286.7 |
-
-  Gaps are in units of `2^{-depth}`. The bits columns count every fixed bit, including the 6
-  leading zeros, so the significant bits are 6 fewer. The lower bounds are unchanged. Depths 50–55 gain nothing
-  over 49 (the gap in units of `2^{-49}` stays at about 15237): inside a character the potential
-  already sums over the characters it can become, so the gap only shrinks when a character is
-  finished and the deciders can kill or settle the new texts. Depth 56 fixes 37 bits (31
-  significant), `0.0000001000000100001000001000011101110`.
-* With the plain bound, the two deciders (unreachable `%` and counters) made the upper bound at
-  49 bits smaller by 71538/2^49: the unreachable-`%` check alone removes 54576 and the counter
-  check alone 33936. No word is `unknown`, and no complete program that reads keeps data mass in
-  the gap.
-* Halting words per bit length (fuel 100). No word up to 56 bits is `unknown` any more: the
-  counter decider settles the 18 at 49 bits and 243 at 56 bits that exact-cycle detection left,
-  all counters such as `(a,1?0%`, `(a,1@b%` and `/(a,1?1%`. The halting counts did not change.
-
-  | bits | 7 | 14 | 21 | 22 | 28 | 29 | 35 | 36 | 37 | 42 | 43 | 44 | 49 | 50 | 51 | 52 | 56 |
-  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-  | halting | 1 | 1 | 3 | 2 | 6 | 4 | 46 | 18 | 8 | 293 | 48 | 24 | 978 | 406 | 132 | 40 | 4030 |
-
-  Every other length up to 56 has none.
-
-#### Tests
-
-`Chaitin/U/Tests.lean` is part of `lake build`, so a failing test fails the build. It has:
-
-* a halting word for each instruction (both branches of `=` and `#`, both operand kinds of
-  `(`), the no-op `(a,a`, the static `&` prefix and its labels, registers read before they are written, data
-  reads, and the paper's §5 example, each with a comment saying why it halts;
-* a non-halting word for each failure mode: eof, unread data, a bad `@` target, an exact
-  cycle, a counter (by a hand invariant), a label out of range, non-canonical registers, a
-  leading zero, a constant above 127, a character outside the alphabet, and a partial
-  character no alphabet character extends;
-* the counter decider on counters through `?`, `@` and `=`, and on a counter that only the data
-  bit `1` leads to; the unreachable-`%` decider on `!a?0%` and on incomplete text (`?0/`,
-  `!a?0(`); and for each decider, words it must not call `dead` because they or an extension
-  halt;
-* `decode` and `parse` spot checks, including early rejection of partial characters;
-* the potential bound: the uniform constant `1/81`, that the tables pass `Tables.ok` and are
-  never above `1/81`, hand-derived table entries (`T(idle)` as a super-solution of its own
-  equation, `T()) = ⌈26·T(idle)/128⌉`, a partial character after the bits `0100`), and the
-  bound after `)a` against an exhaustive count of 28 more bits;
-* the halting words of every length up to 29 bits, derived by hand and listed in the file;
-* counts for 30–44 bits, frozen from the implementation (not hand-checked); the frozen count at
-  49 bits is in `Chaitin/U/Deep/Count49.lean`.
-
-If a semantics change alters an expected value, derive the new value by hand before updating
-the test.
-
-### Historical: the paper's 7-bit data
-
-Before the switch to raw bits, words were lists of 7-bit characters and the data followed `%`
-as the characters `0`/`1`, with `Ω = ∑_{w halts} 128^{-|w|}`. Results then:
-
-* Depth 8 characters (every word of at most 56 bits) gave
-  `567453336721004/128^8 ≤ Ω ≤ 567453371830873/128^8`, which fixed the first 28 bits of that
-  Ω: `0.0000001000000100000110001000…`.
-* At depth 6 the lower bound was exactly the paper's `Ω^42`, and the interval fixed 23 bits.
-
-The paper (§5) leaves some details open. This repo resolves them as follows; see the docstring
-of `Chaitin/U/Syntax.lean`:
-
-* Registers start at `0`; reading a register before writing it is allowed.
-* Canonical register names: the `k`-th distinct register to appear (textually) is the
-  `k`-th letter. Multi-character register names are never canonical.
-* Numbers have no leading zeros, and constants are at most `127`.
-* Labels must name an instruction of the program, else the string is not a program at all.
-  Label `0` is the first instruction after the leading run of static `&` instructions.
-* `(R,R` is a no-op: the shift-in `R := 128 R + R mod 128` runs first, then the shift-out
-  `R := R / 128`.
-* The data bits follow `%` as raw bits, one bit each (this departs from the paper), and a run
-  must read them exactly.
-
-With these choices, the 7-bit-data halting counts matched Table 1 exactly for 7–42 bits (1, 1,
-3, 8, 50, 311). From 49 bits on they didn't: 1034 vs 1012 at 49 bits, 4460 vs 4382 at 56, and
-19822 vs 19164 at 63. After the switch to raw bits, the old accounting (a word with `k` program
-characters and `m` data bits counted as `k + m` characters) still gave these counts up to 56
-bits, so the program-text semantics did not change. That check has since been replaced by
-`Chaitin/U/Tests.lean`. Table 1 is consistent with the paper's printed Ω approximations, so the
-paper's interpreter has some rule this one doesn't, and that rule first matters for
-7-character programs. Also, arXiv v1 printed different Ω bits from v3, so the authors'
-implementation changed between versions.
-
-Programs that use `=`/`#` all first appear at 49 bits, which makes those instructions the main
-suspect, but no simple reading of them accounts for the counts. The likely sources for the
-missing rule are Shu's thesis, CDMTCS report 167, and the published version (see
-[References](#references)). The thesis's record has no public full text; the report and the
-published version are online.
