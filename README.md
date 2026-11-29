@@ -116,15 +116,16 @@ One line per module; the module docstrings have the details.
   with the decisions on what the paper leaves open.
 * `Count`: the exact halting counts `countU2` (unproved dead check).
 * `RunFacts`, `ParseFacts`, `FeedFacts`: facts about runs (`Reach`, `halt_config_unique`), the
-  parser (`feedText`, `foldlM_text`, `foldlM_data`) and `feed` (`feed_ops`, `feed_map_key`,
+  parser (`feedText`, `foldlM_toBits`, `foldlM_text`, `foldlM_data`, `parse_append_code`) and `feed` (`feed_ops`, `feed_map_key`,
   `feed_key`).
 * `Uf`: U2 as a partial function (`HaltsWith`, `mem_Uf`).
 * `Omega`: `Ω_U2`, `halts_prefixFree`, `omega2_le_half`.
 * `HaltMass`: the halting mass of a configuration (`hmass`, `tailOf_eq_hmass`).
 * `Dead`, `DeadSound`, `DeadFast`: the check for unreachable `%` (`deadFrom`), its soundness
   (`deadFrom_sound`) and its compiled form (`deadFrom_eq_fast`).
-* `Explore`, `Bounds`: the tally of both explorers (`Tally`, in units of `2^{-R} / D`; the plain
-  explorer uses `D = 1`) and what it bounds (`Tally.Bounds`, `omega2_bounds_of_tally`), the
+* `Tally`: the tally of both explorers (`Tally`, in units of `2^{-R} / D`; the plain explorer
+  uses `D = 1`) and its sums and bounds (`Tally.lo`, `Tally.hi`, `Tally.loS_add`).
+* `Explore`, `Bounds`: what a tally bounds (`Tally.Bounds`, `omega2_bounds_of_tally`), the
   plain explorer, the kernel-checked reference (`exploreT`, `u2TallyPlain`, `u2BoundsPlain`,
   `u2BoundsPlainDead`), and its soundness (`exploreT_sound`, `omega2_bounds_plain`,
   `omega2_bounds_plain_dead`).

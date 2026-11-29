@@ -43,7 +43,7 @@ or `Chaitin/U2/CliTests.lean` fails.
 - No `sorry` in committed code. Run `#print axioms` on new headline theorems. `native_decide` is
   fine for certificates; prefer `decide` for small facts.
 - Keep the computational core free of Mathlib: U2's `Syntax`, `Machine`, `Count`, `Dead`,
-  `DeadFast`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `LowPot` and
+  `DeadFast`, `Tally`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `LowPot` and
   `Best` (library `ChaitinCore`). `Chaitin/U2/CoreTests.lean` checks this: a new core module goes
   in the `ChaitinCore` roots in `lakefile.toml` and in the imports of that test.
 - Any change to the semantics in U2's `Syntax.lean` or `Machine.lean` must keep its tests

@@ -274,33 +274,10 @@ theorem cast_foldr {α : Type} (l : List α) (f : α → Nat) :
       (l.map fun c => (f c : ℝ≥0∞)).sum :=
   cast_foldr_add id rfl (fun _ _ => rfl) l f
 
-/-- The lower bound, in units of `2^{-n} / D`. -/
-def Tally.loS (D : Nat) (t : Tally) : Nat := D * t.halt + t.dlo
-
-/-- The upper bound, in units of `2^{-n} / D`. -/
-def Tally.hiS (D : Nat) (t : Tally) : Nat := D * (t.halt + t.undec) + t.text + t.dhi
-
 /-- The bounds a tally gives on the mass below `p`, in units of `2^{-n} / D`. -/
 def Tally.Bounds (D : Nat) (t : Tally) (p : Word) (n : Nat) : Prop :=
   (t.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ tailOf Halts p * D ∧
     tailOf Halts p * D ≤ (t.hiS D : ℝ≥0∞) * 2⁻¹ ^ n
-
-theorem Tally.loS_add (D : Nat) (a b : Tally) : (a + b).loS D = a.loS D + b.loS D := by
-  change D * (a.halt + b.halt) + (a.dlo + b.dlo) = D * a.halt + a.dlo + (D * b.halt + b.dlo)
-  ring
-
-theorem Tally.hiS_add (D : Nat) (a b : Tally) : (a + b).hiS D = a.hiS D + b.hiS D := by
-  change D * (a.halt + b.halt + (a.undec + b.undec)) + (a.text + b.text) + (a.dhi + b.dhi) =
-    D * (a.halt + a.undec) + a.text + a.dhi + (D * (b.halt + b.undec) + b.text + b.dhi)
-  ring
-
-theorem Tally.loS_zero (D : Nat) : (0 : Tally).loS D = 0 := by
-  change D * 0 + 0 = 0
-  simp
-
-theorem Tally.hiS_zero (D : Nat) : (0 : Tally).hiS D = 0 := by
-  change D * (0 + 0) + 0 + 0 = 0
-  simp
 
 /-- A node counter adds nothing to the bounds. -/
 theorem Tally.Bounds.node {D : Nat} {t : Tally} {p : Word} {n : Nat} (h : t.Bounds D p n)
