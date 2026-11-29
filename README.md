@@ -249,9 +249,9 @@ frontier gives the same sum (`sumT_frontier`). Running the generator again keeps
 the cuts and every slice already written.
 
 **Estimates.** `lake exe omega u2-estimate r k [samples] [threads]` predicts what
-`u2-chunks r k` would cost and give, within 3 minutes, without running it. It builds the same
+`u2-chunks r k` would cost and give, without running it. It builds the same
 frontier, runs every job with 8 fewer text bits (with 68 text bits above `r = 76`), sorts the jobs into 8 strata by that cost and
-runs a seeded random sample of each stratum (default 256 jobs, at most 60 s) at full depth. It
+runs a seeded random sample of each stratum (default 256 jobs, under a time limit) at full depth. It
 prints the estimated CPU and wall time with 95% intervals, the estimated gap and its split, a
 lower bound on `lo` that is exact (the halting mass with fewer text bits, scaled) plus a sampled
 increment, and the bits fixed, about `r + k − ⌈log2 gap⌉`. Runs still going when time is up
