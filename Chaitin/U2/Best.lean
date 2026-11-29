@@ -31,8 +31,7 @@ Soundness: `Chaitin.U2.omega2_bounds_best_with`, `Chaitin.U2.omega2_bounds_best`
 
 The default instance is `u2TallyBest` (`deadFrom`, `textCheck`, `dataBound` with `dbDefault`,
 `u2Pot`, `potLo`), and `u2JobValBest`, `u2ChunkSumBest`, `u2JobsFromBest` are the jobs of
-`Chaitin.U2.Jobs` with it, for chunked certificates. The same without the lower bound on open
-text (`potL = 0`) is `u2TallyBest0`, `u2JobValBest0`, `u2ChunkSumBest0` and `u2JobsFromBest0`.
+`Chaitin.U2.Jobs` with it, for chunked certificates.
 -/
 
 namespace Chaitin.U2
@@ -162,15 +161,6 @@ def u2BoundsBest (fuel R E Ed : Nat) : Nat × Nat :=
   let t := u2TallyBest fuel R E Ed
   (t.lo potD, t.hi potD)
 
-/-- The default tally without the lower bound on open text. -/
-def u2TallyBest0 (fuel R E Ed : Nat) : ATally :=
-  u2TallyBestWith textCheck u2Charger u2Pot (fun _ => 0) fuel R E Ed
-
-/-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.omega2_bounds_best0`). -/
-def u2BoundsBest0 (fuel R E Ed : Nat) : Nat × Nat :=
-  let t := u2TallyBest0 fuel R E Ed
-  (t.lo potD, t.hi potD)
-
 /-! ## Jobs -/
 
 /-- The combined tally below a job of `Chaitin.U2.Jobs`, whose bits left now count to `R`. -/
@@ -214,31 +204,5 @@ theorem u2JobsFromBest_step {fuel E Ed R : Nat} {splits : List (List Nat)} {a n 
 theorem u2JobsFromBest_of_length {fuel E Ed R : Nat} {splits : List (List Nat)} {a : Nat}
     (h : (u2Jobs splits R).length ≤ a) : u2JobsFromBest fuel E Ed R splits a = 0 := by
   simp [u2JobsFromBest, List.drop_eq_nil_of_le h, sumTA]
-
-/-! ## Jobs without the lower bound on open text -/
-
-def u2JobValBest0 (fuel E Ed : Nat) (j : Job) : ATally :=
-  jobValBest textCheck u2Charger u2Pot (fun _ => 0) fuel E Ed j
-
-def u2ChunkSumBest0 (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : ATally :=
-  sumTA ((((u2Jobs splits R).drop a).take n).map (u2JobValBest0 fuel E Ed))
-
-def u2JobsFromBest0 (fuel E Ed R : Nat) (splits : List (List Nat)) (a : Nat) : ATally :=
-  sumTA (((u2Jobs splits R).drop a).map (u2JobValBest0 fuel E Ed))
-
-theorem u2JobsFromBest0_step {fuel E Ed R : Nat} {splits : List (List Nat)} {a n b : Nat}
-    {x y : ATally} (hx : u2ChunkSumBest0 fuel E Ed R splits a n = x)
-    (hy : u2JobsFromBest0 fuel E Ed R splits b = y) (hab : a + n = b := by rfl) :
-    u2JobsFromBest0 fuel E Ed R splits a = x + y := by
-  subst hab hx hy
-  unfold u2JobsFromBest0 u2ChunkSumBest0
-  calc _ = sumTA ((((u2Jobs splits R).drop a).take n ++
-        ((u2Jobs splits R).drop a).drop n).map (u2JobValBest0 fuel E Ed)) := by
-        rw [List.take_append_drop]
-    _ = _ := by rw [List.map_append, sumTA_append, List.drop_drop]
-
-theorem u2JobsFromBest0_of_length {fuel E Ed R : Nat} {splits : List (List Nat)} {a : Nat}
-    (h : (u2Jobs splits R).length ≤ a) : u2JobsFromBest0 fuel E Ed R splits a = 0 := by
-  simp [u2JobsFromBest0, List.drop_eq_nil_of_le h, sumTA]
 
 end Chaitin.U2

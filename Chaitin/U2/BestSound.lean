@@ -17,8 +17,7 @@ invariant is `BTable.Sound`.
 * `omega2_bounds_best_with`: bounds on `Ω_U2` for any sound text check, sound charger,
   potential that bounds open text from above and lower potential that bounds it from below;
 * `omega2_bounds_best` for `u2BoundsBest` (with `potLo`, by `tailOf_ge_potLo` and
-  `exploreTBC_eq`), and `omega2_bounds_jobsBest` for its jobs; `omega2_bounds_best0` and
-  `omega2_bounds_jobsBest0` without the lower bound on open text.
+  `exploreTBC_eq`), and `omega2_bounds_jobsBest` for its jobs.
 -/
 
 open scoped ENNReal
@@ -329,13 +328,6 @@ theorem omega2_bounds_best_with {α : Type} {chk : TextCheck} (hchk : chk.Sound)
   simp only [List.length_nil, zero_add] at hs
   exact omega2_bounds_of_boundsA (by simp [potD]) hs
 
-/-- No lower bound on open text. -/
-theorem zero_le_tailOf_mul : ∀ (p : Word) (s : PState), parse p = some ⟨s, 0, 0⟩ →
-    (∀ bits, s.mode ≠ .data bits) →
-      weight p * (((fun _ => 0) : PState → Nat) s : ℝ≥0∞) ≤ tailOf Halts p * potD := by
-  intro _ _ _ _
-  simp
-
 /-- **Bounds on `Ω_U2` from the combined explorer** (`deadFrom`, `textCheck`, `dataBound` with
 one table per program, `u2Pot`, `potLo`): `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` for any thresholds. -/
 theorem omega2_bounds_best (fuel R E Ed lo hi : Nat) (h : u2BoundsBest fuel R E Ed = (lo, hi)) :
@@ -344,14 +336,6 @@ theorem omega2_bounds_best (fuel R E Ed lo hi : Nat) (h : u2BoundsBest fuel R E 
   obtain ⟨rfl, rfl⟩ := h
   exact omega2_bounds_best_with textCheck_sound u2Charger_sound u2Pot_sound
     (fun _ _ hp hm => tailOf_ge_potLo hp hm) fuel R E Ed
-
-/-- `omega2_bounds_best` without the lower bound on open text. -/
-theorem omega2_bounds_best0 (fuel R E Ed lo hi : Nat) (h : u2BoundsBest0 fuel R E Ed = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
-  simp only [u2BoundsBest0, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_best_with textCheck_sound u2Charger_sound u2Pot_sound zero_le_tailOf_mul
-    fuel R E Ed
 
 /-! ## Jobs -/
 
@@ -438,21 +422,6 @@ theorem omega2_bounds_jobsBest {fuel E Ed R : Nat} {splits : List (List Nat)} {t
     rw [← h]
     congr 1
     exact List.map_congr_left fun j _ => (jobValBestC_eq _ _ _ _ _ _ _ _ j).symm
-  rw [e] at hs
-  subst hlo hhi
-  exact omega2_bounds_of_boundsA (by simp [potD]) hs
-
-/-- `omega2_bounds_jobsBest` without the lower bound on open text. -/
-theorem omega2_bounds_jobsBest0 {fuel E Ed R : Nat} {splits : List (List Nat)} {t : ATally}
-    {lo hi : Nat} (h : u2JobsFromBest0 fuel E Ed R splits 0 = t) (hlo : t.lo potD = lo)
-    (hhi : t.hi potD = hi) :
-    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
-  have hs := frontier_boundsBest textCheck_sound u2Charger_sound u2Pot_sound zero_le_tailOf_mul
-    fuel E Ed splits R [] PState.init [] rfl (by intro bits h; cases h)
-  simp only [List.length_nil, zero_add] at hs
-  rw [u2JobsFromBest0, List.drop_zero] at h
-  have e : sumTA ((frontier splits [] R PState.init).map
-      (jobValBest textCheck u2Charger u2Pot (fun _ => 0) fuel E Ed)) = t := h
   rw [e] at hs
   subst hlo hhi
   exact omega2_bounds_of_boundsA (by simp [potD]) hs
