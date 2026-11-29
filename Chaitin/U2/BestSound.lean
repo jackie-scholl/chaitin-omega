@@ -279,21 +279,6 @@ theorem omega2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo,
 /-! ## Jobs -/
 
 /-- The job value of the combined explorer bounds the mass below the job. -/
-theorem jobVal_sound {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch : Charger α}
-    (hch : ch.Sound potD) {pot potL : PState → Nat} (hpot : PotUpper potD pot)
-    (hlo : PotLower potD potL) (fuel E Ed : Nat) (path : List Nat) (b : Nat) (s : PState)
-    (p : Word) (hp : parse p = some ⟨s, 0, 0⟩) :
-    (jobVal chk ch pot potL fuel E Ed (path, b, s)).Bounds potD p (p.length + b) := by
-  unfold jobVal
-  split
-  · next P d hfin =>
-    exact exploreDataS_sound u2Dead_sound hch Ed P fuel b d _ (by simp [decode, hp, hfin])
-  · next hfin =>
-    split
-    · next hk => exact bounds_dead (hchk _ _ hp hk) rfl _
-    · exact exploreText_sound u2Dead_sound hchk hch fuel hpot hlo E Ed _ s p hp
-        (PState.finish_eq_none_iff.mp hfin)
-
 theorem jobValQ_sound {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch : Charger α}
     (hch : ch.Sound potD) {pot : PState → Nat} (hpot : PotUpper potD pot) {F : Array Nat}
     {prm : DBParams} (hlo : PotLower potD (potLoWith F prm)) (fuel E Ed : Nat) (path : List Nat)

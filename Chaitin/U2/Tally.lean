@@ -150,8 +150,4 @@ def Weights.lo (D : Nat) (t : Weights) : Nat := t.halt + t.dlo / D
 /-- `Tally.hi` of the weights. -/
 def Weights.hi (D : Nat) (t : Weights) : Nat := t.halt + t.undec + (t.text + t.dhi + D - 1) / D
 
-theorem Tally.lo_weights (D : Nat) (t : Tally) : t.weights.lo D = t.lo D := rfl
-
-theorem Tally.hi_weights (D : Nat) (t : Tally) : t.weights.hi D = t.hi D := rfl
-
 end Chaitin.U2

@@ -103,11 +103,6 @@ theorem slAt_key (F : Array Nat) (s : PState) : slAt F s.key = slAt F s := by
   · cases op <;> simp [PState.key, hm, Mode.key]
   · simp [PState.key, hm, Mode.key]
 
-theorem slAt_map_key (F : Array Nat) (o : Option PState) :
-    (match o with | none => 0 | some s' => slAt F s') =
-      (match o.map PState.key with | none => 0 | some s' => slAt F s') := by
-  cases o <;> simp [slAt_key]
-
 theorem slNext_key (F : Array Nat) {s : PState} (hs : s.WF) : slNext F s.key = slNext F s := by
   unfold slNext
   congr 1

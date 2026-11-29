@@ -146,15 +146,8 @@ def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
 
 /-! ## Jobs -/
 
-/-- The combined tally below a job of `Chaitin.U2.Jobs`, whose bits left now count to `R`. -/
-def jobVal {α : Type} (chk : TextCheck) (ch : Charger α) (pot potL : PState → Nat)
-    (fuel E Ed : Nat) (j : Job) : Tally :=
-  match j.2.2.finish with
-  | some (P, d) => exploreDataS u2Dead potD ch Ed P fuel j.2.1 d
-  | Option.none =>
-    if chk j.2.2 then 0 else exploreText u2Dead chk potD ch fuel pot potL E Ed j.2.1 j.2.2
-
-/-- `jobVal` with `potLoWith F prm`, `qOf` cached (`Chaitin.U2.jobValQ_sound`). -/
+/-- The combined tally below a job of `Chaitin.U2.Jobs`, whose bits left now count to `R`, with
+the lower potential `potLoWith F prm` and `qOf` cached (`Chaitin.U2.jobValQ_sound`). -/
 def jobValQ {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
     (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat) (j : Job) : Tally :=
   match j.2.2.finish with
