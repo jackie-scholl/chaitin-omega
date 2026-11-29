@@ -10,6 +10,11 @@ in how the explorers count their nodes leaves them valid.
 
 namespace Chaitin.U2
 
+/-- The denominator `D` of the combined explorer's weights, and of the tables that charge its
+leaves (`Chaitin.U2.Potential`, `Chaitin.U2.DataBound`). Not inlined, since compiled code builds
+a literal of `2^32` or more from its decimal string at every use. -/
+@[noinline] def potD : Nat := 2 ^ 32
+
 /-- Weights in units of `2^{-R}` (`halt`, `undec`) and of `2^{-R} / D` (`text`, `dlo`, `dhi`), and
 the numbers of nodes visited. The plain explorer (`Chaitin.U2.exploreT`) uses `D = 1` and counts
 no nodes; the combined explorer (`Chaitin.U2.exploreText`) uses `D = potD`. -/

@@ -1,4 +1,5 @@
-import Chaitin.U2.Explore
+import Chaitin.U2.Syntax
+import Chaitin.U2.Tally
 
 /-!
 # A potential bound on unfinished U2 text
@@ -93,10 +94,6 @@ def allKeys : List PState := (List.range 9).flatMap fun n => allModes.map (⟨[]
 #guard allKeys.zipIdx.all fun (k, i) => k.kidx == some i
 
 /-! ## Tables -/
-
-/-- The table's denominator. Not inlined, since compiled code builds a literal of `2^32` or more
-from its decimal string at every use. -/
-@[noinline] def potD : Nat := 2 ^ 32
 
 /-- `T[i]`: the bound for key `i` at a symbol boundary, in units of `1 / potD`. -/
 structure PotTable where

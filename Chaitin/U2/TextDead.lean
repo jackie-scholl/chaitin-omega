@@ -1,4 +1,4 @@
-import Chaitin.U2.Potential
+import Chaitin.U2.DeadFast
 
 /-!
 # A dead check on unfinished U2 text

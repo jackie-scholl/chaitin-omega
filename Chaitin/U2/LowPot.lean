@@ -1,4 +1,6 @@
 import Chaitin.U2.DataBound
+import Chaitin.U2.Explore
+import Chaitin.U2.Potential
 import Chaitin.U2.TextDead
 
 /-!

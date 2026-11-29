@@ -1,4 +1,5 @@
-import Chaitin.U2.Potential
+import Chaitin.U2.Dead
+import Chaitin.U2.Tally
 
 /-!
 # Bounds on the halting mass in data mode
@@ -255,8 +256,8 @@ structure DBParams where
   hiRounds : Nat
   deriving Repr
 
-/-- The parameters the explorers use unless told otherwise. -/
-def dbDefault : DBParams := ⟨64, 2000, 200, 200⟩
+/-- The parameters the explorers use unless told otherwise: the cap and budget of `deadFrom`. -/
+def dbDefault : DBParams := ⟨deadCap, deadBudget, 200, 200⟩
 
 /-- Bounds at every node of a graph: `lo[i] ≤ potD · h ≤ hi[i]` for every configuration that
 `nodes[i]` describes, with `0` and `potD` past the ends of the arrays. -/
