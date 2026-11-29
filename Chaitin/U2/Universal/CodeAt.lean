@@ -61,4 +61,27 @@ theorem Reach1.at {P : Program} {p : Nat} {is : List Instr} (h : CodeAt P p is) 
     (he : exec P i c = .next c') (hd : Reach P c' d) : Reach1 P c d :=
   Reach1.step (by rw [step_at h hj hc]; exact he) hd
 
+
+/-! ## Straight-line code -/
+
+section Straight
+
+variable {c : Config} {i : Instr} {is : List Instr}
+
+theorem exec_straight (P : Program) (hi : i.straight = true) (c : Config) :
+    exec P i c = .next (stepStraight c i) := by
+  cases i <;> simp_all [Instr.straight, exec]
+
+/-- Straight-line code runs to `execStraight`. -/
+theorem straight_run {P : Program} {p : Nat} (h : CodeAt P p is)
+    (hs : is.all Instr.straight = true) (hc : c.pc = p) : Reach P c (execStraight is c) := by
+  induction is generalizing p c with
+  | nil => exact Reach.refl _ _
+  | cons i is ih =>
+    simp only [List.all_cons, Bool.and_eq_true] at hs
+    exact Reach.at h (j := 0) rfl (by simp [hc]) (exec_straight P hs.1 c)
+      (ih (codeAt_right (is := [i]) h rfl) hs.2 (by simp [hc]))
+
+end Straight
+
 end Chaitin.U2.Universal

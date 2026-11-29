@@ -196,21 +196,22 @@ theorem stmt_sim [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid) {M : Nat}
       ∃ c', Reach1 P c c' ∧ Out S M A bg (TM2.stepAux Q v T) c'
   | .push k f q, v, T, c, p, h, hc, hT, hF => by
     simp only [compile] at h
-    have hc0 : c.regs.size = bg.regs.size := hF.2.1
-    obtain ⟨c1, r1, p1, i1, z1, g1, k1⟩ := dbl_run 7 p h.left.left c hc (hT k).1
-    have hs := (hS.sym_lt (f v))
-    set c2 := (c1.put (S.reg k) (c1.get (S.reg k) + Config.val c1 (.const (S.sym (f v))))).adv
-    have r2 : Reach1 P c1 c2 := Reach1.at (codeAt_right h.left rfl) (j := 0) rfl
-      (by simp [p1, dbl7]) (exec_add _ _ _ _) (Reach.refl _ _)
+    set c2 := execStraight (dbl7 (S.reg k) ++ [.add (S.reg k) (.const (S.sym (f v)))]) c
+    have r2 : Reach P c c2 := straight_run h.left (by simp [dbl7, Instr.straight]) hc
+    have hd : ∀ r, (execStraight (dbl7 (S.reg k)) c).get r =
+        if r = S.reg k then c.get (S.reg k) * 2 ^ 7 else c.get r :=
+      get_execStraight_dbl (c := c) 7 (hT k).1
+    have hk := (hT k).1
     have g2 : c2.get (S.reg k) = enc S.sym (f v :: T k) := by
-      simp only [c2, get_adv, val_const]
-      rw [get_put_self (by rw [z1]; exact (hT k).1), g1, (hT k).2, ← enc_cons hS.sym_lt,
-        Nat.mod_eq_of_lt hs]
-    obtain ⟨hT2, hF2⟩ := stk_frame_update hS hM hT hF k (f v :: T k) (by simp [c2, z1])
-      (by simp [c2, i1]) g2 (fun r _ hr => by simp only [c2]; regs; exact k1 r hr)
+      simp only [c2]; regs
+      simp only [hd, ↓reduceIte]
+      rw [(hT k).2, ← enc_cons hS.sym_lt, Nat.mod_eq_of_lt (hS.sym_lt _)]
+      rfl
+    obtain ⟨hT2, hF2⟩ := stk_frame_update hS hM hT hF k (f v :: T k) (by simp [c2])
+      (by simp [c2]) g2 (fun r _ hr => by simp only [c2]; regs; simp [hd, hr])
     obtain ⟨c', r3, ho⟩ := stmt_sim hS hM hsz hA hH q v _ c2 (p + 8)
-      (codeAt_right h (by simp [dbl7])) (by simp [c2, p1]) hT2 hF2
-    exact ⟨c', r1.trans1 (r2.trans (Reach.of_reach1 r3)), by simpa using ho⟩
+      (codeAt_right h (by simp [dbl7])) (by simp [c2, hc, dbl7]) hT2 hF2
+    exact ⟨c', r2.trans1 r3, by simpa using ho⟩
   | .peek k f q, v, T, c, p, h, hc, hT, hF => by
     simp only [compile] at h
     obtain ⟨c1, r1, hc1, hT1, hF1⟩ := divmod_dispatch_run hS hM hsz

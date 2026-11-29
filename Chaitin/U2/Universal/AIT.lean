@@ -211,19 +211,16 @@ theorem pushBit_run {P : Program} {A : ℕ → ℕ} {q s : ℕ} (h : CodeAt P q 
     (hA : A 1 < P.body.size) {u : Config} (hpc : u.pc = q) (hsz : u.regs.size = aitRegs) :
     ∃ u', Reach P u u' ∧ u'.pc = A 1 ∧ u'.input = u.input ∧ u'.regs.size = aitRegs ∧
       u'.get regE = u.get regE * 128 + s ∧ ∀ r, r ≠ regE → r ≠ regM → u'.get r = u.get r := by
-  obtain ⟨u1, r1, p1, i1, z1, g1, k1⟩ := dbl_run 7 q h.left u hpc (by omega)
-  have hrest := codeAt_right h rfl
-  set u2 := (u1.put regE (u1.get regE + Config.val u1 (.const s))).adv
-  have r2 : Reach P u1 u2 := Reach.at hrest.left (j := 0) rfl (by simp [p1, dbl7])
-    (exec_add _ _ _ _) (Reach.refl _ _)
-  have r3 := jmpTo_run (M := regM) (v := A 1) (codeAt_right hrest rfl) (c := u2)
-    (by simp [u2, p1, dbl7]) (by simp [u2, z1, hsz]) hA
-  refine ⟨_, r1.trans (r2.trans (Reach.of_reach1 r3)), rfl, by simp [u2, i1],
-    by simp [u2, z1, hsz], ?_, fun r h4 h6 => ?_⟩
-  · simp only [get_mk, u2]
-    rw [get_put_ne (by omega), get_adv, get_put_self (by rw [z1, hsz]; omega), g1, val_const]
-  · simp only [get_mk, u2]
-    rw [get_put_ne (Ne.symm h6), get_adv, get_put_ne (Ne.symm h4), k1 r h4]
+  have h' : CodeAt P q ((dbl7 regE ++ [.add regE (.const s)]) ++ jmpTo regM (A 1)) := by
+    simpa [pushBit] using h
+  set u1 := execStraight (dbl7 regE ++ [.add regE (.const s)]) u
+  have r1 := straight_run h'.left (by simp [dbl7, Instr.straight]) hpc
+  have r2 := jmpTo_run (codeAt_right h' rfl) (c := u1) (by simp [u1, hpc, dbl7])
+    (by simp [u1, hsz]) hA
+  refine ⟨_, r1.trans (Reach.of_reach1 r2), rfl, by simp [u1], by simp [u1, hsz], ?_,
+    fun r h4 h6 => ?_⟩ <;> simp only [get_mk, u1] <;> regs
+  · rw [dbl7, get_execStraight_dbl (c := u) 7 (by omega)]; simp
+  · rw [dbl7, get_execStraight_dbl (c := u) 7 (by omega)]; simp [h4]
 
 section Run
 
