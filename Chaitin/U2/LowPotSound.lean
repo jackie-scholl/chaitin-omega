@@ -94,12 +94,14 @@ theorem PState.ofIdx_kidx {s : PState} {i : Nat} (h : s.kidx = some i) :
       simp only [Option.map_some, Option.some.injEq] at h
       subst h
       obtain ⟨hj, hk⟩ := Mode.ofIdx_idx hm
-      simp only [modesPerRegs] at hj
-      refine ⟨by simp [keyCount, modesPerRegs]; omega, ?_⟩
-      simp only [PState.ofIdx, PState.key, modesPerRegs]
-      rw [show (s.nregs * 157 + j) / 157 = s.nregs by omega,
-        show (s.nregs * 157 + j) % 157 = j by omega]
-      rw [hk]
+      have hM : 0 < modesPerRegs := Nat.zero_lt_of_lt hj
+      refine ⟨?_, ?_⟩
+      · calc s.nregs * modesPerRegs + j < (s.nregs + 1) * modesPerRegs := by
+              rw [Nat.succ_mul]; omega
+          _ ≤ keyCount := Nat.mul_le_mul_right _ (by omega)
+      · rw [PState.ofIdx, Nat.mul_comm, Nat.mul_add_div hM, Nat.div_eq_of_lt hj, Nat.add_zero,
+          Nat.mul_add_mod, Nat.mod_eq_of_lt hj, hk]
+        rfl
   · cases h
 
 /-! ## `slNext` on keys -/
@@ -127,10 +129,8 @@ theorem slNext_key (F : Array Nat) {s : PState} (hs : s.WF) : slNext F s.key = s
 
 theorem build_not_eq {op : Op} {l : List Arg} {i : Instr} (hop : op ≠ .eq)
     (h : op.build l = some i) : i.isEq = false := by
-  rcases l with _ | ⟨a1, _ | ⟨a2, _ | ⟨a3, _ | ⟨a4, l⟩⟩⟩⟩ <;> cases op <;> (try cases a1) <;>
-    (try cases a2) <;> (try cases a3) <;>
-    simp only [Op.build, reduceCtorEq, Option.some.injEq] at h <;> subst h <;>
-    simp_all [Instr.isEq]
+  unfold Op.build at h
+  split at h <;> first | exact absurd rfl hop | (cases h; rfl) | cases h
 
 /-- `t` adds only instructions without `=` to `s`, or `%`; after `%`, no data yet. -/
 theorem feed_straight {s t : PState} {c : Code} (h : feed s c = some t)
