@@ -321,30 +321,30 @@ private theorem unaryM_prefixFree : PrefixFree fun x => (hM.unaryM x).Dom := by
   intro u v hu huv
   exact isUnary_prefixFree u v (hd hu) (hd huv)
 
+/-- If `Ω = 1`, then on `1ᵐ0`, `unaryM` outputs a number with no `M`-program shorter than
+`2^{m+1}`. -/
+private theorem exists_mem_unaryM_le_K (h1 : ΩOf M = 1) (m : ℕ) :
+    ∃ z ∈ hM.unaryM (List.replicate m true ++ [false]), ((2 ^ (m + 1) : ℕ) : ℕ∞) ≤ K M z := by
+  have hlen : (List.replicate m true ++ [false]).length = m + 1 := by simp
+  have hA : binA (ΩOf M) (2 ^ (m + 1)) = 2 ^ 2 ^ (m + 1) := by rw [h1, binA_one]
+  obtain ⟨s0, hs0⟩ := hM.exists_stage (2 ^ (m + 1))
+  rw [hA] at hs0
+  obtain ⟨s, hs, hspec⟩ := exists_mem_rfindB
+    (b := fun (_ : Unit) s => hM.stageOK (2 ^ (m + 1)) (2 ^ 2 ^ (m + 1)) s) (a := ()) hs0
+  refine ⟨hM.outs (2 ^ (m + 1)) s + 1, ?_, ?_⟩
+  · simp only [unaryM, isUnary_replicate, Bool.cond_true, rfindB, hlen]
+    exact Part.mem_map _ hs
+  · exact le_K_iff.2 fun w hw => by exact_mod_cast hM.le_length_of_mem (hA ▸ hspec) hw
+
 /-- The halting probability of an optimal machine is below `1`. -/
 theorem omega_lt_one : ΩOf M < 1 := by
   refine lt_of_le_of_ne hM.omega_le_one fun h1 => ?_
   obtain ⟨c, hc⟩ := hM.invariance hM.unaryM hM.unaryM_partrec hM.unaryM_prefixFree
-  have hlen : (List.replicate c true ++ [false]).length = c + 1 := by simp
-  have hA : binA (ΩOf M) (2 ^ (c + 1)) = 2 ^ 2 ^ (c + 1) := by rw [h1, binA_one]
-  obtain ⟨s0, hs0⟩ := hM.exists_stage (2 ^ (c + 1))
-  rw [hA] at hs0
-  obtain ⟨s, hs, hspec⟩ := exists_mem_rfindB
-    (b := fun (_ : Unit) s => hM.stageOK (2 ^ (c + 1)) (2 ^ 2 ^ (c + 1)) s) (a := ()) hs0
-  have hz : hM.outs (2 ^ (c + 1)) s + 1 ∈ hM.unaryM (List.replicate c true ++ [false]) := by
-    simp only [unaryM, isUnary_replicate, Bool.cond_true, rfindB, hlen]
-    exact Part.mem_map _ hs
-  have hK : ((2 ^ (c + 1) : ℕ) : ℕ∞) ≤ K M (hM.outs (2 ^ (c + 1)) s + 1) := by
-    refine le_iInf₂ fun w hw => ?_
-    exact_mod_cast hM.le_length_of_mem (hA ▸ hspec) hw
-  have hKC : K hM.unaryM (hM.outs (2 ^ (c + 1)) s + 1) ≤
-      ((List.replicate c true ++ [false]).length : ℕ∞) :=
-    iInf₂_le (f := fun w (_ : _ ∈ hM.unaryM w) => (w.length : ℕ∞)) _ hz
-  rw [hlen] at hKC
-  have h2 : ((2 ^ (c + 1) : ℕ) : ℕ∞) ≤ ((c + 1 + c : ℕ) : ℕ∞) := by
-    calc _ ≤ _ := hK
-      _ ≤ _ := hc _
-      _ ≤ ((c + 1 : ℕ) : ℕ∞) + c := by gcongr
+  obtain ⟨z, hz, hK⟩ := hM.exists_mem_unaryM_le_K h1 c
+  have h2 : ((2 ^ (c + 1) : ℕ) : ℕ∞) ≤ ((c + 1 + c : ℕ) : ℕ∞) :=
+    calc _ ≤ K M z := hK
+      _ ≤ K hM.unaryM z + c := hc z
+      _ ≤ ((c + 1 : ℕ) : ℕ∞) + c := by gcongr; simpa using K_le_length hz
       _ = _ := by push_cast; rfl
   have h3 : 2 ^ (c + 1) ≤ c + 1 + c := by exact_mod_cast h2
   have h4 : c < 2 ^ c := Nat.lt_two_pow_self

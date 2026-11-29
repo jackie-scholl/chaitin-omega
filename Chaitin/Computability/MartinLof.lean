@@ -174,6 +174,24 @@ private theorem testReq_elim (k : ℕ) (τ : List Bool) :
       if 1 ≤ k ∧ firstCovered T (2 * k) τ = true then 2⁻¹ ^ (τ.length - k) else 0 := by
   by_cases h : 1 ≤ k ∧ firstCovered T (2 * k) τ = true <;> simp [testReq, h]
 
+open Classical in
+/-- Level `k` of the requests has weight at most `2^k 2^{-2k} = 2^{-k}`. -/
+private theorem tsum_level_le (k : ℕ) :
+    ∑' τ, (if firstCovered T (2 * k) τ = true then (2⁻¹ : ℝ≥0∞) ^ (τ.length - k) else 0) ≤
+      2⁻¹ ^ k :=
+  calc ∑' τ, (if firstCovered T (2 * k) τ = true then (2⁻¹ : ℝ≥0∞) ^ (τ.length - k) else 0)
+      ≤ ∑' τ, 2 ^ k * (if firstCovered T (2 * k) τ = true then weight τ else 0) := by
+        refine tsum_le_tsum fun τ => ?_
+        split
+        · exact inv_pow_sub_le _ _
+        · simp
+    _ = 2 ^ k * ∑' τ, (if firstCovered T (2 * k) τ = true then weight τ else 0) :=
+        ENNReal.tsum_mul_left
+    _ ≤ 2 ^ k * 2⁻¹ ^ (2 * k) := by
+        gcongr
+        exact (weight_firstCovered_le T _).trans (T.small _)
+    _ = 2⁻¹ ^ k := by rw [two_pow_mul_inv_pow' (by omega), show 2 * k - k = k by omega]
+
 /-- The requests have total weight at most `∑_{k ≥ 1} 2^{-k} = 1`. -/
 private theorem tsum_testReq_le :
     ∑' p, (testReq T p).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
@@ -186,19 +204,7 @@ private theorem tsum_testReq_le :
         refine tsum_le_tsum fun k => ?_
         by_cases hk : 1 ≤ k
         · simp only [hk, true_and, ↓reduceIte]
-          calc ∑' τ, (if firstCovered T (2 * k) τ = true then
-                (2⁻¹ : ℝ≥0∞) ^ (τ.length - k) else 0)
-              ≤ ∑' τ, 2 ^ k * (if firstCovered T (2 * k) τ = true then weight τ else 0) := by
-                refine tsum_le_tsum fun τ => ?_
-                split
-                · exact inv_pow_sub_le _ _
-                · simp
-            _ = 2 ^ k * ∑' τ, (if firstCovered T (2 * k) τ = true then weight τ else 0) :=
-                ENNReal.tsum_mul_left
-            _ ≤ 2 ^ k * 2⁻¹ ^ (2 * k) := by
-                gcongr
-                exact (weight_firstCovered_le T _).trans (T.small _)
-            _ = 2⁻¹ ^ k := by rw [two_pow_mul_inv_pow' (by omega), show 2 * k - k = k by omega]
+          exact tsum_level_le T k
         · simp [hk]
     _ = ∑' k : ℕ, (2⁻¹ : ℝ≥0∞) ^ (k + 1) := by
         rw [tsum_eq_zero_add' CompleteLattice.summable]

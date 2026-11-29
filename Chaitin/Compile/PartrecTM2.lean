@@ -107,7 +107,7 @@ theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base o
   sym_lt := symΓ_lt
   sym_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, symΓ]
   states_complete := by
-    intro v; rcases v with _ | γ <;> [simp [specAt, statesΓ]; cases γ <;> simp [specAt, statesΓ]]
+    rintro (_ | (_ | _ | _ | _)) <;> simp [specAt, statesΓ]
 
 /-! ## Reading the output -/
 

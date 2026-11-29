@@ -158,6 +158,29 @@ private theorem val_cw {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req
       _ = _ := one_mul _
   exact_mod_cast (by linarith : (codeVal req i : ℝ) < 2 ^ (d + 1))
 
+/-- For `i < j`: `(Aᵢ + 1) 2^m ≤ Sᵢ₊₁ 2^{lᵢ} 2^m ≤ Sⱼ 2^{lⱼ} ≤ Aⱼ` when `lⱼ = lᵢ + m`, so the
+codeword of `j` is past the dyadic interval of the codeword of `i`. -/
+private theorem codeVal_succ_mul_le {i j di dj yi : ℕ} (hi : req i = some (di, yi))
+    (hdj : reqLen req j = dj) (hl : i < j) {m : ℕ} (hlen : di + 1 + m = dj + 1) :
+    ((codeVal req i : ℝ) + 1) * 2 ^ m ≤ codeVal req j := by
+  have hX : (2 : ℝ) ^ (dj + 1) = 2 ^ (di + 1) * 2 ^ m := by rw [← pow_add, hlen]
+  calc _ ≤ reqMass req (i + 1) * 2 ^ (di + 1) * 2 ^ m := by
+        gcongr; exact codeVal_succ_le req hi
+    _ ≤ reqMass req j * 2 ^ (dj + 1) := by
+        rw [hX, ← mul_assoc]; gcongr; exact reqMass_mono req hl
+    _ ≤ codeVal req j := hdj ▸ (codeVal_bounds req j).1
+
+/-- For `j < i`: `Aⱼ + 1 ≤ Sⱼ₊₁ 2^{lⱼ} ≤ Sᵢ 2^{lᵢ} 2^m ≤ Aᵢ 2^m` when `lⱼ = lᵢ + m`, so the
+codeword of `j` is before the dyadic interval of the codeword of `i`. -/
+private theorem codeVal_succ_le_mul {i j di dj yj : ℕ} (hdi : reqLen req i = di)
+    (hj : req j = some (dj, yj)) (hl : j < i) {m : ℕ} (hlen : di + 1 + m = dj + 1) :
+    (codeVal req j : ℝ) + 1 ≤ codeVal req i * 2 ^ m := by
+  have hX : (2 : ℝ) ^ (dj + 1) = 2 ^ (di + 1) * 2 ^ m := by rw [← pow_add, hlen]
+  calc _ ≤ reqMass req (j + 1) * 2 ^ (dj + 1) := codeVal_succ_le req hj
+    _ ≤ reqMass req i * 2 ^ (di + 1) * 2 ^ m := by
+        rw [hX, ← mul_assoc]; gcongr; exact reqMass_mono req hl
+    _ ≤ codeVal req i * 2 ^ m := by gcongr; exact hdi ▸ (codeVal_bounds req i).1
+
 /-- No codeword is a prefix of the codeword of another request. -/
 private theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ}
     (hi : req i = some (di, yi))
@@ -167,25 +190,13 @@ private theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : �
   have hdj : reqLen req j = dj := by simp [reqLen, hj]
   have hlen := congrArg List.length h
   rw [List.length_append, length_cw, length_cw, hdi, hdj] at hlen
-  have hX : (2 : ℝ) ^ (dj + 1) = 2 ^ (di + 1) * 2 ^ v.length := by rw [← pow_add, hlen]
   obtain ⟨hlo, hhi⟩ := val_append_mem (cw req i) v
   rw [h, val_cw req hS hi, val_cw req hS hj] at hlo hhi
   rcases Nat.lt_or_gt_of_ne hne with hl | hl
-  · -- `i < j`: `(Aᵢ + 1) 2^m ≤ Sᵢ₊₁ 2^{lᵢ} 2^m ≤ Sⱼ 2^{lⱼ} ≤ Aⱼ < (Aᵢ + 1) 2^m`
-    have : ((codeVal req i : ℝ) + 1) * 2 ^ v.length ≤ codeVal req j :=
-      calc _ ≤ reqMass req (i + 1) * 2 ^ (di + 1) * 2 ^ v.length := by
-            gcongr; exact codeVal_succ_le req hi
-        _ ≤ reqMass req j * 2 ^ (dj + 1) := by
-            rw [hX, ← mul_assoc]; gcongr; exact reqMass_mono req hl
-        _ ≤ codeVal req j := hdj ▸ (codeVal_bounds req j).1
+  · have := codeVal_succ_mul_le req hi hdj hl hlen
     have : (codeVal req j : ℝ) < (codeVal req i + 1) * 2 ^ v.length := by exact_mod_cast hhi
     linarith
-  · -- `j < i`: `Aⱼ + 1 ≤ Sⱼ₊₁ 2^{lⱼ} ≤ Sᵢ 2^{lᵢ} 2^m ≤ Aᵢ 2^m ≤ Aⱼ`
-    have : (codeVal req j : ℝ) + 1 ≤ codeVal req i * 2 ^ v.length :=
-      calc _ ≤ reqMass req (j + 1) * 2 ^ (dj + 1) := codeVal_succ_le req hj
-        _ ≤ reqMass req i * 2 ^ (di + 1) * 2 ^ v.length := by
-            rw [hX, ← mul_assoc]; gcongr; exact reqMass_mono req hl
-        _ ≤ codeVal req i * 2 ^ v.length := by gcongr; exact hdi ▸ (codeVal_bounds req i).1
+  · have := codeVal_succ_le_mul req hdi hj hl hlen
     have : (codeVal req i : ℝ) * 2 ^ v.length ≤ codeVal req j := by exact_mod_cast hlo
     linarith
 

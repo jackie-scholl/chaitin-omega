@@ -49,7 +49,7 @@ theorem enc_div {sym : Γ → Nat} (hs : ∀ γ, sym γ < 128) (l : List Γ) :
 
 theorem enc_cons {sym : Γ → Nat} (hs : ∀ γ, sym γ < 128) (γ : Γ) (l : List Γ) :
     enc sym l * 128 + sym γ % 128 = enc sym (γ :: l) := by
-  simp [enc, Nat.mod_eq_of_lt (hs γ)]; ring
+  simp only [enc, Nat.mod_eq_of_lt (hs γ)]; ring
 
 /-! ## The compiler data -/
 
@@ -84,7 +84,7 @@ structure Spec.Valid (S : Spec K Γ Λ σ) : Prop where
 theorem topCode_ne {S : Spec K Γ Λ σ} (hS : S.Valid) {o : Option Γ} {γ : Γ} (h : o ≠ some γ) :
     topCode S.sym o ≠ S.sym γ := by
   cases o with
-  | none => have := hS.sym_pos γ; simp [topCode]; omega
+  | none => have := hS.sym_pos γ; simp only [topCode]; omega
   | some γ' =>
     simp only [topCode]
     intro e
@@ -143,7 +143,7 @@ theorem Spec.blocksOf_getElem? {α : Type*} (S : Spec K Γ Λ σ) (g : Λ → σ
   have h1 := List.idxOf_lt_length_of_mem hl
   have h2 := List.idxOf_lt_length_of_mem hv
   have hb : S.blk l v - S.base = S.labels.idxOf l * S.states.length + S.states.idxOf v := by
-    simp [Spec.blk, hl, hv]; omega
+    simp only [Spec.blk, hl, hv, and_self, ↓reduceIte]; omega
   rw [hb, Spec.blocksOf, getElem?_flatMap_map _ _ _ _ _ h1 h2, List.getElem_idxOf h1,
     List.getElem_idxOf h2]
 
