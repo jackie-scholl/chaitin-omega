@@ -129,6 +129,22 @@ theorem PState.finish_eq_none_iff {s : PState} : s.finish = none ↔ ∀ bits, s
   unfold PState.finish
   split <;> simp_all
 
+/-- `p` is unfinished program text at a symbol boundary, with parser state `s`. -/
+structure OpenText (p : Word) (s : PState) : Prop where
+  parse_eq : parse p = some ⟨s, 0, 0⟩
+  mode_ne : ∀ bits, s.mode ≠ .data bits
+
+theorem OpenText.init : OpenText [] PState.init := ⟨rfl, by intro bits h; cases h⟩
+
+theorem OpenText.parse_code {p : Word} {s : PState} (h : OpenText p s) (c : Code) :
+    parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) :=
+  parse_append_code h.parse_eq h.mode_ne c
+
+/-- A symbol that `feed` accepts and that does not finish the program keeps the text open. -/
+theorem OpenText.code {p : Word} {s s' : PState} (h : OpenText p s) {c : Code}
+    (hf : feed s c = some s') (hfin : s'.finish = none) : OpenText (p ++ c.toBits) s' :=
+  ⟨by rw [h.parse_code c, hf]; rfl, PState.finish_eq_none_iff.mp hfin⟩
+
 /-- Every bit string of length `k`, in lexicographic order. -/
 def bitStrings : Nat → List Word
   | 0 => [[]]

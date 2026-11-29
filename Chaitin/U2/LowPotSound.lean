@@ -42,6 +42,18 @@ theorem Op.ofIdx_idx (op : Op) : Op.ofIdx op.idx = op := by cases op <;> rfl
 
 theorem Op.idx_lt (op : Op) : op.idx < 4 := by cases op <;> simp [Op.idx]
 
+/-- Digits in the mixed radix `(·, B, C)`. -/
+private theorem mixed_radix {a b c B C : Nat} (hb : b < B) (hc : c < C) :
+    ((a * B + b) * C + c) / (B * C) = a ∧ ((a * B + b) * C + c) / C % B = b ∧
+      ((a * B + b) * C + c) % C = c := by
+  have h1 : ((a * B + b) * C + c) / C = a * B + b := by
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hc, Nat.zero_add]
+  refine ⟨?_, ?_, ?_⟩
+  · rw [Nat.mul_comm B C, ← Nat.div_div_eq_div_mul, h1, Nat.add_comm,
+      Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hb, Nat.zero_add]
+  · rw [h1, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hb]
+  · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hc]
+
 theorem Mode.ofIdx_idx {m : Mode} {j : Nat} (h : m.idx = some j) :
     j < modesPerRegs ∧ Mode.ofIdx j = m.key := by
   cases m with
@@ -60,16 +72,13 @@ theorem Mode.ofIdx_idx {m : Mode} {j : Nat} (h : m.idx = some j) :
         subst h
         obtain ⟨htl, hto⟩ := Tok.ofIdx_idx ht
         have ho := op.idx_lt
-        refine ⟨by
-          rw [show modesPerRegs = 157 from rfl, show toksPerSlot = 13 from rfl] at *; omega, ?_⟩
-        have ht13 : t < 13 := htl
-        have e1 : (1 + (op.idx * 3 + args.length) * 13 + t - 1) / (3 * 13) = op.idx := by omega
-        have e2 : (1 + (op.idx * 3 + args.length) * 13 + t - 1) / 13 % 3 = args.length := by omega
-        have e3 : (1 + (op.idx * 3 + args.length) * 13 + t - 1) % 13 = t := by omega
-        have hne : (1 + (op.idx * 3 + args.length) * 13 + t = 0) = False := by
-          apply propext; constructor <;> intro h <;> [omega; exact h.elim]
-        simp only [Mode.ofIdx, show toksPerSlot = 13 from rfl, hne, ite_false, Mode.key, e1, e2,
-          e3, Op.ofIdx_idx, hto]
+        refine ⟨by simp only [modesPerRegs]; simp only [toksPerSlot] at htl ⊢; omega, ?_⟩
+        obtain ⟨e1, e2, e3⟩ := mixed_radix (a := op.idx) (hb := show args.length < 3 by omega) htl
+        have hj : 1 + (op.idx * 3 + args.length) * toksPerSlot + t - 1 =
+            (op.idx * 3 + args.length) * toksPerSlot + t := by omega
+        rw [Mode.ofIdx, ite_eq_right_of_eq_false _ _ (eq_false (by omega)), hj, e1, e2, e3,
+          Op.ofIdx_idx, hto]
+        rfl
     · cases h
 
 /-- The key with index `i` is `PState.ofIdx i`. -/
@@ -132,41 +141,34 @@ theorem feed_straight {s t : PState} {c : Code} (h : feed s c = some t)
       (∃ R, v.done = R ++ u.done ∧ ∀ i ∈ R, i.isEq = false) ∧
         ∀ bits, v.mode = .data bits → bits = [] := by
     intro u v hv
-    unfold PState.start at hv
-    split at hv
-    · cases hv
-      exact ⟨⟨[.halt], rfl, by simp [Instr.isEq]⟩, fun bits hb => by simp at hb; simp [hb]⟩
-    · cases ho : opOf c <;>
-        simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at hv
-      subst hv
-      exact ⟨⟨[], rfl, by simp⟩, fun bits hb => by simp at hb⟩
-  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
-  · unfold feed at h; rw [hm] at h; exact hst h
+    rcases PState.start_cases hv with rfl | ⟨op, rfl⟩
+    · exact ⟨⟨[.halt], rfl, by simp [Instr.isEq]⟩, fun bits hb => by simp at hb; simp [hb]⟩
+    · exact ⟨⟨[], rfl, by simp⟩, fun bits hb => by simp at hb⟩
+  rcases feed_cases h with ⟨-, h⟩ | ⟨op, args, tok, hm, ⟨s1, hcl, h⟩ | ⟨hd, hk⟩⟩
+  · exact hst h
   · have hop : op ≠ .eq := fun he => hne args tok (he ▸ hm)
-    rcases feed_ops hm h with ⟨s1, hcl, h⟩ | ⟨hd, hk⟩
-    · obtain ⟨⟨R, hR, hRe⟩, hb⟩ := hst h
-      refine ⟨?_, hb⟩
-      unfold PState.close at hcl
-      rw [hm] at hcl
-      simp only at hcl
-      cases hf : finishTok s.nregs tok with
-      | none => simp [hf] at hcl
-      | some x =>
-        obtain ⟨a, n⟩ := x
-        simp only [hf, Option.bind_eq_bind, Option.bind_some] at hcl
-        cases hb' : op.build (args ++ [a]) with
-        | none => simp [hb'] at hcl
-        | some i =>
-          simp only [hb', Option.bind_some, Option.some.injEq] at hcl
-          subst hcl
-          have hi : i.isEq = false := build_not_eq hop hb'
-          refine ⟨R ++ [i], by rw [hR]; simp, fun j hj => ?_⟩
-          simp only [List.mem_append, List.mem_singleton] at hj
-          rcases hj with hj | rfl
-          · exact hRe j hj
-          · exact hi
-    · exact ⟨⟨[], by simp [hd], by simp⟩, fun bits hb => absurd hb (feed_ops_mode hk bits)⟩
-  · simp [feed, hm] at h
+    obtain ⟨⟨R, hR, hRe⟩, hb⟩ := hst h
+    refine ⟨?_, hb⟩
+    unfold PState.close at hcl
+    rw [hm] at hcl
+    simp only at hcl
+    cases hf : finishTok s.nregs tok with
+    | none => simp [hf] at hcl
+    | some x =>
+      obtain ⟨a, n⟩ := x
+      simp only [hf, Option.bind_eq_bind, Option.bind_some] at hcl
+      cases hb' : op.build (args ++ [a]) with
+      | none => simp [hb'] at hcl
+      | some i =>
+        simp only [hb', Option.bind_some, Option.some.injEq] at hcl
+        subst hcl
+        have hi : i.isEq = false := build_not_eq hop hb'
+        refine ⟨R ++ [i], by rw [hR]; simp, fun j hj => ?_⟩
+        simp only [List.mem_append, List.mem_singleton] at hj
+        rcases hj with hj | rfl
+        · exact hRe j hj
+        · exact hi
+  · exact ⟨⟨[], by simp [hd], by simp⟩, fun bits hb => absurd hb (feed_ops_mode hk bits)⟩
 
 /-! ## The lower bound for `Q` -/
 
@@ -220,11 +222,9 @@ theorem qOf_sound (prm : DBParams) (B : List Instr) :
   unfold qOf
   simp only
   split
-  · have ho := outcome_holds (progQ B) qFuel []
-    split
+  · split
     · next hh =>
-      rw [hh] at ho
-      obtain ⟨j, hj⟩ := ho
+      obtain ⟨j, hj⟩ := Outcome.holds_of_eq hh
       have h1 : 1 ≤ hmass (progQ B) ((progQ B).start []) := by
         unfold hmass hmassOf
         refine le_trans ?_ (le_tsum _ [])
@@ -233,8 +233,7 @@ theorem qOf_sound (prm : DBParams) (B : List Instr) :
       calc (potD : ℝ≥0∞) = potD * 1 := by simp
         _ ≤ _ := by gcongr
     · next c hc =>
-      rw [hc] at ho
-      obtain ⟨j, hj, hs⟩ := ho
+      obtain ⟨j, hj, hs⟩ := Outcome.holds_of_eq hc
       rw [hmass_start_of_next hj (step_eof_input hs)]
       split
       · next hne =>
@@ -268,12 +267,11 @@ def SLFrom (B : List Instr) (s : PState) : Prop := ∃ R, s.done = R ++ B ∧ �
 /-- `F` bounds the straight-line mass below every text prefix whose finished code extends `B`,
 given a lower bound `q` on the halting mass of `Q = B %`. -/
 def LoSound (B : List Instr) (q : Nat) (F : Array Nat) : Prop :=
-  ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) → SLFrom B s →
-    regsNeeded B ≤ s.nregs →
+  ∀ p s, OpenText p s → SLFrom B s → regsNeeded B ≤ s.nregs →
       weight p * ((q * slAt F s : Nat) : ℝ≥0∞) ≤ tailOf Halts p * (potD * potD)
 
 theorem loSound_zero (B : List Instr) (q : Nat) : LoSound B q (Array.replicate keyCount 0) := by
-  intro p s _ hm _ _
+  intro p s ho _ _
   have : slAt (Array.replicate keyCount 0) s = 0 := by
     unfold slAt
     rcases hs : s.mode with _ | ⟨op, args, tok⟩ | bits
@@ -282,7 +280,7 @@ theorem loSound_zero (B : List Instr) (q : Nat) : LoSound B q (Array.replicate k
       split <;> rfl
     · cases op <;> simp only <;> split <;>
         simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] <;> split <;> rfl
-    · exact absurd hs (hm bits)
+    · exact absurd hs (ho.mode_ne bits)
   simp [this]
 
 theorem feed_data {s t : PState} {c : Code} (h : feed s c = some t) {bits : List Bool}
@@ -290,18 +288,13 @@ theorem feed_data {s t : PState} {c : Code} (h : feed s c = some t) {bits : List
   have hst : ∀ {u v : PState}, u.start c = some v → v.mode = .data bits →
       ∃ l, v.done = .halt :: l := by
     intro u v hv hvb
-    unfold PState.start at hv
-    split at hv
-    · cases hv; exact ⟨_, rfl⟩
-    · cases ho : opOf c <;>
-        simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at hv
-      subst hv; simp at hvb
-  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits'
-  · unfold feed at h; rw [hm] at h; exact hst h hb
-  · rcases feed_ops hm h with ⟨s1, -, h⟩ | ⟨-, hk⟩
-    · exact hst h hb
-    · exact absurd hb (feed_ops_mode hk bits)
-  · simp [feed, hm] at h
+    rcases PState.start_cases hv with rfl | ⟨op, rfl⟩
+    · exact ⟨_, rfl⟩
+    · simp at hvb
+  rcases feed_cases h with ⟨-, h⟩ | ⟨_, _, _, _, ⟨s1, -, h⟩ | ⟨-, hk⟩⟩
+  · exact hst h hb
+  · exact hst h hb
+  · exact absurd hb (feed_ops_mode hk bits)
 
 theorem slStep_getD {F : Array Nat} {i : Nat} (h : i < keyCount) :
     (slStep F).getD i 0 = slNext F (PState.ofIdx i) / 16 := by
@@ -329,14 +322,68 @@ theorem slStep_le {F : Array Nat} {s : PState} (hwf : s.WF) (hm : ∀ bits, s.mo
     all_goals exact gen
   · exact absurd hs (hm bits)
 
+/-- A list `a :: l` that splits as `R ++ B` with `a ∉ B` has `R` starting with `a`. -/
+private theorem eq_cons_of_cons_eq_append {α : Type} {a : α} {l R B : List α} (h : a :: l = R ++ B)
+    (ha : a ∉ B) : ∃ R', R = a :: R' := by
+  cases R with
+  | nil =>
+    rw [List.nil_append] at h
+    exact absurd (h ▸ List.mem_cons_self) ha
+  | cons b R' =>
+    simp only [List.cons_append, List.cons.injEq] at h
+    exact ⟨R', by rw [h.1]⟩
+
+/-- **The child of `slSound_step` that ends the text with `%`**: the program `t.done` with no
+data halts with at least the mass of `Q = B %`. -/
+theorem slChild_data {B : List Instr} {q : Nat} {F : Array Nat}
+    (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
+    (hB : q = 0 ∨ (B.all fun i => i.regsBelow (progQ B).nregs && i != .halt) = true)
+    {p : Word} {s t : PState} {c : Code} (hpc : parse (p ++ c.toBits) = some ⟨t, 0, 0⟩)
+    (hf : feed s c = some t) (hb : t.mode = .data []) (hsl : SLFrom B t)
+    (hn : regsNeeded B ≤ t.nregs) :
+    weight (p ++ c.toBits) * ((q * slAt F t : Nat) : ℝ≥0∞) ≤
+      tailOf Halts (p ++ c.toBits) * (potD * potD) := by
+  have hsl0 : slAt F t = potD := by simp [slAt, hb]
+  rw [hsl0]
+  rcases hB with hq0 | hBc
+  · simp [hq0]
+  obtain ⟨l, hl⟩ := feed_data hf hb
+  set P : Program := ⟨t.done.reverse.toArray, t.nregs⟩ with hP
+  have hdec : decode (p ++ c.toBits) = some (P, []) := by
+    simp [decode, hpc, PState.finish, hb, hP]
+  have htail := tailOf_eq_hmass hdec (j := 0) (c := P.start []) rfl rfl
+  obtain ⟨R1, hR1, hR1e⟩ := hsl
+  have hnoh : Instr.halt ∉ B := by
+    intro hm'
+    have := List.all_eq_true.mp hBc _ hm'
+    simp at this
+  obtain ⟨R2, rfl⟩ := eq_cons_of_cons_eq_append (hl ▸ hR1) hnoh
+  have hmono := hmass_straight (Bl := B.reverse) (Rl := (Instr.halt :: R2).reverse)
+    (n := regsNeeded B) (P := P)
+    (by simp [hP, hR1]) (by simpa [hP] using hn)
+    (fun i hi => by
+      have := List.all_eq_true.mp hBc i (List.mem_reverse.mp hi)
+      simp only [Bool.and_eq_true] at this
+      exact this.1)
+    (fun i hi => hR1e i (List.mem_reverse.mp hi)) (by simp)
+  have hQ : progQ B = ⟨(B.reverse ++ [Instr.halt]).toArray, regsNeeded B⟩ := by
+    simp [progQ]
+  rw [← hQ] at hmono
+  rw [htail]
+  calc weight (p ++ c.toBits) * ((q * potD : Nat) : ℝ≥0∞)
+      = weight (p ++ c.toBits) * (q : ℝ≥0∞) * potD := by push_cast; ring
+    _ ≤ weight (p ++ c.toBits) * (potD * hmass P (P.start [])) * potD := by
+        gcongr; exact hq.trans (by gcongr)
+    _ = _ := by ring
+
 /-- One round of `slStep` keeps the bound: the straight-line mass satisfies the equations that
 the round rounds down. -/
 theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
     (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
     (hB : q = 0 ∨ (B.all fun i => i.regsBelow (progQ B).nregs && i != .halt) = true)
     (h : LoSound B q F) : LoSound B q (slStep F) := by
-  intro p s hp hm hsl hn
-  have hwf : s.WF := parse_wf hp
+  intro p s ho hsl hn
+  have hwf : s.WF := parse_wf ho.parse_eq
   by_cases heq : ∃ args tok, s.mode = .ops .eq args tok
   · obtain ⟨args, tok, he⟩ := heq
     have : slAt (slStep F) s = 0 := by simp [slAt, he]
@@ -348,7 +395,7 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
       ((q * (match feed s c with | none => 0 | some t => slAt F t) : Nat) : ℝ≥0∞) ≤
       tailOf Halts (p ++ c.toBits) * (potD * potD) := by
     intro c
-    have hpc := parse_append_code hp hm c
+    have hpc := ho.parse_code c
     cases hf : feed s c with
     | none => simp
     | some t =>
@@ -364,49 +411,10 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
       · obtain ⟨bits, hb⟩ := hd
         have hb0 := hdata bits hb
         subst hb0
-        have hsl0 : slAt F t = potD := by simp [slAt, hb]
-        rw [hsl0]
-        rcases hB with hq0 | hBc
-        · simp [hq0]
-        obtain ⟨l, hl⟩ := feed_data hf hb
-        set P : Program := ⟨t.done.reverse.toArray, t.nregs⟩ with hP
-        have hdec : decode (p ++ c.toBits) = some (P, []) := by
-          simp [decode, hpc, PState.finish, hb, hP]
-        have htail := tailOf_eq_hmass hdec (j := 0) (c := P.start []) rfl rfl
-        -- `t.done = halt :: l = R1 ++ B` with `R1` starting with `%`.
-        obtain ⟨R1, hR1, hR1e⟩ := hsl'
-        have hnoh : Instr.halt ∉ B := by
-          intro hm'
-          have := List.all_eq_true.mp hBc _ hm'
-          simp at this
-        obtain ⟨R2, rfl⟩ : ∃ R2, R1 = .halt :: R2 := by
-          cases R1 with
-          | nil =>
-            rw [hl] at hR1; simp only [List.nil_append] at hR1
-            exact absurd (hR1 ▸ List.mem_cons_self) hnoh
-          | cons a R2 =>
-            rw [hl] at hR1; simp only [List.cons_append, List.cons.injEq] at hR1
-            exact ⟨R2, by rw [hR1.1]⟩
-        have hmono := hmass_straight (Bl := B.reverse) (Rl := (Instr.halt :: R2).reverse)
-          (n := regsNeeded B) (P := P)
-          (by simp [hP, hR1]) (by simpa [hP] using hn')
-          (fun i hi => by
-            have := List.all_eq_true.mp hBc i (List.mem_reverse.mp hi)
-            simp only [Bool.and_eq_true] at this
-            exact this.1)
-          (fun i hi => hR1e i (List.mem_reverse.mp hi)) (by simp)
-        have hQ : progQ B = ⟨(B.reverse ++ [Instr.halt]).toArray, regsNeeded B⟩ := by
-          simp [progQ]
-        rw [← hQ] at hmono
-        rw [htail]
-        calc weight (p ++ c.toBits) * ((q * potD : Nat) : ℝ≥0∞)
-            = weight (p ++ c.toBits) * (q : ℝ≥0∞) * potD := by push_cast; ring
-          _ ≤ weight (p ++ c.toBits) * (potD * hmass P (P.start [])) * potD := by
-              gcongr; exact hq.trans (by gcongr)
-          _ = _ := by ring
+        exact slChild_data hq hB (by simpa using hpc) hf hb hsl' hn'
       · simp only [not_exists] at hd
-        exact h _ _ (by simpa using hpc) hd hsl' hn'
-  refine le_tailOf_mul_of_codes _ (tailOf_eq_codes hp hm) hc ?_
+        exact h _ _ ⟨by simpa using hpc, hd⟩ hsl' hn'
+  refine le_tailOf_mul_of_codes _ (tailOf_eq_codes ho) hc ?_
   have hcast : ((List.finRange 16).map fun c => ((q * (match feed s c with
       | none => 0 | some t => slAt F t) : Nat) : ℝ≥0∞)).sum = (q : ℝ≥0∞) * slNext F s := by
     rw [slNext, cast_foldr, ← List.sum_map_mul_left]
@@ -417,7 +425,7 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
   rw [hcast]
   calc 16 * ((q * slAt (slStep F) s : Nat) : ℝ≥0∞)
       = (q : ℝ≥0∞) * ((slAt (slStep F) s * 16 : Nat) : ℝ≥0∞) := by push_cast; ring
-    _ ≤ (q : ℝ≥0∞) * slNext F s := by gcongr; exact slStep_le hwf hm
+    _ ≤ (q : ℝ≥0∞) * slNext F s := by gcongr; exact slStep_le hwf ho.mode_ne
 
 theorem slSound_iter {B : List Instr} {q : Nat}
     (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
@@ -433,21 +441,28 @@ theorem slSound_iter {B : List Instr} {q : Nat}
     rw [show slIter (n + 1) F = slIter n (slStep F) from slIter.eq_def _ _]
     exact ih _ (slSound_step hq hB h)
 
-/-- **The lower bound on open text.** For every number of rounds `n`, the words extending a text
-prefix `p` at a symbol boundary weigh at least `2^{-|p|} · potLoWith F prm s / potD`, with `F`
-the table after `n` rounds. -/
-theorem tailOf_ge_potLoWith (n : Nat) (prm : DBParams) {p : Word} {s : PState}
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
-    weight p * potLoWith (slIter n (Array.replicate keyCount 0)) prm s ≤ tailOf Halts p * potD := by
-  set F := slIter n (Array.replicate keyCount 0)
+/-- The table after `n` rounds bounds the straight-line mass for every finished code. -/
+theorem slIter_loSound (prm : DBParams) (n : Nat) (B : List Instr) :
+    LoSound B (qOf prm B) (slIter n (Array.replicate keyCount 0)) :=
+  slSound_iter (qOf_sound prm B) (qOf_check prm B) n _ (loSound_zero B (qOf prm B))
+
+theorem slTable_loSound (prm : DBParams) (B : List Instr) : LoSound B (qOf prm B) slTable := by
+  unfold slTable
+  exact slIter_loSound prm slRounds B
+
+/-- **The lower bound on open text.** For any table `F` that bounds the straight-line mass for
+every finished code (`LoSound`), the words extending a text prefix `p` at a symbol boundary
+weigh at least `2^{-|p|} · potLoWith F prm s / potD`. -/
+theorem tailOf_ge_potLoWith {F : Array Nat} {prm : DBParams}
+    (hF : ∀ B, LoSound B (qOf prm B) F) {p : Word} {s : PState} (ho : OpenText p s) :
+    weight p * potLoWith F prm s ≤ tailOf Halts p * potD := by
   unfold potLoWith potLoQ
   simp only
   split
   · simp
   split
   · next hn =>
-    have hL := slSound_iter (qOf_sound prm s.done) (qOf_check prm s.done) n _
-      (loSound_zero s.done (qOf prm s.done)) p s hp hm ⟨[], by simp, by simp⟩ hn
+    have hL := hF s.done p s ho ⟨[], by simp, by simp⟩ hn
     have hD0 : (potD : ℝ≥0∞) ≠ 0 := by simp [potD]
     have hDt : (potD : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
     refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
@@ -462,9 +477,8 @@ theorem tailOf_ge_potLoWith (n : Nat) (prm : DBParams) {p : Word} {s : PState}
   · simp
 
 /-- `tailOf_ge_potLoWith` for the table `slTable`. -/
-theorem tailOf_ge_potLo {prm : DBParams} {p : Word} {s : PState}
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+theorem tailOf_ge_potLo {prm : DBParams} {p : Word} {s : PState} (ho : OpenText p s) :
     weight p * potLoWith slTable prm s ≤ tailOf Halts p * potD :=
-  tailOf_ge_potLoWith slRounds prm hp hm
+  tailOf_ge_potLoWith (slTable_loSound prm) ho
 
 end Chaitin.U2

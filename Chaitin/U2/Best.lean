@@ -107,7 +107,7 @@ def exploreTextWith {α β : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat
     (fuel : Nat) (pot : PState → Nat) (potL : β → PState → Nat) (next : β → PState → β)
     (E Ed : Nat) (b : Nat) (x : β) (s : PState) : Tally :=
   walkText 0 (· + ·) .tnode chk (fun n _ s => decide (E ≤ 2 ^ n * pot s))
-    (fun n x s => .tnode + .ofText (2 ^ n * pot s) (2 ^ n * potL x s))
+    (fun n x s => .tnode + .ofText (2 ^ n * potL x s) (2 ^ n * pot s))
     (fun b _ _ _ P d => exploreDataS dead D ch Ed P fuel b d) (fun x _ s' => next x s') b x s
 
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` bits left, the text
@@ -124,16 +124,16 @@ def exploreTextQ {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch 
   exploreTextWith dead chk D ch fuel pot (fun qc s => potLoQ F s qc.2)
     (fun qc s' => qCache prm qc s'.done) E Ed b qc s
 
-/-- The combined tally of `Ω_U2` with depth at most `R`, for any text check, charger,
-potential and lower potential, in units of `1 / potD`, with `deadFrom`. -/
-def u2TallyWith {α : Type} (chk : TextCheck) (ch : Charger α) (pot potL : PState → Nat)
-    (fuel R E Ed : Nat) : Tally :=
-  exploreText u2Dead chk potD ch fuel pot potL E Ed R PState.init
+/-- The combined tally of `Ω_U2` with depth at most `R`, for any dead check, text check, charger,
+potential and lower potential, in units of `1 / potD`. -/
+def u2TallyWith {α : Type} (dead : DeadCheck) (chk : TextCheck) (ch : Charger α)
+    (pot potL : PState → Nat) (fuel R E Ed : Nat) : Tally :=
+  exploreText dead chk potD ch fuel pot potL E Ed R PState.init
 
 /-- The default charger: `dataBound` with `dbDefault`, one table per program. -/
 def u2Charger : Charger BTable := chargerTable dbDefault
 
-/-- The default tally: `u2TallyWith textCheck u2Charger u2Pot potLo`, with `qOf` cached
+/-- The default tally: `u2TallyWith u2Dead textCheck u2Charger u2Pot potLo`, with `qOf` cached
 (`Chaitin.U2.exploreTextQ_sound`). -/
 def u2Tally (fuel R E Ed : Nat) : Tally :=
   exploreTextQ u2Dead textCheck potD u2Charger fuel u2Pot slTable dbDefault E Ed R
@@ -148,18 +148,18 @@ def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
 
 /-- The combined tally below a job of `Chaitin.U2.Jobs`, whose bits left now count to `R`, with
 the lower potential `potLoWith F prm` and `qOf` cached (`Chaitin.U2.jobValQ_sound`). -/
-def jobValQ {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
+def jobValQ {α : Type} (dead : DeadCheck) (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
     (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat) (j : Job) : Tally :=
   match j.2.2.finish with
-  | some (P, d) => exploreDataS u2Dead potD ch Ed P fuel j.2.1 d
+  | some (P, d) => exploreDataS dead potD ch Ed P fuel j.2.1 d
   | Option.none =>
     if chk j.2.2 then 0
-    else exploreTextQ u2Dead chk potD ch fuel pot F prm E Ed j.2.1
+    else exploreTextQ dead chk potD ch fuel pot F prm E Ed j.2.1
       (j.2.2.done, qOf prm j.2.2.done) j.2.2
 
 /-- The tally of a job with the default instance of the combined explorer. -/
 def u2JobVal (fuel E Ed : Nat) (j : Job) : Tally :=
-  jobValQ textCheck u2Charger u2Pot slTable dbDefault fuel E Ed j
+  jobValQ u2Dead textCheck u2Charger u2Pot slTable dbDefault fuel E Ed j
 
 /-- The weights of the jobs `a` to `a + n - 1`: what a slice certificate states. -/
 def u2ChunkSum (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : Weights :=

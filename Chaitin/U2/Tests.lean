@@ -287,8 +287,8 @@ Below the empty text with 4 bits, `%` halts (`1`) and the 4 opcodes are open. -/
 
 def noDead : DeadCheck := fun _ _ _ => false
 
-#guard exploreT noDead 100 4 (stateOf "!a") == Tally.ofText 4 0 + .ofData 0 1
-#guard exploreT noDead 100 4 PState.init == Tally.ofHalt 1 + .ofText 4 0
+#guard exploreT noDead 100 4 (stateOf "!a") == Tally.ofText 0 4 + .ofData 0 1
+#guard exploreT noDead 100 4 PState.init == Tally.ofHalt 1 + .ofText 0 4
 
 /-! ## Data-mode bounds, derived by hand
 

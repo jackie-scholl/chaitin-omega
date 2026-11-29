@@ -70,7 +70,7 @@ theorem PState.key_mem {s : PState} {i : Nat} (h : s.kidx = some i) : s.key ∈ 
 
 /-! ## One symbol of the potential -/
 
-theorem foldr_mono (l : List Code) {f g : Code → Nat} (h : ∀ c, f c ≤ g c) :
+private theorem foldr_mono (l : List Code) {f g : Code → Nat} (h : ∀ c, f c ≤ g c) :
     (l.foldr (init := 0) fun c acc => f c + acc) ≤ l.foldr (init := 0) fun c acc => g c + acc := by
   induction l with
   | nil => simp
@@ -114,16 +114,16 @@ theorem haltsWithin_prefixFree (m : Nat) : PrefixFree (HaltsWithin m) :=
   fun u v hu hv => halts_prefixFree u v hu.1 hv.1
 
 theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
-    ∀ k p s m, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      m < p.length + 4 * k → tailOf (HaltsWithin m) p * potD ≤ weight p * tb.potT s := by
+    ∀ k p s m, OpenText p s → m < p.length + 4 * k →
+      tailOf (HaltsWithin m) p * potD ≤ weight p * tb.potT s := by
   intro k
   induction k with
   | zero =>
-    intro p s m _ _ hlen
+    intro p s m _ hlen
     rw [tailOf_of_dead (fun u hu => by have := hu.2; simp at this; omega)]
     simp
   | succ k ih =>
-    intro p s m hp hmode hlen
+    intro p s m ho hlen
     cases hk : s.kidx with
     | none =>
       simp only [PotTable.potT, hk]
@@ -131,8 +131,8 @@ theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
       exact tailOf_le_weight (haltsWithin_prefixFree m) p
     | some i =>
       refine tailOf_mul_le_of_codes (fun c => (tb.after s c : ℝ≥0∞))
-        (tailOf_eq_codes_of (fun _ h => h.1) hp hmode) (fun c => ?_) ?_
-      · have hpc := parse_append_code hp hmode c
+        (tailOf_eq_codes_of (fun _ h => h.1) ho) (fun c => ?_) ?_
+      · have hpc := ho.parse_code c
         unfold PotTable.after
         cases hf : feed s c with
         | none =>
@@ -148,19 +148,19 @@ theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
             gcongr
             exact tailOf_le_weight (haltsWithin_prefixFree m) _
           · simp only [not_exists] at hd
-            exact ih _ _ _ (by simpa using hpc) hd (by simp [Code.toBits_length]; omega)
+            exact ih _ _ _ ⟨by simpa using hpc, hd⟩ (by simp [Code.toBits_length]; omega)
       · rw [← cast_foldr, ← tb.next_eq]
-        exact_mod_cast tb.next_le hok (parse_wf hp) hk
+        exact_mod_cast tb.next_le hok (parse_wf ho.parse_eq) hk
 
 /-- **The potential bound** for a table that passes `PotTable.ok`. -/
 theorem tailOf_le_potT (tb : PotTable) (hok : tb.ok = true) {p : Word} {s : PState}
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+    (ho : OpenText p s) :
     tailOf Halts p * potD ≤ weight p * tb.potT s := by
   classical
   rw [tailOf, ← ENNReal.tsum_mul_right]
   simp_rw [ite_mul, zero_mul]
   refine tsum_le_of_length_le fun n => ?_
-  have := tailOf_within_le_potT tb hok (n + 1) p s (p.length + n) hp hm (by omega)
+  have := tailOf_within_le_potT tb hok (n + 1) p s (p.length + n) ho (by omega)
   rw [tailOf, ← ENNReal.tsum_mul_right] at this
   simp_rw [ite_mul, zero_mul] at this
   refine le_of_eq_of_le (tsum_congr fun u => ?_) this
@@ -168,12 +168,11 @@ theorem tailOf_le_potT (tb : PotTable) (hok : tb.ok = true) {p : Word} {s : PSta
 
 /-- **The potential bound.** For any table, the words extending a text prefix `p` at a symbol
 boundary weigh at most `2^{-|p|} · pot s / potD`, where `s` is the parser state of `p`. -/
-theorem tailOf_le_pot (tb : PotTable) {p : Word} {s : PState}
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+theorem tailOf_le_pot (tb : PotTable) {p : Word} {s : PState} (ho : OpenText p s) :
     tailOf Halts p * potD ≤ weight p * tb.potIf tb.ok s := by
   unfold PotTable.potIf
   split
-  · next hok => exact tailOf_le_potT tb hok hp hm
+  · next hok => exact tailOf_le_potT tb hok ho
   · gcongr
     exact tailOf_le_weight halts_prefixFree p
 

@@ -92,8 +92,9 @@ def slIter : Nat → Array Nat → Array Nat
 /-- Rounds of value iteration: completions of at most this many symbols count. -/
 def slRounds : Nat := 80
 
-/-- `F`: the straight-line completion mass of each key, from `0` after `slRounds` rounds. -/
-def slTable : Array Nat := slIter slRounds (Array.replicate keyCount 0)
+/-- `F`: the straight-line completion mass of each key, from `0` after `slRounds` rounds.
+Irreducible, so that no proof reduces it (`Chaitin.U2.slTable_loSound` unfolds it once). -/
+@[irreducible] def slTable : Array Nat := slIter slRounds (Array.replicate keyCount 0)
 
 /-! ## The bound at a leaf -/
 

@@ -17,6 +17,20 @@ theorem get_put_self {c : Config} {r v : Nat} (h : r < c.regs.size) : (c.put r v
 theorem get_put_ne {c : Config} {r r' v : Nat} (h : r ≠ r') : (c.put r v).get r' = c.get r' := by
   simp [Config.get, Config.put, Array.getElem?_setIfInBounds_ne h]
 
+theorem Config.put_get_self (c : Config) (r : Nat) : c.put r (c.get r) = c := by
+  obtain ⟨pc, regs, input⟩ := c
+  simp only [Config.put, Config.get, Config.mk.injEq, and_true, true_and]
+  apply Array.ext_getElem?
+  intro j
+  rw [Array.getElem?_setIfInBounds]
+  split
+  · next h =>
+    subst h
+    by_cases hr : r < regs.size
+    · simp [hr, Array.getD_eq_getD_getElem?]
+    · simp [hr]
+  · rfl
+
 @[simp] theorem size_put (c : Config) (r v : Nat) : (c.put r v).regs.size = c.regs.size := by
   simp [Config.put]
 
@@ -77,18 +91,6 @@ theorem Reach.trans1 {P : Program} {a b c : Config} (h1 : Reach P a b) (h2 : Rea
   obtain ⟨n, hn⟩ := h1
   obtain ⟨m, hm⟩ := h2
   exact ⟨n + m, by rw [Nat.add_assoc, run_add, hn]; exact hm⟩
-
-/-- A run that gets to `c'` and never halts from there never halts. -/
-theorem run_ne_halt_of_next {P : Program} {n : Nat} {c c' : Config} (h : run P n c = .next c')
-    (h' : ∀ m, run P m c' ≠ .halt) (m : Nat) : run P m c ≠ .halt := by
-  intro hm
-  rcases Nat.le_total m n with hle | hle
-  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hle
-    rw [run_add, hm] at h
-    cases h
-  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hle
-    rw [run_add, h] at hm
-    exact h' k hm
 
 theorem run_succ_halt {P : Program} {c0 c : Config} {n : Nat} (h : run P n c0 = .next c)
     (hs : U2.step P c = .halt) : run P (n + 1) c0 = .halt := by

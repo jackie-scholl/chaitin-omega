@@ -125,22 +125,31 @@ theorem RunAt.push {P : Program} {fuel : Nat} {d : List Bool} {n : Nat} {sp c : 
 
 /-! ## Data prefixes -/
 
+/-- `dead` accepts only configurations from which no run halts, on any input: a charge of `0`
+that also prunes (`Chaitin.U2.DeadCheck.sound_iff_hmass`). -/
+def DeadCheck.Sound (dead : DeadCheck) : Prop :=
+  ∀ P pc regs, dead P pc regs = true → ∀ input m, run P m ⟨pc, regs, input⟩ ≠ .halt
+
+theorem DeadCheck.sound_false : DeadCheck.Sound fun _ _ _ => false := by
+  intro _ _ _ h
+  cases h
+
+theorem Outcome.holds_of_eq {P : Program} {fuel : Nat} {d : List Bool} {o : Outcome}
+    (ho : outcome P fuel d = o) : o.Holds P (P.start d) :=
+  ho ▸ outcome_holds P fuel d
+
 section Data
 
 variable {p : Word} {P : Program} {d : List Bool} (hd : decode p = some (P, d))
 include hd
 
 theorem halts_of_outcome_halt {fuel : Nat} (ho : outcome P fuel d = .halt) : Halts p := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj⟩ := h
+  obtain ⟨j, hj⟩ := Outcome.holds_of_eq ho
   exact ⟨P, d, hd, j, hj⟩
 
 theorem not_halts_of_outcome_eof {fuel : Nat} {c : Config} (ho : outcome P fuel d = .eof c) :
     ¬ Halts p := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj, hs⟩ := h
+  obtain ⟨j, hj, hs⟩ := Outcome.holds_of_eq ho
   have he : run P (j + 1) (P.start d) = .eof := by rw [run_add, hj]; simp [run, hs]
   exact not_halts_of_decode hd (run_ne_halt_of_final he (.inr rfl))
 
@@ -153,26 +162,21 @@ theorem dead_of_reaches {j : Nat} {c : Config} (hj : run P j (P.start d) = .next
     rw [run_app P u j _ (by simp [hj]), hj]; rfl
   exact run_ne_halt_of_next hj' (hc (c.input ++ u)) m hm
 
-theorem dead_of_outcome_eof {fuel : Nat} {c : Config} (ho : outcome P fuel d = .eof c)
-    (hc : ∀ input m, run P m ⟨c.pc, c.regs, input⟩ ≠ .halt) (u : Word) : ¬ Halts (p ++ u) := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj, -⟩ := h
-  exact dead_of_reaches hd hj hc u
-
-theorem dead_of_outcome_undecided {fuel : Nat} {c : Config}
-    (ho : outcome P fuel d = .undecided c)
-    (hc : ∀ input m, run P m ⟨c.pc, c.regs, input⟩ ≠ .halt) (u : Word) : ¬ Halts (p ++ u) := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj⟩ := h
-  exact dead_of_reaches hd hj hc u
+/-- A run that reaches a configuration `c` (`.undecided c` or `.eof c`) from which no run halts
+halts on no extension. -/
+theorem dead_of_outcome {fuel : Nat} {o : Outcome} {c : Config} (ho : outcome P fuel d = o)
+    (hoc : o = .undecided c ∨ o = .eof c) (hc : ∀ input m, run P m ⟨c.pc, c.regs, input⟩ ≠ .halt)
+    (u : Word) : ¬ Halts (p ++ u) := by
+  have h := Outcome.holds_of_eq ho
+  rcases hoc with rfl | rfl
+  · obtain ⟨j, hj⟩ := h
+    exact dead_of_reaches hd hj hc u
+  · obtain ⟨j, hj, -⟩ := h
+    exact dead_of_reaches hd hj hc u
 
 theorem dead_of_outcome_fatal {fuel : Nat} (ho : outcome P fuel d = .fatal) (u : Word) :
     ¬ Halts (p ++ u) := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj⟩ := h
+  obtain ⟨j, hj⟩ := Outcome.holds_of_eq ho
   rw [halts_append_iff hd]
   rintro ⟨m, hm⟩
   have hf : run P j ((P.start d).app u) = .fatal := by
@@ -181,9 +185,7 @@ theorem dead_of_outcome_fatal {fuel : Nat} (ho : outcome P fuel d = .fatal) (u :
 
 theorem dead_of_outcome_loops {fuel : Nat} (ho : outcome P fuel d = .loops) (u : Word) :
     ¬ Halts (p ++ u) := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, c, k, hj, hk, hc⟩ := h
+  obtain ⟨j, c, k, hj, hk, hc⟩ := Outcome.holds_of_eq ho
   rw [halts_append_iff hd]
   rintro ⟨m, hm⟩
   have hj' : run P j ((P.start d).app u) = .next (c.app u) := by
@@ -196,17 +198,18 @@ end Data
 
 /-! ## Program text -/
 
-theorem not_halts_partial {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) (q : Word) (hq : q.length < 4) : ¬ Halts (p ++ q) := by
+theorem not_halts_partial {p : Word} {s : PState} (ho : OpenText p s) (q : Word)
+    (hq : q.length < 4) : ¬ Halts (p ++ q) := by
   apply not_halts_of_decode_none
   unfold decode
-  rw [parse_append, hp]
+  rw [parse_append, ho.parse_eq]
   simp only [Option.bind_some]
   cases ht : q.foldlM BState.feedBit ⟨s, 0, 0⟩ with
   | none => rfl
   | some t =>
-    have := foldlM_partial hm q 0 0 (by omega) t ht
-    simp only [Option.bind_some, PState.finish, this]
+    have := foldlM_partial ho.mode_ne q 0 0 (by omega) t ht
+    simp only [Option.bind_some, this]
+    exact PState.finish_eq_none_iff.mpr ho.mode_ne
 
 /-! ## Splitting the mass over the next symbol -/
 
@@ -226,16 +229,15 @@ theorem tailOf_eq_bitStrings (S : Word → Prop) : ∀ k p, (∀ v : Word, v.len
 /-- The mass of any set of halting words below a text prefix at a symbol boundary splits over
 its 16 symbols. -/
 theorem tailOf_eq_codes_of {S : Word → Prop} (hS : ∀ w, S w → Halts w) {p : Word} {s : PState}
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+    (ho : OpenText p s) :
     tailOf S p = ((List.finRange 16).map fun c => tailOf S (p ++ Code.toBits c)).sum := by
-  rw [tailOf_eq_bitStrings S 4 p (fun v hv h => not_halts_partial hp hm v hv (hS _ h)),
+  rw [tailOf_eq_bitStrings S 4 p (fun v hv h => not_halts_partial ho v hv (hS _ h)),
     bitStrings_four, List.map_map]
   rfl
 
-theorem tailOf_eq_codes {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) :
+theorem tailOf_eq_codes {p : Word} {s : PState} (ho : OpenText p s) :
     tailOf Halts p = ((List.finRange 16).map fun c => tailOf Halts (p ++ Code.toBits c)).sum :=
-  tailOf_eq_codes_of (fun _ h => h) hp hm
+  tailOf_eq_codes_of (fun _ h => h) ho
 
 theorem weight_append_code (p : Word) (c : Code) :
     weight (p ++ c.toBits) = weight p * 2⁻¹ ^ 4 := by
@@ -278,10 +280,9 @@ theorem le_tailOf_mul_of_codes {S : Word → Prop} {p : Word} {K v : ℝ≥0∞}
     _ = _ := (weight_mul_sum_codes p f).symm
     _ ≤ _ := List.sum_le_sum fun c _ => hc c
 
-
 /-! ## Data prefixes in the explorer -/
 
-theorem weight_eq (p : Word) (b : Nat) : weight p = 2 ^ b * 2⁻¹ ^ (p.length + b) := by
+private theorem weight_eq (p : Word) (b : Nat) : weight p = 2 ^ b * 2⁻¹ ^ (p.length + b) := by
   rw [weight, pow_add, mul_left_comm, ENNReal.two_pow_mul_inv_two_pow, mul_one]
 
 /-! ## Bounds from a tally -/
@@ -343,10 +344,10 @@ theorem bounds_leaf {D : Nat} {t : Tally} {p : Word} {b : Nat} {lo hi : ℝ≥0�
 
 /-- A halting word: its weight from below and from above. -/
 theorem bounds_halts {D : Nat} {t : Tally} {p : Word} (h : Halts p) (b : Nat)
-    (hl : t.loS D ≤ 2 ^ b * D) (hh : 2 ^ b * D ≤ t.hiS D) : t.Bounds D p (p.length + b) := by
+    (hl : t.loS D ≤ D * 2 ^ b) (hh : D * 2 ^ b ≤ t.hiS D) : t.Bounds D p (p.length + b) := by
   have ht := tailOf_of_mem halts_prefixFree h
   exact bounds_leaf (lo := D) (hi := D) (by rw [ht, mul_comm]) (by rw [ht, mul_comm])
-    (by exact_mod_cast hl) (by exact_mod_cast hh)
+    (by rw [mul_comm]; exact_mod_cast hl) (by rw [mul_comm]; exact_mod_cast hh)
 
 /-- An open leaf: nothing from below, its full weight from above. -/
 theorem bounds_open {D : Nat} {t : Tally} (p : Word) (b : Nat) (ht : t.loS D = 0)
@@ -355,6 +356,40 @@ theorem bounds_open {D : Nat} {t : Tally} (p : Word) (b : Nat) (ht : t.loS D = 0
   rw [mul_comm]
   gcongr
   exact tailOf_le_weight halts_prefixFree p
+
+section DataLeaves
+
+variable {p : Word} {P : Program} {d : List Bool} (hd : decode p = some (P, d)) {fuel : Nat}
+include hd
+
+/-- A data node whose run halts: its full weight. -/
+theorem bounds_outcome_halt (ho : outcome P fuel d = .halt) (D b : Nat) :
+    (Tally.ofHalt (2 ^ b)).Bounds D p (p.length + b) :=
+  bounds_halts (halts_of_outcome_halt hd ho) b (by simp) (by simp)
+
+/-- A data node whose run fails: nothing. -/
+theorem bounds_outcome_fatal (ho : outcome P fuel d = .fatal) (D n : Nat) :
+    (0 : Tally).Bounds D p n :=
+  bounds_dead (dead_of_outcome_fatal hd ho) rfl n
+
+/-- A data node whose run loops: nothing. -/
+theorem bounds_outcome_loops (ho : outcome P fuel d = .loops) (D n : Nat) :
+    (0 : Tally).Bounds D p n :=
+  bounds_dead (dead_of_outcome_loops hd ho) rfl n
+
+/-- A data node whose run reaches a configuration a sound `dead` rejects: nothing. -/
+theorem bounds_outcome_dead {dead : DeadCheck} (hdead : dead.Sound) {o : Outcome} {c : Config}
+    (ho : outcome P fuel d = o) (hoc : o = .undecided c ∨ o = .eof c)
+    (h : dead P c.pc c.regs = true) (D n : Nat) : (0 : Tally).Bounds D p n :=
+  bounds_dead (dead_of_outcome hd ho hoc (hdead _ _ _ h)) rfl n
+
+/-- A data node whose run reads past its data splits over the next bit. -/
+theorem bounds_data_split {c : Config} (ho : outcome P fuel d = .eof c) {D n : Nat} {a b : Tally}
+    (ha : a.Bounds D (p ++ [false]) n) (hb : b.Bounds D (p ++ [true]) n) : (a + b).Bounds D p n :=
+  Tally.Bounds.add ha hb <| by
+    rw [tailOf_eq, ite_eq_right (not_halts_of_outcome_eof hd ho), zero_add]
+
+end DataLeaves
 
 theorem foldr_add_init {α : Type} (l : List α) (X : α → Tally) (z : Tally) :
     l.foldr (init := z) (fun c acc => X c + acc) =
@@ -365,12 +400,12 @@ theorem foldr_add_init {α : Type} (l : List α) (X : α → Tally) (z : Tally) 
 
 /-- The mass below a text prefix at a symbol boundary splits over its 16 symbols, summed from a
 tally `z` of no weight. -/
-theorem bounds_codes {D : Nat} {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) {n : Nat} {z : Tally} (hzl : z.loS D = 0)
-    (hzh : z.hiS D = 0) (X : Code → Tally) (hX : ∀ c, (X c).Bounds D (p ++ c.toBits) n) :
+theorem bounds_codes {D : Nat} {p : Word} {s : PState} (ho : OpenText p s) {n : Nat} {z : Tally}
+    (hzl : z.loS D = 0) (hzh : z.hiS D = 0) (X : Code → Tally)
+    (hX : ∀ c, (X c).Bounds D (p ++ c.toBits) n) :
     ((List.finRange 16).foldr (init := z) fun c acc => X c + acc).Bounds D p n := by
   rw [foldr_add_init, Tally.Bounds, Tally.loS_add, Tally.hiS_add, hzl, hzh, Nat.add_zero,
-    Nat.add_zero, tailOf_eq_codes hp hm, cast_foldr_add (Tally.loS D) (Tally.loS_zero D)
+    Nat.add_zero, tailOf_eq_codes ho, cast_foldr_add (Tally.loS D) (Tally.loS_zero D)
     (Tally.loS_add D), cast_foldr_add (Tally.hiS D) (Tally.hiS_zero D) (Tally.hiS_add D)]
   simp only [← List.sum_map_mul_right]
   exact ⟨List.sum_le_sum fun c _ => (hX c).1, List.sum_le_sum fun c _ => (hX c).2⟩
@@ -384,9 +419,10 @@ theorem foldr_hom {α M : Type} (v : M → Tally) (add : M → M → M)
   | cons c l ih => rw [List.foldr_cons, List.foldr_cons, hadd, ih]
 
 /-- **The walk of the text bounds the mass below its root**, valued by an additive `v` in
-tallies: if `skip` holds only where no word halts below, `node` has no weight, every leaf and
-every complete program gets bounds, and the states carried down keep an invariant `Inv`, then
-the walk below every text prefix at a symbol boundary gets bounds. -/
+tallies: if `skip` holds only where no word halts below (a potential of `0` that also prunes,
+`Chaitin.U2.TextCheck.sound_iff_tailOf`), `node` has no weight, every leaf and every complete
+program gets bounds, and the states carried down keep an invariant `Inv`, then the walk below
+every text prefix at a symbol boundary gets bounds. -/
 theorem walkText_bounds {β M : Type} {zero : M} {add : M → M → M} {node : M}
     {skip : PState → Bool} {expand : Nat → β → PState → Bool} {leaf : Nat → β → PState → M}
     {prog : Nat → β → Code → PState → Program → List Bool → M} {next : β → Code → PState → β}
@@ -395,19 +431,17 @@ theorem walkText_bounds {β M : Type} {zero : M} {add : M → M → M} {node : M
     (hskip : ∀ p s, parse p = some ⟨s, 0, 0⟩ → skip s = true → ∀ u, ¬ Halts (p ++ u))
     (Inv : β → PState → Prop)
     (hnext : ∀ x s c s', Inv x s → feed s c = some s' → Inv (next x c s') s')
-    (hleaf : ∀ b x s p, Inv x s → parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      (v (leaf b x s)).Bounds D p (p.length + b))
+    (hleaf : ∀ b x s p, Inv x s → OpenText p s → (v (leaf b x s)).Bounds D p (p.length + b))
     (hprog : ∀ b x c s' P d p, s'.finish = some (P, d) → parse p = some ⟨s', 0, 0⟩ →
       decode p = some (P, d) → (v (prog b x c s' P d)).Bounds D p (p.length + b)) :
-    ∀ (b : Nat) (x : β) (s : PState) (p : Word), Inv x s → parse p = some ⟨s, 0, 0⟩ →
-      (∀ bits, s.mode ≠ .data bits) →
+    ∀ (b : Nat) (x : β) (s : PState) (p : Word), Inv x s → OpenText p s →
       (v (walkText zero add node skip expand leaf prog next b x s)).Bounds D p (p.length + b)
-  | b + 4, x, s, p, hx, hp, hm => by
+  | b + 4, x, s, p, hx, ho => by
     rw [walkText]
     split
     · rw [foldr_hom v add hadd]
-      refine bounds_codes hp hm hnode.1 hnode.2 _ fun c => ?_
-      have hpc := parse_append_code hp hm c
+      refine bounds_codes ho hnode.1 hnode.2 _ fun c => ?_
+      have hpc := ho.parse_code c
       rw [length_append_code p c b]
       cases hf : feed s c with
       | none =>
@@ -429,12 +463,11 @@ theorem walkText_bounds {β M : Type} {zero : M} {add : M → M → M} {node : M
             rw [hzero]
             exact bounds_dead (hskip _ _ hpc' hk) rfl _
           · exact walkText_bounds v hzero hadd hnode hskip Inv hnext hleaf hprog b _ s' _
-              (hnext x s c s' hx hf) hpc' (PState.finish_eq_none_iff.mp hfin)
-    · exact hleaf _ x s p hx hp hm
-  | 0, x, s, p, hx, hp, hm | 1, x, s, p, hx, hp, hm | 2, x, s, p, hx, hp, hm
-  | 3, x, s, p, hx, hp, hm => by
+              (hnext x s c s' hx hf) (ho.code hf hfin)
+    · exact hleaf _ x s p hx ho
+  | 0, x, s, p, hx, ho | 1, x, s, p, hx, ho | 2, x, s, p, hx, ho | 3, x, s, p, hx, ho => by
     simp only [walkText]
-    exact hleaf _ x s p hx hp hm
+    exact hleaf _ x s p hx ho
 
 theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
     (hs : t.Bounds D [] n) :
@@ -444,13 +477,13 @@ theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
   have hDt : (D : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
   have hlo : D * t.lo D ≤ t.loS D := by
     have := Nat.div_mul_le_self t.dlo D
-    simp only [Tally.lo, Tally.loS, Nat.mul_add]
+    simp only [Tally.lo, Weights.lo, Tally.weights, Tally.loS, Nat.mul_add]
     rw [Nat.mul_comm D (t.dlo / D)]
     omega
   have hhi : t.hiS D ≤ D * t.hi D := by
     have h1 := Nat.div_add_mod (t.text + t.dhi + D - 1) D
     have h2 := Nat.mod_lt (t.text + t.dhi + D - 1) hD
-    simp only [Tally.hi, Tally.hiS, Nat.mul_add]
+    simp only [Tally.hi, Weights.hi, Tally.weights, Tally.hiS, Nat.mul_add]
     omega
   constructor
   · refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
@@ -463,15 +496,14 @@ theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
       _ ≤ ((D * t.hi D : Nat) : ℝ≥0∞) * 2⁻¹ ^ n := by gcongr
       _ = _ := by push_cast; ring
 
+/-- `omega2_bounds_of_tally` for bounds below the root as the explorers state them. -/
+theorem omega2_bounds_of_root {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
+    (hs : t.Bounds D [] (([] : Word).length + n)) :
+    (t.lo D : ℝ≥0∞) / 2 ^ n ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi D : ℝ≥0∞) / 2 ^ n := by
+  rw [List.length_nil, Nat.zero_add] at hs
+  exact omega2_bounds_of_tally hD hs
+
 /-! ## The plain explorer -/
-
-/-- `dead` accepts only configurations from which no run halts, on any input. -/
-def DeadCheck.Sound (dead : DeadCheck) : Prop :=
-  ∀ P pc regs, dead P pc regs = true → ∀ input m, run P m ⟨pc, regs, input⟩ ≠ .halt
-
-theorem DeadCheck.sound_false : DeadCheck.Sound fun _ _ _ => false := by
-  intro _ _ _ h
-  cases h
 
 theorem exploreD_sound {dead : DeadCheck} (hdead : dead.Sound) (P : Program) (fuel : Nat) :
     ∀ (b : Nat) (d : List Bool) (p : Word),
@@ -479,45 +511,41 @@ theorem exploreD_sound {dead : DeadCheck} (hdead : dead.Sound) (P : Program) (fu
   | b, d, p, hd => by
     unfold exploreD
     cases ho : outcome P fuel d with
-    | halt =>
-      exact bounds_halts (halts_of_outcome_halt hd ho) b (by simp [Tally.loS, Tally.ofHalt])
-        (by simp [Tally.hiS, Tally.ofHalt])
-    | fatal => exact bounds_dead (dead_of_outcome_fatal hd ho) rfl _
-    | loops => exact bounds_dead (dead_of_outcome_loops hd ho) rfl _
+    | halt => exact bounds_outcome_halt hd ho 1 b
+    | fatal => exact bounds_outcome_fatal hd ho 1 _
+    | loops => exact bounds_outcome_loops hd ho 1 _
     | undecided c =>
       simp only
       split
-      · next hc => exact bounds_dead (dead_of_outcome_undecided hd ho (hdead _ _ _ hc)) rfl _
-      · exact bounds_open p b rfl (by simp [Tally.hiS, Tally.ofUndec])
+      · next hc => exact bounds_outcome_dead hd hdead ho (.inl rfl) hc 1 _
+      · exact bounds_open p b rfl (by simp)
     | eof c =>
       simp only
       split
-      · next hc => exact bounds_dead (dead_of_outcome_eof hd ho (hdead _ _ _ hc)) rfl _
+      · next hc => exact bounds_outcome_dead hd hdead ho (.inr rfl) hc 1 _
       match b with
-      | 0 => exact bounds_open p 0 rfl (by simp [Tally.hiS, Tally.ofData])
+      | 0 => exact bounds_open p 0 rfl (by simp)
       | b + 1 =>
         have h0 := exploreD_sound hdead P fuel b (d ++ [false]) (p ++ [false]) (decode_append hd _)
         have h1 := exploreD_sound hdead P fuel b (d ++ [true]) (p ++ [true]) (decode_append hd _)
         simp only [List.length_append, List.length_singleton,
           show p.length + 1 + b = p.length + (b + 1) by omega] at h0 h1
-        exact Tally.Bounds.add h0 h1 (by
-          rw [tailOf_eq, ite_eq_right (not_halts_of_outcome_eof hd ho), zero_add])
+        exact bounds_data_split hd ho h0 h1
 
 /-- The plain explorer bounds the mass below every text prefix at a symbol boundary. -/
 theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) (b : Nat)
-    (s : PState) (p : Word) (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+    (s : PState) (p : Word) (ho : OpenText p s) :
     (exploreT dead fuel b s).Bounds 1 p (p.length + b) :=
   walkText_bounds id rfl (fun _ _ => rfl) ⟨rfl, rfl⟩ (fun _ _ _ h => (Bool.false_ne_true h).elim)
     (fun _ _ => True) (fun _ _ _ _ _ _ => trivial)
-    (fun b _ _ p _ _ _ => bounds_open p b rfl (by simp [Tally.hiS, Tally.ofText]))
-    (fun b _ _ _ P d _ _ _ hd => exploreD_sound hdead P fuel b d _ hd) b () s p trivial hp hm
+    (fun b _ _ p _ _ => bounds_open p b rfl (by simp))
+    (fun b _ _ _ P d _ _ _ hd => exploreD_sound hdead P fuel b d _ hd) b () s p trivial ho
 
 theorem omega2_bounds_plain_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) :
     let t := exploreT dead fuel r PState.init
     (t.lo 1 : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi 1 : ℝ≥0∞) / 2 ^ r := by
-  have hs := exploreT_sound hdead fuel r PState.init [] rfl (by intro bits h; cases h)
-  simp only [List.length_nil, zero_add] at hs
-  exact omega2_bounds_of_tally Nat.one_pos hs
+  exact omega2_bounds_of_root Nat.one_pos
+    (exploreT_sound hdead fuel r PState.init [] OpenText.init)
 
 /-- Plain bounds on `Ω_U2` from the explorer: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
 theorem omega2_bounds_plain (fuel r lo hi : Nat) (h : u2BoundsPlain fuel r = (lo, hi)) :

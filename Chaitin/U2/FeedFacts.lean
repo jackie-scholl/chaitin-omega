@@ -65,6 +65,33 @@ theorem feed_ops {s t : PState} {c : Code} {op : Op} {args : List Arg} {tok : To
       simp only [hcl, Option.bind_eq_bind, Option.bind_some] at h
       exact .inl ⟨s1, rfl, h⟩
 
+/-- What `feed` does: at `idle` it starts an instruction, inside one it either finishes it and
+starts the next or stays inside it, and in the data it fails. -/
+theorem feed_cases {s t : PState} {c : Code} (h : feed s c = some t) :
+    (s.mode = .idle ∧ s.start c = some t) ∨
+    ∃ op args tok, s.mode = .ops op args tok ∧
+      ((∃ s1, s.close = some s1 ∧ s1.start c = some t) ∨
+      (t.done = s.done ∧
+        ((t.nregs = s.nregs ∧ ((∃ v, t.mode = .ops op args (.name v)) ∨
+            (args ≠ [] ∧ ∃ n z, t.mode = .ops op args (.num n z)))) ∨
+          ∃ a, finishTok s.nregs tok = some (a, t.nregs) ∧
+            t.mode = .ops op (args ++ [a]) .none))) := by
+  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
+  · unfold feed at h; rw [hm] at h; exact .inl ⟨rfl, h⟩
+  · exact .inr ⟨op, args, tok, rfl, feed_ops hm h⟩
+  · simp [feed, hm] at h
+
+/-- `start` begins `%` (with no data yet) or an instruction. -/
+theorem PState.start_cases {s t : PState} {c : Code} (h : s.start c = some t) :
+    t = { s with done := .halt :: s.done, mode := .data [] } ∨
+      ∃ op, t = { s with mode := .ops op [] .none } := by
+  unfold PState.start at h
+  split at h
+  · cases h; exact .inl rfl
+  · cases ho : opOf c <;>
+      simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at h
+    exact .inr ⟨_, h.symm⟩
+
 /-- Inside an instruction, unless `feed` finishes it, the state stays inside it. -/
 theorem feed_ops_mode {s t : PState} {op : Op} {args : List Arg} {tok : Tok}
     (h : (t.nregs = s.nregs ∧ ((∃ v, t.mode = .ops op args (.name v)) ∨
@@ -100,13 +127,9 @@ theorem finishTok_nregs {n : Nat} {tok : Tok} {a : Arg} {n' : Nat}
     exact Nat.le_refl _
 
 theorem start_ext {s t : PState} {c : Code} (h : s.start c = some t) : s.Ext t := by
-  unfold PState.start at h
-  split at h
-  · cases h; exact ⟨⟨[.halt], rfl⟩, Nat.le_refl _⟩
-  · cases ho : opOf c <;>
-      simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at h
-    subst h
-    exact PState.Ext.refl _
+  rcases PState.start_cases h with rfl | ⟨op, rfl⟩
+  · exact ⟨⟨[.halt], rfl⟩, Nat.le_refl _⟩
+  · exact PState.Ext.refl _
 
 theorem close_ext {s t : PState} (h : s.close = some t) : s.Ext t := by
   unfold PState.close at h
@@ -127,13 +150,11 @@ theorem close_ext {s t : PState} (h : s.close = some t) : s.Ext t := by
   · cases h
 
 theorem feed_ext {s t : PState} {c : Code} (h : feed s c = some t) : s.Ext t := by
-  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
-  · unfold feed at h; rw [hm] at h; exact start_ext h
-  · rcases feed_ops hm h with ⟨s1, h1, h2⟩ | ⟨hd, ⟨hn, -⟩ | ⟨a, hf, -⟩⟩
-    · exact (close_ext h1).trans (start_ext h2)
-    · exact ⟨⟨[], by simp [hd]⟩, Nat.le_of_eq hn.symm⟩
-    · exact ⟨⟨[], by simp [hd]⟩, finishTok_nregs hf⟩
-  · simp [feed, hm] at h
+  rcases feed_cases h with ⟨-, h⟩ | ⟨_, _, _, _, ⟨s1, h1, h2⟩ | ⟨hd, ⟨hn, -⟩ | ⟨a, hf, -⟩⟩⟩
+  · exact start_ext h
+  · exact (close_ext h1).trans (start_ext h2)
+  · exact ⟨⟨[], by simp [hd]⟩, Nat.le_of_eq hn.symm⟩
+  · exact ⟨⟨[], by simp [hd]⟩, finishTok_nregs hf⟩
 
 theorem feedBit_ext {x y : BState} {b : Bool} (h : x.feedBit b = some y) : x.ps.Ext y.ps := by
   unfold BState.feedBit at h
@@ -172,13 +193,9 @@ def PState.WF (s : PState) : Prop :=
     (args = [] → ∀ n z, tok ≠ .num n z) ∧ ∀ a ∈ args.head?, ∃ r, a = .reg r
 
 theorem start_wf {s t : PState} {c : Code} (h : s.start c = some t) : t.WF := by
-  unfold PState.start at h
-  split at h
-  · cases h; intro op args tok hm; cases hm
-  · cases ho : opOf c <;>
-      simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at h
-    subst h
-    intro op' args tok hm
+  rcases PState.start_cases h with rfl | ⟨op, rfl⟩
+  · intro op args tok hm; cases hm
+  · intro op' args tok hm
     simp only [Mode.ops.injEq] at hm
     obtain ⟨-, rfl, rfl⟩ := hm
     simp
