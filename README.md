@@ -23,7 +23,8 @@ a proof of non-halting.
 * **U2 is universal**, both as a Turing machine (`U2_turing_universal`) and as a prefix-free
   machine (`U2_ait_universal`, with `K_invariance`), so `Ω_U2` is a Chaitin Ω.
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
-  Chaitin's bound `K(Ω↾n) ≥ n − c` (`chaitin`; Chaitin 1975) on the way.
+  Chaitin's bound `K(Ω↾n) ≥ n − c` (`chaitin`; Chaitin 1975) on the way, and so irrational
+  (`omega2_irrational`).
 
 To audit the statements, read `Chaitin/Statements.lean`: it restates each headline theorem with
 the definitions unfolded, prints the definitions it uses and pins the axioms of each theorem.
@@ -433,9 +434,22 @@ also `omega2_lt_one` directly, from `omega2_le_half`. Tests are measured with `c
 weight of the minimal words of a level; `coverMeasure_eq` proves it equals the measure, under
 Mathlib's product of fair coins `Measure.infinitePi`, of the sequences with a prefix in that
 level. The general theorems then give `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c`
-(Chaitin 1975), `kraft_chaitin` (Chaitin 1975) and `mlRandom_of_K` (Schnorr's direction of the
-Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use only `propext`,
-`Classical.choice` and `Quot.sound`.
+(Chaitin 1975), `kraft_chaitin` (Chaitin 1975) and `mlRandom_iff_K` (the Levin–Schnorr
+theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. The Kraft–Chaitin machine itself is
+public: `exists_kraftChaitin_machine` gives, for primitive recursive requests `(d, y)` of total
+weight at most `1`, a partial computable prefix-free machine with a program of length `d + 1`
+for each `y` (also for a c.e. set of requests, `_re`, and computable ones, `_computable`).
+
+Schnorr's direction (`mlRandom_of_K`) builds requests from a test that covers `x`. Levin's
+direction (`IsOptimal.K_of_mlRandom`) uses the test whose level `k` holds the words with a
+program `k` bits shorter: each has weight at most `2^{-k}` times that of its program, so the
+level has weight at most `2^{-k}·Ω`, and a level's measure is at most its weight
+(`coverMeasure_le`). The corollaries (`Chaitin/Computability/RandomFacts.lean`, for U2
+`Chaitin/U2/Random/Corollaries.lean`): `Ω_U2` is positive (`omega2_pos`), a random sequence is
+not computable (`MLRandom.not_computable`, so `Ω2bit_not_computable`), and `Ω_U2` is irrational
+(`omega2_irrational`: the bits of a rational are computable), so not dyadic
+(`omega2_ne_dyadic`), and `Ω2bit` is its only binary expansion (`bitsValue_Ω2bit`,
+`eq_Ω2bit_of_bitsValue`). All use only `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Next steps
 
@@ -443,11 +457,6 @@ Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use
   completions through `=`: a lower bound that follows `=` with known register values would take
   more of it. The combined explorer's text threshold could also look at the width
   `pot − potL` instead of `pot`, to split where the gap is.
-* Randomness: the converse direction of Levin–Schnorr, and Ω not dyadic as a corollary. The
-  converse does not need the exact Kraft–Chaitin theorem: the test
-  `V_k = {σ | K(encode σ) ≤ |σ| − k}` has measure at most `2^{-k}·Ω`, which needs only Kraft's
-  inequality over shortest programs and a missing lemma
-  `coverMeasure S ≤ ∑' w, if S w then weight w else 0`.
 
 ## References
 

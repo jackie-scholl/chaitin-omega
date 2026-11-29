@@ -6,11 +6,14 @@ import Chaitin.Computability.Evaln
 # Kraft–Chaitin
 
 `req i = some (d, y)` asks for a program of length about `d` with output `y`. If the requests
-are primitive recursive (indexed by any `Primcodable` type) and `∑ 2^{-dᵢ} ≤ 1`, then
-`K_M(y) ≤ d + c` for every request and every `IsOptimal M`
+are primitive recursive (indexed by any `Primcodable` type) and `∑ 2^{-dᵢ} ≤ 1`, then a partial
+computable machine `C` with prefix-free domain has `K_C(y) ≤ d + 1` for every request
+(`exists_kraftChaitin_machine`), so `K_M(y) ≤ d + c` for every `IsOptimal M`
 (`IsOptimal.kraft_chaitin`). The same holds for a c.e. set of requests `(d, y)` of total
-weight at most `1` (`IsOptimal.kraft_chaitin_re`): each request is issued at the first
-stage at which the set's enumeration lists it.
+weight at most `1` (`exists_kraftChaitin_machine_re`, `IsOptimal.kraft_chaitin_re`): each
+request is issued at the first stage at which the set's enumeration lists it. Computable
+requests are a c.e. set of at most their weight (`exists_kraftChaitin_machine_computable`,
+`IsOptimal.kraft_chaitin_computable`).
 
 The construction spends one bit of slack. Request `i` gets the codeword `codeword req i`: the
 `(dᵢ + 1)`-bit numeral of `⌈Sᵢ 2^{dᵢ+1}⌉`, where `Sᵢ = ∑_{j<i} 2^{-dⱼ}` (`reqMass req i`, a
@@ -275,29 +278,25 @@ end Computability
 
 end Requests
 
-private theorem kraft_chaitin_nat {M : List Bool →. ℕ} (hM : IsOptimal M)
-    {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
+/-- The Kraft–Chaitin machine for requests indexed by `ℕ`. -/
+private theorem exists_kraftChaitin_machine_nat {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
     (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
-    ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
+    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+      ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := by
   have hS := reqMass_le_one req hW
-  obtain ⟨c, hc⟩ := hM.invariance (kcMachine req) (kcMachine_partrec hreq)
-    (kcMachine_prefixFree req hS)
-  refine ⟨1 + c, fun i d y hi => ?_⟩
-  have hK : K (kcMachine req) y ≤ (d + 1 : ℕ) := by
-    refine (K_le_length (mem_kcMachine req hS hi)).trans ?_
-    rw [length_codeword, reqLen_of_eq_some req hi]
-  calc K M y ≤ K (kcMachine req) y + c := hc y
-    _ ≤ (d + 1 : ℕ) + c := by gcongr
-    _ = _ := by push_cast; ring
+  refine ⟨kcMachine req, kcMachine_partrec hreq, kcMachine_prefixFree req hS, fun i d y hi => ?_⟩
+  refine (K_le_length (mem_kcMachine req hS hi)).trans ?_
+  rw [length_codeword, reqLen_of_eq_some req hi]
 
-/-- **Kraft–Chaitin** for an optimal machine `M`: primitive recursive requests of total weight
-at most `1` are met by `M` up to a constant. A primitive recursive `req` is no loss over a
-computable or c.e. list of requests: `kraft_chaitin_re` takes a c.e. set and lists its elements
-with a primitive recursive `req` (`reqRE`), padding with `none`. -/
-theorem IsOptimal.kraft_chaitin {M : List Bool →. ℕ} (hM : IsOptimal M)
-    {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)} (hreq : Primrec req)
-    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
-    ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
+/-- **The Kraft–Chaitin machine.** Primitive recursive requests `(d, y)` of total weight at
+most `1` are met, each with a program of length `d + 1`, by a partial computable machine with
+prefix-free domain. A primitive recursive `req` is no loss over a computable or c.e. list of
+requests: `exists_kraftChaitin_machine_re` takes a c.e. set and lists its elements with a
+primitive recursive `req` (`reqRE`), padding with `none`. -/
+theorem exists_kraftChaitin_machine {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)}
+    (hreq : Primrec req) (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+      ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := by
   let req' : ℕ → Option (ℕ × ℕ) := fun n => (Encodable.decode₂ ι n).bind req
   have hW' : ∑' n, (req' n).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
     rw [← Function.Injective.tsum_eq (Encodable.encode_injective (α := ι))
@@ -307,9 +306,22 @@ theorem IsOptimal.kraft_chaitin {M : List Bool →. ℕ} (hM : IsOptimal M)
       rcases hd : Encodable.decode₂ ι n with _ | i
       · simp [req', hd] at hn
       · exact ⟨i, Encodable.mem_decode₂.1 hd⟩
-  obtain ⟨c, hc⟩ := kraft_chaitin_nat hM
+  obtain ⟨C, hC, hpf, hK⟩ := exists_kraftChaitin_machine_nat
     (Primrec.option_bind Primrec.decode₂ (hreq.comp Primrec.snd).to₂) hW'
-  exact ⟨c, fun i d y hi => hc (Encodable.encode i) d y (by simp [hi])⟩
+  exact ⟨C, hC, hpf, fun i d y hi => hK (Encodable.encode i) d y (by simp [hi])⟩
+
+/-- **Kraft–Chaitin** for an optimal machine `M`: primitive recursive requests of total weight
+at most `1` are met by `M` up to a constant (`exists_kraftChaitin_machine` and invariance). -/
+theorem IsOptimal.kraft_chaitin {M : List Bool →. ℕ} (hM : IsOptimal M)
+    {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)} (hreq : Primrec req)
+    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
+  obtain ⟨C, hC, hpf, hK⟩ := exists_kraftChaitin_machine hreq hW
+  obtain ⟨c, hc⟩ := hM.invariance C hC hpf
+  refine ⟨1 + c, fun i d y hi => ?_⟩
+  calc K M y ≤ K C y + c := hc y
+    _ ≤ (d + 1 : ℕ) + c := by gcongr; exact hK i d y hi
+    _ = _ := by push_cast; ring
 
 /-! ## A c.e. set of requests -/
 
@@ -387,5 +399,81 @@ theorem IsOptimal.kraft_chaitin_re {M : List Bool →. ℕ} (hM : IsOptimal M)
   refine ⟨c, fun d y h => ?_⟩
   obtain ⟨s, hs⟩ := exists_firstAt hW h
   exact hc ((d, y), s) d y (by simp [reqRE, hs])
+
+open Classical in
+/-- **The Kraft–Chaitin machine for a c.e. set of requests.** -/
+theorem exists_kraftChaitin_machine_re {W : ℕ × ℕ → Prop} (hW : REPred W)
+    (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
+    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+      ∀ d y, W (d, y) → K C y ≤ (d + 1 : ℕ) := by
+  obtain ⟨C, hC, hpf, hK⟩ := exists_kraftChaitin_machine (reqRE_primrec hW) (tsum_reqRE hW hwt)
+  refine ⟨C, hC, hpf, fun d y h => ?_⟩
+  obtain ⟨s, hs⟩ := exists_firstAt hW h
+  exact hK ((d, y), s) d y (by simp [reqRE, hs])
+
+/-! ## Computable requests -/
+
+section Computable
+
+variable {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)}
+
+private theorem range_re (hreq : Computable req) : REPred fun p => ∃ i, req i = some p := by
+  let b : ℕ × ℕ → ℕ → Bool := fun p n => decide ((Encodable.decode (α := ι) n).bind req = some p)
+  have hg : Computable fun n : ℕ => (Encodable.decode (α := ι) n).bind req :=
+    Computable.option_bind Computable.decode (hreq.comp Computable.snd).to₂
+  have he : Computable₂ fun a b : Option (ℕ × ℕ) => decide (a = b) :=
+    (Primrec.eq.comp Primrec.fst Primrec.snd).decide.to_comp.to₂
+  have hb : Computable₂ b :=
+    (he.comp (hg.comp Computable.snd) (Computable.option_some.comp Computable.fst)).to₂
+  refine (rfindB_partrec hb).dom_re.of_eq fun p => ⟨fun h => ?_, fun ⟨i, hi⟩ => ?_⟩
+  · obtain ⟨k, hk⟩ := Part.dom_iff_mem.1 h
+    have := rfindB_spec hk
+    simp only [b, decide_eq_true_eq, Option.bind_eq_some_iff] at this
+    obtain ⟨i, -, hi⟩ := this
+    exact ⟨i, hi⟩
+  · obtain ⟨k, hk, -⟩ := exists_mem_rfindB (b := b) (a := p) (i := Encodable.encode i)
+      (by simp [b, Encodable.encodek, hi])
+    exact Part.dom_iff_mem.2 ⟨k, hk⟩
+
+omit [Primcodable ι] in
+open Classical in
+/-- The weight of the set of requests is at most the weight of the list. -/
+private theorem tsum_range_le (f : ℕ × ℕ → ℝ≥0∞) :
+    ∑' p, (if ∃ i, req i = some p then f p else 0) ≤ ∑' i, (req i).elim 0 f := by
+  calc ∑' p, (if ∃ i, req i = some p then f p else 0)
+      ≤ ∑' p, ∑' i, (if req i = some p then f p else 0) := by
+        refine tsum_le_tsum fun p => ?_
+        split
+        · next h =>
+          obtain ⟨i, hi⟩ := h
+          exact le_of_eq_of_le (by simp [hi]) (le_tsum _ i)
+        · exact zero_le
+    _ = ∑' i, ∑' p, (if req i = some p then f p else 0) := tsum_comm
+    _ = ∑' i, (req i).elim 0 f := by
+        refine tsum_congr fun i => ?_
+        rcases hi : req i with _ | q
+        · simp
+        · rw [tsum_eq_single q fun p hp => by simp [Ne.symm hp]]
+          simp
+
+/-- **The Kraft–Chaitin machine for computable requests.** -/
+theorem exists_kraftChaitin_machine_computable (hreq : Computable req)
+    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+      ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := by
+  classical
+  obtain ⟨C, hC, hpf, hK⟩ := exists_kraftChaitin_machine_re (range_re hreq)
+    ((tsum_range_le _).trans hW)
+  exact ⟨C, hC, hpf, fun i d y hi => hK d y ⟨i, hi⟩⟩
+
+/-- **Kraft–Chaitin for computable requests**, for an optimal machine `M`. -/
+theorem IsOptimal.kraft_chaitin_computable {M : List Bool →. ℕ} (hM : IsOptimal M)
+    (hreq : Computable req) (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
+  classical
+  obtain ⟨c, hc⟩ := hM.kraft_chaitin_re (range_re hreq) ((tsum_range_le _).trans hW)
+  exact ⟨c, fun i d y hi => hc d y ⟨i, hi⟩⟩
+
+end Computable
 
 end Chaitin.Random

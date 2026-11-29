@@ -1,4 +1,5 @@
 import Chaitin.U2.Random.MartinLof
+import Chaitin.U2.Random.Corollaries
 
 /-!
 # Tests for the randomness of Ω_U2
@@ -67,5 +68,41 @@ example : decode [false, true, false, true] = none := by decide
 /-- info: 'Chaitin.U2.omega_mlRandom_cantor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms omega_mlRandom_cantor
+
+/-- info: 'Chaitin.U2.omega2_pos' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms omega2_pos
+
+/-- info: 'Chaitin.U2.mlRandom_iff_K' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms mlRandom_iff_K
+
+/-- info: 'Chaitin.U2.Ω2bit_not_computable'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Ω2bit_not_computable
+
+/-- info: 'Chaitin.U2.omega2_irrational'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms omega2_irrational
+
+/-- info: 'Chaitin.U2.omega2_ne_dyadic'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms omega2_ne_dyadic
+
+/-- info: 'Chaitin.U2.val_Ω2pre_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms val_Ω2pre_lt
+
+/-- info: 'Chaitin.U2.bitsValue_Ω2bit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms bitsValue_Ω2bit
+
+/-- info: 'Chaitin.U2.eq_Ω2bit_of_bitsValue'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms eq_Ω2bit_of_bitsValue
 
 end Chaitin.U2.Tests

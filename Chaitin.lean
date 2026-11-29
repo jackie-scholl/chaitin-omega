@@ -44,12 +44,15 @@ import Chaitin.Computability.Primrec
 import Chaitin.Computability.ChaitinBound
 import Chaitin.Computability.KraftChaitin
 import Chaitin.Computability.MartinLof
+import Chaitin.Computability.LevinSchnorr
+import Chaitin.Computability.RandomFacts
 import Chaitin.U2.Random.Primcodable
 import Chaitin.U2.Random.Copies
 import Chaitin.U2.Random.MachinePrimrec
 import Chaitin.U2.Random.ParserPrimrec
 import Chaitin.U2.Random.Computable
 import Chaitin.U2.Random.MartinLof
+import Chaitin.U2.Random.Corollaries
 import Chaitin.U2.Digits
 import Chaitin.U2.DataBound
 import Chaitin.U2.DataBoundSound
