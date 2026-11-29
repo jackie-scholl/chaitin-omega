@@ -139,16 +139,16 @@ the stack `[true]`, the number `2`. -/
 
 /-! ## The loop with stub machines -/
 
-/-- The loop's pieces with one-piece stubs for the two machines: the "search" (piece 4) sets
-`a := 2` (the answer `0`) and goes to the test, and the "output machine" (piece 5) goes
-straight to the final `%` (piece 6). -/
+/-- The loop's pieces with one-piece stubs for the two machines: the "search" (piece 6) sets
+`a := 2` (the answer `0`) and goes to the test, and the "output machine" (piece 7) goes
+straight to the final `%` (piece 8). -/
 def aitStub : List Piece :=
-  [aitStart, aitCall 4, aitTest, aitCall 5, fun A _ => [.set 0 (.const 2)] ++ jmpTo 6 (A 2),
-    fun A _ => jmpTo 6 (A 6)]
+  [aitStart, aitCall 6, aitTest, pushBit 3, pushBit 4, aitCall 7,
+    fun A _ => [.set 0 (.const 2)] ++ jmpTo 6 (A 2), fun A _ => jmpTo 6 (A 8)]
 
-/- Eleven registers `a`–`h`, `aa`, `ab`, `ac`, with `M = g`. The pieces have lengths 3, 3, 25,
-3, 3 and 2, so they start at labels 11, 14, 17, 42, 45 and 48, and the `%` is at 50:
-`260 = 100000100₂`, `14 = 1110₂`, `45 = 101101₂`, `42 = 101010₂`, `17 + 15 = 100000₂`,
+/- Eleven registers `a`–`h`, `aa`, `ab`, `ac`, with `M = g`. The pieces have lengths 3, 3, 5,
+10, 10, 3, 3 and 2, so they start at labels 11, 14, 17, 22, 32, 42, 45 and 48, and the `%` is
+at 50: `260 = 100000100₂`, `14 = 1110₂`, `45 = 101101₂`, `42 = 101010₂`, `32 = 100000₂`,
 `48 = 110000₂`, `17 = 10001₂` and `50 = 110010₂`. -/
 #guard (layout 11 aitStub).render.toString =
   "&a,0&b,0&c,0&d,0&e,0&f,0&g,0&h,0&aa,0&ab,0&ac,0" ++
@@ -174,8 +174,8 @@ data left it fails at the `%`. -/
 /-- A stub search that always answers "read more" (`a := 3`): the run reads all the data, one
 bit per round, and then fails reading past it. -/
 def aitMore : List Piece :=
-  [aitStart, aitCall 4, aitTest, aitCall 5, fun A _ => [.set 0 (.const 3)] ++ jmpTo 6 (A 2),
-    fun A _ => jmpTo 6 (A 6)]
+  [aitStart, aitCall 6, aitTest, pushBit 3, pushBit 4, aitCall 7,
+    fun A _ => [.set 0 (.const 3)] ++ jmpTo 6 (A 2), fun A _ => jmpTo 6 (A 8)]
 
 #guard (layout 11 aitMore).WF
 
