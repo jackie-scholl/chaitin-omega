@@ -70,8 +70,6 @@ def modesPerRegs : Nat := 157
 def PState.kidx (s : PState) : Option Nat :=
   if s.nregs ≤ 8 then s.mode.idx.map (s.nregs * modesPerRegs + ·) else none
 
-def allOps : List Op := [.eq, .set, .add, .read]
-
 def allToks : List Tok := .none :: (List.range 10).map .name ++ [.num 0 false, .num 0 true]
 
 def allModes : List Mode :=

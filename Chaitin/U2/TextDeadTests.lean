@@ -1,5 +1,5 @@
 import Chaitin.U2.TextDeadSound
-import Chaitin.U2.Best
+import Chaitin.U2.Tests
 
 /-!
 # Tests of the dead check on unfinished text, derived by hand
@@ -23,10 +23,7 @@ instruction before it, so `=a,a,a&` has the finished code `=a,a,a` and `=a,a,a` 
 
 namespace Chaitin.U2.TextDeadTests
 
-open Chaitin.U2
-
-def stateOf (s : String) : PState :=
-  ((parse (Text.ofString s).toBits).map (·.ps)).getD PState.init
+open Chaitin.U2 Chaitin.U2.Tests
 
 #guard (stateOf "=a,a,a&").done == [.eq 0 (.reg 0) 0]
 #guard (stateOf "=a,a,a").done == []
@@ -55,8 +52,6 @@ complete program `=a,a,a%`, which loops (one data node). With 4 text bits left, 
 `0` and the potential `1`, each of the 4 open children counts `1` without the check and nothing
 with it, and their subtrees are not walked: 5 text nodes (the root and the 4 children) become
 1. -/
-
-def noDead : DeadCheck := fun _ _ _ => false
 
 #guard exploreText noDead (fun _ => false) potD Charger.none 100 (fun _ => 1) (fun _ => 0) 0 0 4
   (stateOf "=a,a,a") == ⟨0, 0, 4, 0, 0, 5, 1⟩

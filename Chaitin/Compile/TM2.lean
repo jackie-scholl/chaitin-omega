@@ -140,10 +140,4 @@ theorem Spec.blocksOf_getElem? {α : Type} (S : Spec K Γ Λ σ) (g : Λ → σ 
   rw [hb, Spec.blocksOf, getElem?_flatMap_map _ _ _ _ _ h1 h2, List.getElem_idxOf h1,
     List.getElem_idxOf h2]
 
-theorem Spec.blk_le (S : Spec K Γ Λ σ) (l : Λ) (v : σ) :
-    S.blk l v ≤ S.base + S.labels.length * S.states.length := by
-  by_cases h : l ∈ S.labels ∧ v ∈ S.states
-  · have := S.blk_lt h.1 h.2; omega
-  · simp [Spec.blk, h]
-
 end Chaitin.Universal.TM2C

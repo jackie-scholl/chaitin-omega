@@ -216,10 +216,6 @@ theorem tailOf_textDead {T budget : Nat} {s : PState} (h : textDead T budget s =
 def TextCheck.Sound (chk : TextCheck) : Prop :=
   ∀ p s, parse p = some ⟨s, 0, 0⟩ → chk s = true → ∀ u, ¬ Halts (p ++ u)
 
-theorem TextCheck.sound_false : TextCheck.Sound fun _ => false := by
-  intro _ _ _ h
-  cases h
-
 theorem textCheckWith_sound (T budget : Nat) : (textCheckWith T budget).Sound := by
   intro p s hp h u
   simp only [textCheckWith, Bool.and_eq_true] at h

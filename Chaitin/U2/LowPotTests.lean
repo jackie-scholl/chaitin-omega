@@ -27,7 +27,7 @@ in units of `1 / potD`, `potD = 2^32`.
 
 namespace Chaitin.U2.LowPotTests
 
-open Chaitin.U2 Chaitin.U2.TextDeadTests
+open Chaitin.U2 Chaitin.U2.Tests
 
 def doneOf (s : String) : List Instr := (stateOf s).done
 

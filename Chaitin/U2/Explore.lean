@@ -283,10 +283,6 @@ def exploreDRMemo (dead : DeadCheck) (P : Program) (b n : Nat) (sp c : Config) (
   refine ((exploreDRC_spec b n sp c pow lam ∅ fun _ _ _ h => ?_).1).symm
   simp at h
 
-/-- `exploreD dead P fuel b d`, by `exploreDR`. -/
-def exploreDS (dead : DeadCheck) (P : Program) (fuel b : Nat) (d : List Bool) : Tally :=
-  exploreDR dead P b fuel (P.start d) (P.start d) 1 0
-
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` more bits allowed. -/
 def exploreT (dead : DeadCheck) (fuel : Nat) : Nat → PState → Tally
   | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>

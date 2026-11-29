@@ -54,10 +54,6 @@ def Charger.Sound {α : Type} (D : Nat) (ch : Charger α) : Prop :=
         (ch.charge P x c).2 = some (lo, hi) →
           (lo : ℝ≥0∞) ≤ D * hmass P c ∧ (D : ℝ≥0∞) * hmass P c ≤ hi
 
-theorem Charger.none_sound (D : Nat) : Charger.none.Sound D :=
-  ⟨fun _ _ => True, fun _ _ => trivial, fun _ _ _ _ => ⟨trivial, fun _ _ _ _ _ _ h => by
-    cases h⟩⟩
-
 theorem chargerTable_sound (prm : DBParams) : (chargerTable prm).Sound potD := by
   refine ⟨fun P tb => tb.Sound P, fun P c => mkTable_sound P prm c.pc c.regs, ?_⟩
   intro P tb c htb

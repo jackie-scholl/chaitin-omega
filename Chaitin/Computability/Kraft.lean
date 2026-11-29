@@ -90,14 +90,8 @@ theorem tsum_word (f : List Bool → ℝ≥0∞) :
 theorem weight_append (u v : List Bool) : weight (u ++ v) = weight u * weight v := by
   simp [weight, pow_add]
 
-theorem weight_snoc (p : List Bool) (a : Bool) : weight (p ++ [a]) = weight p * 2⁻¹ := by
-  simp [weight, pow_succ]
-
 theorem pow_mul_inv_pow (r : Nat) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
   rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
-
-theorem pow_mul_mul_inv_pow (w : ℝ≥0∞) (r : Nat) : (2 : ℝ≥0∞) ^ r * (w * 2⁻¹ ^ r) = w := by
-  rw [mul_left_comm, pow_mul_inv_pow, mul_one]
 
 theorem two_pow_mul_inv_pow {n k : ℕ} (h : k ≤ n) : (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2 ^ (n - k) := by
   conv_lhs => rw [← Nat.sub_add_cancel h, pow_add, mul_assoc, pow_mul_inv_pow, mul_one]
@@ -172,33 +166,6 @@ theorem weight_le_tailOf_nil_of_finset {S : List Bool → Prop} (F : Finset (Lis
         Finset.sum_congr rfl fun w hw => by simp [hF w hw]
     _ ≤ ∑' w, (if S w then weight w else 0) := sum_le_tsum _
     _ = tailOf S [] := by simp [tailOf]
-
-/-- A prefix-free set `S` has mass below `1` when it leaves room for a word `w`: no prefix of `w`
-and no extension of `w` is in `S`. -/
-theorem tailOf_nil_lt_one {S : List Bool → Prop} (hS : PrefixFree S) {w : List Bool}
-    (hpre : ∀ u v, u ++ v = w → ¬ S u) (hext : ∀ v, ¬ S (w ++ v)) : tailOf S [] < 1 := by
-  classical
-  let S' : List Bool → Prop := fun u => S u ∨ u = w
-  have hS' : PrefixFree S' := by
-    rintro u v (hu | rfl) (huv | huv)
-    · exact hS u v hu huv
-    · exact absurd hu (hpre u v huv)
-    · exact absurd huv (hext v)
-    · simpa using huv
-  have hw : ¬ S w := by simpa using hext []
-  have hsplit : ∀ u, (if S' u then weight u else 0) =
-      (if S u then weight u else 0) + (if u = w then weight u else 0) := by
-    intro u
-    by_cases hu : u = w
-    · subst hu; simp [S', hw]
-    · simp [S', hu]
-  have heq : tailOf S [] + weight w = ∑' u, (if S' u then weight u else 0) := by
-    rw [tsum_congr hsplit, tsum_add, tsum_ite_eq]
-    simp [tailOf]
-  have hle : tailOf S [] + weight w ≤ 1 := by rw [heq]; convert kraft S' hS'
-  have hT : tailOf S [] ≠ ⊤ :=
-    ne_top_of_le_ne_top ENNReal.one_ne_top ((tailOf_le_weight hS []).trans (by simp [weight]))
-  exact lt_of_lt_of_le (ENNReal.lt_add_right hT (by simp [weight])) hle
 
 end
 

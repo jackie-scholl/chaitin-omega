@@ -88,28 +88,6 @@ macro:max "u2!" s:str : term => do
   | some c => Lean.Macro.throwErrorAt s s!"u2!: '{c}' is not a U2 symbol"
   | none => `(Text.toBits (Text.ofString $s))
 
-/-- Renders a word as its text up to the first `%`, then its data bits as `0`/`1`. A trailing
-partial symbol is shown in brackets. -/
-def Word.toString (w : Word) : String := Id.run do
-  let mut out := ""
-  let mut acc := 0
-  let mut n := 0
-  let mut data := false
-  for b in w do
-    if data then
-      out := out.push (if b then '1' else '0')
-    else
-      acc := 2 * acc + (if b then 1 else 0)
-      n := n + 1
-      if n = 4 then
-        out := out.push (symbols.getD acc '?')
-        if acc = 13 then data := true
-        acc := 0
-        n := 0
-  if n = 0 then return out
-  return out ++ "[" ++ String.ofList ((List.range n).reverse.map fun i =>
-    if acc.testBit i then '1' else '0') ++ "]"
-
 inductive Arg where
   | reg (r : Nat)
   | const (k : Nat)
@@ -130,6 +108,8 @@ inductive Instr where
 inductive Op where
   | eq | set | add | read
   deriving DecidableEq, Repr
+
+def allOps : List Op := [.eq, .set, .add, .read]
 
 /-- `true` for a slot that also takes a constant. -/
 def Op.slots : Op → List Bool

@@ -180,11 +180,9 @@ theorem result_next_primrec : Primrec Result.next :=
 
 /-! ## The parser's types -/
 
-def opList : List Op := [.eq, .set, .add, .read]
-
 def opEquiv : Op ≃ Fin 4 where
-  toFun o := ⟨opList.idxOf o, by cases o <;> decide⟩
-  invFun i := opList.getD i.val .eq
+  toFun o := ⟨allOps.idxOf o, by cases o <;> decide⟩
+  invFun i := allOps.getD i.val .eq
   left_inv o := by cases o <;> rfl
   right_inv i := by revert i; decide
 

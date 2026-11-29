@@ -138,9 +138,6 @@ theorem halts_prefixFree : PrefixFree Halts := by
 /-- Chaitin's halting probability of U2. -/
 noncomputable def Ω_U2 : ℝ≥0∞ := tailOf Halts []
 
-theorem omega2_le_one : Ω_U2 ≤ 1 := by
-  simpa [weight, Ω_U2] using tailOf_le_weight halts_prefixFree []
-
 /-! ## `Ω_U2 ≤ 1/2` -/
 
 theorem parse_false : parse [false] = none := by decide

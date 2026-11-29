@@ -39,10 +39,6 @@ theorem exec_eq_next (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get
     exec P (.eq r x t) c = .next c.adv := by
   simp [exec, h]
 
-theorem exec_eq_fatal (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get r = c.val x)
-    (ht : ¬ c.get t < P.body.size) : exec P (.eq r x t) c = .fatal := by
-  simp [exec, h, ht]
-
 /-! ## Jumps -/
 
 def jmpTo (M v : Nat) : List Instr := [.set M (.const v), .eq M (.reg M) M]

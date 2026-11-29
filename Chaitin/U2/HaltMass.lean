@@ -268,13 +268,4 @@ theorem step_eof_input {P : Program} {c : Config} (h : step P c = .eof) : c.inpu
     | add r x => cases h
     | halt => simp only [exec] at h; split_ifs at h
 
-/-- The bridge at a read past the data: the outcome `eof c` of the run on `d`. -/
-theorem tailOf_eq_hmass_eof {p : Word} {P : Program} {d : List Bool} (hd : decode p = some (P, d))
-    {fuel : Nat} {c : Config} (ho : outcome P fuel d = .eof c) :
-    tailOf Halts p = weight p * hmass P c := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj, hs⟩ := h
-  exact tailOf_eq_hmass hd hj (step_eof_input hs)
-
 end Chaitin.U2

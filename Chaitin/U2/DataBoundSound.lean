@@ -142,13 +142,6 @@ theorem minL_le : ∀ {l : List Nat} {y : Nat}, y ∈ l → minL l ≤ y
     · exact Nat.min_le_left _ _
     · exact (Nat.min_le_right _ _).trans (minL_le h)
 
-theorem le_maxL : ∀ {l : List Nat} {y : Nat}, y ∈ l → y ≤ maxL l
-  | x :: l, y, h => by
-    simp only [maxL]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Nat.le_max_left _ _
-    · exact (le_maxL h).trans (Nat.le_max_right _ _)
-
 theorem getD_of_size_le {v : Array Nat} {j d : Nat} (h : v.size ≤ j) : v.getD j d = d := by
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
 

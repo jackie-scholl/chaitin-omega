@@ -167,10 +167,6 @@ theorem exploreDR_eq {dead : DeadCheck} {P : Program} {fuel : Nat} : ∀ b d n s
       · rw [ih _ _ _ _ _ _ (hI.push hb false), ih _ _ _ _ _ _ (hI.push hb true)]
     | _ => rfl
 
-theorem exploreDS_eq (dead : DeadCheck) (P : Program) (fuel b : Nat) (d : List Bool) :
-    exploreDS dead P fuel b d = exploreD dead P fuel b d :=
-  exploreDR_eq b d fuel _ _ 1 0 (RunAt.start P fuel d)
-
 /-! ## Data prefixes -/
 
 section Data
