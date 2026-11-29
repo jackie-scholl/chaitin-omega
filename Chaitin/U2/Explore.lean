@@ -87,25 +87,43 @@ abbrev DeadCheck := Program → Nat → Array Nat → Bool
 def exploreD (dead : DeadCheck) (P : Program) (fuel : Nat) : Nat → List Bool → Tally
   | b, d =>
     match outcome P fuel d with
-    | .halt => ⟨2 ^ b, 0, 0, 0, 0, 0, 0⟩
+    | .halt => .ofHalt (2 ^ b)
     | .fatal | .loops => 0
-    | .undecided c => if dead P c.pc c.regs then 0 else ⟨0, 2 ^ b, 0, 0, 0, 0, 0⟩
+    | .undecided c => if dead P c.pc c.regs then 0 else .ofUndec (2 ^ b)
     | .eof c =>
       if dead P c.pc c.regs then 0
       else match b with
-        | 0 => ⟨0, 0, 0, 0, 1, 0, 0⟩
+        | 0 => .ofData 0 1
         | b + 1 => exploreD dead P fuel b (d ++ [false]) + exploreD dead P fuel b (d ++ [true])
 
+/-- The walk of the program text below the parser state `s`, at a symbol boundary, with `n` bits
+left and a state `x` carried down, valued in `M` (with `zero` and `add`). A node with at least 4
+bits left where `expand n x s` holds is split into its 16 symbols, starting from `node`: a symbol
+that `feed` rejects adds `zero`, one that completes a program `P` with data `d` adds
+`prog b x c s' P d` (with `b` bits left), one after which `skip` holds adds `zero`, and any other
+is walked with the state `next x c s'`. Every other node is `leaf n x s`. -/
+@[specialize] def walkText {β M : Type} (zero : M) (add : M → M → M) (node : M)
+    (skip : PState → Bool) (expand : Nat → β → PState → Bool) (leaf : Nat → β → PState → M)
+    (prog : Nat → β → Code → PState → Program → List Bool → M) (next : β → Code → PState → β) :
+    Nat → β → PState → M
+  | b + 4, x, s =>
+    if expand (b + 4) x s then
+      (List.finRange 16).foldr (init := node) fun c acc =>
+        add (match feed s c with
+          | none => zero
+          | some s' =>
+            match s'.finish with
+            | some (P, d) => prog b x c s' P d
+            | none =>
+              if skip s' then zero
+              else walkText zero add node skip expand leaf prog next b (next x c s') s') acc
+    else leaf (b + 4) x s
+  | b, x, s => leaf b x s
+
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` more bits allowed. -/
-def exploreT (dead : DeadCheck) (fuel : Nat) : Nat → PState → Tally
-  | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>
-      (match feed s c with
-        | none => 0
-        | some s' =>
-          match s'.finish with
-          | some (P, d) => exploreD dead P fuel b d
-          | none => exploreT dead fuel b s') + acc
-  | b, _ => ⟨0, 0, 2 ^ b, 0, 0, 0, 0⟩
+def exploreT (dead : DeadCheck) (fuel : Nat) (b : Nat) (s : PState) : Tally :=
+  walkText 0 (· + ·) 0 (fun _ => false) (fun _ _ _ => true) (fun b _ _ => .ofText (2 ^ b) 0)
+    (fun b _ _ _ P d => exploreD dead P fuel b d) (fun _ _ _ => ()) b () s
 
 /-- The tally of every word of at most `r` bits, with no check for unreachable `%`. -/
 def u2TallyPlain (fuel r : Nat) : Tally := exploreT (fun _ _ _ => false) fuel r PState.init

@@ -101,9 +101,9 @@ theorem frontier_feedPath (chk : TextCheck) (splits : List (List Nat)) :
     by_cases h4 : 4 ≤ b
     · exact .inl ⟨b - 4, by omega⟩
     · exact .inr (by omega)
-  · rw [frontier] at h
+  · rw [frontier, walkText] at h
     split at h
-    · simp only [List.mem_flatMap] at h
+    · rw [foldr_append_eq_flatMap, List.mem_flatMap] at h
       obtain ⟨c, -, hc⟩ := h
       have hcv : (⟨c.val % 16, Nat.mod_lt _ (by decide)⟩ : Code) = c :=
         Fin.ext (Nat.mod_eq_of_lt c.isLt)
@@ -121,7 +121,7 @@ theorem frontier_feedPath (chk : TextCheck) (splits : List (List Nat)) :
     · exact base (List.mem_singleton.mp h)
   · have : frontier chk splits path b s = [(path, b, s)] := by
       match b, hb with
-      | 0, _ | 1, _ | 2, _ | 3, _ => simp [frontier]
+      | 0, _ | 1, _ | 2, _ | 3, _ => simp [frontier, walkText]
     rw [this] at h
     exact base (List.mem_singleton.mp h)
 
@@ -135,16 +135,16 @@ theorem freshJob_of_mem {splits : List (List Nat)} {R : Nat} {j : Job}
 /-- What `u2-run` computes: the value of every job, in parallel, each on its fresh copy
 (`freshJob`), summed as `u2JobsFrom` sums them. -/
 def u2RunValue (fuel E Ed R : Nat) (splits : List (List Nat)) : Tally :=
-  Tally.sum (parMap (fun j => u2JobVal fuel E Ed (freshJob j)) (u2Jobs splits R))
+  (parMap (fun j => u2JobVal fuel E Ed (freshJob j)) (u2Jobs splits R)).sum
 
 theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
-    u2RunValue fuel E Ed R splits = u2JobsFrom fuel E Ed R splits 0 := by
+    (u2RunValue fuel E Ed R splits).weights = u2JobsFrom fuel E Ed R splits 0 := by
   simp only [u2RunValue, parMap_eq, u2JobsFrom, List.drop_zero]
-  congr 1
+  congr 2
   exact List.map_congr_left fun j hj => by rw [freshJob_of_mem hj]
 
-/-- The proved program, run: `u2JobsFrom fuel E Ed R splits 0` (by `u2RunValue_eq`) with the
-jobs evaluated in parallel. `omega2_bounds_jobs` proves that its `lo` and `hi` bound
+/-- The proved program, run: `u2JobsFrom fuel E Ed R splits 0` (the weights of `u2RunValue`, by
+`u2RunValue_eq`) with the jobs evaluated in parallel. `omega2_bounds_jobs` proves that its `lo` and `hi` bound
 `Ω_U2`. -/
 def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
   let splits := runSplits R target

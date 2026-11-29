@@ -27,19 +27,18 @@ def u2Pot : PState → Nat :=
 def u2Dead : DeadCheck := fun P pc regs => deadFrom P deadCap deadBudget pc regs
 
 /-- The frontier below the text prefix at `path` with parser state `s` and `b` bits left, with
-the text check `chk`. -/
-def frontier (chk : TextCheck) (splits : List (List Nat)) : List Nat → Nat → PState → List Job
-  | path, b + 4, s =>
-    if splits.contains path then
-      (List.finRange 16).flatMap fun c =>
-        match feed s c with
-        | none => []
-        | some s' =>
-          match s'.finish with
-          | some _ => [(path ++ [c.val], b, s')]
-          | none => if chk s' then [] else frontier chk splits (path ++ [c.val]) b s'
-    else [(path, b + 4, s)]
-  | path, b, s => [(path, b, s)]
+the text check `chk`: the walk of the text (`walkText`) that splits the prefixes in `splits`. -/
+def frontier (chk : TextCheck) (splits : List (List Nat)) (path : List Nat) (b : Nat)
+    (s : PState) : List Job :=
+  walkText [] (· ++ ·) [] chk (fun _ path _ => splits.contains path)
+    (fun b path s => [(path, b, s)]) (fun b path c s' _ _ => [(path ++ [c.val], b, s')])
+    (fun path c _ => path ++ [c.val]) b path s
+
+theorem foldr_append_eq_flatMap {α β : Type} (l : List α) (f : α → List β) :
+    l.foldr (fun c acc => f c ++ acc) [] = l.flatMap f := by
+  induction l with
+  | nil => rfl
+  | cons c l ih => rw [List.foldr_cons, ih, List.flatMap_cons]
 
 def u2Jobs (splits : List (List Nat)) (r : Nat) : List Job :=
   frontier textCheck splits [] r PState.init

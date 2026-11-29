@@ -24,7 +24,8 @@ An open text leaf `s` with `b` bits left is charged `2^b · pot s` from above an
 `2^b · potL s` from below, both in units of `1 / D`; the lower charge goes to `dlo`, with the
 lower charges of the data leaves. The potential `pot` is `u2Pot` by default, and the lower
 potential `potL` is `potLo` of `Chaitin.U2.LowPot`, whose `qOf` depends only on the finished code
-`s.done`: `exploreTextQ` keeps it down the tree (`Chaitin.U2.exploreTextQ_eq`).
+`s.done`: `exploreTextQ` keeps it down the tree. Both are `exploreTextWith`, the walk of the
+text (`walkText`) with a state carried down.
 Soundness: `Chaitin.U2.omega2_bounds_with`, `Chaitin.U2.omega2_bounds`.
 
 The default instance is `u2Tally` (`deadFrom`, `textCheck`, `dataBound` with `dbDefault`,
@@ -69,70 +70,57 @@ charger `ch` (state `x` so far, `none` before the first read past the data), in 
 def exploreData {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat) (P : Program) :
     Option α → Nat → Nat → Config → Config → Nat → Nat → Tally
   | x, b, n, sp, c, pow, lam =>
+    .dnode +
     match brentS P n sp c pow lam with
-    | .halt => ⟨2 ^ b, 0, 0, 0, 0, 0, 1⟩
-    | .fatal | .loops => ⟨0, 0, 0, 0, 0, 0, 1⟩
+    | .halt => .ofHalt (2 ^ b)
+    | .fatal | .loops => 0
     | .undecided c =>
-      if dead P c.pc c.regs then ⟨0, 0, 0, 0, 0, 0, 1⟩
+      if dead P c.pc c.regs then 0
       else if c.input.isEmpty then
         match (ch.charge P (ch.state P x c) c).2 with
-        | some q => ⟨0, 0, 0, 2 ^ b * q.1, 2 ^ b * q.2, 0, 1⟩
-        | Option.none => ⟨0, 2 ^ b, 0, 0, 0, 0, 1⟩
-      else ⟨0, 2 ^ b, 0, 0, 0, 0, 1⟩
+        | some q => .ofData (2 ^ b * q.1) (2 ^ b * q.2)
+        | Option.none => .ofUndec (2 ^ b)
+      else .ofUndec (2 ^ b)
     | .eof m sp c pow lam =>
-      if dead P c.pc c.regs then ⟨0, 0, 0, 0, 0, 0, 1⟩
+      if dead P c.pc c.regs then 0
       else
         let r := ch.charge P (ch.state P x c) c
         let q := r.2.getD (0, D)
         match b with
-        | 0 => ⟨0, 0, 0, q.1, q.2, 0, 1⟩
+        | 0 => .ofData q.1 q.2
         | b + 1 =>
           if q.1 + 1 < q.2 ∧ Ed ≤ 2 ^ (b + 1) * (q.2 - q.1) then
-            ⟨0, 0, 0, 0, 0, 0, 1⟩ +
-              (exploreData dead D ch Ed P (some r.1) b m (sp.push false) (c.push false) pow lam +
-                exploreData dead D ch Ed P (some r.1) b m (sp.push true) (c.push true) pow lam)
-          else ⟨0, 0, 0, 2 ^ (b + 1) * q.1, 2 ^ (b + 1) * q.2, 0, 1⟩
+            exploreData dead D ch Ed P (some r.1) b m (sp.push false) (c.push false) pow lam +
+              exploreData dead D ch Ed P (some r.1) b m (sp.push true) (c.push true) pow lam
+          else .ofData (2 ^ (b + 1) * q.1) (2 ^ (b + 1) * q.2)
 
 /-- A complete program with the data `d` and `b` bits left. -/
 def exploreDataS {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat) (P : Program)
     (fuel b : Nat) (d : List Bool) : Tally :=
   exploreData dead D ch Ed P Option.none b fuel (P.start d) (P.start d) 1 0
 
+/-- The combined walk of the text (`walkText`) with the state `x : β` carried down by `next`: the
+text check `chk`, the charger `ch`, the potential `pot` and the lower potential `potL x s`. -/
+def exploreTextWith {α β : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
+    (fuel : Nat) (pot : PState → Nat) (potL : β → PState → Nat) (next : β → PState → β)
+    (E Ed : Nat) (b : Nat) (x : β) (s : PState) : Tally :=
+  walkText 0 (· + ·) .tnode chk (fun n _ s => decide (E ≤ 2 ^ n * pot s))
+    (fun n x s => .tnode + .ofText (2 ^ n * pot s) (2 ^ n * potL x s))
+    (fun b _ _ _ P d => exploreDataS dead D ch Ed P fuel b d) (fun x _ s' => next x s') b x s
+
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` bits left, the text
 check `chk`, the charger `ch`, the potential `pot` and the lower potential `potL`. -/
 def exploreText {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
-    (fuel : Nat) (pot potL : PState → Nat) (E Ed : Nat) : Nat → PState → Tally
-  | b + 4, s =>
-    if E ≤ 2 ^ (b + 4) * pot s then
-      ⟨0, 0, 0, 0, 0, 1, 0⟩ + (List.finRange 16).foldr (init := 0) fun c acc =>
-        (match feed s c with
-          | Option.none => 0
-          | some s' =>
-            match s'.finish with
-            | some (P, d) => exploreDataS dead D ch Ed P fuel b d
-            | Option.none =>
-              if chk s' then 0 else exploreText dead chk D ch fuel pot potL E Ed b s') + acc
-    else ⟨0, 0, 2 ^ (b + 4) * pot s, 2 ^ (b + 4) * potL s, 0, 1, 0⟩
-  | b, s => ⟨0, 0, 2 ^ b * pot s, 2 ^ b * potL s, 0, 1, 0⟩
+    (fuel : Nat) (pot potL : PState → Nat) (E Ed : Nat) (b : Nat) (s : PState) : Tally :=
+  exploreTextWith dead chk D ch fuel pot (fun _ => potL) (fun _ _ => ()) E Ed b () s
 
 /-- `exploreText` with `potLoWith F prm`, keeping `qOf` of the nearest ancestor's finished code
-(`qc`, `Chaitin.U2.exploreTextQ_eq`). -/
+(`qc`, `Chaitin.U2.exploreTextQ_sound`). -/
 def exploreTextQ {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
-    (fuel : Nat) (pot : PState → Nat) (F : Array Nat) (prm : DBParams) (E Ed : Nat) :
-    Nat → List Instr × Nat → PState → Tally
-  | b + 4, qc, s =>
-    if E ≤ 2 ^ (b + 4) * pot s then
-      ⟨0, 0, 0, 0, 0, 1, 0⟩ + (List.finRange 16).foldr (init := 0) fun c acc =>
-        (match feed s c with
-          | Option.none => 0
-          | some s' =>
-            match s'.finish with
-            | some (P, d) => exploreDataS dead D ch Ed P fuel b d
-            | Option.none =>
-              if chk s' then 0
-              else exploreTextQ dead chk D ch fuel pot F prm E Ed b (qCache prm qc s'.done) s') + acc
-    else ⟨0, 0, 2 ^ (b + 4) * pot s, 2 ^ (b + 4) * potLoQ F s qc.2, 0, 1, 0⟩
-  | b, qc, s => ⟨0, 0, 2 ^ b * pot s, 2 ^ b * potLoQ F s qc.2, 0, 1, 0⟩
+    (fuel : Nat) (pot : PState → Nat) (F : Array Nat) (prm : DBParams) (E Ed : Nat) (b : Nat)
+    (qc : List Instr × Nat) (s : PState) : Tally :=
+  exploreTextWith dead chk D ch fuel pot (fun qc s => potLoQ F s qc.2)
+    (fun qc s' => qCache prm qc s'.done) E Ed b qc s
 
 /-- The combined tally of `Ω_U2` with depth at most `R`, for any text check, charger,
 potential and lower potential, in units of `1 / potD`, with `deadFrom`. -/
@@ -144,7 +132,7 @@ def u2TallyWith {α : Type} (chk : TextCheck) (ch : Charger α) (pot potL : PSta
 def u2Charger : Charger BTable := chargerTable dbDefault
 
 /-- The default tally: `u2TallyWith textCheck u2Charger u2Pot potLo`, with `qOf` cached
-(`Chaitin.U2.u2Tally_eq`). -/
+(`Chaitin.U2.exploreTextQ_sound`). -/
 def u2Tally (fuel R E Ed : Nat) : Tally :=
   exploreTextQ u2Dead textCheck potD u2Charger fuel u2Pot slTable dbDefault E Ed R
     ([], qOf dbDefault []) PState.init
@@ -164,7 +152,7 @@ def jobVal {α : Type} (chk : TextCheck) (ch : Charger α) (pot potL : PState �
   | Option.none =>
     if chk j.2.2 then 0 else exploreText u2Dead chk potD ch fuel pot potL E Ed j.2.1 j.2.2
 
-/-- `jobVal` with `potLoWith F prm`, `qOf` cached (`Chaitin.U2.jobValQ_eq`). -/
+/-- `jobVal` with `potLoWith F prm`, `qOf` cached (`Chaitin.U2.jobValQ_sound`). -/
 def jobValQ {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
     (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat) (j : Job) : Tally :=
   match j.2.2.finish with
@@ -177,26 +165,28 @@ def jobValQ {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Na
 def u2JobVal (fuel E Ed : Nat) (j : Job) : Tally :=
   jobValQ textCheck u2Charger u2Pot slTable dbDefault fuel E Ed j
 
-def u2ChunkSum (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : Tally :=
-  Tally.sum ((((u2Jobs splits R).drop a).take n).map (u2JobVal fuel E Ed))
+/-- The weights of the jobs `a` to `a + n - 1`: what a slice certificate states. -/
+def u2ChunkSum (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : Weights :=
+  (((((u2Jobs splits R).drop a).take n).map (u2JobVal fuel E Ed)).sum).weights
 
-def u2JobsFrom (fuel E Ed R : Nat) (splits : List (List Nat)) (a : Nat) : Tally :=
-  Tally.sum (((u2Jobs splits R).drop a).map (u2JobVal fuel E Ed))
+/-- The weights of the jobs from `a` on. -/
+def u2JobsFrom (fuel E Ed R : Nat) (splits : List (List Nat)) (a : Nat) : Weights :=
+  ((((u2Jobs splits R).drop a).map (u2JobVal fuel E Ed)).sum).weights
 
 theorem u2JobsFrom_step {fuel E Ed R : Nat} {splits : List (List Nat)} {a n b : Nat}
-    {x y : Tally} (hx : u2ChunkSum fuel E Ed R splits a n = x)
+    {x y : Weights} (hx : u2ChunkSum fuel E Ed R splits a n = x)
     (hy : u2JobsFrom fuel E Ed R splits b = y) (hab : a + n = b := by rfl) :
     u2JobsFrom fuel E Ed R splits a = x + y := by
   subst hab hx hy
   unfold u2JobsFrom u2ChunkSum
-  calc _ = Tally.sum ((((u2Jobs splits R).drop a).take n ++
-        ((u2Jobs splits R).drop a).drop n).map (u2JobVal fuel E Ed)) := by
+  calc _ = ((((u2Jobs splits R).drop a).take n ++
+        ((u2Jobs splits R).drop a).drop n).map (u2JobVal fuel E Ed)).sum.weights := by
         rw [List.take_append_drop]
-    _ = _ := by rw [List.map_append, Tally.sum_append, List.drop_drop]
+    _ = _ := by rw [List.map_append, List.sum_append, Tally.weights_add, List.drop_drop]
 
 theorem u2JobsFrom_of_length {fuel E Ed R : Nat} {splits : List (List Nat)} {a : Nat}
     (h : (u2Jobs splits R).length ≤ a) : u2JobsFrom fuel E Ed R splits a = 0 := by
-  simp [u2JobsFrom, List.drop_eq_nil_of_le h, Tally.sum]
+  simp [u2JobsFrom, List.drop_eq_nil_of_le h, Tally.weights_zero]
 
 /-- The threshold for open mass below `2^{-t}`, in the units `2^{-R} / potD` of `exploreText`
 (`omega u2-best R t td` runs `u2Tally fuel R (u2Thresh R t) (u2Thresh R td)`). -/

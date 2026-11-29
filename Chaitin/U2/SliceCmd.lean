@@ -8,7 +8,7 @@ The commands of the chunked certificates (`omega u2-chunks-best`), which compute
 `u2_slice% chunk : u2ChunkSum fuel E Ed R splits a n` elaborates the term (closed, with literals
 `a` and `n`, the shape that `u2_total%` reads; any other term is rejected), compiles it as an
 auxiliary definition, evaluates it once with `evalConst` and adds the theorem `chunk : term = v`, where `v`
-is the value as `Tally.mk` of seven `Nat` literals. Its proof is an auxiliary axiom
+is the value as `Weights.mk` of five `Nat` literals. Its proof is an auxiliary axiom
 `chunk._native.u2_slice.ax_<k>` of exactly that statement, added the way `native_decide` adds its
 own (`Lean.Meta.nativeEqTrue`, which this follows step by step), so `#print axioms` lists it as it
 lists `native_decide`'s. The value comes from the evaluation only: the command takes no numbers.
@@ -24,7 +24,7 @@ proofs; `u2_total%` adds no axiom.
 
 What is trusted, beyond the kernel: for each slice, what `native_decide` trusts (the compiler, the
 interpreter and the native code of `ChaitinCore`, through `evalConst`), and the conversion of the
-evaluated `Tally` to an `Expr` (the `ToExpr Tally` instance below, `Tally.mk` applied to
+evaluated `Weights` to an `Expr` (the `ToExpr Weights` instance below, `Weights.mk` applied to
 `toExpr` of each `Nat` field, Lean's `mkNatLit`).
 -/
 
@@ -32,20 +32,20 @@ namespace Chaitin.U2.SliceCmd
 
 open Lean Meta Elab Command
 
-instance : ToExpr Tally where
-  toExpr t := mkAppN (mkConst ``Tally.mk) #[toExpr t.halt, toExpr t.undec, toExpr t.text,
-    toExpr t.dlo, toExpr t.dhi, toExpr t.tnodes, toExpr t.dnodes]
-  toTypeExpr := mkConst ``Tally
+instance : ToExpr Weights where
+  toExpr t := mkAppN (mkConst ``Weights.mk) #[toExpr t.halt, toExpr t.undec, toExpr t.text,
+    toExpr t.dlo, toExpr t.dhi]
+  toTypeExpr := mkConst ``Weights
 
-/-- The value of a closed `e : Tally`, compiled and evaluated once, as `nativeEqTrue` does for a
+/-- The value of a closed `e : Weights`, compiled and evaluated once, as `nativeEqTrue` does for a
 `Bool`. -/
-unsafe def evalTally (e : Expr) : MetaM Tally := do
+unsafe def evalWeights (e : Expr) : MetaM Weights := do
   withoutModifyingEnv do
     let auxDeclName ← mkAuxDeclName <| `_native ++ `u2_slice ++ `decl
     let decl := Declaration.defnDecl {
       name := auxDeclName
       levelParams := []
-      type := mkConst ``Tally
+      type := mkConst ``Weights
       value := e
       hints := .abbrev
       safety := .safe
@@ -59,7 +59,7 @@ unsafe def evalTally (e : Expr) : MetaM Tally := do
     catch ex =>
       throwError m!"`u2_slice%` failed. Error: {ex.toMessageData}"
     try
-      evalConst Tally auxDeclName
+      evalConst Weights auxDeclName
     catch ex =>
       throwError m!"`u2_slice%` failed: could not evaluate the term. Error: {ex.toMessageData}"
 
@@ -70,7 +70,7 @@ syntax (name := u2Slice) "u2_slice% " ident " : " term : command
   let name := (← getCurrNamespace) ++ id.getId
   liftTermElabM <| withDeclNameForAuxNaming name do
     let e ← Term.withoutErrToSorry do
-      let e ← Term.elabTermEnsuringType t (mkConst ``Tally)
+      let e ← Term.elabTermEnsuringType t (mkConst ``Weights)
       Term.synthesizeSyntheticMVarsNoPostponing
       pure e
     let e ← instantiateMVars e
@@ -80,8 +80,8 @@ syntax (name := u2Slice) "u2_slice% " ident " : " term : command
     unless e.isAppOfArity ``u2ChunkSum 7 && args[5]!.nat?.isSome && args[6]!.nat?.isSome do
       throwError m!"`u2_slice%` needs `u2ChunkSum fuel E Ed R splits a n` with literals `a`, `n`:\
         {indentExpr e}"
-    let v ← evalTally e
-    let stmt := mkApp3 (mkConst ``Eq [1]) (mkConst ``Tally) e (toExpr v)
+    let v ← evalWeights e
+    let stmt := mkApp3 (mkConst ``Eq [1]) (mkConst ``Weights) e (toExpr v)
     let auxAxiomName ← mkAuxDeclName <| `_native ++ `u2_slice ++ `ax
     addDecl <| Declaration.axiomDecl {
       name := auxAxiomName
@@ -101,17 +101,17 @@ syntax (name := u2Slice) "u2_slice% " ident " : " term : command
 
 /-- The arguments `fuel E Ed R splits`, `a`, `n` and the value of a slice theorem's statement
 `u2ChunkSum fuel E Ed R splits a n = v`. -/
-def readSlice (c : Name) : MetaM (Array Expr × Nat × Nat × Tally) := do
+def readSlice (c : Name) : MetaM (Array Expr × Nat × Nat × Weights) := do
   let ty := (← getConstInfo c).type
   let bad {α : Type} : MetaM α :=
     throwError m!"{c} does not state `u2ChunkSum … a n = ⟨…⟩` with literals:{indentExpr ty}"
   let some (_, lhs, rhs) := ty.eq? | bad
-  unless lhs.isAppOfArity ``u2ChunkSum 7 && rhs.isAppOfArity ``Tally.mk 7 do bad
+  unless lhs.isAppOfArity ``u2ChunkSum 7 && rhs.isAppOfArity ``Weights.mk 5 do bad
   let args := lhs.getAppArgs
   let some a := args[5]!.nat? | bad
   let some n := args[6]!.nat? | bad
   let some fs := rhs.getAppArgs.mapM Expr.nat? | bad
-  return (args.extract 0 5, a, n, ⟨fs[0]!, fs[1]!, fs[2]!, fs[3]!, fs[4]!, fs[5]!, fs[6]!⟩)
+  return (args.extract 0 5, a, n, ⟨fs[0]!, fs[1]!, fs[2]!, fs[3]!, fs[4]!⟩)
 
 syntax (name := u2Total) "u2_total% " ident ", " ident " from " ident (ppSpace ident)+ : command
 
@@ -123,7 +123,7 @@ syntax (name := u2Total) "u2_total% " ident ", " ident " from " ident (ppSpace i
   liftTermElabM do
     let lenC ← realizeGlobalConstNoOverloadWithInfo len
     let cs ← ids.mapM fun i => realizeGlobalConstNoOverloadWithInfo i
-    let slices : Array (Array Expr × Nat × Nat × Tally) ← cs.mapM fun c => readSlice c
+    let slices : Array (Array Expr × Nat × Nat × Weights) ← cs.mapM fun c => readSlice c
     let args := slices[0]!.1
     let mut b := 0
     for c in cs, s in slices do
@@ -139,7 +139,7 @@ syntax (name := u2Total) "u2_total% " ident ", " ident " from " ident (ppSpace i
     let fn (a : Nat) := mkAppN (mkConst ``u2JobsFrom) (args.push (mkNatLit a))
     let mut prf := mkAppN (mkConst ``u2JobsFrom_of_length) (args ++
       #[mkNatLit b, mkApp3 (mkConst ``Nat.le_of_eq) lenLhs lenRhs (mkConst lenC)])
-    let mut val := (0 : Tally)
+    let mut val := (0 : Weights)
     for c in cs.reverse, s in slices.reverse do
       let (_, a, n, v) := s
       let ty ← inferType prf
@@ -147,7 +147,7 @@ syntax (name := u2Total) "u2_total% " ident ", " ident " from " ident (ppSpace i
       prf := mkAppN (mkConst ``u2JobsFrom_step) (args ++ #[mkNatLit a, mkNatLit n,
         mkNatLit (a + n), toExpr v, y, mkConst c, prf, ← mkEqRefl (mkNatLit (a + n))])
       val := v + val
-    let totTy := mkApp3 (mkConst ``Eq [1]) (mkConst ``Tally) (fn 0) (toExpr val)
+    let totTy := mkApp3 (mkConst ``Eq [1]) (mkConst ``Weights) (fn 0) (toExpr val)
     addDecl <| Declaration.thmDecl { name := totName, levelParams := [], type := totTy, value := prf }
     addDeclarationRangesFromSyntax totName stx tot
     let lo := mkNatLit (val.lo potD)

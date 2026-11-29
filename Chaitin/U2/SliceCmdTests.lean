@@ -14,14 +14,14 @@ namespace Chaitin.U2.SliceCmdTests
 
 open Chaitin.U2
 
--- Only slices of `u2ChunkSum` with literal bounds: any other `Tally` is rejected.
+-- Only slices of `u2ChunkSum` with literal bounds: any other `Weights` is rejected.
 /--
 error: `u2_slice%` needs `u2ChunkSum fuel E Ed R splits a n` with literals `a`, `n`:
-  { halt := 1, undec := 2, text := 3, dlo := 4, dhi := 5, tnodes := 6, dnodes := 7 } +
-    { halt := 10, undec := 20, text := 30, dlo := 40, dhi := 50, tnodes := 60, dnodes := 70 }
+  { halt := 1, undec := 2, text := 3, dlo := 4, dhi := 5 } +
+    { halt := 10, undec := 20, text := 30, dlo := 40, dhi := 50 }
 -/
 #guard_msgs in
-u2_slice% tiny : (⟨1, 2, 3, 4, 5, 6, 7⟩ : Tally) + ⟨10, 20, 30, 40, 50, 60, 70⟩
+u2_slice% tiny : (⟨1, 2, 3, 4, 5⟩ : Weights) + ⟨10, 20, 30, 40, 50⟩
 
 /--
 error: `u2_slice%` needs `u2ChunkSum fuel E Ed R splits a n` with literals `a`, `n`:
@@ -33,10 +33,10 @@ u2_slice% notLit : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] (2 *
 u2_slice% small : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4
 
 example : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 =
-    ⟨132, 0, 16696606284, 17743770890824, 17729624997888, 91, 15⟩ := small
+    ⟨132, 0, 16696606284, 17743770890824, 17729624997888⟩ := small
 
 example : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 =
-    ⟨132, 0, 16696606284, 17743770890824, 17729624997888, 91, 15⟩ := by native_decide
+    ⟨132, 0, 16696606284, 17743770890824, 17729624997888⟩ := by native_decide
 
 /--
 info: 'Chaitin.U2.SliceCmdTests.small' depends on axioms: [propext,
@@ -50,14 +50,14 @@ run_cmd do
   let axs ← collectAxioms ``small
   logInfo m!"'{``small}' depends on axioms: {(axs.qsort Name.lt).toList}"
 
--- The command takes no value: an equation is not a term of type `Tally`.
+-- The command takes no value: an equation is not a term of type `Weights`.
 /--
 error: Type mismatch
   u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 = 0
 has type
   Prop
 but is expected to have type
-  Tally
+  Weights
 -/
 #guard_msgs in
 u2_slice% bad : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 = 0
