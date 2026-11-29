@@ -245,8 +245,10 @@ than 4 bits left, complete programs that still read after `r` bits, and runs sti
 past its data or is still going may also be proved dead: `deadFrom` (`Chaitin/U2/Dead.lean`,
 sound by `deadFrom_sound`) is an abstract interpretation (each register `exact n` or `≥ n`,
 capped at 64) that finds a closed set of abstract configurations without `%`; the combined
-explorer below tries again at cap 8 where that fails (`u2Dead`), which closes some reading
-loops whose search runs out of budget at 64. The kernel can
+explorer below tries again at cap 8 where that fails, which closes some reading loops whose
+search runs out of budget at 64, and where that fails too runs `countU2`'s relational check
+`aDead`, which also keeps exact differences between registers (`u2Dead`, sound by
+`u2Dead_sound` from `deadFrom_sound` and `aDead_sound`). The kernel can
 evaluate both, so their certificates are checked by `decide +kernel`; the potential's table
 below is too slow for the kernel, so the certificates that use it rely on `native_decide`.
 Compiled code runs a hash-set version of the dead check, connected by the `@[csimp]` lemmas
@@ -338,7 +340,7 @@ with the data-mode bounds but neither the text check nor the lower bound (`u2-bo
 at the tag `archive/explorers-v1`), of `u2-best R R 0` without the lower bound (`potL = 0`, also
 at that tag) and with it (`u2Bounds`, run as `omega u2-run R`; the same table is in the README
 at that tag; the "with" column is from the code before the expansion by width, the sharing among
-siblings and the second dead-check cap):
+siblings, the second dead-check cap and the relational dead check):
 <!-- pending: refresh after wave 4 -->
 
 | `R` | precision: data-mode only → without → with | gap without, with | fixed bits |

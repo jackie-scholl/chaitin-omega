@@ -1,4 +1,5 @@
 import Chaitin.U2.Best
+import Chaitin.U2.CountSound
 import Chaitin.U2.TextDeadSound
 import Chaitin.U2.LowPotSound
 
@@ -56,7 +57,8 @@ theorem DeadCheck.Sound.or {d₁ d₂ : DeadCheck} (h₁ : d₁.Sound) (h₂ : d
   · exact h₁ P pc regs h
   · exact h₂ P pc regs h
 
-theorem u2Dead_sound : u2Dead.Sound := deadFrom_check_sound.or deadFrom_check_sound
+theorem u2Dead_sound : u2Dead.Sound :=
+  (deadFrom_check_sound.or deadFrom_check_sound).or aDead_check_sound
 
 /-! ## Chargers -/
 

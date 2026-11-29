@@ -622,4 +622,8 @@ theorem aDead_sound {P : Program} {budget pc : Nat} {regs : Array Nat}
   obtain ⟨a', ha', hr⟩ := h2 c' hc'
   exact ⟨a', ha', hr, by rw [step_size hc']; exact hPc⟩
 
+theorem aDead_check_sound {budget : Nat} :
+    DeadCheck.Sound fun P pc regs => aDead P budget pc regs :=
+  fun _ _ _ h => aDead_sound h
+
 end Chaitin.U2
