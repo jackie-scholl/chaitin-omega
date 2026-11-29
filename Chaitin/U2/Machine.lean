@@ -120,6 +120,22 @@ theorem run_ne_halt_of_cycle {P : Program} {k : Nat} {c : Config} (hk : 0 < k)
       rw [run_add, h] at hm
       exact ih j (by omega) hm
 
+/-- A run from a configuration in a set closed under `step`, none of whose configurations
+halts, never halts. -/
+theorem run_ne_halt_of_inv {P : Program} (S : Config → Prop)
+    (hS : ∀ c, S c → step P c ≠ .halt ∧ ∀ c', step P c = .next c' → S c')
+    {c : Config} (hc : S c) (m : Nat) : run P m c ≠ .halt := by
+  induction m generalizing c with
+  | zero => simp [run]
+  | succ m ih =>
+    obtain ⟨h1, h2⟩ := hS c hc
+    simp only [run]
+    cases hs : step P c with
+    | next c' => exact ih (h2 c' hs)
+    | halt => exact absurd hs h1
+    | fatal => simp
+    | eof => simp
+
 theorem not_halts_of_decode {w : Word} {P : Program} {d : List Bool}
     (hd : decode w = some (P, d)) (h : ∀ m, run P m (P.start d) ≠ .halt) : ¬ Halts w := by
   rintro ⟨P', d', hd', m, hm⟩
