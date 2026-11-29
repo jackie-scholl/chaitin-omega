@@ -70,7 +70,11 @@ The theorems can be rechecked by the toolchain's independent kernel `nanoda_bin`
 depends on, Mathlib included, and `nanoda_bin c.json` checks it, where `c.json` gives
 `"export_file_path": "t.ndjson"`, `"nat_extension": true` and `"permitted_axioms"`:
 `propext`, `Classical.choice`, `Quot.sound` and a certificate's own `native_decide` and
-`u2_slice%` axioms, which it accepts without evaluating them.
+`u2_slice%` axioms, which it accepts without evaluating them. An axiom named like a `u2_slice%`
+one could be written by hand, so `#u2_recheck <theorem>` (in `ChaitinCert`) evaluates again the
+slice of each `…._native.u2_slice.ax_<k>` axiom the theorem depends on and fails unless the
+axiom states exactly what `u2_slice%` would state; it lists the other axioms, which it does not
+check (`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0`).
 
 **Terms.** *Depth `r`*: every program text of up to `r` bits is explored. *Precision*:
 `-log2(hi - lo)` of the bounds. *Fixed bits*: the leading bits that `lo` and `hi` share;
