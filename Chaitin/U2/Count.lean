@@ -370,7 +370,9 @@ where
 
 /-- A check of `countU2` that shares only `feed` with it: every word of at most `maxLen` bits
 that `BState.feedBit` parses, data included, run by `run` for `fuel` steps. It gives a lower
-bound on each count, and the exact count once `fuel` covers every halting run. -/
+bound on each count, and the exact count once `fuel` covers every halting run. Data is extended
+only where the run on it reaches the end of the data (`eof`): otherwise the run on every
+extension takes the same steps and ends the same way, except that `%` with data left is fatal. -/
 def bruteU2 (maxLen fuel : Nat) : Array Nat :=
   go maxLen 0 BState.init (Array.replicate (maxLen + 1) 0)
 where
@@ -388,12 +390,12 @@ where
         match s.feedBit true with
         | some s' => go b (len + 1) s' acc
         | none => acc
-  /-- Every data string of at most `budget` more bits (`d` reversed), each run on its own. -/
+  /-- The data strings of at most `budget` more bits (`d` reversed), each run on its own. -/
   data (P : Program) : Nat → Nat → List Bool → Array Nat → Array Nat
   | budget, len, d, acc =>
-    let acc := if run P fuel (P.start d.reverse) == .halt then acc.modify len (· + 1) else acc
-    match budget with
-    | 0 => acc
-    | b + 1 => data P b (len + 1) (true :: d) (data P b (len + 1) (false :: d) acc)
+    match run P fuel (P.start d.reverse), budget with
+    | .halt, _ => acc.modify len (· + 1)
+    | .eof, b + 1 => data P b (len + 1) (true :: d) (data P b (len + 1) (false :: d) acc)
+    | _, _ => acc
 
 end Chaitin.U2

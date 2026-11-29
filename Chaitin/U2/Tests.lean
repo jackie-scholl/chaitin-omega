@@ -222,9 +222,10 @@ All of these agree with Table 2 of the paper.
 #guard (countU2 29 10000).unknown.all (· == 0)
 
 /- The same counts from `bruteU2`, which runs every parsed word with `run` and shares only
-`feed` with `countU2`. -/
+`feed` with `countU2`, here and up to 44 bits. -/
 #guard (bruteU2 29 1000).toList ==
   [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72]
+#guard (bruteU2 44 1000).toList == (countU2 44 10000).halts.toList
 
 /- The explorer's halting mass agrees with `countU2`: a halting word of `k` bits weighs
 `2^(r-k)` units of `2^{-r}`. With the check for unreachable `%` only the upper bound moves. -/

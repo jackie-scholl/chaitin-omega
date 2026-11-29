@@ -251,8 +251,8 @@ partial sums `Ω^k_{U2}`. `countU2` never calls a run non-halting because of a s
 between reads a run ends at `%`, an illegal branch, a read, or an exact repeat, and a run still
 going after the fuel must be proved dead by an abstract check (exact-or-lower-bound register
 values plus exact differences between registers), or it is reported as undecided. The check is
-not yet proved sound in Lean. `bruteU2`, which runs every parsed word with `run`, gives the
-same counts up to 29 bits (in the tests).
+not yet proved sound in Lean. `bruteU2`, which runs every parsed word with `run` (extending
+the data only where the run reaches its end), gives the same counts up to 44 bits (in the tests).
 
 Results:
 
