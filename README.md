@@ -47,7 +47,8 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
   printing its result (`omega u2-run R`), with the theorem it relies on named in the output.
 
 Both trust the Lean compiler and runtime, and nothing else outside the kernel: there is no
-`implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas. A run
+`implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas
+(`Chaitin/U2/CoreTests.lean` checks both for the core). A run
 computes `u2RunValue` (`Chaitin/U2/Cli.lean`): the jobs of `u2JobsFrom`, evaluated in
 parallel by `parMap` (tasks on the default thread pool) and summed with the same `Tally.sum`, and
 `u2RunValue_eq` proves it equal to `u2JobsFrom … 0`. Each task values its own copy of its job,
