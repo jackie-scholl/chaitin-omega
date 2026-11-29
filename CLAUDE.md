@@ -31,6 +31,8 @@ or `Chaitin/U2/CliTests.lean` fails.
   executable). Then run `.lake/build/bin/omega u2-table N` or `.lake/build/bin/omega u2-best R`.
 - Check a single file: `lake env lean Chaitin/U2/Foo.lean`. Rebuild its imports first
   (`lake build Chaitin.U2.Bar`), or it sees stale `.olean`s.
+- `lake build` runs Mathlib's standard linters on the modules that import Mathlib (the ones
+  turned off, and why, are in `lakefile.toml`). Keep the build free of their warnings.
 - Commit after every tested change: once `lake build` (which runs the tests in
   `Chaitin/U2/Tests.lean` and the other test modules, and builds `omega`) succeeds, commit right
   away with a short message. Never commit an untested or failing tree. Subagents follow the same rule unless their brief says otherwise.

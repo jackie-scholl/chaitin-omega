@@ -68,6 +68,13 @@ trusts what `native_decide` trusts, plus the conversion of the value to a term (
 `Tally.mk` of seven `Nat` literals); it takes no numbers from its user. `u2_total%` adds the
 slices up and proves the total and the bounds in the kernel, adding no axiom.
 
+The theorems can be rechecked by the toolchain's independent kernel `nanoda_bin`:
+`lake env leanexport <module> -- <theorem> > t.ndjson` exports a theorem with everything it
+depends on, Mathlib included, and `nanoda_bin c.json` checks it, where `c.json` gives
+`"export_file_path": "t.ndjson"`, `"nat_extension": true` and `"permitted_axioms"`:
+`propext`, `Classical.choice`, `Quot.sound` and a certificate's own `native_decide` and
+`u2_slice%` axioms, which it accepts without evaluating them.
+
 **Terms.** *Depth `r`*: every program text of up to `r` bits is explored. *Precision*:
 `-log2(hi - lo)` of the bounds. *Fixed bits*: the leading bits that `lo` and `hi` share. The tables
 below give precision first and fixed bits second.
@@ -131,15 +138,16 @@ One line per module; the module docstrings have the details.
   soundness (`tailOf_ge_potLo`).
 * `Jobs`: the text tree split into jobs (`frontier`, `u2Jobs`), and the certificates' `u2Pot`
   and `u2Dead`.
-* `Best`, `BestSound`: the combined explorer, the production one (`Tally`, `exploreText`,
+* `Best`, `BestSound`: the combined explorer, the production one (`exploreText`,
   `exploreTextQ`, `exploreData`, `Charger`, `u2Tally`, `u2Bounds`, `u2JobVal`, `u2JobsFrom`,
   `runSplits`), and its soundness (`omega2_bounds`, `frontier_bounds`, `omega2_bounds_jobs`).
 * `Digits`: the first bits of Ω_U2 from bounds (`Ω2bit`, `Ω2pre`, `Ω2pre_of_bounds`).
 * `Examples`, `BestExamples`: certificates.
 * `Tests`, `CoreTests`: tests by hand derivation and frozen values; `CoreTests` checks that the
   core (`ChaitinCore`) does not import Mathlib.
-* `Cli`, `ChunkGen`, `HeadroomCli`, `Compare`, `CliTests`: the `omega` commands, the certificate
-  text of `u2-chunks-best`, the untrusted measurements of `u2-headroom` and `u2-hfrac`, the
+* `Cli`, `ChunkGen`, `HeadroomCli`, `Compare`, `CliTests`: the `omega` commands and the value of
+  a proved-program run (`u2RunValue`, `freshJob`, `u2RunValue_eq`), the certificate text of
+  `u2-chunks-best`, the untrusted measurements of `u2-headroom` and `u2-hfrac`, the
   configurations and estimates of `u2-compare`, and their tests, with the small certificate
   `ChunksTest/B32T32D0`.
 * `SliceCmd`, `SliceCmdTests`: the commands of the chunked certificates, `u2_slice%` (a slice's
@@ -500,7 +508,7 @@ run.
 prints its bounds and the call that `omega2_bounds_jobs` covers (`t` is `R` and `td` is `0`
 by default). `runSplits R target` refines
 the text level by level until there are at least `target` jobs (default 4096, faster than 300 and 1024 at depths 68 and 72). A child on which
-the text check holds gives no job (`frontier`), as the explorer drops it, so any splits give
+the text check holds gives no job (`frontier chk`), as the explorer drops it, so any splits give
 exactly the bounds of `u2-best R t td`: at depths 60 and 64, 432 and 11060 jobs give the bounds of
 `u2-best`, and `CliTests` checks it at depth 40. At depth 72 it gives the headline bounds,
 precision 53.82; without the lower bound on open text it reproduced `omega2_bounds_B72T72D0`
