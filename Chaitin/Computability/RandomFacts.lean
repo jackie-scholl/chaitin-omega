@@ -11,7 +11,11 @@ import Chaitin.Computability.LevinSchnorr
 * The halting probability of an optimal machine is irrational (`IsOptimal.omega_irrational`):
   the bits of a rational `a / b` are `⌊2ⁿ a / b⌋ mod 2`, which is computable. So it is not
   dyadic (`IsOptimal.omega_ne_dyadic`), and `2ⁿ Ω` is never a whole number
-  (`IsOptimal.binA_lt`): the floor expansion `binBit` is the only binary expansion.
+  (`IsOptimal.binA_lt`).
+* Binary expansions: `bitsValue b = ∑ bₙ 2^{-(n+1)}`. The floor expansion `binBit x` is one
+  for `x < 1` (`bitsValue_binBit`), and the only one when no `2ⁿ x` is a whole number
+  (`eq_binBit_of_bitsValue`), as for the halting probability of an optimal machine
+  (`IsOptimal.eq_binBit_of_bitsValue`).
 -/
 
 open scoped ENNReal
@@ -103,5 +107,90 @@ theorem IsOptimal.binA_lt (hM : IsOptimal M) (n : ℕ) :
   refine lt_of_le_of_ne (binA_le hM.omega_ne_top n) fun h =>
     hM.omega_ne_dyadic (binA (ΩOf M) n) n ?_
   rw [ENNReal.eq_div_iff (by simp) (by simp), mul_comm, h]
+
+/-! ## Binary expansions -/
+
+/-- The number `∑ bₙ 2^{-(n+1)}` with binary digits `b`. -/
+noncomputable def bitsValue (b : ℕ → Bool) : ℝ≥0∞ := ∑' n, if b n then 2⁻¹ ^ (n + 1) else 0
+
+private theorem sum_bits_mul (b : ℕ → Bool) (n : ℕ) :
+    (∑ i ∈ Finset.range n, if b i then (2⁻¹ : ℝ≥0∞) ^ (i + 1) else 0) * 2 ^ n =
+      val (prefixOf b n) := by
+  induction n with
+  | zero => simp [prefixOf, val]
+  | succ n ih =>
+    have h1 : (2⁻¹ : ℝ≥0∞) ^ (n + 1) * (2 ^ n * 2) = 1 := by
+      rw [← pow_succ, mul_comm]; exact ENNReal.two_pow_mul_inv_two_pow _
+    rw [Finset.sum_range_succ, add_mul, prefixOf_succ, val_append_singleton, pow_succ (2 : ℝ≥0∞) n,
+      ← mul_assoc, ih]
+    cases b n <;> simp [h1] <;> ring
+
+private theorem tsum_bits_tail_le (b : ℕ → Bool) (n : ℕ) :
+    ∑' i, (if b (i + n) then (2⁻¹ : ℝ≥0∞) ^ (i + n + 1) else 0) ≤ 2⁻¹ ^ n :=
+  calc _ ≤ ∑' i, (2⁻¹ : ℝ≥0∞) ^ n * 2⁻¹ ^ (i + 1) := tsum_le_tsum fun i => by
+        split
+        · exact le_of_eq (by ring)
+        · exact zero_le
+    _ = 2⁻¹ ^ n * ∑' i, (2⁻¹ : ℝ≥0∞) ^ (i + 1) := ENNReal.tsum_mul_left
+    _ = 2⁻¹ ^ n := by
+        simp [ENNReal.tsum_geometric_add_one, ENNReal.one_sub_inv_two, ENNReal.inv_mul_cancel]
+
+/-- The first `n` digits of `b` give `bitsValue b` within `2^{-n}`. -/
+theorem bitsValue_bounds (b : ℕ → Bool) (n : ℕ) :
+    (val (prefixOf b n) : ℝ≥0∞) ≤ bitsValue b * 2 ^ n ∧
+      bitsValue b * 2 ^ n ≤ val (prefixOf b n) + 1 := by
+  have hs : (∑ i ∈ Finset.range n, if b i then (2⁻¹ : ℝ≥0∞) ^ (i + 1) else 0) +
+      ∑' i, (if b (i + n) then (2⁻¹ : ℝ≥0∞) ^ (i + n + 1) else 0) = bitsValue b :=
+    CompleteLattice.summable.sum_add_tsum_nat_add'
+  rw [← hs, add_mul, sum_bits_mul]
+  refine ⟨le_self_add, add_le_add_right ?_ _⟩
+  calc _ ≤ (2⁻¹ : ℝ≥0∞) ^ n * 2 ^ n := by gcongr; exact tsum_bits_tail_le b n
+    _ = 1 := by rw [mul_comm]; exact ENNReal.two_pow_mul_inv_two_pow _
+
+private theorem le_add_inv_two_pow {a b : ℝ≥0∞} {n : ℕ} (h : a * 2 ^ n ≤ b * 2 ^ n + 1) :
+    a ≤ b + 2⁻¹ ^ n :=
+  calc a = a * 2 ^ n * 2⁻¹ ^ n := by rw [mul_assoc, ENNReal.two_pow_mul_inv_two_pow, mul_one]
+    _ ≤ (b * 2 ^ n + 1) * 2⁻¹ ^ n := by gcongr
+    _ = b + 2⁻¹ ^ n := by rw [add_mul, mul_assoc, ENNReal.two_pow_mul_inv_two_pow, mul_one, one_mul]
+
+private theorem le_of_forall_le_add_inv_two_pow {a b : ℝ≥0∞} (h : ∀ n : ℕ, a ≤ b + 2⁻¹ ^ n) :
+    a ≤ b := by
+  refine ENNReal.le_of_forall_pos_le_add fun ε hε _ => ?_
+  obtain ⟨n, hn⟩ := ENNReal.exists_inv_two_pow_lt (a := ε) (by exact_mod_cast hε.ne')
+  exact (h n).trans (by gcongr)
+
+/-- `binBit x` is a binary expansion of `x ∈ [0, 1)`. -/
+theorem bitsValue_binBit {x : ℝ≥0∞} (hx : x < 1) : bitsValue (binBit x) = x := by
+  have hx' := ne_top_of_lt hx
+  refine le_antisymm (le_of_forall_le_add_inv_two_pow fun n => le_add_inv_two_pow ?_)
+    (le_of_forall_le_add_inv_two_pow fun n => le_add_inv_two_pow ?_)
+  · calc _ ≤ (val (binPre x n) : ℝ≥0∞) + 1 := (bitsValue_bounds _ n).2
+      _ ≤ x * 2 ^ n + 1 := by gcongr; rw [val_binPre hx]; exact binA_le hx' n
+  · calc _ ≤ (val (binPre x n) : ℝ≥0∞) + 1 := by rw [val_binPre hx]; exact (lt_binA hx' n).le
+      _ ≤ _ := by gcongr; exact (bitsValue_bounds _ n).1
+
+/-- If `2ⁿ x` is never a whole number, then `binBit x` is the only binary expansion of
+`x ∈ [0, 1)`. -/
+theorem eq_binBit_of_bitsValue {x : ℝ≥0∞} (hx : x < 1)
+    (hlt : ∀ n, (binA x n : ℝ≥0∞) < x * 2 ^ n) {b : ℕ → Bool} (h : bitsValue b = x) :
+    b = binBit x := by
+  have hpre : ∀ n, prefixOf b n = binPre x n := fun n => by
+    obtain ⟨h1, h2⟩ := bitsValue_bounds b n
+    rw [h] at h1 h2
+    have h3 : (val (prefixOf b n) : ℝ≥0∞) < binA x n + 1 := h1.trans_lt (lt_binA hx.ne_top n)
+    have h4 : (binA x n : ℝ≥0∞) < val (prefixOf b n) + 1 := (hlt n).trans_le h2
+    have : val (prefixOf b n) = val (binPre x n) := by
+      rw [val_binPre hx]
+      have h3' : val (prefixOf b n) < binA x n + 1 := by exact_mod_cast h3
+      have h4' : binA x n < val (prefixOf b n) + 1 := by exact_mod_cast h4
+      omega
+    exact val_inj (by simp) this
+  funext m
+  exact prefixOf_inj.1 (hpre (m + 1)) m (Nat.lt_succ_self m)
+
+/-- **The binary expansion of the halting probability of an optimal machine is unique.** -/
+theorem IsOptimal.eq_binBit_of_bitsValue (hM : IsOptimal M) {b : ℕ → Bool}
+    (h : bitsValue b = ΩOf M) : b = binBit (ΩOf M) :=
+  Random.eq_binBit_of_bitsValue hM.omega_lt_one hM.binA_lt h
 
 end Chaitin.Random

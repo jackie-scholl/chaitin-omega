@@ -96,4 +96,13 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms val_Ω2pre_lt
 
+/-- info: 'Chaitin.U2.bitsValue_Ω2bit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms bitsValue_Ω2bit
+
+/-- info: 'Chaitin.U2.eq_Ω2bit_of_bitsValue'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms eq_Ω2bit_of_bitsValue
+
 end Chaitin.U2.Tests

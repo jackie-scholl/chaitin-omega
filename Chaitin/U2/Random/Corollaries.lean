@@ -7,8 +7,9 @@ import Chaitin.U2.Random.MartinLof
 The general theorems of `Chaitin.Computability.LevinSchnorr` and
 `Chaitin.Computability.RandomFacts`, for U2: `Ω_U2` is positive (`omega2_pos`), the Levin–Schnorr
 theorem (`mlRandom_iff_K`), the bits of `Ω_U2` are not computable (`Ω2bit_not_computable`),
-`Ω_U2` is irrational (`omega2_irrational`) and not dyadic (`omega2_ne_dyadic`), and the
-floor bounds of `Ω2pre` are strict (`val_Ω2pre_lt`).
+`Ω_U2` is irrational (`omega2_irrational`) and not dyadic (`omega2_ne_dyadic`), the
+floor bounds of `Ω2pre` are strict (`val_Ω2pre_lt`), and `Ω2bit` is the only binary expansion
+of `Ω_U2` (`bitsValue_Ω2bit`, `eq_Ω2bit_of_bitsValue`).
 -/
 
 open scoped ENNReal
@@ -36,5 +37,12 @@ theorem omega2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k :=
 /-- `val (Ω2pre n) < 2ⁿ Ω_U2`: the bits of `Ω2bit` after any prefix are not all `0`. -/
 theorem val_Ω2pre_lt (n : ℕ) : (val (Ω2pre n) : ℝ≥0∞) < Ω_U2 * 2 ^ n :=
   val_binPre omega2_lt_one n ▸ U2_universal.binA_lt n
+
+/-- `Ω2bit` is a binary expansion of `Ω_U2`. -/
+theorem bitsValue_Ω2bit : bitsValue Ω2bit = Ω_U2 := bitsValue_binBit omega2_lt_one
+
+/-- **`Ω2bit` is the only binary expansion of `Ω_U2`.** -/
+theorem eq_Ω2bit_of_bitsValue {b : ℕ → Bool} (h : bitsValue b = Ω_U2) : b = Ω2bit :=
+  U2_universal.eq_binBit_of_bitsValue h
 
 end Chaitin.U2

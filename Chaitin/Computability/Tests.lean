@@ -113,6 +113,16 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms IsOptimal.binA_lt
 
+/-- info: 'Chaitin.Random.bitsValue_binBit'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms bitsValue_binBit
+
+/-- info: 'Chaitin.Random.IsOptimal.eq_binBit_of_bitsValue'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms IsOptimal.eq_binBit_of_bitsValue
+
 /-- info: 'Chaitin.Random.IsOptimal.chaitin'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
