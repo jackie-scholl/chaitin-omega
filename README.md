@@ -195,10 +195,9 @@ and is proved exact (`haltsAt_iff`), so the kernel checks that the number of hal
 each length up to 32 is Table 2's (`halts_table2_counts` in `Examples`), and that the halting
 words of 20, 24 and 28 bits are exactly the ones listed (`halts_table2_20`, `_24`, `_28`).
 
-<!-- pending: rerun u2-table with the proved counter -->
-
 * **Every count from 1 to 61 bits equals Table 2**, and every length is exact (no undecided
   run): `omega u2-table 61`, by `countU2_halts`.
+<!-- pending: check the partial sums against the 61 lines of §6 in Lean -->
 * **The partial sums `Ω^k_{U2}` agree with all 61 lines printed in §6.** `u2-table` computes
   them from the proved counts.
 * **No halting word of up to 75 bits executes `=` more than 39 times**, so the paper's cutoff
