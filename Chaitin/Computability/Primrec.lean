@@ -284,7 +284,7 @@ def matchToCasesOn : Simp.Simproc := fun e => do
   return .visit { expr := rhsAt d, proof? := mkAppN (mkApp2 (casesOn .zero) motive d) proofs }
 
 /-- Rewrite each `match` with a constant motive in the goal to `casesOn`. -/
-elab "cases_matchers" : tactic => Elab.Tactic.liftMetaTactic1 fun g => do
+elab (name := casesMatchers) "cases_matchers" : tactic => Elab.Tactic.liftMetaTactic1 fun g => do
   let ctx ← Simp.mkContext (config := { zeta := true }) (congrTheorems := ← getSimpCongrTheorems)
   let tgt ← instantiateMVars (← g.getType)
   let (r, _) ← Simp.main tgt ctx (methods := { post := matchToCasesOn })
