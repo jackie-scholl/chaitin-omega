@@ -164,19 +164,45 @@ def u2BestCmd (R t td fuel : Nat) : IO Unit := do
 
 /-! ### `u2-chunks` -/
 
+/-- What `u2-chunks` and `u2-chunks-best` write: the job value, its slice statements and the root
+module. -/
+structure ChunkMode (τ : Type) where
+  base : String
+  /-- The line of the jobs file that names the settings, to resume only with the same ones. -/
+  header : String
+  /-- The command, for the docstrings. -/
+  cmd : String
+  /-- The module that defines the job value, imported by the jobs file. -/
+  imp : String
+  /-- The total exponent `n` of the units `2^{-n}`. -/
+  n : Nat
+  val : U2.Job → τ
+  /-- Forces a value (branching on it) before a clock read. -/
+  force : τ → Bool
+  /-- The statement of slice `(a, n)`. -/
+  stmt : Nat → Nat → τ → String
+  /-- The `(a, n)` and value of a slice statement written by `stmt`, if its settings match. -/
+  read : String → Option (Nat × Nat × τ)
+  /-- The root module from the slice names, their values, the cuts and the number of jobs. -/
+  top : Array String → Array τ → Array (Nat × Nat) → Nat → String
+  /-- The bounds `(lo, hi)` in units of `2^{-n}`, and a line on the gap. -/
+  summary : τ → Nat × Nat × String
+
 /-- Each job's cost in nanoseconds with `shift` fewer text bits, in parallel. -/
-def u2JobCosts (fuel k shift : Nat) (jobs : Array U2.Job) : IO (Array Nat) := do
+def jobCosts {τ : Type} (m : ChunkMode τ) (shift : Nat) (jobs : Array U2.Job) : IO (Array Nat) := do
   let tasks ← jobs.mapM fun (p, b, s) => IO.asTask do
     let t0 ← IO.monoNanosNow
-    let x := U2.u2JobVal fuel k (p, b - shift, s)
-    -- Branching on the tally forces it before the second clock read.
-    let t1 ← if x.halt + x.text == 0 then IO.monoNanosNow else IO.monoNanosNow
+    let x := m.val (p, b - shift, s)
+    let t1 ← if m.force x then IO.monoNanosNow else IO.monoNanosNow
     return t1 - t0
   tasks.mapM fun t => do IO.ofExcept (← IO.wait t)
 
 def showPath (p : List Nat) : String := "[" ++ ", ".intercalate (p.map toString) ++ "]"
 
 def showTally (t : U2.Tally) : String := s!"⟨{t.halt}, {t.text}, {t.data}, {t.undec}⟩"
+
+def showATally (t : U2.ATally) : String :=
+  s!"⟨{t.halt}, {t.undec}, {t.text}, {t.dlo}, {t.dhi}, {t.tnodes}, {t.dnodes}⟩"
 
 /-- The numerals of a line, ignoring everything else. -/
 def numsOf (l : String) : List Nat :=
@@ -187,70 +213,126 @@ def numsOf (l : String) : List Nat :=
       else cur.toList ++ go cs none
   go l.toList none
 
-def u2JobsFile (base : String) (fuel k depth : Nat) (splits : List (List Nat))
-    (cuts : Array (Nat × Nat)) : String :=
-  s!"import Chaitin.U2.Jobs\n\n/-! The frontier of `Chaitin.U2.Chunks.{base}`, written by " ++
-  s!"`omega u2-chunks`: the text prefixes split into their\nchildren. -/\n\n" ++
-  s!"-- u2-chunks fuel {fuel} k {k} depth {depth}\n" ++
+def jobsFile {τ : Type} (m : ChunkMode τ) (splits : List (List Nat)) (cuts : Array (Nat × Nat)) :
+    String :=
+  s!"import {m.imp}\n\n/-! The frontier of `Chaitin.U2.Chunks.{m.base}`, written by " ++
+  s!"`omega {m.cmd}`: the text prefixes split into their\nchildren. -/\n\n" ++
+  s!"{m.header}\n" ++
   s!"-- cuts {" ".intercalate (cuts.toList.map fun (a, n) => s!"{a} {n}")}\n\n" ++
-  s!"namespace Chaitin.U2.Chunks.{base}\n\n" ++
+  s!"namespace Chaitin.U2.Chunks.{m.base}\n\n" ++
   s!"def splits : List (List Nat) := [\n  " ++
   ",\n  ".intercalate (splits.map showPath) ++ "]\n\n" ++
-  s!"end Chaitin.U2.Chunks.{base}\n"
+  s!"end Chaitin.U2.Chunks.{m.base}\n"
 
-def u2SliceStmt (fuel k depth a n : Nat) (v : U2.Tally) : String :=
-  s!"theorem chunk : u2ChunkSum {fuel} {k} {depth} splits {a} {n} = {showTally v} := by native_decide"
+def sliceFile {τ : Type} (m : ChunkMode τ) (c : String) (i count a n : Nat) (v : τ) : String :=
+  s!"import Chaitin.U2.Chunks.{m.base}.Jobs\n\n/-! Slice {i} of {count} of " ++
+  s!"`Chaitin.U2.Chunks.{m.base}`, written by `omega {m.cmd}`:\njobs {a} to {a + n - 1}. -/\n\n" ++
+  s!"namespace Chaitin.U2.Chunks.{m.base}.{c}\n\nopen Chaitin.U2\n\n" ++
+  s!"{m.stmt a n v}\n\nend Chaitin.U2.Chunks.{m.base}.{c}\n"
 
-def u2SliceFile (base c : String) (i count fuel k depth a n : Nat) (v : U2.Tally) : String :=
-  s!"import Chaitin.U2.Chunks.{base}.Jobs\n\n/-! Slice {i} of {count} of " ++
-  s!"`Chaitin.U2.Chunks.{base}`, written by `omega u2-chunks`:\njobs {a} to {a + n - 1}. -/\n\n" ++
-  s!"namespace Chaitin.U2.Chunks.{base}.{c}\n\nopen Chaitin.U2\n\n" ++
-  s!"{u2SliceStmt fuel k depth a n v}\n\nend Chaitin.U2.Chunks.{base}.{c}\n"
-
-/-- The `(a, n)` and value of a slice module written by `u2SliceFile`. -/
-def u2ReadSlice (p : System.FilePath) (fuel k depth : Nat) :
-    IO (Option (Nat × Nat × U2.Tally)) := do
+/-- The `(a, n)` and value of a slice module written by `sliceFile`. -/
+def readSlice {τ : Type} (m : ChunkMode τ) (p : System.FilePath) : IO (Option (Nat × Nat × τ)) := do
   for l in ← IO.FS.lines p do
-    if l.startsWith "theorem chunk : u2ChunkSum" then
-      if let [f, kk, d, a, n, h, t, dd, u] := numsOf (String.ofList (l.toList.drop 27)) then
-        if f == fuel && kk == k && d == depth then return some (a, n, ⟨h, t, dd, u⟩)
+    if let some r := m.read l then return some r
   return none
 
-def u2TopFile (base : String) (names : Array String) (vals : Array U2.Tally)
-    (cuts : Array (Nat × Nat)) (fuel k depth njobs : Nat) : String :=
-  let total := vals.foldr (· + ·) 0
-  let imports := String.join (names.toList.map fun c => s!"import Chaitin.U2.Chunks.{base}.{c}\n")
-  let m := names.size
-  let haves := String.join ((List.range m).reverse.map fun i =>
-    s!"  have e{i} := u2JobsFrom_step {base}.{names[i]!}.chunk e{i + 1}\n")
-  let lo := total.halt
-  let hi := total.hiPot
-  s!"import Chaitin.U2.JobsSound\n{imports}\n" ++
-  s!"/-! The certificate for Ω_U2 with text of at most {depth} bits and data to {depth + k} " ++
-  s!"bits, from {m} slices of\nthe {njobs} jobs of `{base}.splits`, written by " ++
-  s!"`omega u2-chunks {depth} {k}`. Build it with\n`lake build Chaitin.U2.Chunks.{base}`. -/\n\n" ++
-  s!"open scoped ENNReal\n\nnamespace Chaitin.U2.Chunks\n\nopen Chaitin.U2\n\n" ++
-  s!"theorem {base}.length : (u2Jobs {base}.splits {depth}).length = {njobs} := by native_decide\n\n" ++
-  s!"theorem {base}.total :\n    u2JobsFrom {fuel} {k} {depth} {base}.splits 0 = {showTally total} := by\n" ++
-  s!"  have e{m} : u2JobsFrom {fuel} {k} {depth} {base}.splits {(cuts.back?.map fun (a, n) => a + n).getD 0} = 0 :=\n" ++
-  s!"    u2JobsFrom_of_length (Nat.le_of_eq {base}.length)\n{haves}  exact e0.trans rfl\n\n" ++
-  s!"theorem omega2_bounds_{base} :\n    ({lo} : ℝ≥0∞) / 2 ^ ({depth} + {k}) ≤ Ω_U2 ∧ " ++
-  s!"Ω_U2 ≤ {hi} / 2 ^ ({depth} + {k}) :=\n  omega2_bounds_jobs {base}.total rfl rfl\n\n" ++
-  s!"/--\ninfo: 'Chaitin.U2.Chunks.omega2_bounds_{base}' depends on axioms: [propext,\n" ++
+/-- The axioms of a root module's headline theorem. -/
+def chunkAxioms (base : String) (names : Array String) (thm : String) : String :=
+  s!"/--\ninfo: 'Chaitin.U2.Chunks.{thm}' depends on axioms: [propext,\n" ++
   ",\n".intercalate ((["Classical.choice", "Quot.sound",
       s!"{base}.length._native.native_decide.ax_1_1"] ++
     names.toList.map fun c => s!"{base}.{c}.chunk._native.native_decide.ax_1_1").map
       (" " ++ ·)) ++ "]\n-/\n" ++
-  s!"#guard_msgs in #print axioms omega2_bounds_{base}\n\n" ++
-  s!"end Chaitin.U2.Chunks\n"
+  s!"#guard_msgs in #print axioms {thm}\n\n"
 
-/-- Write the chunked certificate `Chaitin.U2.Chunks.D<depth>K<k>` under `root`: refine the
-frontier where a job's estimated cost (timed with 8 fewer text bits) is more than a quarter of a
-slice's share, cut the jobs into about `slices` slices of similar estimated cost, compute the
-slices in parallel and write each one as it is done. Running it again with the same arguments
-keeps the frontier, the cuts and every slice already written. -/
-def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO Unit := do
+/-- The `have` chain from the last slice down to the first. -/
+def chunkHaves (base step : String) (names : Array String) : String :=
+  String.join ((List.range names.size).reverse.map fun i =>
+    s!"  have e{i} := {step} {base}.{names[i]!}.chunk e{i + 1}\n")
+
+def u2Mode (fuel k depth : Nat) : ChunkMode U2.Tally :=
   let base := s!"D{depth}K{k}"
+  { base, header := s!"-- u2-chunks fuel {fuel} k {k} depth {depth}", cmd := s!"u2-chunks {depth} {k}",
+    imp := "Chaitin.U2.Jobs",
+    n := depth + k, val := U2.u2JobVal fuel k, force := fun x => x.halt + x.text == 0
+    stmt := fun a n v =>
+      s!"theorem chunk : u2ChunkSum {fuel} {k} {depth} splits {a} {n} = {showTally v} := by native_decide"
+    read := fun l =>
+      if l.startsWith "theorem chunk : u2ChunkSum" then
+        match numsOf (String.ofList (l.toList.drop 27)) with
+        | [f, kk, d, a, n, h, t, dd, u] =>
+          if f == fuel && kk == k && d == depth then some (a, n, ⟨h, t, dd, u⟩) else none
+        | _ => none
+      else none
+    top := fun names vals cuts njobs =>
+      let total := vals.foldr (· + ·) 0
+      let imports := String.join (names.toList.map fun c => s!"import Chaitin.U2.Chunks.{base}.{c}\n")
+      let m := names.size
+      s!"import Chaitin.U2.JobsSound\n{imports}\n" ++
+      s!"/-! The certificate for Ω_U2 with text of at most {depth} bits and data to {depth + k} " ++
+      s!"bits, from {m} slices of\nthe {njobs} jobs of `{base}.splits`, written by " ++
+      s!"`omega u2-chunks {depth} {k}`. Build it with\n`lake build Chaitin.U2.Chunks.{base}`. -/\n\n" ++
+      s!"open scoped ENNReal\n\nnamespace Chaitin.U2.Chunks\n\nopen Chaitin.U2\n\n" ++
+      s!"theorem {base}.length : (u2Jobs {base}.splits {depth}).length = {njobs} := by native_decide\n\n" ++
+      s!"theorem {base}.total :\n    u2JobsFrom {fuel} {k} {depth} {base}.splits 0 = {showTally total} := by\n" ++
+      s!"  have e{m} : u2JobsFrom {fuel} {k} {depth} {base}.splits {(cuts.back?.map fun (a, n) => a + n).getD 0} = 0 :=\n" ++
+      s!"    u2JobsFrom_of_length (Nat.le_of_eq {base}.length)\n{chunkHaves base "u2JobsFrom_step" names}  exact e0.trans rfl\n\n" ++
+      s!"theorem omega2_bounds_{base} :\n    ({total.halt} : ℝ≥0∞) / 2 ^ ({depth} + {k}) ≤ Ω_U2 ∧ " ++
+      s!"Ω_U2 ≤ {total.hiPot} / 2 ^ ({depth} + {k}) :=\n  omega2_bounds_jobs {base}.total rfl rfl\n\n" ++
+      chunkAxioms base names s!"omega2_bounds_{base}" ++
+      s!"end Chaitin.U2.Chunks\n"
+    summary := fun t =>
+      (t.halt, t.hiPot, s!"open text {(t.text + U2.potD - 1) / U2.potD}, still reading {t.data}, undecided {t.undec}") }
+
+/-- The combined job value with thresholds `E` and `Ed` (`u2-best R t td`). -/
+def u2BestMode (fuel R t td : Nat) : ChunkMode U2.ATally :=
+  let base := s!"B{R}T{t}D{td}"
+  let E := u2Thresh R t
+  let Ed := u2Thresh R td
+  { base, header := s!"-- u2-chunks-best fuel {fuel} R {R} E {E} Ed {Ed}",
+    cmd := s!"u2-chunks-best {R} {t} {td}", imp := "Chaitin.U2.Best", n := R, val := U2.u2JobValBest fuel E Ed,
+    force := fun x => x.halt + x.text == 0
+    stmt := fun a n v =>
+      s!"theorem chunk : u2ChunkSumBest {fuel} {E} {Ed} {R} splits {a} {n} = {showATally v} := by native_decide"
+    read := fun l =>
+      if l.startsWith "theorem chunk : u2ChunkSumBest" then
+        match numsOf (String.ofList (l.toList.drop 31)) with
+        | [f, e, ed, r, a, n, h, u, x, dl, dh, tn, dn] =>
+          if f == fuel && e == E && ed == Ed && r == R then some (a, n, ⟨h, u, x, dl, dh, tn, dn⟩)
+          else none
+        | _ => none
+      else none
+    top := fun names vals cuts njobs =>
+      let total := vals.foldr (· + ·) 0
+      let imports := String.join (names.toList.map fun c => s!"import Chaitin.U2.Chunks.{base}.{c}\n")
+      let m := names.size
+      s!"import Chaitin.U2.BestSound\n{imports}\n" ++
+      s!"/-! The certificate for Ω_U2 from the combined explorer with depth at most {R}, text " ++
+      s!"stopping below 2^-{t} and data below\n2^-{td}, from {m} slices of the {njobs} jobs of " ++
+      s!"`{base}.splits`, written by `omega u2-chunks-best {R} {t} {td}`.\nBuild it with " ++
+      s!"`lake build Chaitin.U2.Chunks.{base}`. -/\n\n" ++
+      s!"open scoped ENNReal\n\nnamespace Chaitin.U2.Chunks\n\nopen Chaitin.U2\n\n" ++
+      s!"theorem {base}.length : (u2Jobs {base}.splits {R}).length = {njobs} := by native_decide\n\n" ++
+      s!"theorem {base}.total :\n    u2JobsFromBest {fuel} {E} {Ed} {R} {base}.splits 0 =\n      {showATally total} := by\n" ++
+      s!"  have e{m} : u2JobsFromBest {fuel} {E} {Ed} {R} {base}.splits {(cuts.back?.map fun (a, n) => a + n).getD 0} = 0 :=\n" ++
+      s!"    u2JobsFromBest_of_length (Nat.le_of_eq {base}.length)\n{chunkHaves base "u2JobsFromBest_step" names}  exact e0.trans rfl\n\n" ++
+      s!"theorem omega2_bounds_{base} :\n    ({total.lo U2.potD} : ℝ≥0∞) / 2 ^ {R} ≤ Ω_U2 ∧ " ++
+      s!"Ω_U2 ≤ {total.hi U2.potD} / 2 ^ {R} :=\n  omega2_bounds_jobsBest {base}.total rfl rfl\n\n" ++
+      chunkAxioms base names s!"omega2_bounds_{base}" ++
+      s!"end Chaitin.U2.Chunks\n"
+    summary := fun x =>
+      let up (n : Nat) := (n + U2.potD - 1) / U2.potD
+      (x.lo U2.potD, x.hi U2.potD,
+        s!"open text {up x.text}, data leaves {up (x.dhi - x.dlo)}, undecided {x.undec}") }
+
+/-- Write the chunked certificate `Chaitin.U2.Chunks.<base>` of `m` under `root`, with frontier
+depth `depth`: refine the frontier where a job's estimated cost (timed with 8 fewer text bits)
+is more than a quarter of a slice's share, cut the jobs into about `slices` slices of similar
+estimated cost, compute the slices in parallel and write each one as it is done. Running it
+again with the same arguments keeps the frontier, the cuts and every slice already written. -/
+def chunksWith {τ : Type} [Add τ] [Zero τ] (m : ChunkMode τ) (depth : Nat)
+    (root : System.FilePath) (slices : Nat) : IO Unit := do
+  let base := m.base
   let dir := root / "Chaitin" / "U2" / "Chunks" / base
   let jobsPath := dir / "Jobs.lean"
   let top := root / "Chaitin" / "U2" / "Chunks" / s!"{base}.lean"
@@ -258,7 +340,7 @@ def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO U
   let mut plan : Option (List (List Nat) × Array (Nat × Nat)) := none
   if ← jobsPath.pathExists then
     let ls ← IO.FS.lines jobsPath
-    if ls.contains s!"-- u2-chunks fuel {fuel} k {k} depth {depth}" then
+    if ls.contains m.header then
       let cutNums := match ls.find? (·.startsWith "-- cuts") with
         | some l => numsOf l
         | none => []
@@ -290,7 +372,7 @@ def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO U
       repeat
         jobs := (U2.u2Jobs splits depth).toArray
         let todo := jobs.filter fun j => !known.contains j.1
-        let c ← u2JobCosts fuel k shift todo
+        let c ← jobCosts m shift todo
         for j in todo, x in c do
           known := known.insert j.1 x
         costs := jobs.map fun j => known.getD j.1 0
@@ -308,14 +390,14 @@ def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO U
       IO.println s!"{cut.size} slices; the largest has {mx * 1000 / max total 1 / 10}% of the estimated work"
       for e in ← dir.readDir do
         if e.fileName.startsWith "C" && e.fileName.endsWith ".lean" then IO.FS.removeFile e.path
-      writeIfChanged jobsPath (u2JobsFile base fuel k depth splits cut)
+      writeIfChanged jobsPath (jobsFile m splits cut)
       pure (splits, cut)
   let names := sliceNames cuts.size
-  let mut vals : Array (Option U2.Tally) := cuts.map fun _ => none
+  let mut vals : Array (Option τ) := cuts.map fun _ => none
   for i in [0:cuts.size] do
     let p := dir / s!"{names[i]!}.lean"
     if ← p.pathExists then
-      if let some (a, n, v) ← u2ReadSlice p fuel k depth then
+      if let some (a, n, v) ← readSlice m p then
         if (a, n) == cuts[i]! then vals := vals.set! i (some v)
   let jobsA := (U2.u2Jobs splits depth).toArray
   let todo := (Array.range cuts.size).filter fun i => vals[i]!.isNone
@@ -324,12 +406,10 @@ def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO U
   let t0 ← IO.monoMsNow
   let tasks ← todo.mapM fun i => do
     let (a, n) := cuts[i]!
-    let js := (jobsA.extract a (a + n)).toList.map fun j =>
-      Task.spawn fun _ => U2.u2JobVal fuel k j
+    let js := (jobsA.extract a (a + n)).toList.map fun j => Task.spawn fun _ => m.val j
     IO.mapTasks (fun xs => do
       let v := xs.foldr (· + ·) 0
-      writeIfChanged (dir / s!"{names[i]!}.lean")
-        (u2SliceFile base names[i]! i cuts.size fuel k depth a n v)
+      writeIfChanged (dir / s!"{names[i]!}.lean") (sliceFile m names[i]! i cuts.size a n v)
       return v) js
   let mut done := vals
   for i in todo, t in tasks do
@@ -337,22 +417,27 @@ def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO U
   let t1 ← IO.monoMsNow
   IO.println s!"computed them in {t1 - t0} ms"
   let vs := done.map (·.getD 0)
-  writeIfChanged top (u2TopFile base names vs cuts fuel k depth jobsA.size)
-  let t := vs.foldr (· + ·) 0
-  let n := depth + k
-  let hi := t.hiPot
-  IO.println s!"{t.halt} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}"
-  IO.println s!"  gap {hi - t.halt}: open text {(t.text + U2.potD - 1) / U2.potD}, still reading {t.data}, undecided {t.undec}"
-  IO.println (sharedLine n t.halt hi)
+  writeIfChanged top (m.top names vs cuts jobsA.size)
+  let (lo, hi, line) := m.summary (vs.foldr (· + ·) 0)
+  IO.println s!"{lo} / 2^{m.n} ≤ Ω_U2 ≤ {hi} / 2^{m.n}"
+  IO.println s!"  gap {hi - lo}: {line}"
+  IO.println (sharedLine m.n lo hi)
   IO.println s!"wrote {dir}/ and {top}; build with `lake build Chaitin.U2.Chunks.{base}`"
+
+def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO Unit :=
+  chunksWith (u2Mode fuel k depth) depth root slices
+
+def u2ChunksBest (R t td : Nat) (root : System.FilePath) (slices fuel : Nat) : IO Unit :=
+  chunksWith (u2BestMode fuel R t td) R root slices
 
 /-! ### `u2-estimate` -/
 
 /-- Each job's time in nanoseconds and tally with `shift` fewer text bits, in parallel. -/
-def u2JobProxies (fuel k shift : Nat) (jobs : Array U2.Job) : IO (Array (Nat × U2.Tally)) := do
+def u2JobProxies (jv : U2.Job → U2.Tally) (shift : Nat) (jobs : Array U2.Job) :
+    IO (Array (Nat × U2.Tally)) := do
   let tasks ← jobs.mapM fun (p, b, s) => IO.asTask do
     let t0 ← IO.monoNanosNow
-    let x := U2.u2JobVal fuel k (p, b - shift, s)
+    let x := jv (p, b - shift, s)
     -- Branching on the tally forces it before the second clock read.
     let t1 ← if x.halt + x.text == 0 then IO.monoNanosNow else IO.monoNanosNow
     return (t1 - t0, x)
@@ -416,19 +501,20 @@ def shuffle (a : Array Nat) (g : StdGen) : Array Nat × StdGen := Id.run do
     g := g'
   return (a, g)
 
-/-- Estimate the cost and the result of `u2-chunks r k` without running it: build a frontier
+/-- Estimate the cost and the result of a chunked certificate (`u2-chunks r k`, or
+`u2-chunks-best`) with the job value `jv` in units of `2^{-n}`, without running it: build a frontier
 as `u2-chunks` does (a finer one, so that the sample has more jobs), time and tally every job with `shift` fewer text bits, stratify the jobs by
 that cost, run a random sample (seeded) from every stratum at the full depth within a time
 budget, and scale the sampled times and tallies up to all jobs. Untrusted: nothing here is a
 proof. -/
-def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
+def u2EstimateWith (label : String) (jv : U2.Job → U2.Tally) (r n samples threads fuel : Nat) :
+    IO Unit := do
   let hw := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
   let threads := if threads == 0 then hw else threads
-  let n := r + k
   let shift := if r ≤ 76 then min 8 r else r - 68
   let strataWanted := 8
   let tStart ← IO.monoMsNow
-  IO.println s!"u2-estimate r {r} k {k} fuel {fuel}: an untrusted estimate from sampled runs, not a proof"
+  IO.println s!"{label}: an untrusted estimate from sampled runs, not a proof"
   let mut splits : List (List Nat) := []
   for _ in [0:12] do
     if (U2.u2Jobs splits r).length ≥ 256 then break
@@ -441,7 +527,7 @@ def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
   repeat
     jobs := (U2.u2Jobs splits r).toArray
     let todo := jobs.filter fun j => !known.contains j.1
-    let c ← u2JobProxies fuel k shift todo
+    let c ← u2JobProxies jv shift todo
     for j in todo, x in c do
       known := known.insert j.1 x
     px := jobs.map fun j => known.getD j.1 (0, 0)
@@ -488,7 +574,7 @@ def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
       let (h, j) := queue[i]!
       let t0 ← IO.monoNanosNow
       cur.set (some (h, j, t0))
-      let x := U2.u2JobVal fuel k jobs[j]!
+      let x := jv jobs[j]!
       -- Branching on the tally forces it before the second clock read.
       let t1 ← if x.halt + x.text == 0 then IO.monoNanosNow else IO.monoNanosNow
       rf.modify (·.push (h, j, t1 - t0, x))
@@ -571,10 +657,24 @@ def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
     let still := if cs.isEmpty then "" else s!"; {cs.size} still going after {ms (cs.foldl min cs[0]!)} ms or more"
     IO.println s!"  {h}: {m} jobs, proxy {ms (pxs.foldl min pxs[0]!)}–{ms (pxs.foldl max 0)} ms; sampled {ts.size}, mean {ms mean} ms, max {ms (ts.foldl max 0)} ms{still}"
   let cert := 2 * wall
-  IO.println s!"a full certificate (u2-chunks, then lake build of the slices, about twice the wall time): about {fmtF cert 0} s on {threads} threads, which {if cert < 180 then "looks like it fits" else "does not fit"} in 3 minutes; u2-bounds (one thread) at most about {fmtF cpuS 0} s (a thread running alone is faster than one of {workers})"
+  IO.println s!"a full certificate (the chunks, then lake build of the slices, about twice the wall time): about {fmtF cert 0} s on {threads} threads, which {if cert < 180 then "looks like it fits" else "does not fit"} in 3 minutes; one thread at most about {fmtF cpuS 0} s (a thread running alone is faster than one of {workers})"
   IO.println s!"done in {(← IO.monoMsNow) - tStart} ms"
   (← IO.getStdout).flush
   if unfinished > 0 then IO.Process.exit 0
+
+def u2Estimate (r k samples threads fuel : Nat) : IO Unit :=
+  u2EstimateWith s!"u2-estimate r {r} k {k} fuel {fuel}" (U2.u2JobVal fuel k) r (r + k) samples
+    threads fuel
+
+/-- The combined job value as a `Tally` for the estimate: the data leaves go to the lower bound
+and, by their width, to the open text. -/
+def bestAsTally (x : U2.ATally) : U2.Tally :=
+  ⟨x.halt + x.dlo / U2.potD, x.text + (x.dhi - x.dlo), 0, x.undec⟩
+
+def u2EstimateBest (R t td samples threads fuel : Nat) : IO Unit :=
+  u2EstimateWith s!"u2-estimate-best R {R} t {t} td {td} fuel {fuel}"
+    (fun j => bestAsTally (U2.u2JobValBest fuel (u2Thresh R t) (u2Thresh R td) j)) R R samples
+    threads fuel
 
 def usage : String :=
   "usage: omega (u2-table [maxBits] [fuel] | u2-bounds [depth] [fuel] [cap] [budget] [k] | " ++
@@ -583,6 +683,8 @@ def usage : String :=
   "u2-bounds-x [depth] [fuel] [cap] [budget] [k] [tcap] [tbudget] | " ++
   "u2-adaptive R t td [fuel] | " ++
   "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads] | " ++
+  "u2-best R t td [fuel] | u2-chunks-best R t td root [slices] [fuel] | " ++
+  "u2-estimate-best R t td [samples] [threads] | " ++
   "u2-profile r k [top] [fuel] [cap] [budget])\n" ++
   "  `u2-estimate` estimates the time and result of `u2-chunks r k` from sampled runs, within\n" ++
   "  3 minutes; it is untrusted (timings and sampling, not a proof).\n" ++
@@ -614,6 +716,12 @@ def main (args : List String) : IO Unit := do
   | some "u2-adaptive" => u2AdaptiveCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
   | some "u2-best" => u2BestCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
   | some "u2-estimate" => u2Estimate (num 1 76) (num 2 4) (num 3 256) (num 4 0) 1000
+  | some "u2-estimate-best" =>
+    u2EstimateBest (num 1 72) (num 2 72) (num 3 0) (num 4 256) (num 5 0) 1000
+  | some "u2-chunks-best" =>
+    match (args[4]? : Option String) with
+    | some root => u2ChunksBest (num 1 72) (num 2 72) (num 3 0) root (num 5 32) (num 6 1000)
+    | none => IO.println "usage: omega u2-chunks-best R t td root [slices] [fuel]"
   | some "u2-profile" =>
     U2.Profile.u2Profile (num 1 52) (num 2 0) (num 3 30) (num 4 1000) (num 5 U2.deadCap)
       (num 6 U2.deadBudget)
