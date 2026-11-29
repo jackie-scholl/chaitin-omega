@@ -24,10 +24,10 @@ open Chaitin.U2
 
 axiom right._native.u2_slice.ax_1 :
   u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 =
-    ⟨132, 0, 16696606284, 17743770890824, 17729624997888⟩
+    ⟨0, 0, 18313259253760, 18310703874048, 0⟩
 
 theorem right : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 =
-    ⟨132, 0, 16696606284, 17743770890824, 17729624997888⟩ := right._native.u2_slice.ax_1
+    ⟨0, 0, 18313259253760, 18310703874048, 0⟩ := right._native.u2_slice.ax_1
 
 -- A hand-written axiom of the right value passes: the command checks statements, not origins.
 /--
@@ -39,17 +39,17 @@ other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
 
 axiom wrong._native.u2_slice.ax_1 :
   u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 =
-    ⟨132, 0, 16696606284, 17743770890824, 17729624997887⟩
+    ⟨0, 0, 18313259253760, 18310703874047, 0⟩
 
 theorem wrong : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 =
-    ⟨132, 0, 16696606284, 17743770890824, 17729624997887⟩ := wrong._native.u2_slice.ax_1
+    ⟨0, 0, 18313259253760, 18310703874047, 0⟩ := wrong._native.u2_slice.ax_1
 
 /--
 error: Chaitin.U2.RecheckTests.wrong._native.u2_slice.ax_1 states the wrong value:
   u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 =
-    { halt := 132, undec := 0, text := 16696606284, dlo := 17743770890824, dhi := 17729624997887 }
+    { halt := 0, undec := 0, text := 18313259253760, dlo := 18310703874047, dhi := 0 }
 The slice evaluates to
-  { halt := 132, undec := 0, text := 16696606284, dlo := 17743770890824, dhi := 17729624997888 }
+  { halt := 0, undec := 0, text := 18313259253760, dlo := 18310703874048, dhi := 0 }
 -/
 #guard_msgs in
 #u2_recheck wrong

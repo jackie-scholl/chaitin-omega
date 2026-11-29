@@ -295,7 +295,7 @@ def sLeaf (env : Env) (n : Nat) (qc : List Instr × Nat) (s : PState) : SM Unit 
 /-- `exploreTextQ` with the default instance, counting. -/
 partial def sText (env : Env) : Nat → List Instr × Nat → PState → SM Unit
   | b + 4, qc, s => do
-    if env.E ≤ 2 ^ (b + 4) * u2Pot s then
+    if u2Parts.expand.test env.E (b + 4) (u2Pot s) (potLoQ slTable s qc.2) then
       bump 0
       bump 34
       let mut anyB := false
@@ -336,7 +336,7 @@ data charges (and `potD` per undecided unit), where it is positive. -/
 partial def progWidths (env : Env) (path : List Nat) :
     Nat → List Instr × Nat → PState → Array (Nat × List Nat)
   | b + 4, qc, s =>
-    if env.E ≤ 2 ^ (b + 4) * u2Pot s then
+    if u2Parts.expand.test env.E (b + 4) (u2Pot s) (potLoQ slTable s qc.2) then
       (List.finRange 16).foldl (init := #[]) fun acc c =>
         match feed s c with
         | none => acc

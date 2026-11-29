@@ -6,7 +6,8 @@ import Chaitin.U2.LowPot
 
 `exploreText` walks the text tree adaptively: everything is in units of `2^{-R}` for a hard
 maximum depth `R`, so a node with `b` bits left weighs `2^b`. A text node at a symbol boundary
-with parser state `s` is expanded into its 16 symbols when `b ≥ 4` and `E ≤ 2^b · pot s`, and is
+with parser state `s` is expanded into its 16 symbols when `b ≥ 4` and `E ≤ 2^b · (pot s − potL s)`,
+the width of its charges (`Expand.width`; `Expand.pot` tests `E ≤ 2^b · pot s` instead), and is
 otherwise an open leaf. A text child on which the dead check on unfinished text (`TextCheck`)
 holds adds nothing and is not walked. Below each complete program `exploreData` walks the data
 bits from the state of `brentS`, with a leaf charge that keeps a state per program
@@ -28,9 +29,10 @@ potential `potL` is `potLo` of `Chaitin.U2.LowPot`, whose `qOf` depends only on 
 text (`walkText`) with a state carried down.
 Soundness: `Chaitin.U2.omega2_bounds_with`, `Chaitin.U2.omega2_bounds`.
 
-The explorers take their parts bundled (`Parts`: dead check, text check, charger and the two
-potentials; `Chaitin.U2.Kit` adds their soundness). The default parts are `u2Parts` (`deadFrom`,
-`textCheck`, `dataBound` with `dbDefault`, `u2Pot`, `potLo`), the default tally `u2Tally`, and
+The explorers take their parts bundled (`Parts`: dead check, text check, charger, the two
+potentials and the expansion rule; `Chaitin.U2.Kit` adds the soundness of the first five). The
+default parts are `u2Parts` (`deadFrom`, `textCheck`, `dataBound` with `dbDefault`, `u2Pot`,
+`potLo`, `Expand.width`), the default tally `u2Tally`, and
 `u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of `Chaitin.U2.Jobs` with them, for chunked
 certificates.
 -/
@@ -103,8 +105,24 @@ def exploreDataS {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed 
     (fuel b : Nat) (d : List Bool) : Tally :=
   exploreData dead D ch Ed P none b fuel (P.start d) (P.start d) 1 0
 
+/-- Which open text the combined explorer expands, at the threshold `E`: a node with `n` bits left
+and the charges `pot`, `potL`, by its upper charge or by the width of its charges. -/
+inductive Expand where
+  /-- `E ≤ 2^n · pot`. -/
+  | pot
+  /-- `E ≤ 2^n · (pot − potL)`: a node whose charges are close is not worth expanding. -/
+  | width
+  deriving DecidableEq, Repr
+
+/-- Whether a text node with `n` bits left and the charges `hi` (`pot`) and `lo` (`potL`) is
+expanded at the threshold `E`. -/
+def Expand.test : Expand → Nat → Nat → Nat → Nat → Bool
+  | .pot, E, n, hi, _ => decide (E ≤ 2 ^ n * hi)
+  | .width, E, n, hi, lo => decide (E ≤ 2 ^ n * (hi - lo))
+
 /-- The parts of the combined explorer: a dead check, a text check, a charger and the two
-potentials, in units of `1 / potD`. `Chaitin.U2.Kit` adds their soundness. -/
+potentials, in units of `1 / potD`, and the rule for expanding open text. `Chaitin.U2.Kit` adds
+their soundness. -/
 structure Parts (α : Type) where
   /-- The check that no run from a configuration halts. -/
   dead : DeadCheck
@@ -116,12 +134,14 @@ structure Parts (α : Type) where
   pot : PState → Nat
   /-- The lower potential: a lower bound below open text. -/
   potL : PState → Nat
+  /-- Which open text is expanded. -/
+  expand : Expand
 
 /-- The combined walk of the text (`walkText`) with the parts `K`, except that the lower potential
 is `potL x s`, with the state `x : β` carried down by `next`. -/
 def exploreTextWith {α β : Type} (K : Parts α) (fuel : Nat) (potL : β → PState → Nat)
     (next : β → PState → β) (E Ed : Nat) (b : Nat) (x : β) (s : PState) : Tally :=
-  walkText 0 (· + ·) .tnode K.chk (fun n _ s => decide (E ≤ 2 ^ n * K.pot s))
+  walkText 0 (· + ·) .tnode K.chk (fun n x s => K.expand.test E n (K.pot s) (potL x s))
     (fun n x s => .tnode + .ofText (2 ^ n * potL x s) (2 ^ n * K.pot s))
     (fun b _ _ _ P d => exploreDataS K.dead potD K.ch Ed P fuel b d) (fun x _ s' => next x s') b x s
 
@@ -151,13 +171,15 @@ def u2Pot : PState → Nat :=
   let tb := mkPotTable potRounds
   tb.potIf tb.ok
 
-/-- The default parts: `u2Dead`, `textCheck`, `u2Charger`, `u2Pot`, `potLo`. -/
+/-- The default parts: `u2Dead`, `textCheck`, `u2Charger`, `u2Pot`, `potLo`, expanding by the
+width of the charges. -/
 def u2Parts : Parts BTable where
   dead := u2Dead
   chk := textCheck
   ch := u2Charger
   pot := u2Pot
   potL := potLo
+  expand := .width
 
 /-- The default tally: `u2TallyWith u2Parts`, with `qOf` cached
 (`Chaitin.U2.exploreTextQ_sound`). -/

@@ -61,9 +61,8 @@ structure Variant where
   with `dataBound` only): 0 none, 1 one text check and one `qOf` for all of them, 2 also the
   table of the program that ends there (`%`), built once for both. -/
   share : Nat := 0
-  /-- Whether open text is expanded by the width `pot − potL` of its charges instead of `pot`
-  (with `dataBound` only). -/
-  width : Bool := false
+  /-- Which open text is expanded. -/
+  expand : Expand := .width
 
 /-- The named configurations: name, what it changes, and the change. -/
 def variants : List (String × String × (Variant → Variant)) := [
@@ -77,8 +76,8 @@ def variants : List (String × String × (Variant → Variant)) := [
     fun c => { c with share := max c.share 1 }),
   ("sharetab", "share, and the dataBound table of the % sibling built once for qOf too",
     fun c => { c with share := 2 }),
-  ("width", "expand open text by the width pot − potL instead of pot",
-    fun c => { c with width := true }),
+  ("potexp", "expand open text by its upper charge pot instead of the width pot − potL",
+    fun c => { c with expand := .pot }),
   ("rel", "also countU2's relational dead check aDead (not proved sound): what one would gain",
     fun c => { c with rel := true })]
 
@@ -117,7 +116,7 @@ def parseVariant (s : String) : Except String Variant := do
 /-- The settings of `c`, in one line. -/
 def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} budget {c.dbudget}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {c.share}, expansion by {if c.width then "width" else "pot"}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} budget {c.dbudget}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {c.share}, expansion by {match c.expand with | .pot => "pot" | .width => "width"}"
 
 /-- The dead check of `c`: `deadFrom` at the cap `dcap`, and where it fails at `dcap2` too. -/
 def Variant.deadCheck (c : Variant) : DeadCheck :=
@@ -132,7 +131,8 @@ def Variant.textCheck (c : Variant) : TextCheck :=
 
 /-- The parts of the explorer under `c` with the charger `ch`. -/
 def Variant.parts {α : Type} (c : Variant) (ch : Charger α) : Parts α :=
-  ⟨c.deadCheck, c.textCheck, ch, u2Pot, if c.low then potLoWith slTable c.db else fun _ => 0⟩
+  ⟨c.deadCheck, c.textCheck, ch, u2Pot, if c.low then potLoWith slTable c.db else fun _ => 0,
+    c.expand⟩
 
 /-- The job value of `c` with the charger `ch`: `jobValQ`, or with the lower potential 0. -/
 def valWith {α : Type} (c : Variant) (ch : Charger α) (E Ed : Nat) (j : Job) : Tally :=
@@ -178,15 +178,15 @@ def mkMemo (c : Variant) (chk : TextCheck) (s' : PState) : Memo :=
     else ⟨B, s'.nregs, false, 0, none⟩
   else ⟨B, s'.nregs, false, qOf c.db B, none⟩
 
-/-- `exploreTextQ` with the charger `chargerTable c.db` and the sharing `c.share` and expansion
-by width `c.width` of `Variant` (untrusted: the same bounds as `exploreTextQ` without `width`, by
-the argument of `Memo`, checked on samples by `u2-compare`). -/
+/-- `exploreTextQ` with the charger `chargerTable c.db` and the sharing `c.share` of `Variant`
+(untrusted: the same bounds as `exploreTextQ`, by the argument of `Memo`, checked on samples by
+`u2-compare`). -/
 partial def walkShare (c : Variant) (dead : DeadCheck) (chk : TextCheck) (E Ed : Nat) :
     Nat → List Instr × Nat → PState → Tally
   | b + 4, qc, s =>
     let pot := u2Pot s
     let pl := if c.low then potLoQ slTable s qc.2 else 0
-    if E ≤ 2 ^ (b + 4) * (if c.width then pot - pl else pot) then Id.run do
+    if c.expand.test E (b + 4) pot pl then Id.run do
       let ch := chargerTable c.db
       let mut acc : Tally := .tnode
       let mut memo : Option Memo := none
@@ -219,7 +219,7 @@ partial def walkShare (c : Variant) (dead : DeadCheck) (chk : TextCheck) (E Ed :
 def Variant.val (c : Variant) (R : Nat) (j : Job) : Tally :=
   let E := u2Thresh R (c.t.getD R)
   let Ed := u2Thresh R c.td
-  if c.data && (c.share > 0 || c.width) then
+  if c.data && c.share > 0 then
     let dead := c.deadCheck
     let chk := c.textCheck
     match j.state.finish with

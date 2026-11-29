@@ -32,10 +32,10 @@ u2_slice% notLit : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] (2 *
 u2_slice% small : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4
 
 example : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 =
-    ⟨132, 0, 16696606284, 17743770890824, 17729624997888⟩ := small
+    ⟨0, 0, 18313259253760, 18310703874048, 0⟩ := small
 
 example : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4 =
-    ⟨132, 0, 16696606284, 17743770890824, 17729624997888⟩ := by native_decide
+    ⟨0, 0, 18313259253760, 18310703874048, 0⟩ := by native_decide
 
 /--
 info: 'Chaitin.U2.SliceCmdTests.small' depends on axioms: [propext,

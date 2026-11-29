@@ -296,9 +296,10 @@ its bound:
   What it misses is the text inside an unfinished `=` and the completions through `=`.
 
 `omega2_bounds_with` gives bounds for any `Kit`: explorer `Parts` (a dead check, text check, leaf
-charger, upper and lower potential) with their soundness; `omega2_bounds` is the default `u2Bounds fuel R E Ed`, and `omega2_bounds_jobs` the
+charger, upper and lower potential, and which open text to expand) with their soundness; `omega2_bounds` is the default `u2Bounds fuel R E Ed`, and `omega2_bounds_jobs` the
 same for its job values `u2JobVal` over any frontier of the text tree. The thresholds stop text
-whose open mass is below `2^{-t}` and data below `2^{-td}` (`E = u2Thresh R t`,
+whose charges differ by less than `2^{-t}` (the width `pot − potL`, `Expand.width`) and data
+whose charges differ by less than `2^{-td}` (`E = u2Thresh R t`,
 `Ed = u2Thresh R td`; `omega u2-best R [t] [td] [fuel]`). The defaults are `t = R` and
 `td = 0`.
 
@@ -456,8 +457,7 @@ not computable (`MLRandom.not_computable`, so `Ω2bit_not_computable`), and `Ω_
 
 * Ω_U2: the lower bound on open text misses the text inside an unfinished `=` and the
   completions through `=`; one that follows `=` with known register values would charge more of
-  it. The combined explorer's text threshold could also look at the width
-  `pot − potL` instead of `pot`, to split where the gap is.
+  it.
 
 ## References
 

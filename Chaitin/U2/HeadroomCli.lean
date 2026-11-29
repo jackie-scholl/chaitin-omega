@@ -100,7 +100,7 @@ partial def walk (e : HEnv) : Nat → PState → IO Unit
         | none => walk e b s'
   | b, s => do
     let charge := 2 ^ (b + e.extra) * e.pot s
-    let t := exploreText ⟨e.dead, fun _ => false, u2Charger, e.pot, fun _ => 0⟩ 1000 0 0 (b + e.extra) s
+    let t := exploreText ⟨e.dead, fun _ => false, u2Charger, e.pot, fun _ => 0, .pot⟩ 1000 0 0 (b + e.extra) s
     let flo := 2 ^ (b + e.extra) * potLo s
     let a : Acc := ⟨charge, potD * t.halt + t.dlo, potD * (t.halt + t.undec) + t.text + t.dhi, 1, flo⟩
     let i := (s.kidx.filter (· < allKeys.length)).getD allKeys.length
