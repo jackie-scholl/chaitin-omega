@@ -12,7 +12,10 @@ run would cost, estimate it, don't run it: before any deep run, run
 `omega u2-estimate r k` (itself well under 3 minutes) and show the owner the estimate.
 
 The project's machine is U2 (`Chaitin/U2/`), with the machine-independent theory in
-`Chaitin/Computability/`. The machine `U` (`Chaitin/U/`, namespace `Chaitin.U`) is deprecated:
+`Chaitin/Computability/` and the machine-independent compiler pieces (TM2 stacks, the
+`PartrecToTM2` layout) in `Chaitin/Compile/`. The `omega` executable is `Main.lean` (U2's commands), with
+helpers shared by both machines in `Chaitin/Cli.lean` and `U`'s commands in `Chaitin/U/Cli.lean`.
+The machine `U` (`Chaitin/U/`, namespace `Chaitin.U`) is deprecated:
 keep it building and its tests passing, but don't extend it.
 
 - Build the library: `lake build` (U2, Computability and `U`, with their tests). Build the
@@ -22,7 +25,7 @@ keep it building and its tests passing, but don't extend it.
   (`lake build Chaitin.U2.Bar`), or it sees stale `.olean`s.
 - Commit after every tested change: once `lake build` (which runs the tests in
   `Chaitin/U2/Tests.lean`, `Chaitin/U/Tests.lean` and the other test modules) and `lake build omega`,
-  if `Main.lean` or a core changed, succeed, commit right away with a short message. Never commit
+  if `Main.lean`, a `Cli.lean` or a core changed, succeed, commit right away with a short message. Never commit
   an untested or failing tree. Subagents follow the same rule unless their brief says otherwise.
 - No `sorry` in committed code. Run `#print axioms` on new headline theorems. `native_decide` is
   fine for certificates; prefer `decide` for small facts.
