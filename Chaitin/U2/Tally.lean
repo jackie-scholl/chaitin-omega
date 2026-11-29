@@ -82,7 +82,18 @@ theorem Tally.add_zero (a : Tally) : a + 0 = a := by
   exact ⟨Nat.add_zero _, Nat.add_zero _, Nat.add_zero _, Nat.add_zero _, Nat.add_zero _,
     Nat.add_zero _, Nat.add_zero _⟩
 
+theorem Tally.add_comm (a b : Tally) : a + b = b + a := by
+  show Tally.mk _ _ _ _ _ _ _ = Tally.mk _ _ _ _ _ _ _
+  simp only [Tally.mk.injEq]
+  exact ⟨Nat.add_comm .., Nat.add_comm .., Nat.add_comm .., Nat.add_comm ..,
+    Nat.add_comm .., Nat.add_comm .., Nat.add_comm ..⟩
+
+theorem Tally.add_left_comm (a b c : Tally) : a + (b + c) = b + (a + c) := by
+  rw [← Tally.add_assoc, Tally.add_comm a b, Tally.add_assoc]
+
 instance : Std.Associative (α := Tally) (· + ·) := ⟨Tally.add_assoc⟩
+
+instance : Std.Commutative (α := Tally) (· + ·) := ⟨Tally.add_comm⟩
 
 instance : Std.LawfulIdentity (α := Tally) (· + ·) 0 where
   left_id := Tally.zero_add

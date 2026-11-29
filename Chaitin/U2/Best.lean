@@ -312,6 +312,13 @@ theorem u2JobsFrom_of_length {fuel E Ed R : Nat} {splits : List (List Nat)} {a :
 (`omega u2-best R t td` runs `u2Tally fuel R (u2Thresh R t) (u2Thresh R td)`). -/
 def u2Thresh (R t : Nat) : Nat := 2 ^ (R + 32) / 2 ^ t
 
+/-- The predicted cost of a job: its upper charge `2^bits · u2Pot`. -/
+def Job.weight (j : Job) : Nat := 2 ^ j.bits * u2Pot j.state
+
+/-- The jobs, heaviest first by `Job.weight`, the order in which `omega u2-run` hands them to the
+threads, so that no heavy job starts last. A permutation, so it changes no sum. -/
+def runOrder (jobs : List Job) : List Job := jobs.mergeSort fun a b => b.weight ≤ a.weight
+
 /-- The splits of `omega u2-run`: refine every unfinished job with at least 8 text bits left,
 level by level, until there are at least `target` jobs. Any splits give sound bounds
 (`omega2_bounds_jobs`). -/

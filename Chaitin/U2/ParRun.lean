@@ -3,8 +3,9 @@ import Chaitin.U2.Best
 /-!
 # The parallel run of the proved bounds function
 
-`omega u2-run` computes `u2RunValue`: the jobs of `u2JobsFrom`, each valued in a task of its own
-(`parMap`) on a fresh copy of its job (`freshJob`), summed as `u2JobsFrom` sums them.
+`omega u2-run` computes `u2RunValue`: the jobs of `u2JobsFrom`, heaviest first (`runOrder`), each
+valued in a task of its own (`parMap`) on a fresh copy of its job (`freshJob`), and summed; the
+order changes no sum (`Tally.sum_perm`).
 `u2RunValue_eq` proves its weights equal to `u2JobsFrom … 0`, so `omega2_bounds_jobs` turns what
 the run prints into bounds on `Ω_U2`.
 -/
@@ -82,13 +83,20 @@ theorem freshJob_of_mem {splits : List (List Nat)} {R : Nat} {j : Job}
   rw [hq, hf, ← hq]
 
 /-- What `u2-run` computes: the value of every job, in parallel, each on its fresh copy
-(`freshJob`), summed as `u2JobsFrom` sums them. -/
+(`freshJob`), heaviest first (`runOrder`), summed. -/
 def u2RunValue (fuel E Ed R : Nat) (splits : List (List Nat)) : Tally :=
-  (parMap (fun j => u2JobVal fuel E Ed (freshJob j)) (u2Jobs splits R)).sum
+  (parMap (fun j => u2JobVal fuel E Ed (freshJob j)) (runOrder (u2Jobs splits R))).sum
+
+/-- A sum of tallies does not depend on the order. -/
+theorem Tally.sum_perm {l₁ l₂ : List Tally} (h : l₁.Perm l₂) : l₁.sum = l₂.sum := by
+  simp only [List.sum]
+  exact h.foldr_eq' (fun x _ y _ z => Tally.add_left_comm y x z) 0
 
 theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
     (u2RunValue fuel E Ed R splits).weights = u2JobsFrom fuel E Ed R splits 0 := by
-  simp only [u2RunValue, parMap_eq, u2JobsFrom, List.drop_zero]
+  have hp := List.mergeSort_perm (u2Jobs splits R) fun a b => decide (b.weight ≤ a.weight)
+  simp only [u2RunValue, parMap_eq, u2JobsFrom, List.drop_zero, runOrder]
+  rw [Tally.sum_perm (hp.map _)]
   congr 2
   exact List.map_congr_left fun j hj => by rw [freshJob_of_mem hj]
 

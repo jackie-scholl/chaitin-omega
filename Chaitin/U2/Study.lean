@@ -16,7 +16,8 @@ computes the text check and `qOf` per child, as `jobValQ` does, with the same va
 * with `extra > 0`, every `msample`-th open text leaf explored `extra` more bits with the combined
   explorer, which brackets the true mass below it: how much of the open text is real mass;
 * how often each check runs and fires;
-* the time of the jobs and the makespan of their schedules on 16 threads.
+* the time of the jobs and the makespan of their schedules on 16 threads (for a sample, each
+  sampled job standing for `every` jobs).
 
 Only the jobs whose index is `seed` modulo `every` run (all with `every = 1`), so that deep depths
 can be sampled; the totals are then scaled by `every`. `u2-study-time R [target]` times the jobs
@@ -375,9 +376,14 @@ threads, and the largest jobs. -/
 def printTimes (jobs : Array Job) (ts : Array Nat) (every : Nat) : IO Unit := do
   let cpu := ts.foldl (· + ·) 0
   let sorted := ts.qsort (· > ·)
+  let byW := (Array.range ts.size).qsort fun a b => jobs[a]!.weight > jobs[b]!.weight
   let s (x : Nat) := fmtF (x.toFloat / 1e9) 2
-  IO.println s!"job times: {ts.size} jobs, CPU {s cpu} s (scaled ×{every}: {s (cpu * every)} s), CPU/16 {s (cpu / 16)} s"
-  IO.println s!"  makespan on 16 threads: list order {s (makespan 16 ts)} s, reversed {s (makespan 16 ts.reverse)} s, longest first {s (makespan 16 sorted)} s"
+  -- A sample of every `every`-th job stands for `every` jobs of its time in its place in the list.
+  let rep {α : Type} (a : Array α) : Array α := a.flatMap fun x => Array.replicate every x
+  let tsF := rep ts
+  let byWF := rep byW
+  IO.println s!"job times: {ts.size} jobs, CPU {s cpu} s (scaled ×{every}: {s (cpu * every)} s), CPU/16 {s (cpu * every / 16)} s"
+  IO.println s!"  makespan on 16 threads (each sampled job standing for {every}): list order {s (makespan 16 tsF)} s, reversed {s (makespan 16 tsF.reverse)} s, longest first {s (makespan 16 (tsF.qsort (· > ·)))} s, heaviest first (runOrder) {s (makespan 16 (byWF.map (ts[·]!)))} s"
   IO.println s!"  largest jobs: {(sorted.extract 0 10).toList.map s} s; the largest 1% of the jobs take {pct (sorted.extract 0 (max 1 (ts.size / 100))) cpu}% of the CPU, the largest 10% {pct (sorted.extract 0 (max 1 (ts.size / 10))) cpu}%"
   let order := (Array.range ts.size).qsort fun a b => ts[a]! > ts[b]!
   for i in order.extract 0 5 do

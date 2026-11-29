@@ -52,9 +52,10 @@ Both trust the Lean compiler and runtime. In U2's computational core (`ChaitinCo
 `implemented_by` or `extern`, and that every core module calling the dead check imports the
 proved `@[csimp]` lemmas that replace it with faster code.
 
-A run computes `u2RunValue` (`Chaitin/U2/ParRun.lean`, in the library): the jobs of `u2JobsFrom`, evaluated in
-parallel by `parMap` and summed with the same `List.sum`; `u2RunValue_eq` proves its weights
-equal to `u2JobsFrom … 0`. Each task values its own copy of its job (`freshJob`, equal to the
+A run computes `u2RunValue` (`Chaitin/U2/ParRun.lean`, in the library): the jobs of `u2JobsFrom`, heaviest first
+by their upper charge (`runOrder`), evaluated in parallel by `parMap` and summed with `List.sum`;
+the order changes no sum (`Tally.sum_perm`), and `u2RunValue_eq` proves its weights equal to
+`u2JobsFrom … 0`. Each task values its own copy of its job (`freshJob`, equal to the
 job by `freshJob_of_mem`), so that no value is shared between threads. The call a run prints
 names `u2Thresh` and `runSplits` of `Chaitin.U2.Best`, so it elaborates as printed
 (`ChaitinTest/U2/Cli.lean` proves the one of `u2-run 40`), and the output gives the Lean
