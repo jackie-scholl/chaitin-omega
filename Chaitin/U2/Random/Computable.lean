@@ -43,17 +43,7 @@ theorem haltsWith_iff {w : Word} {y : ℕ} : HaltsWith w y ↔ ∃ s, haltReg s 
   · rintro ⟨n, P, d, hd, c, h1, h2, h3⟩; exact ⟨P, d, hd, n, c, h1, h2, h3⟩
 
 theorem haltReg_primrec : Primrec₂ haltReg := by
-  refine Primrec.option_bind (decode_primrec.comp Primrec.snd) ?_
-  have hP : Primrec fun q : (ℕ × Word) × (Program × List Bool) => q.2.1 :=
-    Primrec.fst.comp Primrec.snd
-  refine result_elim_primrec (run_primrec.comp (Primrec.pair hP (Primrec.pair
-    (Primrec.fst.comp Primrec.fst) (start_primrec.comp hP (Primrec.snd.comp Primrec.snd)))))
-    ?_ (Primrec.const none) (Primrec.const none) (Primrec.const none)
-  exact Primrec.ite (Primrec.eq.comp (step_primrec.comp (hP.comp Primrec.fst) Primrec.snd)
-      (Primrec.const Result.halt))
-    (Primrec.option_some.comp ((Primrec.array_getD 0).comp
-      (config_regs_primrec.comp Primrec.snd) (Primrec.const 0)))
-    (Primrec.const none)
+  unfold haltReg; primrec
 
 /-- U2 is a partial computable function. -/
 theorem Uf_partrec : Partrec Uf :=

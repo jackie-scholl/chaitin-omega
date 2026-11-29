@@ -3,7 +3,9 @@
 
 A `Tally` sums what the explorers find below a prefix: the weight of the halting words, of the
 runs still going, and of the open leaves, with the lower and upper bounds on `Ω_U2` they give
-(`Tally.lo`, `Tally.hi`, and `Tally.loS`, `Tally.hiS` before rounding).
+(`Tally.lo`, `Tally.hi`, and `Tally.loS`, `Tally.hiS` before rounding), and the numbers of nodes
+visited. The certificates state only the weights (`Weights`, `Tally.weights`), so that a change
+in how the explorers count their nodes leaves them valid.
 -/
 
 namespace Chaitin.U2
@@ -34,13 +36,33 @@ instance : Add Tally := ⟨fun a b => ⟨a.halt + b.halt, a.undec + b.undec, a.t
 
 instance : Zero Tally := ⟨⟨0, 0, 0, 0, 0, 0, 0⟩⟩
 
+/-! ## Leaves and nodes -/
+
+/-- Halting words of weight `w`. -/
+def Tally.ofHalt (w : Nat) : Tally := ⟨w, 0, 0, 0, 0, 0, 0⟩
+
+/-- Runs of weight `w` still going. -/
+def Tally.ofUndec (w : Nat) : Tally := ⟨0, w, 0, 0, 0, 0, 0⟩
+
+/-- Open text charged `hi` from above and `lo` from below. -/
+def Tally.ofText (hi lo : Nat) : Tally := ⟨0, 0, hi, lo, 0, 0, 0⟩
+
+/-- A data leaf charged `lo` from below and `hi` from above. -/
+def Tally.ofData (lo hi : Nat) : Tally := ⟨0, 0, 0, lo, hi, 0, 0⟩
+
+/-- One text node. -/
+def Tally.tnode : Tally := ⟨0, 0, 0, 0, 0, 1, 0⟩
+
+/-- One data node. -/
+def Tally.dnode : Tally := ⟨0, 0, 0, 0, 0, 0, 1⟩
+
+/-! ## Bounds -/
+
 /-- The lower bound, in units of `2^{-R}`, rounding the data leaves down. -/
 def Tally.lo (D : Nat) (t : Tally) : Nat := t.halt + t.dlo / D
 
 /-- The upper bound, in units of `2^{-R}`, rounding the open text and the data leaves up. -/
 def Tally.hi (D : Nat) (t : Tally) : Nat := t.halt + t.undec + (t.text + t.dhi + D - 1) / D
-
-def Tally.sum : List Tally → Tally := List.foldr (· + ·) 0
 
 theorem Tally.add_assoc (a b c : Tally) : a + b + c = a + (b + c) := by
   show Tally.mk _ _ _ _ _ _ _ = Tally.mk _ _ _ _ _ _ _
@@ -62,12 +84,11 @@ theorem Tally.add_zero (a : Tally) : a + 0 = a := by
   exact ⟨Nat.add_zero _, Nat.add_zero _, Nat.add_zero _, Nat.add_zero _, Nat.add_zero _,
     Nat.add_zero _, Nat.add_zero _⟩
 
-theorem Tally.sum_append (l₁ l₂ : List Tally) : Tally.sum (l₁ ++ l₂) = Tally.sum l₁ + Tally.sum l₂ := by
-  induction l₁ with
-  | nil => exact (Tally.zero_add _).symm
-  | cons x l ih =>
-    show x + Tally.sum (l ++ l₂) = x + Tally.sum l + Tally.sum l₂
-    rw [ih, Tally.add_assoc]
+instance : Std.Associative (α := Tally) (· + ·) := ⟨Tally.add_assoc⟩
+
+instance : Std.LawfulIdentity (α := Tally) (· + ·) 0 where
+  left_id := Tally.zero_add
+  right_id := Tally.add_zero
 
 /-- The lower bound, in units of `2^{-n} / D`. -/
 def Tally.loS (D : Nat) (t : Tally) : Nat := D * t.halt + t.dlo
@@ -93,5 +114,37 @@ theorem Tally.loS_zero (D : Nat) : (0 : Tally).loS D = 0 := by
 theorem Tally.hiS_zero (D : Nat) : (0 : Tally).hiS D = 0 := by
   change D * (0 + 0) + 0 + 0 = 0
   simp
+
+/-! ## Weights -/
+
+/-- What the certificates state of a `Tally`: its weights, without the node counts. -/
+structure Weights where
+  halt : Nat
+  undec : Nat
+  text : Nat
+  dlo : Nat
+  dhi : Nat
+  deriving DecidableEq, Repr, Inhabited
+
+instance : Add Weights := ⟨fun a b => ⟨a.halt + b.halt, a.undec + b.undec, a.text + b.text,
+  a.dlo + b.dlo, a.dhi + b.dhi⟩⟩
+
+instance : Zero Weights := ⟨⟨0, 0, 0, 0, 0⟩⟩
+
+def Tally.weights (t : Tally) : Weights := ⟨t.halt, t.undec, t.text, t.dlo, t.dhi⟩
+
+theorem Tally.weights_add (a b : Tally) : (a + b).weights = a.weights + b.weights := rfl
+
+theorem Tally.weights_zero : (0 : Tally).weights = 0 := rfl
+
+/-- `Tally.lo` of the weights. -/
+def Weights.lo (D : Nat) (t : Weights) : Nat := t.halt + t.dlo / D
+
+/-- `Tally.hi` of the weights. -/
+def Weights.hi (D : Nat) (t : Weights) : Nat := t.halt + t.undec + (t.text + t.dhi + D - 1) / D
+
+theorem Tally.lo_weights (D : Nat) (t : Tally) : t.weights.lo D = t.lo D := rfl
+
+theorem Tally.hi_weights (D : Nat) (t : Tally) : t.weights.hi D = t.hi D := rfl
 
 end Chaitin.U2

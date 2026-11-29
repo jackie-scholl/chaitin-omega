@@ -53,8 +53,8 @@ Both trust the Lean compiler and runtime, and nothing else outside the kernel: t
 `implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas
 (`Chaitin/U2/CoreTests.lean` checks both for the core). A run
 computes `u2RunValue` (`Chaitin/U2/Cli.lean`): the jobs of `u2JobsFrom`, evaluated in
-parallel by `parMap` (tasks on the default thread pool) and summed with the same `Tally.sum`, and
-`u2RunValue_eq` proves it equal to `u2JobsFrom … 0`. Each task values its own copy of its job,
+parallel by `parMap` (tasks on the default thread pool) and summed with the same `List.sum`, and
+`u2RunValue_eq` proves its weights equal to `u2JobsFrom … 0`. Each task values its own copy of its job,
 with the parser state rebuilt from the job's path (`freshJob`, equal to the job by
 `freshJob_of_mem`): values reachable from several tasks are marked as shared between threads,
 which makes every reference count change on them atomic, and the programs of sibling jobs share
@@ -66,10 +66,10 @@ the one of `u2-run 40`), and the output gives the Lean version.
 A slice of a chunked certificate is computed once, while its module is built:
 `u2_slice% chunk : u2ChunkSum … a n` (`Chaitin/U2/SliceCmd.lean`) compiles the term, evaluates it
 with `evalConst` as `native_decide` evaluates its `Bool`, and states `chunk : u2ChunkSum … a n =
-⟨…⟩` with the value it got, proved by an auxiliary axiom of exactly that statement
+⟨…⟩` with the value it got (the weights of the slice's jobs, `Weights`, without the node counts), proved by an auxiliary axiom of exactly that statement
 (`chunk._native.u2_slice.ax_1`), which `#print axioms` lists as it lists `native_decide`'s. It
-trusts what `native_decide` trusts, plus the conversion of the value to a term (`ToExpr Tally`:
-`Tally.mk` of seven `Nat` literals); it takes no numbers from its user. `u2_total%` adds the
+trusts what `native_decide` trusts, plus the conversion of the value to a term (`ToExpr Weights`:
+`Weights.mk` of five `Nat` literals); it takes no numbers from its user. `u2_total%` adds the
 slices up and proves the total and the bounds in the kernel, adding no axiom.
 
 The theorems can be rechecked by the toolchain's independent kernel `nanoda_bin`:
@@ -98,7 +98,7 @@ One line per module; the module docstrings have the details.
 * `Search`: the dovetailed domain search (`exists_domSearch`).
 * `EncIn`: self-delimiting numbers (`encIn`, `onEncIn`, `turing_of_ait`).
 * `Machine`: a machine as a partial function (`HaltSpec.fn`).
-* `Primrec`: primitive recursion helpers.
+* `Primrec`: primitive recursion helpers and the `primrec` tactic (`fun_prop` rules).
 * `Random`: Martin-Löf tests and optimal machines (`IsOptimal`, `IsOptimal.of_simulation`).
 * `Measure`: `coverMeasure` is the fair-coin measure (`coverMeasure_eq`, `MLTest.ofCantor`).
 * `ChaitinBound`: Chaitin's bound `K(Ω↾n) ≥ n − c` for every optimal machine (`IsOptimal`).
@@ -122,15 +122,18 @@ One line per module; the module docstrings have the details.
 * `RunFacts`, `ParseFacts`, `FeedFacts`: facts about runs (`Reach`, `halt_config_unique`), the
   parser (`feedText`, `foldlM_toBits`, `foldlM_text`, `foldlM_data`, `parse_append_code`) and `feed` (`feed_ops`, `feed_map_key`,
   `feed_key`).
+* `Render`: printing U2 programs, read back by `decode` (`decode_render`).
 * `Uf`: U2 as a partial function (`HaltsWith`, `mem_Uf`).
 * `Omega`: `Ω_U2`, `halts_prefixFree`, `omega2_le_half`.
 * `HaltMass`: the halting mass of a configuration (`hmass`, `tailOf_eq_hmass`).
 * `Dead`, `DeadSound`, `DeadFast`: the check for unreachable `%` (`deadFrom`), its soundness
   (`deadFrom_sound`) and its compiled form (`deadFrom_eq_fast`).
 * `Tally`: the tally of both explorers (`Tally`, in units of `2^{-R} / D`; the plain explorer
-  uses `D = 1`) and its sums and bounds (`Tally.lo`, `Tally.hi`, `Tally.loS_add`).
-* `Explore`, `Bounds`: what a tally bounds (`Tally.Bounds`, `omega2_bounds_of_tally`), the
-  plain explorer, the kernel-checked reference (`exploreT`, `u2TallyPlain`, `u2BoundsPlain`,
+  uses `D = 1`), its leaves (`Tally.ofHalt`, `Tally.ofText`, …), sums and bounds (`Tally.lo`,
+  `Tally.hi`, `Tally.loS_add`), and the weights that the certificates state (`Weights`).
+* `Explore`, `Bounds`: the walk of the program text shared by the explorers and the jobs
+  (`walkText`, `walkText_bounds`), what a tally bounds (`Tally.Bounds`,
+  `omega2_bounds_of_tally`), the plain explorer, the kernel-checked reference (`exploreT`, `u2TallyPlain`, `u2BoundsPlain`,
   `u2BoundsPlainDead`), and its soundness (`exploreT_sound`, `omega2_bounds_plain`,
   `omega2_bounds_plain_dead`).
 * `Potential`, `PotentialSound`: the potential bound on open text (`PotTable`, `tailOf_le_pot`).
@@ -160,7 +163,6 @@ One line per module; the module docstrings have the details.
 
 `Chaitin/U2/Universal/`, universality of U2 (namespace `Chaitin.U2.Universal`):
 
-* `Render`: printing U2 programs (`decode_render`).
 * `Run`: code at a label (`CodeAt`).
 * `Macros`: the jump and division macros.
 * `Layout`: programs laid out by label.
@@ -174,8 +176,8 @@ One line per module; the module docstrings have the details.
 `Chaitin/U2/Random/`, randomness of Ω_U2:
 
 * `Primcodable`: the `Primcodable` structure on U2's types.
-* `Copies`: hand copies of the semantics written with eliminators (`execS`, `buildS`, `closeS`,
-  `feedS`, `feedBitS`).
+* `Copies`: hand copies of the semantics written with eliminators (`execS`, `stepS`, `feedS`,
+  …), each with its `*_eq` lemma.
 * `MachinePrimrec`, `ParserPrimrec`: `step`, `run` and `decode` are primitive recursive.
 * `Computable`: `Uf_partrec`, `halts_re`.
 * `MartinLof`: `U2_universal`, `chaitin`, `omega_mlRandom`.
@@ -466,7 +468,8 @@ the first configuration of a complete program whose run has read all its data, a
 configuration the table does not have. A data node is split into its two bits when its interval
 is wider than one unit and its width `2^b · (hi - lo)` is at least `Ed`. The default lower
 potential is `potLo` (see **Lower bound on open text** above); `exploreTextQ` keeps `qOf` of the
-finished code down the tree, and `exploreTextQ_eq` proves it equal to `exploreText` with `potLo`. The
+finished code down the tree; both are `exploreTextWith`, and `exploreTextQ_sound` proves the
+cached one sound with `potLo`. The
 text threshold looks at `pot` alone.
 
 A charger is sound when an invariant on its states holds for every state it builds, is kept by
@@ -474,7 +477,8 @@ every charge, and makes every bound it gives on `potD` times the halting mass `h
 every reachable configuration with all its data read (`Charger.Sound`; `BTable.Sound` for
 `chargerTable`). `omega2_bounds_with` gives
 bounds on `Ω_U2` for any sound text check, sound charger, potential that bounds open text from
-above and lower potential that bounds it from below (`hlo`, by `tailOf_ge_potLo` for `potLo`);
+above and lower potential that bounds it from below (`PotUpper`, `PotLower`; `tailOf_ge_potLo`
+for `potLo`);
 `omega2_bounds` is the default instance `u2Bounds fuel R E Ed` (`deadFrom`,
 `textCheck`, `chargerTable dbDefault`, `u2Pot`, `potLo`), and `omega2_bounds_jobs` the same
 for its job values `u2JobVal` of any frontier (`u2ChunkSum`, `u2JobsFrom_step`).

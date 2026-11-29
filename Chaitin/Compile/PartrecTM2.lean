@@ -74,6 +74,12 @@ theorem outVal_mod (m : ℕ) : outVal m % 128 = 2 ↔ m = 0 := by
     · rw [Nat.bit0_bits k hk]; simp [topCode, symΓ, bitΓ, hk]
   · rw [Nat.bit1_bits]; simp [topCode, symΓ, bitΓ]
 
+theorem outVal_zero : outVal 0 = 2 := by
+  simp [outVal, trList, trNat_eq, enc, symΓ]
+
+theorem outVal_ne_two {m : ℕ} (hm : m ≠ 0) : outVal m ≠ 2 := fun h =>
+  hm ((outVal_mod m).1 (by rw [h]))
+
 theorem trList_push (N : ℕ) (b : Bool) (hN : 1 ≤ N) :
     enc symΓ (trList [2 * N + b.toNat]) =
       enc symΓ (trList [N]) * 128 + symΓ (bitΓ b) % 128 := by
@@ -122,17 +128,7 @@ theorem outDec_primrec : Primrec outDec := by
       if L.length % 128 = 3 ∨ L.length % 128 = 4 then
         (L[L.length / 128]?).map fun v => 2 * v + (L.length % 128 - 3)
       else some 0 := by
-    have hmod : Primrec fun p : Unit × List ℕ => p.2.length % 128 :=
-      Primrec.nat_mod.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)
-    refine Primrec.ite
-      (PrimrecPred.or (Primrec.eq.comp hmod (Primrec.const 3))
-        (Primrec.eq.comp hmod (Primrec.const 4)))
-      (Primrec.option_map
-        (Primrec.list_getElem?.comp Primrec.snd
-          (Primrec.nat_div.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)))
-        (Primrec.nat_add.comp (Primrec.nat_mul.comp (Primrec.const 2) Primrec.snd)
-          (Primrec.nat_sub.comp (hmod.comp Primrec.fst) (Primrec.const 3))).to₂)
-      (Primrec.const _)
+    primrec
   have := Primrec.nat_strong_rec (fun (_ : Unit) n => outDec n) hg fun _ n => by
     simp only [List.length_map, List.length_range]
     rw [outDec]
@@ -162,18 +158,15 @@ theorem outDec_outVal (m : ℕ) : outDec (outVal m) = m := by
     conv_rhs => rw [← ih]
     generalize n.bits.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 = v
     rw [outDec]
-    cases b
-    · have h1 : (3 + 128 * v) % 128 = 3 := by omega
-      have h3 : (3 + 128 * v) / 128 = v := by omega
-      simp [h1, h3]
-    · have h1 : (4 + 128 * v) % 128 = 4 := by omega
-      have h3 : (4 + 128 * v) / 128 = v := by omega
-      simp [h1, h3]
+    cases b <;> simp [Nat.add_mul_mod_self_left, Nat.add_mul_div_left]
 
 theorem enc_num (p : List Bool) (b : Bool) :
     enc symΓ (trList [num (p ++ [b])]) =
       enc symΓ (trList [num p]) * 128 + symΓ (bitΓ b) % 128 := by
   rw [num_append, trList_push _ _ (one_le_num p)]
+
+theorem enc_num_nil : enc symΓ (trList [num []]) = 260 := by
+  simp [num, trList, trNat_eq, enc, symΓ, bitΓ]
 
 /-- The number of blocks of the compiled machine for `c`. -/
 noncomputable def nblk (c : ToPartrec.Code) : ℕ :=

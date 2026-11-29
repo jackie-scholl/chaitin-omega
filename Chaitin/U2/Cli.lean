@@ -135,16 +135,16 @@ theorem freshJob_of_mem {splits : List (List Nat)} {R : Nat} {j : Job}
 /-- What `u2-run` computes: the value of every job, in parallel, each on its fresh copy
 (`freshJob`), summed as `u2JobsFrom` sums them. -/
 def u2RunValue (fuel E Ed R : Nat) (splits : List (List Nat)) : Tally :=
-  Tally.sum (parMap (fun j => u2JobVal fuel E Ed (freshJob j)) (u2Jobs splits R))
+  (parMap (fun j => u2JobVal fuel E Ed (freshJob j)) (u2Jobs splits R)).sum
 
 theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
-    u2RunValue fuel E Ed R splits = u2JobsFrom fuel E Ed R splits 0 := by
+    (u2RunValue fuel E Ed R splits).weights = u2JobsFrom fuel E Ed R splits 0 := by
   simp only [u2RunValue, parMap_eq, u2JobsFrom, List.drop_zero]
-  congr 1
+  congr 2
   exact List.map_congr_left fun j hj => by rw [freshJob_of_mem hj]
 
-/-- The proved program, run: `u2JobsFrom fuel E Ed R splits 0` (by `u2RunValue_eq`) with the
-jobs evaluated in parallel. `omega2_bounds_jobs` proves that its `lo` and `hi` bound
+/-- The proved program, run: `u2JobsFrom fuel E Ed R splits 0` (the weights of `u2RunValue`, by
+`u2RunValue_eq`) with the jobs evaluated in parallel. `omega2_bounds_jobs` proves that its `lo` and `hi` bound
 `Ω_U2`. -/
 def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
   let splits := runSplits R target

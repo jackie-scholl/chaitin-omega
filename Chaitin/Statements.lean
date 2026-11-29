@@ -63,7 +63,7 @@ example : Ω_U2 = ∑' w : List Bool, if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.
 
 /-- The bounds functions are sound: whatever `u2JobsFrom` returns gives a lower and an upper
 bound on `Ω_U2`. -/
-example {fuel E Ed R : ℕ} {splits : List (List ℕ)} {t : Tally} {lo hi : ℕ}
+example {fuel E Ed R : ℕ} {splits : List (List ℕ)} {t : Weights} {lo hi : ℕ}
     (h : u2JobsFrom fuel E Ed R splits 0 = t) (hlo : t.lo potD = lo) (hhi : t.hi potD = hi) :
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R :=
   omega2_bounds_jobs h hlo hhi

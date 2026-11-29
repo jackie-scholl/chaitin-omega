@@ -10,9 +10,6 @@ text back: `decode (P.render.toBits ++ d) = some (P, d)`.
 
 A register `r` is named by the bijective base-8 numeral of `r + 1` over `a`–`h`, and a
 constant is written in binary without leading zeros.
-
-The file is in namespace `Chaitin.U2`, not `Chaitin.U2.Universal`, because it adds methods to
-U2's types (`Program.render`, `Instr.ok`, …).
 -/
 
 namespace Chaitin.U2

@@ -27,11 +27,10 @@ theorem omega2_bounds_48_jobs :
 example : u2Bounds 1000 48 (2 ^ 34) (2 ^ 28) = (17663714719924, 17663714720475) := by
   native_decide
 
-/-! The cached default is `exploreText` with `potLo` (`u2Tally_eq`). -/
+/-! The cached default gives the bounds of `exploreText` with `potLo`. -/
 
-example (fuel R E Ed : Nat) :
-    u2Tally fuel R E Ed = u2TallyWith textCheck u2Charger u2Pot potLo fuel R E Ed :=
-  u2Tally_eq fuel R E Ed
+example : u2Tally 1000 36 (2 ^ 30) (2 ^ 28) =
+    u2TallyWith textCheck u2Charger u2Pot potLo 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
 
 example : u2Bounds 1000 36 0 0 = (4312430349, 4312430353) := by native_decide
 
@@ -57,10 +56,10 @@ info: 'Chaitin.U2.omega2_bounds_jobs' depends on axioms: [propext, Classical.cho
 #print axioms omega2_bounds_jobs
 
 /--
-info: 'Chaitin.U2.exploreTextQ_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.walkText_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms exploreTextQ_eq
+#print axioms walkText_bounds
 
 /--
 info: 'Chaitin.U2.omega2_bounds_44_thresh' depends on axioms: [propext,

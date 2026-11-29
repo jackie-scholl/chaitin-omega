@@ -287,8 +287,8 @@ Below the empty text with 4 bits, `%` halts (`1`) and the 4 opcodes are open. -/
 
 def noDead : DeadCheck := fun _ _ _ => false
 
-#guard exploreT noDead 100 4 (stateOf "!a") == ⟨0, 0, 4, 0, 1, 0, 0⟩
-#guard exploreT noDead 100 4 PState.init == ⟨1, 0, 4, 0, 0, 0, 0⟩
+#guard exploreT noDead 100 4 (stateOf "!a") == Tally.ofText 4 0 + .ofData 0 1
+#guard exploreT noDead 100 4 PState.init == Tally.ofHalt 1 + .ofText 4 0
 
 /-! ## Data-mode bounds, derived by hand
 
@@ -334,18 +334,18 @@ label 0 with `a = b = 0`, where the table is built. With no bits left it adds th
 with one bit left they are exact up to rounding (`lo + 1 = hi`), so it stops and adds twice the
 bounds. One data node each. -/
 #guard exploreDataS noDead potD u2Charger 0 (prog u2!"!a=a,0,b%") 1000 0 [] ==
-  ⟨0, 0, 0, potD - 1, potD, 0, 1⟩
+  Tally.dnode + .ofData (potD - 1) potD
 #guard exploreDataS noDead potD u2Charger 0 (prog u2!"!a=a,0,b%") 1000 1 [] ==
-  ⟨0, 0, 0, 2 * (potD - 1), 2 * potD, 0, 1⟩
+  Tally.dnode + .ofData (2 * (potD - 1)) (2 * potD)
 
 /- Below `&a,10!b=b,1,a%` with 3 bits left: the run reads past the data at label 1 with
 `a = 2`, where `h = 1/2` exactly, so the walk stops there with `2^3 · potD / 2`. -/
 #guard exploreDataS noDead potD u2Charger 0 (prog u2!"&a,10!b=b,1,a%") 1000 3 [] ==
-  ⟨0, 0, 0, 4 * potD, 4 * potD, 0, 1⟩
+  Tally.dnode + .ofData (4 * potD) (4 * potD)
 
 /- Below `!a%` with the data `0` and no bits left, the run halts: one unit of `2^{-R}`. -/
 #guard exploreDataS noDead potD u2Charger 0 (prog u2!"!a%") 1000 0 [false] ==
-  ⟨1, 0, 0, 0, 0, 0, 1⟩
+  Tally.dnode + .ofHalt 1
 
 /- The combined explorer only tightens: at 28 bits it keeps every halting word of
 `u2BoundsPlainDead`, and bounds the runs still reading and the open text. -/
@@ -363,7 +363,8 @@ Splitting nothing leaves the root as the only job. -/
 
 #guard (u2Jobs [[]] 8).map (fun j => (j.1, j.2.1)) ==
   [([8], 4), ([10], 4), ([11], 4), ([12], 4), ([13], 4)]
-#guard u2ChunkSum 1000 0 0 8 [[]] 4 1 == ⟨16, 0, 0, 0, 0, 0, 1⟩
+#guard u2ChunkSum 1000 0 0 8 [[]] 4 1 == ⟨16, 0, 0, 0, 0⟩
+#guard ((u2Jobs [[]] 8).drop 4).map (u2JobVal 1000 0 0) == [Tally.dnode + .ofHalt 16]
 #guard (u2Jobs [] 8).map (fun j => (j.1, j.2.1)) == [([], 8)]
 #guard u2JobsFrom 1000 0 0 20 [[], [12], [12, 0]] 0 ==
   u2ChunkSum 1000 0 0 20 [[], [12], [12, 0]] 0 3 + u2JobsFrom 1000 0 0 20 [[], [12], [12, 0]] 3

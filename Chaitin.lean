@@ -8,6 +8,7 @@ import Chaitin.U2.Explore
 import Chaitin.U2.DeadSound
 import Chaitin.U2.RunFacts
 import Chaitin.U2.ParseFacts
+import Chaitin.U2.Render
 import Chaitin.U2.Omega
 import Chaitin.U2.Uf
 import Chaitin.U2.Bounds
@@ -28,7 +29,6 @@ import Chaitin.Computability.Search
 import Chaitin.Compile.PartrecTM2
 import Chaitin.Computability.EncIn
 import Chaitin.Computability.Machine
-import Chaitin.U2.Universal.Render
 import Chaitin.U2.Universal.Run
 import Chaitin.U2.Universal.Macros
 import Chaitin.U2.Universal.Layout

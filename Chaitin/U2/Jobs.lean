@@ -27,7 +27,8 @@ def u2Pot : PState → Nat :=
 def u2Dead : DeadCheck := fun P pc regs => deadFrom P deadCap deadBudget pc regs
 
 /-- The frontier below the text prefix at `path` with parser state `s` and `b` bits left, with
-the text check `chk`. -/
+the text check `chk`: the walk of the text that splits the prefixes in `splits`
+(`frontier_eq_walkText`). -/
 def frontier (chk : TextCheck) (splits : List (List Nat)) : List Nat → Nat → PState → List Job
   | path, b + 4, s =>
     if splits.contains path then
@@ -40,6 +41,38 @@ def frontier (chk : TextCheck) (splits : List (List Nat)) : List Nat → Nat →
           | none => if chk s' then [] else frontier chk splits (path ++ [c.val]) b s'
     else [(path, b + 4, s)]
   | path, b, s => [(path, b, s)]
+
+theorem foldr_append_eq_flatMap {α β : Type} (l : List α) (f : α → List β) :
+    l.foldr (fun c acc => f c ++ acc) [] = l.flatMap f := by
+  induction l with
+  | nil => rfl
+  | cons c l ih => rw [List.foldr_cons, ih, List.flatMap_cons]
+
+/-- The frontier is a walk of the text (`walkText`). It is written with `flatMap`, which copies
+less than appending the children's lists one by one. -/
+theorem frontier_eq_walkText (chk : TextCheck) (splits : List (List Nat)) :
+    ∀ b path s, frontier chk splits path b s =
+      walkText [] (· ++ ·) [] chk (fun _ path _ => splits.contains path)
+        (fun b path s => [(path, b, s)]) (fun b path c s' _ _ => [(path ++ [c.val], b, s')])
+        (fun path c _ => path ++ [c.val]) b path s
+  | b + 4, path, s => by
+    rw [frontier, walkText]
+    split
+    · rw [foldr_append_eq_flatMap]
+      refine congrArg (List.flatMap · _) (funext fun c => ?_)
+      cases feed s c with
+      | none => rfl
+      | some s' =>
+        simp only
+        cases s'.finish with
+        | some x => rfl
+        | none =>
+          simp only
+          split
+          · rfl
+          · exact frontier_eq_walkText chk splits b _ s'
+    · rfl
+  | 0, path, s | 1, path, s | 2, path, s | 3, path, s => by simp [frontier, walkText]
 
 def u2Jobs (splits : List (List Nat)) (r : Nat) : List Job :=
   frontier textCheck splits [] r PState.init
