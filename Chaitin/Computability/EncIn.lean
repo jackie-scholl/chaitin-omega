@@ -32,6 +32,7 @@ theorem pairs_append_inj :
     obtain ⟨rfl, h⟩ := h
     exact (pairs_append_inj (by simpa [pairs] using h)).imp (congrArg _) id
 
+@[fun_prop]
 theorem encIn_primrec : Primrec encIn := by
   have hb : Primrec fun n : ℕ => (Nat.bits n).reverse := by
     have : (fun n : ℕ => (Nat.bits n).reverse) =
@@ -40,15 +41,8 @@ theorem encIn_primrec : Primrec encIn := by
       rcases Nat.eq_zero_or_pos n with rfl | hn
       · rfl
       · simp [bits_reverse_pre n hn, Nat.ne_of_gt hn]
-    rw [this]
-    exact Primrec.cond (Primrec.beq.comp Primrec.id (Primrec.const 0))
-      (Primrec.const []) (Primrec.list_cons.comp (Primrec.const true) pre_primrec)
-  have hp : Primrec pairs :=
-    Primrec.list_append.comp (Primrec.list_flatMap Primrec.id
-      (Primrec.list_cons.comp (Primrec.const true)
-        (Primrec.list_cons.comp Primrec.snd (Primrec.const []))).to₂)
-      (Primrec.const [false])
-  exact hp.comp hb
+    rw [this]; primrec
+  unfold encIn pairs; primrec
 
 theorem encIn_injective : Function.Injective encIn := by
   intro n m h
@@ -73,8 +67,7 @@ theorem onEncIn_dom {g : ℕ →. ℕ} {x : List Bool} (h : (onEncIn g x).Dom) :
   exact ⟨n, (by simpa using rfindB_spec hn : encIn n = x).symm⟩
 
 theorem onEncIn_partrec {g : ℕ →. ℕ} (hg : Partrec g) : Partrec (onEncIn g) := by
-  have hp : Primrec₂ fun (x : List Bool) (n : ℕ) => decide (encIn n = x) :=
-    (Primrec.eq.comp (encIn_primrec.comp Primrec.snd) Primrec.fst).decide
+  have hp : Primrec₂ fun (x : List Bool) (n : ℕ) => decide (encIn n = x) := by primrec
   exact (rfindB_partrec hp.to_comp).bind (hg.comp Computable.snd).to₂
 
 theorem onEncIn_prefixFree (g : ℕ →. ℕ) : PrefixFree fun x => (onEncIn g x).Dom := by

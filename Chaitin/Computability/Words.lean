@@ -67,6 +67,7 @@ theorem val_inj {u v : List Bool} (hl : u.length = v.length) (hv : val u = val v
   exact List.reverse_injective <| List.map_injective_iff.2 hinj <|
     Nat.ofDigits_inj_of_len_eq Nat.one_lt_two (by simp [hl]) (digits_lt_two u) (digits_lt_two v) hv
 
+@[fun_prop]
 theorem val_primrec : Primrec val := by
   unfold val; primrec
 
@@ -118,6 +119,7 @@ theorem bits_reverse_pre : ∀ N, 1 ≤ N → (Nat.bits N).reverse = true :: pre
     · obtain rfl : N = 1 := by omega
       simp [pre]
 
+@[fun_prop]
 theorem pre_primrec : Primrec pre := by
   let g : Unit → List (List Bool) → Option (List Bool) := fun _ l =>
     some (if l.length ≤ 1 then [] else (l[l.length.div2]?.getD []) ++ [l.length.bodd])
@@ -154,6 +156,11 @@ theorem val_numeral (l t : ℕ) : val (numeral l t) = t % 2 ^ l := by
 
 theorem numeral_primrec : Primrec₂ numeral := by
   unfold numeral; primrec
+
+@[fun_prop]
+theorem numeral_primrec' {α : Type*} [Primcodable α] {l t : α → ℕ} (hl : Primrec l)
+    (ht : Primrec t) : Primrec fun a => numeral (l a) (t a) :=
+  numeral_primrec.comp hl ht
 
 /-! ## Prefixes of a sequence -/
 

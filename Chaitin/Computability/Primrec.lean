@@ -59,7 +59,8 @@ attribute [fun_prop] Primrec.id Primrec.const Primrec.fst Primrec.snd Primrec.co
   Primrec.succ Primrec.nat_div2 Primrec.nat_bodd Primrec.not Primrec.fin_val Primrec.decode₂
   Primrec.option_some
   Primrec.option_isSome Primrec.list_length Primrec.list_reverse Primrec.list_range
-  Primrec.list_toArray Primrec.array_size
+  Primrec.list_toArray Primrec.array_size Primrec.list_sum Primrec.cond Primrec.encode
+  Primrec.decode
 
 universe u
 
@@ -150,6 +151,21 @@ variable {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
 @[fun_prop] theorem list_any' {f : α → List β} {p : α → β → Bool} (hf : Primrec f)
     (hp : Primrec fun q : α × β => p q.1 q.2) : Primrec fun a => (f a).any (p a) :=
   list_any hf hp
+
+@[fun_prop] theorem list_all' {f : α → List β} {p : α → β → Bool} (hf : Primrec f)
+    (hp : Primrec fun q : α × β => p q.1 q.2) : Primrec fun a => (f a).all (p a) :=
+  list_all hf hp
+
+@[fun_prop] theorem listFilterMap' {f : α → List β} {g : α → β → Option σ} (hf : Primrec f)
+    (hg : Primrec fun p : α × β => g p.1 p.2) : Primrec fun a => (f a).filterMap (g a) :=
+  listFilterMap hf hg
+
+@[fun_prop] theorem list_flatMap' {f : α → List β} {g : α → β → List σ} (hf : Primrec f)
+    (hg : Primrec fun p : α × β => g p.1 p.2) : Primrec fun a => (f a).flatMap (g a) :=
+  list_flatMap hf hg
+
+@[fun_prop] theorem list_take' {f : α → ℕ} {g : α → List β} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => (g a).take (f a) := list_take.comp hf hg
 
 @[fun_prop] theorem list_foldl_curried {f : α → List β} {g : α → σ} {h : α → σ → β → σ}
     (hf : Primrec f) (hg : Primrec g) (hh : Primrec fun p : α × σ × β => h p.1 p.2.1 p.2.2) :

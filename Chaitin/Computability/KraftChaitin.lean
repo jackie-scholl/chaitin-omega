@@ -244,35 +244,31 @@ variable {req}
 variable (hreq : Primrec req)
 include hreq
 
-private theorem reqLen_primrec : Primrec (reqLen req) :=
-  Primrec.option_getD.comp (Primrec.option_map hreq (Primrec.fst.comp Primrec.snd).to₂)
-    (Primrec.const 0)
+omit hreq in
+@[fun_prop]
+private theorem nat_ceilDiv_primrec {α : Type*} [Primcodable α] {f g : α → ℕ} (hf : Primrec f)
+    (hg : Primrec g) : Primrec fun a => f a ⌈/⌉ g a :=
+  (by primrec : Primrec fun a => (f a + g a - 1) / g a).of_eq fun _ =>
+    (Nat.ceilDiv_eq_add_pred_div _ _).symm
 
-private theorem commonExp_primrec : Primrec (commonExp req) :=
-  Primrec.nat_add.comp (Primrec.succ.comp (reqLen_primrec hreq))
-    (Primrec.list_sum (Primrec.list_map Primrec.list_range ((reqLen_primrec hreq).comp
-      Primrec.snd).to₂))
+@[fun_prop]
+private theorem reqLen_primrec : Primrec (reqLen req) := by
+  unfold reqLen; primrec
 
-private theorem scaledMass_primrec : Primrec (scaledMass req) :=
-  Primrec.list_sum (Primrec.list_map Primrec.list_range
-    (Primrec.cond (Primrec.option_isSome.comp (hreq.comp Primrec.snd))
-      (Primrec.nat_pow.comp (Primrec.const 2) (Primrec.nat_sub.comp
-        ((commonExp_primrec hreq).comp Primrec.fst) ((reqLen_primrec hreq).comp Primrec.snd)))
-      (Primrec.const 0)).to₂)
+@[fun_prop]
+private theorem commonExp_primrec : Primrec (commonExp req) := by
+  unfold commonExp; primrec
 
+@[fun_prop]
+private theorem scaledMass_primrec : Primrec (scaledMass req) := by
+  unfold scaledMass; primrec
+
+@[fun_prop]
 private theorem codeword_primrec : Primrec (codeword req) := by
-  have hK := Primrec.nat_pow.comp (Primrec.const 2) (Primrec.nat_sub.comp (commonExp_primrec hreq)
-    (Primrec.succ.comp (reqLen_primrec hreq)))
-  exact numeral_primrec.comp (Primrec.succ.comp (reqLen_primrec hreq))
-    (Primrec.nat_div.comp (Primrec.nat_sub.comp (Primrec.nat_add.comp (scaledMass_primrec hreq) hK)
-      (Primrec.const 1)) hK)
+  unfold codeword codeVal; primrec
 
 private theorem kcMachine_partrec : Partrec (kcMachine req) := by
-  refine Partrec.map (rfindB_partrec ?_) ?_
-  · exact (Primrec.and.comp (Primrec.option_isSome.comp (hreq.comp Primrec.snd))
-      (Primrec.eq.comp ((codeword_primrec hreq).comp Primrec.snd) Primrec.fst).decide).to_comp
-  · exact (Primrec.option_getD.comp (Primrec.option_map (hreq.comp Primrec.snd)
-      (Primrec.snd.comp Primrec.snd).to₂) (Primrec.const 0)).to_comp.to₂
+  refine Partrec.map (rfindB_partrec (Primrec₂.to_comp ?_)) (Primrec₂.to_comp ?_) <;> primrec
 
 end Computability
 
@@ -306,9 +302,9 @@ theorem exists_kraftChaitin_machine {ι : Type*} [Primcodable ι] {req : ι → 
       rcases hd : Encodable.decode₂ ι n with _ | i
       · simp [req', hd] at hn
       · exact ⟨i, Encodable.mem_decode₂.1 hd⟩
-  obtain ⟨C, hC, hpf, hK⟩ := exists_kraftChaitin_machine_nat
-    (Primrec.option_bind Primrec.decode₂ (hreq.comp Primrec.snd).to₂) hW'
-  exact ⟨C, hC, hpf, fun i d y hi => hK (Encodable.encode i) d y (by simp [hi])⟩
+  have hreq' : Primrec req' := by unfold req'; primrec
+  obtain ⟨C, hC, hpf, hK⟩ := exists_kraftChaitin_machine_nat hreq' hW'
+  exact ⟨C, hC, hpf, fun i d y hi => hK (Encodable.encode i) d y (by simp [req', hi])⟩
 
 /-- **Kraft–Chaitin** for an optimal machine `M`: primitive recursive requests of total weight
 at most `1` are met by `M` up to a constant (`exists_kraftChaitin_machine` and invariance). -/
@@ -359,12 +355,7 @@ private theorem exists_firstAt {p : ℕ × ℕ} (h : W p) : ∃ s, firstAt hW p 
     simpa using Nat.find_min hex ht⟩⟩
 
 private theorem reqRE_primrec : Primrec (reqRE hW) := by
-  have he := enumAt_primrec hW
-  refine Primrec.cond
-    (Primrec.and.comp (he.comp Primrec.snd Primrec.fst)
-    (Primrec.list_all (Primrec.list_range.comp Primrec.snd) (Primrec.not.comp
-      (he.comp Primrec.snd (Primrec.fst.comp Primrec.fst))).to₂))
-    (Primrec.option_some.comp Primrec.fst) (Primrec.const none)
+  unfold reqRE firstAt; primrec
 
 open Classical in
 private theorem tsum_reqRE (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
@@ -422,7 +413,7 @@ private theorem range_re (hreq : Computable req) : REPred fun p => ∃ i, req i 
   have hg : Computable fun n : ℕ => (Encodable.decode (α := ι) n).bind req :=
     Computable.option_bind Computable.decode (hreq.comp Computable.snd).to₂
   have he : Computable₂ fun a b : Option (ℕ × ℕ) => decide (a = b) :=
-    (Primrec.eq.comp Primrec.fst Primrec.snd).decide.to_comp.to₂
+    (by primrec : Primrec₂ fun a b : Option (ℕ × ℕ) => decide (a = b)).to_comp
   have hb : Computable₂ b :=
     (he.comp (hg.comp Computable.snd) (Computable.option_some.comp Computable.fst)).to₂
   refine (rfindB_partrec hb).dom_re.of_eq fun p => ⟨fun h => ?_, fun ⟨i, hi⟩ => ?_⟩
