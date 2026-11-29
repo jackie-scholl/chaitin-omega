@@ -111,6 +111,60 @@ theorem DConf.jumps_mem {a : DConf} {v : DVal} {l size : Nat} (hv : v.Rel l) (hl
     simp only [DConf.jumps, List.mem_map, List.mem_range'_1]
     exact ⟨l, ⟨hv, by omega⟩, rfl⟩
 
+/-- `dsucc` at `r = x → t`, taken: the jump is covered. -/
+theorem dsucc_eq_taken {P : Program} {T : Nat} {a : DConf} {c : Config} (h : a.Rel c)
+    {r : Nat} {x : Arg} {t : Nat} {L : List DConf}
+    (hL : a.istep T (fun b v => some (b.jumps P.body.size v)) (.eq r x t) = some L)
+    (he : c.get r = c.val x) (hlt : c.get t < P.body.size) :
+    ∃ a' ∈ L, a'.Rel { c with pc := c.get t } := by
+  simp only [DConf.istep, ← apply_ite some, Option.map_some, Option.some.injEq] at hL
+  subst hL
+  have hA := h.regs r
+  have hB := h.val x
+  have hm := DVal.meet_rel hA (he ▸ hB)
+  have hc := DVal.canEq_of hA (he ▸ hB)
+  have h1 := h.refine hm
+  cases x with
+  | reg s =>
+    have h2 := h1.refine (r := s) (v := (a.get r).meet (a.val (.reg s)))
+      (by have e : c.get s = c.get r := he.symm
+          rw [e]; exact hm)
+    refine ⟨_, List.mem_append_left _ ?_, h2.setPc _⟩
+    simp only [hc, ↓reduceIte]
+    exact DConf.jumps_mem (h2.regs t) hlt
+  | const k =>
+    refine ⟨_, List.mem_append_left _ ?_, h1.setPc _⟩
+    simp only [hc, ↓reduceIte]
+    exact DConf.jumps_mem (h1.regs t) hlt
+
+/-- `dsucc` at `r = x → t`, not taken: the next instruction is covered. -/
+theorem dsucc_eq_fallthrough {P : Program} {T : Nat} {a : DConf} {c : Config} (h : a.Rel c)
+    {r : Nat} {x : Arg} {t : Nat} {L : List DConf}
+    (hL : a.istep T (fun b v => some (b.jumps P.body.size v)) (.eq r x t) = some L)
+    (he : c.get r ≠ c.val x) : ∃ a' ∈ L, a'.Rel c.adv := by
+  simp only [DConf.istep, ← apply_ite some, Option.map_some, Option.some.injEq] at hL
+  subst hL
+  have hA := h.regs r
+  have hB := h.val x
+  have hsure : (a.get r).surelyEq (a.val x) = false := by
+    cases hq : (a.get r).surelyEq (a.val x)
+    · rfl
+    · exact absurd (DVal.eq_of_surelyEq hA hB hq) he
+  have h1 := h.refine (DVal.avoid_rel hA hB he)
+  cases x with
+  | reg s =>
+    have hsr : (s == r) = false := by
+      cases hq : s == r
+      · rfl
+      · simp only [beq_iff_eq] at hq; subst hq; exact absurd rfl he
+    have h2 := h1.refine (r := s) (v := (a.val (.reg s)).avoid (a.get r))
+      (DVal.avoid_rel hB hA (Ne.symm he))
+    refine ⟨_, List.mem_append_right _ ?_, h2.adv⟩
+    simp [hsr, hsure]
+  | const k =>
+    refine ⟨_, List.mem_append_right _ ?_, h1.adv⟩
+    simp [hsure]
+
 theorem dsucc_sound {P : Program} {T : Nat} {a : DConf} {c : Config} (h : a.Rel c)
     {L : List DConf} (hL : dsucc P T a = some L) :
     step P c ≠ .halt ∧ ∀ c', step P c = .next c' → ∃ a' ∈ L, a'.Rel c' := by
@@ -125,10 +179,9 @@ theorem dsucc_sound {P : Program} {T : Nat} {a : DConf} {c : Config} (h : a.Rel 
     rw [hb] at hL
     have hs : step P c = exec P i c := by simp [step, h.pc, hb]
     cases i with
-    | halt => simp [DConf.istep] at hL
+    | halt => cases hL
     | read r =>
-      simp only [DConf.istep, Option.some.injEq] at hL
-      subst hL
+      cases hL
       simp only [exec] at hs
       refine ⟨(by rw [hs]; split <;> simp), fun c' hc' => ?_⟩
       rw [hs] at hc'
@@ -141,66 +194,26 @@ theorem dsucc_sound {P : Program} {T : Nat} {a : DConf} {c : Config} (h : a.Rel 
         refine ⟨(a.put r (.exact b.toNat)).adv, ?_, ((h.put hb' r).adv).input bs⟩
         cases b <;> simp
     | set r x =>
-      simp only [DConf.istep, Option.some.injEq] at hL
-      subst hL
+      cases hL
       exact one hs ((h.put (DVal.norm_rel T (h.val x)) r).adv) (by simp)
     | add r x =>
-      simp only [DConf.istep, Option.some.injEq] at hL
-      subst hL
+      cases hL
       exact one hs ((h.put (DVal.norm_rel T (DVal.add_rel (h.regs r) (h.val x))) r).adv)
         (by simp)
     | eq r x t =>
-      simp only [DConf.istep, ← apply_ite some, Option.map_some, Option.some.injEq] at hL
-      subst hL
       simp only [exec] at hs
       refine ⟨(by rw [hs]; split <;> (try split) <;> simp), fun c' hc' => ?_⟩
       rw [hs] at hc'
-      have hA := h.regs r
-      have hB := h.val x
       by_cases he : c.get r = c.val x
-      · simp only [he, ↓reduceIte] at hc'
-        have hlt : c.get t < P.body.size := by
+      · have hlt : c.get t < P.body.size := by
           refine Decidable.byContradiction fun hn => ?_
-          simp [hn] at hc'
-        simp only [hlt, ↓reduceIte] at hc'
-        simp only [Result.next.injEq] at hc'
+          simp [he, hn] at hc'
+        simp only [he, hlt, ↓reduceIte, Result.next.injEq] at hc'
         subst hc'
-        have hm := DVal.meet_rel hA (he ▸ hB)
-        have hc := DVal.canEq_of hA (he ▸ hB)
-        have h1 := h.refine hm
-        cases x with
-        | reg s =>
-          have h2 := h1.refine (r := s) (v := (a.get r).meet (a.val (.reg s)))
-            (by have e : c.get s = c.get r := he.symm
-                rw [e]; exact hm)
-          refine ⟨_, List.mem_append_left _ ?_, h2.setPc _⟩
-          simp only [hc, ↓reduceIte]
-          exact DConf.jumps_mem (h2.regs t) hlt
-        | const k =>
-          refine ⟨_, List.mem_append_left _ ?_, h1.setPc _⟩
-          simp only [hc, ↓reduceIte]
-          exact DConf.jumps_mem (h1.regs t) hlt
-      · simp only [he, ↓reduceIte] at hc'
-        simp only [Result.next.injEq] at hc'
+        exact dsucc_eq_taken h hL he hlt
+      · simp only [he, ↓reduceIte, Result.next.injEq] at hc'
         subst hc'
-        have hsure : (a.get r).surelyEq (a.val x) = false := by
-          cases hq : (a.get r).surelyEq (a.val x)
-          · rfl
-          · exact absurd (DVal.eq_of_surelyEq hA hB hq) he
-        have h1 := h.refine (DVal.avoid_rel hA hB he)
-        cases x with
-        | reg s =>
-          have hsr : (s == r) = false := by
-            cases hq : s == r
-            · rfl
-            · simp only [beq_iff_eq] at hq; subst hq; exact absurd rfl he
-          have h2 := h1.refine (r := s) (v := (a.val (.reg s)).avoid (a.get r))
-            (DVal.avoid_rel hB hA (Ne.symm he))
-          refine ⟨_, List.mem_append_right _ ?_, h2.adv⟩
-          simp [hsr, hsure]
-        | const k =>
-          refine ⟨_, List.mem_append_right _ ?_, h1.adv⟩
-          simp [hsure]
+        exact dsucc_eq_fallthrough h hL he
 
 theorem DConf.ofConcrete_rel (T pc : Nat) (regs : Array Nat) (input : List Bool) :
     (DConf.ofConcrete T pc regs).Rel ⟨pc, regs, input⟩ := by
