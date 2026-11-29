@@ -22,6 +22,7 @@ theorem omega2_bounds_plain_44 :
 /--
 info: 'Chaitin.U2.omega2_bounds_plain_44' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega2_bounds_plain_44
+#guard_msgs in
+#print axioms omega2_bounds_plain_44
 
 end Chaitin.U2

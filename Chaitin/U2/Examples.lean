@@ -89,57 +89,68 @@ certificates add none, and each `native_decide` certificate adds the one its cal
 /--
 info: 'Chaitin.U2.halts_prefixFree' depends on axioms: [propext, Quot.sound]
 -/
-#guard_msgs in #print axioms halts_prefixFree
+#guard_msgs in
+#print axioms halts_prefixFree
 
 /--
 info: 'Chaitin.U2.omega2_bounds_plain' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega2_bounds_plain
+#guard_msgs in
+#print axioms omega2_bounds_plain
 
 /--
 info: 'Chaitin.U2.deadFrom_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms deadFrom_sound
+#guard_msgs in
+#print axioms deadFrom_sound
 
 /--
 info: 'Chaitin.U2.omega2_bounds_plain_dead' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega2_bounds_plain_dead
+#guard_msgs in
+#print axioms omega2_bounds_plain_dead
 
 /--
 info: 'Chaitin.U2.tailOf_le_pot' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms tailOf_le_pot
+#guard_msgs in
+#print axioms tailOf_le_pot
 
 /--
 info: 'Chaitin.U2.dataBound_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms dataBound_sound
+#guard_msgs in
+#print axioms dataBound_sound
 
 /--
 info: 'Chaitin.U2.tailOf_mem_dataBound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms tailOf_mem_dataBound
+#guard_msgs in
+#print axioms tailOf_mem_dataBound
 
 /--
 info: 'Chaitin.U2.Ω2pre_of_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms Ω2pre_of_bounds
+#guard_msgs in
+#print axioms Ω2pre_of_bounds
 
 /--
 info: 'Chaitin.U2.omega2_pre_20' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega2_pre_20
+#guard_msgs in
+#print axioms omega2_pre_20
 
 /--
 info: 'Chaitin.U2.omega2_bounds_plain_28_dead' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega2_bounds_plain_28_dead
+#guard_msgs in
+#print axioms omega2_bounds_plain_28_dead
 
 /--
 info: 'Chaitin.U2.omega2_bounds_plain_36' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega2_bounds_plain_36
+#guard_msgs in
+#print axioms omega2_bounds_plain_36
 
 /--
 info: 'Chaitin.U2.omega2_bounds_52' depends on axioms: [propext,
@@ -147,7 +158,8 @@ info: 'Chaitin.U2.omega2_bounds_52' depends on axioms: [propext,
  Quot.sound,
  omega2_bounds_52._native.native_decide.ax_1_1]
 -/
-#guard_msgs in #print axioms omega2_bounds_52
+#guard_msgs in
+#print axioms omega2_bounds_52
 
 /--
 info: 'Chaitin.U2.omega2_bounds_44' depends on axioms: [propext,
@@ -155,7 +167,8 @@ info: 'Chaitin.U2.omega2_bounds_44' depends on axioms: [propext,
  Quot.sound,
  omega2_bounds_44._native.native_decide.ax_1_1]
 -/
-#guard_msgs in #print axioms omega2_bounds_44
+#guard_msgs in
+#print axioms omega2_bounds_44
 
 /--
 info: 'Chaitin.U2.omega2_bounds_48' depends on axioms: [propext,
@@ -163,7 +176,8 @@ info: 'Chaitin.U2.omega2_bounds_48' depends on axioms: [propext,
  Quot.sound,
  omega2_bounds_48._native.native_decide.ax_1_1]
 -/
-#guard_msgs in #print axioms omega2_bounds_48
+#guard_msgs in
+#print axioms omega2_bounds_48
 
 /--
 info: 'Chaitin.U2.omega2_bounds_56' depends on axioms: [propext,
@@ -171,7 +185,8 @@ info: 'Chaitin.U2.omega2_bounds_56' depends on axioms: [propext,
  Quot.sound,
  omega2_bounds_56._native.native_decide.ax_1_1]
 -/
-#guard_msgs in #print axioms omega2_bounds_56
+#guard_msgs in
+#print axioms omega2_bounds_56
 
 /--
 info: 'Chaitin.U2.omega2_pre_38' depends on axioms: [propext,
@@ -179,6 +194,7 @@ info: 'Chaitin.U2.omega2_pre_38' depends on axioms: [propext,
  Quot.sound,
  omega2_bounds_56._native.native_decide.ax_1_1]
 -/
-#guard_msgs in #print axioms omega2_pre_38
+#guard_msgs in
+#print axioms omega2_pre_38
 
 end Chaitin.U2

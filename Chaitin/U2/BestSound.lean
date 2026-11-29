@@ -38,7 +38,8 @@ theorem u2Dead_sound : u2Dead.Sound := deadFrom_check_sound
 /-! ## Jobs -/
 
 theorem Tally.sum_flatMap {α β : Type} (l : List α) (g : α → List β) (f : β → Tally) :
-    Tally.sum ((l.flatMap g).map f) = l.foldr (init := 0) fun c acc => Tally.sum ((g c).map f) + acc := by
+    Tally.sum ((l.flatMap g).map f) =
+      l.foldr (init := 0) fun c acc => Tally.sum ((g c).map f) + acc := by
   induction l with
   | nil => rfl
   | cons c l ih => rw [List.flatMap_cons, List.map_append, Tally.sum_append, ih]; rfl
@@ -253,7 +254,8 @@ theorem exploreTextQ_eq {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Na
     rw [exploreTextQ, exploreText]
     split
     · congr 1
-      refine congrArg (fun f => List.foldr f 0 (List.finRange 16)) (funext fun c => funext fun acc => ?_)
+      refine congrArg (fun f => List.foldr f 0 (List.finRange 16))
+        (funext fun c => funext fun acc => ?_)
       congr 1
       cases feed s c with
       | none => rfl
@@ -351,7 +353,7 @@ theorem frontier_bounds {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch : C
         cases hfin : s'.finish with
         | some x =>
           obtain ⟨P, d⟩ := x
-          show (jobVal chk ch pot potL fuel E Ed _ + 0).Bounds _ _ _
+          change (jobVal chk ch pot potL fuel E Ed _ + 0).Bounds _ _ _
           rw [Tally.add_zero]
           simp only [jobVal, hfin]
           exact exploreDataS_sound u2Dead_sound hch Ed P fuel b d _ (by simp [decode, hpc, hfin])
@@ -362,13 +364,13 @@ theorem frontier_bounds {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch : C
           · next hk => exact bounds_dead (hchk _ _ hpc' hk) rfl _
           · exact frontier_bounds hchk hch hpot hlo fuel E Ed splits b _ s' _ hpc'
               (PState.finish_eq_none_iff.mp hfin)
-    · show (jobVal chk ch pot potL fuel E Ed _ + 0).Bounds _ _ _
+    · change (jobVal chk ch pot potL fuel E Ed _ + 0).Bounds _ _ _
       rw [Tally.add_zero]
       exact job path (b + 4) s p hp hm (PState.finish_eq_none_iff.mpr hm)
   | 0, path, s, p, hp, hm | 1, path, s, p, hp, hm | 2, path, s, p, hp, hm
   | 3, path, s, p, hp, hm => by
     simp only [frontier]
-    show (jobVal chk ch pot potL fuel E Ed _ + 0).Bounds _ _ _
+    change (jobVal chk ch pot potL fuel E Ed _ + 0).Bounds _ _ _
     rw [Tally.add_zero]
     exact job path _ s p hp hm (PState.finish_eq_none_iff.mpr hm)
 where

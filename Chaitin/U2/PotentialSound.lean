@@ -155,7 +155,7 @@ theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
         | some s' =>
           rw [hf] at hpc
           simp only
-          rw [← weight_append_code]
+          rw [← weight_append_code p c]
           by_cases hd : ∃ bits, s'.mode = .data bits
           · obtain ⟨bits, hb⟩ := hd
             rw [tb.potT_data hb]

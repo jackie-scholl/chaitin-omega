@@ -91,9 +91,11 @@ theorem step_pad {Q P : Program} {N : Nat} {ins : Instr} {c c' d : Config}
     simp [hpad.1, hP]
   simp only [step, hQ] at hd
   simp only [step, hP']
-  have hg : ∀ r, ({ c' with input := [] } : Config).get r = ({ c with input := [] } : Config).get r :=
+  have hg : ∀ r,
+      ({ c' with input := [] } : Config).get r = ({ c with input := [] } : Config).get r :=
     fun r => (hpad.input [] []).get r
-  have hv : ∀ x, ({ c' with input := [] } : Config).val x = ({ c with input := [] } : Config).val x :=
+  have hv : ∀ x,
+      ({ c' with input := [] } : Config).val x = ({ c with input := [] } : Config).val x :=
     fun x => (hpad.input [] []).val x
   cases ins with
   | halt => simp [exec] at hd
@@ -137,7 +139,10 @@ theorem hmass_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
   obtain ⟨Rl', rfl⟩ : ∃ l, Rl = l ++ [Instr.halt] := by
     rcases List.eq_nil_or_concat Rl with h | ⟨l, a, h⟩
     · subst h; simp at hlast
-    · subst h; simp at hlast; subst hlast; exact ⟨l, by simp⟩
+    · subst h
+      simp only [List.concat_eq_append, List.getLast?_append, List.getLast?_singleton,
+        Option.some_or, Option.some.injEq] at hlast
+      subst hlast; exact ⟨l, by simp⟩
   have hsize : P.body.size = (Bl.length + Rl'.length) + 1 := by
     rw [← Array.length_toList, hP]; simp; omega
   have hgetP : ∀ i : Nat, P.body[i]? = (Bl ++ (Rl' ++ [Instr.halt]))[i]? := by
@@ -187,7 +192,8 @@ theorem hmass_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
           · rw [h0]; exact bot_le
           · rw [he]
             obtain ⟨d', hd', hpd⟩ := step_pad hQi hPi hQsz hreg hpad hd
-            rcases hmassOf_det (stepOf_halts P) hPi' (by simp) (by simp) with ⟨hf, -⟩ | ⟨e, he2, he3⟩
+            rcases hmassOf_det (stepOf_halts P) hPi' (by simp) (by simp) with
+              ⟨hf, -⟩ | ⟨e, he2, he3⟩
             · rw [hd'] at hf; cases hf
             · rw [hd'] at he2
               cases he2

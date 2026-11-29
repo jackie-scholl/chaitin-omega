@@ -261,7 +261,10 @@ theorem foldlM_partial {s : PState} (hm : ∀ bits, s.mode ≠ .data bits) :
       q.foldlM BState.feedBit ⟨s, n, acc⟩ = some t → t.ps = s := by
   intro q
   induction q with
-  | nil => intro n acc _ t ht; simp at ht; rw [← ht]
+  | nil =>
+    intro n acc _ t ht
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at ht
+    rw [← ht]
   | cons b q ih =>
     intro n acc hl t ht
     simp only [List.length_cons] at hl
@@ -390,20 +393,20 @@ def Tally.Bounds (D : Nat) (t : Tally) (p : Word) (n : Nat) : Prop :=
     tailOf Halts p * D ≤ (t.hiS D : ℝ≥0∞) * 2⁻¹ ^ n
 
 theorem Tally.loS_add (D : Nat) (a b : Tally) : (a + b).loS D = a.loS D + b.loS D := by
-  show D * (a.halt + b.halt) + (a.dlo + b.dlo) = D * a.halt + a.dlo + (D * b.halt + b.dlo)
+  change D * (a.halt + b.halt) + (a.dlo + b.dlo) = D * a.halt + a.dlo + (D * b.halt + b.dlo)
   ring
 
 theorem Tally.hiS_add (D : Nat) (a b : Tally) : (a + b).hiS D = a.hiS D + b.hiS D := by
-  show D * (a.halt + b.halt + (a.undec + b.undec)) + (a.text + b.text) + (a.dhi + b.dhi) =
+  change D * (a.halt + b.halt + (a.undec + b.undec)) + (a.text + b.text) + (a.dhi + b.dhi) =
     D * (a.halt + a.undec) + a.text + a.dhi + (D * (b.halt + b.undec) + b.text + b.dhi)
   ring
 
 theorem Tally.loS_zero (D : Nat) : (0 : Tally).loS D = 0 := by
-  show D * 0 + 0 = 0
+  change D * 0 + 0 = 0
   simp
 
 theorem Tally.hiS_zero (D : Nat) : (0 : Tally).hiS D = 0 := by
-  show D * (0 + 0) + 0 + 0 = 0
+  change D * (0 + 0) + 0 + 0 = 0
   simp
 
 /-- A node counter adds nothing to the bounds. -/

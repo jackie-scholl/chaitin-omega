@@ -87,7 +87,7 @@ theorem codeAt_layout (N : Nat) {fs : List Piece} (hl : LenOK fs) (i : Nat) (hi 
     have h2 := ((fs.map plen).take_sublist (i + 1)).sum_le_sum fun _ _ => Nat.zero_le _
     simp only [← List.map_take, List.getElem_map] at h1 h2
     omega
-  show (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[addrs N fs i + j]? = _
+  change (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[addrs N fs i + j]? = _
   rw [List.getElem?_toArray, List.append_assoc,
     List.getElem?_append_right (by simp [prologue, addrs]; omega),
     show addrs N fs i + j - (prologue N).length = ((fs.take i).map plen).sum + j by
@@ -98,7 +98,7 @@ theorem codeAt_layout (N : Nat) {fs : List Piece} (hl : LenOK fs) (i : Nat) (hi 
 /-- The final `%` is piece `fs.length`. -/
 theorem layout_halt (N : Nat) {fs : List Piece} (hl : LenOK fs) :
     (layout N fs).body[addrs N fs fs.length]? = some .halt := by
-  show (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[_]? = _
+  change (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[_]? = _
   rw [List.getElem?_toArray, List.getElem?_append_right (by simp [prologue, length_place _ hl,
     addrs])]
   simp [prologue, length_place _ hl, addrs]
@@ -156,7 +156,7 @@ theorem layout_start (N : Nat) (fs : List Piece) (d : List Bool) :
       c.regs.size = N ∧ ∀ r, c.get r = 0 := by
   have hpro : ∀ k, k < N → (layout N fs).body[k]? = some (.set k (.const 0)) := by
     intro k hk
-    show (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[k]? = _
+    change (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[k]? = _
     rw [List.getElem?_toArray, List.append_assoc,
       List.getElem?_append_left (by simpa [prologue] using hk)]
     simp [prologue, hk]

@@ -5,6 +5,13 @@ defaultTargets = ["Chaitin", "ChaitinTests", "omega"]
 [leanOptions]
 pp.unicode.fun = true
 autoImplicit = false
+weak.linter.mathlibStandardSet = true
+# The files have no copyright headers.
+weak.linter.style.header = false
+# The tests and certificates are `#guard`, `#eval` and `#print axioms` commands.
+weak.linter.hashCommand = false
+# The certificates are checked by `native_decide`, as CLAUDE.md allows.
+weak.linter.style.native = false
 
 [[require]]
 name = "mathlib"

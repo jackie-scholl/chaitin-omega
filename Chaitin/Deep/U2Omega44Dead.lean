@@ -23,6 +23,7 @@ theorem omega2_bounds_plain_44_dead :
 /--
 info: 'Chaitin.U2.omega2_bounds_plain_44_dead' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega2_bounds_plain_44_dead
+#guard_msgs in
+#print axioms omega2_bounds_plain_44_dead
 
 end Chaitin.U2

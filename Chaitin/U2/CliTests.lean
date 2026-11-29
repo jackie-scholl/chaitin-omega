@@ -66,7 +66,8 @@ run_cmd do
     | throwError "cannot read the frontier of {mode.full}"
   for (p, s) in certFiles mode splits cuts do
     unless (← rd p) == s do
-      throwError "{p} differs from what `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest` writes"
+      throwError "{p} differs from what \
+        `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest` writes"
 
 -- Its bounds are those that `omega u2-best 32` and `omega u2-run 32` print.
 example : (269526895 : ℝ≥0∞) / 2 ^ 32 ≤ Ω_U2 ∧ Ω_U2 ≤ 269526898 / 2 ^ 32 :=

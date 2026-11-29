@@ -416,8 +416,8 @@ theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
     obtain ⟨hfin, hnh, hmore⟩ := loop_step h₁ h₂ hs hu
     have hpd : (C (p ++ b :: rest)).Dom → ¬ (C p).Dom := fun h hp =>
       List.cons_ne_nil b rest (hpf p _ hp h)
-    have ih' : ∀ u', AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u' (p ++ [b]) rest → _ := fun u' h => by
-      simpa using ih (p ++ [b]) u' h
+    have ih' : ∀ u', AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u' (p ++ [b]) rest → _ :=
+      fun u' h => by simpa using ih (p ++ [b]) u' h
     refine ⟨fun v hv => ?_, fun hnd => ?_⟩
     · have hd := Part.dom_iff_mem.2 ⟨v, hv⟩
       obtain ⟨u2, r2, hu2⟩ := hmore (hpd hd) ⟨_, hd⟩ b rest rfl

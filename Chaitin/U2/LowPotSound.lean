@@ -24,7 +24,8 @@ namespace Chaitin.U2
 theorem Tok.ofIdx_idx {tok : Tok} {t : Nat} (h : tok.idx = some t) :
     t < toksPerSlot ∧ Tok.ofIdx t = tok.key := by
   cases tok with
-  | none => simp only [Tok.idx, Option.some.injEq] at h; subst h; simp [Tok.ofIdx, Tok.key, toksPerSlot]
+  | none =>
+    simp only [Tok.idx, Option.some.injEq] at h; subst h; simp [Tok.ofIdx, Tok.key, toksPerSlot]
   | name v =>
     simp only [Tok.idx] at h
     split at h
@@ -44,7 +45,8 @@ theorem Op.idx_lt (op : Op) : op.idx < 4 := by cases op <;> simp [Op.idx]
 theorem Mode.ofIdx_idx {m : Mode} {j : Nat} (h : m.idx = some j) :
     j < modesPerRegs ∧ Mode.ofIdx j = m.key := by
   cases m with
-  | idle => simp only [Mode.idx, Option.some.injEq] at h; subst h; simp [Mode.ofIdx, Mode.key, modesPerRegs]
+  | idle =>
+    simp only [Mode.idx, Option.some.injEq] at h; subst h; simp [Mode.ofIdx, Mode.key, modesPerRegs]
   | data => simp [Mode.idx] at h
   | ops op args tok =>
     simp only [Mode.idx] at h
@@ -58,7 +60,8 @@ theorem Mode.ofIdx_idx {m : Mode} {j : Nat} (h : m.idx = some j) :
         subst h
         obtain ⟨htl, hto⟩ := Tok.ofIdx_idx ht
         have ho := op.idx_lt
-        refine ⟨by rw [show modesPerRegs = 157 from rfl, show toksPerSlot = 13 from rfl] at *; omega, ?_⟩
+        refine ⟨by
+          rw [show modesPerRegs = 157 from rfl, show toksPerSlot = 13 from rfl] at *; omega, ?_⟩
         have ht13 : t < 13 := htl
         have e1 : (1 + (op.idx * 3 + args.length) * 13 + t - 1) / (3 * 13) = op.idx := by omega
         have e2 : (1 + (op.idx * 3 + args.length) * 13 + t - 1) / 13 % 3 = args.length := by omega
@@ -111,7 +114,8 @@ theorem slNext_key (F : Array Nat) {s : PState} (hs : s.WF) : slNext F s.key = s
   funext c acc
   have h := feed_map_key hs c
   congr 1
-  cases h1 : feed s c <;> cases h2 : feed s.key c <;> rw [h1, h2] at h <;> simp at h
+  cases h1 : feed s c <;> cases h2 : feed s.key c <;> rw [h1, h2] at h <;>
+    simp only [Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at h
   simp only
   rw [← slAt_key F, ← h, slAt_key]
 
@@ -120,21 +124,25 @@ theorem slNext_key (F : Array Nat) {s : PState} (hs : s.WF) : slNext F s.key = s
 theorem build_not_eq {op : Op} {l : List Arg} {i : Instr} (hop : op ≠ .eq)
     (h : op.build l = some i) : i.isEq = false := by
   rcases l with _ | ⟨a1, _ | ⟨a2, _ | ⟨a3, _ | ⟨a4, l⟩⟩⟩⟩ <;> cases op <;> (try cases a1) <;>
-    (try cases a2) <;> (try cases a3) <;> simp [Op.build] at h <;> (try subst h) <;>
+    (try cases a2) <;> (try cases a3) <;>
+    simp only [Op.build, reduceCtorEq, Option.some.injEq] at h <;> subst h <;>
     simp_all [Instr.isEq]
 
 /-- `t` adds only instructions without `=` to `s`, or `%`; after `%`, no data yet. -/
 theorem feed_straight {s t : PState} {c : Code} (h : feed s c = some t)
     (hne : ∀ args tok, s.mode ≠ .ops .eq args tok) :
-    (∃ R, t.done = R ++ s.done ∧ ∀ i ∈ R, i.isEq = false) ∧ ∀ bits, t.mode = .data bits → bits = [] := by
+    (∃ R, t.done = R ++ s.done ∧ ∀ i ∈ R, i.isEq = false) ∧
+      ∀ bits, t.mode = .data bits → bits = [] := by
   have hst : ∀ {u v : PState}, u.start c = some v →
-      (∃ R, v.done = R ++ u.done ∧ ∀ i ∈ R, i.isEq = false) ∧ ∀ bits, v.mode = .data bits → bits = [] := by
+      (∃ R, v.done = R ++ u.done ∧ ∀ i ∈ R, i.isEq = false) ∧
+        ∀ bits, v.mode = .data bits → bits = [] := by
     intro u v hv
     unfold PState.start at hv
     split at hv
     · cases hv
       exact ⟨⟨[.halt], rfl, by simp [Instr.isEq]⟩, fun bits hb => by simp at hb; simp [hb]⟩
-    · cases ho : opOf c <;> simp [ho] at hv
+    · cases ho : opOf c <;>
+        simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at hv
       subst hv
       exact ⟨⟨[], rfl, by simp⟩, fun bits hb => by simp at hb⟩
   rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
@@ -177,7 +185,8 @@ theorem dataLo_sound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat
   split
   · next h =>
     simp only [Bool.and_eq_true, beq_iff_eq] at h
-    exact (loInv_iter h.2 _ _ (loInv_init P G)).2 0 _ _ h.1 (DConf.ofConcrete_rel prm.cap pc regs [])
+    exact (loInv_iter h.2 _ _ (loInv_init P G)).2 0 _ _ h.1
+      (DConf.ofConcrete_rel prm.cap pc regs [])
   · simp
 
 /-- The mass from the start of a run that gets to `c` without reading is the mass at `c`. -/
@@ -265,26 +274,32 @@ def SLFrom (B : List Instr) (s : PState) : Prop := ∃ R, s.done = R ++ B ∧ �
 given a lower bound `q` on the halting mass of `Q = B %`. -/
 def LoSound (B : List Instr) (q : Nat) (F : Array Nat) : Prop :=
   ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) → SLFrom B s →
-    regsNeeded B ≤ s.nregs → weight p * ((q * slAt F s : Nat) : ℝ≥0∞) ≤ tailOf Halts p * (potD * potD)
+    regsNeeded B ≤ s.nregs →
+      weight p * ((q * slAt F s : Nat) : ℝ≥0∞) ≤ tailOf Halts p * (potD * potD)
 
 theorem loSound_zero (B : List Instr) (q : Nat) : LoSound B q (Array.replicate keyCount 0) := by
   intro p s _ hm _ _
   have : slAt (Array.replicate keyCount 0) s = 0 := by
     unfold slAt
     rcases hs : s.mode with _ | ⟨op, args, tok⟩ | bits
-    · simp only; split <;> simp [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] <;> split <;> rfl
-    · cases op <;> simp only <;> split <;> simp [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] <;> split <;> rfl
+    · simp only
+      split <;> simp [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+      split <;> rfl
+    · cases op <;> simp only <;> split <;>
+        simp [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] <;> split <;> rfl
     · exact absurd hs (hm bits)
   simp [this]
 
 theorem feed_data {s t : PState} {c : Code} (h : feed s c = some t) {bits : List Bool}
     (hb : t.mode = .data bits) : ∃ l, t.done = .halt :: l := by
-  have hst : ∀ {u v : PState}, u.start c = some v → v.mode = .data bits → ∃ l, v.done = .halt :: l := by
+  have hst : ∀ {u v : PState}, u.start c = some v → v.mode = .data bits →
+      ∃ l, v.done = .halt :: l := by
     intro u v hv hvb
     unfold PState.start at hv
     split at hv
     · cases hv; exact ⟨_, rfl⟩
-    · cases ho : opOf c <;> simp [ho] at hv
+    · cases ho : opOf c <;>
+        simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at hv
       subst hv; simp at hvb
   rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits'
   · unfold feed at h; rw [hm] at h; exact hst h hb
@@ -371,8 +386,12 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
           simp at this
         obtain ⟨R2, rfl⟩ : ∃ R2, R1 = .halt :: R2 := by
           cases R1 with
-          | nil => rw [hl] at hR1; simp at hR1; exact absurd (hR1 ▸ List.mem_cons_self) hnoh
-          | cons a R2 => rw [hl] at hR1; simp at hR1; exact ⟨R2, by rw [hR1.1]⟩
+          | nil =>
+            rw [hl] at hR1; simp only [List.nil_append] at hR1
+            exact absurd (hR1 ▸ List.mem_cons_self) hnoh
+          | cons a R2 =>
+            rw [hl] at hR1; simp only [List.cons_append, List.cons.injEq] at hR1
+            exact ⟨R2, by rw [hR1.1]⟩
         have hmono := hmass_straight (Bl := B.reverse) (Rl := (Instr.halt :: R2).reverse)
           (n := regsNeeded B) (P := P)
           (by simp [hP, hR1]) (by simpa [hP] using hn')

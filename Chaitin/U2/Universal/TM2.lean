@@ -147,7 +147,7 @@ theorem divmod_dispatch_run [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid)
       · simp only [c2, get_adv]
         rw [get_put_ne (by omega)]
         exact hdig
-      · show c2.get (S.reg k) = enc S.sym (T k).tail
+      · change c2.get (S.reg k) = enc S.sym (T k).tail
         simp only [c2, get_adv, val_reg]
         rw [get_put_self (by rw [ho1.size]; omega), ho1.quot, (hT k).2, enc_div hS.sym_lt]
       · simp only [c2]; regs
@@ -336,7 +336,8 @@ theorem blocks_ok (S : Spec K Γ Λ σ) {M N : Nat} (TM : Λ → TM2.Stmt (fun _
 omit [DecidableEq K] in
 /-- The blocks laid out as pieces `S.base, S.base + 1, …` of a program. -/
 theorem compiled_layout (hS : S.Valid) (N : Nat) (pre post : List Piece)
-    (hbase : pre.length = S.base) (hsupp : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (TM l))
+    (hbase : pre.length = S.base)
+    (hsupp : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (TM l))
     (hl : LenOK (pre ++ blocks S M TM ++ post)) :
     Compiled S M TM (layout N (pre ++ blocks S M TM ++ post))
       (addrs N (pre ++ blocks S M TM ++ post)) := by

@@ -61,7 +61,7 @@ theorem trNat_eq (n : ℕ) : trNat n = n.bits.map bitΓ := by
   have h := Num.to_of_nat n
   rw [trNat]
   cases hn : (n : Num) with
-  | zero => rw [hn] at h; simp at h; subst h; simp [trNum]
+  | zero => rw [hn] at h; simp only [Num.cast_zero'] at h; subst h; simp [trNum]
   | pos p => rw [hn, Num.cast_pos] at h; rw [trNum, trPosNum_eq, h]
 
 theorem symΓ_lt (x : Γ') : symΓ x < 128 := by cases x <;> decide

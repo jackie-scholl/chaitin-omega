@@ -41,22 +41,26 @@ theorem omega2_bounds_36 :
   omega2_bounds 1000 36 0 0 _ _ (by native_decide)
 
 /-- info: 'Chaitin.U2.omega2_bounds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms omega2_bounds
+#guard_msgs in
+#print axioms omega2_bounds
 
 /--
 info: 'Chaitin.U2.omega2_bounds_with' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega2_bounds_with
+#guard_msgs in
+#print axioms omega2_bounds_with
 
 /--
 info: 'Chaitin.U2.omega2_bounds_jobs' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms omega2_bounds_jobs
+#guard_msgs in
+#print axioms omega2_bounds_jobs
 
 /--
 info: 'Chaitin.U2.exploreTextQ_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms exploreTextQ_eq
+#guard_msgs in
+#print axioms exploreTextQ_eq
 
 /--
 info: 'Chaitin.U2.omega2_bounds_44_thresh' depends on axioms: [propext,
@@ -64,6 +68,7 @@ info: 'Chaitin.U2.omega2_bounds_44_thresh' depends on axioms: [propext,
  Quot.sound,
  omega2_bounds_44_thresh._native.native_decide.ax_1_1]
 -/
-#guard_msgs in #print axioms omega2_bounds_44_thresh
+#guard_msgs in
+#print axioms omega2_bounds_44_thresh
 
 end Chaitin.U2

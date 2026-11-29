@@ -63,9 +63,11 @@ theorem sum_elim₂ {β γ : Type*} [Primcodable β] [Primcodable γ] {g : α �
 
 /-! ## Finite case splits -/
 
-theorem _root_.Primrec.finite_cases {β : Type*} [Primcodable β] [Fintype β] [DecidableEq β]
+theorem _root_.Primrec.finite_cases {β : Type*} [Primcodable β] [Finite β]
     {F : β → α → σ} {g : α → β} (hg : Primrec g) (hF : ∀ b, Primrec (F b)) :
     Primrec fun a => F (g a) a := by
+  classical
+  have := Fintype.ofFinite β
   cases isEmpty_or_nonempty β with
   | inl _ =>
     have : IsEmpty α := ⟨fun a => isEmptyElim (g a)⟩
