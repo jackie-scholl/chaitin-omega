@@ -31,6 +31,12 @@ The machine U2:
   is `u2-bounds` with the bounds on the halting mass in data mode at the runs still reading
   (`Chaitin.U2.u2TallyPotB`, `omega2_bounds_potB_with`); `cap`, `budget` and the rounds are those
   of `dataBound`, and the check for unreachable `%` keeps its defaults.
+* `lake exe omega u2-bounds-l [depth] [fuel] [k] [qcap] [qbudget] [qrounds]` prints
+  `u2-bounds-b` and the same with the lower bound on open text (`Chaitin.U2.u2TallyPotLQ`,
+  `omega2_bounds_potLQ`), with precision `−log2(hi − lo)` and the ratio of the run times; the
+  `q…` knobs are those of `dataLo` in `qOf`.
+* `lake exe omega u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`,
+  untrusted) measure how much of the open text charge is real halting mass.
 * `lake exe omega u2-adaptive R t td [fuel]` prints the bounds of the adaptive explorer
   (`Chaitin.U2.u2TallyA`, `omega2_bounds_adaptive`) with depth at most `R`: a text prefix stops
   when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
@@ -604,6 +610,8 @@ def usage : String :=
   "u2-bounds-b [depth] [fuel] [cap] [budget] [k] [lazy] [loRounds] [hiRounds] | " ++
   "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel] | " ++
   "u2-bounds-x [depth] [fuel] [cap] [budget] [k] [tcap] [tbudget] | " ++
+  "u2-bounds-l [depth] [fuel] [k] [qcap] [qbudget] [qrounds] | " ++
+  "u2-headroom r extra [top] | u2-hfrac L extra | " ++
   "u2-adaptive R t td [fuel] | " ++
   "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads] | " ++
   "u2-profile r k [top] [fuel] [cap] [budget])\n" ++

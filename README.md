@@ -30,14 +30,14 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 |---|---|
 | `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U` (namespace `Chaitin`; `Chaitin.Random` for randomness, `Chaitin.Universal` for compiling universal programs): `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet, `tailOf` and `tailOf_nil_lt_one` (`Kraft`); the prefix complexity `K` and `K_le_of_prefix` (`Output`); a partial computable function run for a bounded time, `boundedEval` (`Evaln`); words as numbers (`val`, `num`) and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn`, `onEncIn` and `turing_of_ait` (`EncIn`); a machine as a partial function, `HaltSpec.fn`, partial computable when its output register is primitive recursive (`Machine`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`); `coverMeasure` is the fair-coin product measure of the open set a test level generates (`coverMeasure_eq` in `Measure`); and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
 | `Chaitin/Compile/*.lean` | machine-independent pieces of the compilers from Mathlib's machines, shared by U2 and `U` (namespace `Chaitin.Universal`): stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal`, read back by `outDec` (`outDec_outVal`, `PartrecTM2`) |
-| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`), its soundness `DeadSound` (`deadFrom_sound`) and its compiled form `DeadFast` (`deadFrom_eq_fast`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), the first bits of Ω_U2 from a certificate `Digits` (`Ω2pre_of_bounds`), the dead check on unfinished text `TextDead` (`textDead`, `exploreTPX`, `u2BoundsPotX`), its soundness `TextDeadSound` (`done_prefix_body`, `textDead_sound`, `omega2_bounds_potX`) and `TextDeadTests`, the bounds on the halting mass in data mode `DataBound` (`dataBound`, `exploreTPB`, `u2BoundsPotB`) and their soundness `DataBoundSound` (`tailOf_eq_hmass`, `dataBound_sound`, `omega2_bounds_potB`), the adaptive explorer `Adaptive` (`exploreTA`, `exploreDA`, `u2BoundsA`, `u2JobValA`) and its soundness `AdaptiveSound` (`omega2_bounds_adaptive`, `omega2_bounds_jobsA`, `u2BoundsA_zero`), and the certificates `Examples` and `AdaptiveExamples` |
+| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`), its soundness `DeadSound` (`deadFrom_sound`) and its compiled form `DeadFast` (`deadFrom_eq_fast`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), the first bits of Ω_U2 from a certificate `Digits` (`Ω2pre_of_bounds`), the dead check on unfinished text `TextDead` (`textDead`, `exploreTPX`, `u2BoundsPotX`), its soundness `TextDeadSound` (`done_prefix_body`, `textDead_sound`, `omega2_bounds_potX`) and `TextDeadTests`, the bounds on the halting mass in data mode `DataBound` (`dataBound`, `exploreTPB`, `u2BoundsPotB`) and their soundness `DataBoundSound` (`tailOf_eq_hmass`, `dataBound_sound`, `omega2_bounds_potB`), the adaptive explorer `Adaptive` (`exploreTA`, `exploreDA`, `u2BoundsA`, `u2JobValA`) and its soundness `AdaptiveSound` (`omega2_bounds_adaptive`, `omega2_bounds_jobsA`, `u2BoundsA_zero`), the lower bound on open text `LowPot` (`slTable`, `qOf`, `potLo`, `exploreTPL`, `u2BoundsPotL`) and its soundness `LowPotSound` (`feed_map_key`, `hmass_straight`, `tailOf_ge_potLo`, `exploreTPL_sound`, `omega2_bounds_potL`), and the certificates `Examples`, `AdaptiveExamples` and `LowPotTests` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 bits with the check for unreachable `%` (`U2Omega56` to `U2Omega68`), and the kernel-checked 44-bit ones, without the check and with it (`U2Omega44`, `U2Omega44Dead`) |
 | `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the headline certificate, chunked, at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks` |
 | `Chaitin/U2/Chunks/D72K4Digits.lean` | the 48 bits that `omega2_bounds_D72K4` fixes (`omega2_pre_48`), written by hand, also in `ChaitinChunks` and not in the default build |
 | `Chaitin/U.lean`, `Chaitin/U/**` | the deprecated machine `U` (namespace `Chaitin.U`); see [its layout](#layout-of-u) |
-| `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2 and (under `omega u`, in `Chaitin/U/Cli.lean`) for `U`; helpers shared by both in `Chaitin/Cli.lean`; the untrusted profiler of `u2-profile` in `Chaitin/U2/ProfileCli.lean` |
+| `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2 and (under `omega u`, in `Chaitin/U/Cli.lean`) for `U`; helpers shared by both in `Chaitin/Cli.lean`; the untrusted profiler of `u2-profile` in `Chaitin/U2/ProfileCli.lean`, and the untrusted measurements of `u2-headroom` and `u2-hfrac` in `Chaitin/U2/HeadroomCli.lean` |
 
 ## Building
 
@@ -62,6 +62,8 @@ lake exe omega u2-table 61    # halting counts of U2 per length, next to the pap
 lake exe omega u2-bounds 76   # bounds on Ω_U2
 lake exe omega u2-bounds-b 60    # the same with data-mode bounds at the runs still reading
 lake exe omega u2-bounds-x 60    # u2-bounds without and with the dead check on unfinished text
+lake exe omega u2-bounds-l 60    # u2-bounds-b without and with the lower bound on open text
+lake exe omega u2-headroom 48 16 # how much of the open text charge is real mass (untrusted)
 lake exe omega u2-adaptive 64 60 64  # the adaptive explorer: depth ≤ 64, thresholds 2^-60, 2^-64
 lake exe omega u2-estimate 80 4  # estimated cost, gap and bits of a certificate, from samples
 lake exe omega u2-profile 60 4   # where the gap and the time of u2-bounds 60 … 4 go
@@ -333,6 +335,48 @@ it only refines the still-reading mass. At 68 bits without a margin they fix 48 
 the headline certificate at 72 bits with `k = 4`. The results do not change for caps from 16 to
 256, budgets from 200 to 5000, rounds from 50 to 400, or `lazy` from 0 to 64 at 60 bits.
 
+**Lower bound on open text.** With the data-mode bounds, the open text is nearly all of the
+gap, and most of it is real halting mass, not slack in the potential. `lake exe omega
+u2-headroom r extra` (untrusted) explores each open text leaf of `u2-bounds-b r` another `extra`
+bits and compares the charge with the interval on the mass below it: the mass is 94% of the
+charge at 36 bits, 92% at 44, 86% at 48, 88–90% at 52 and 78–83% at 56, spread evenly over the
+parser keys. So a sharper potential could remove at most 6% to 22% of the open text, about a
+third of a bit. `lake exe omega u2-hfrac L extra` gives the same picture for complete texts:
+85% to 100% of the mass of the complete texts of each length up to 12 symbols halts.
+
+The bound is therefore taken from below as well (`Chaitin/U2/LowPot.lean`, sound by
+`tailOf_ge_potLo` in `Chaitin/U2/LowPotSound.lean`). Let `B` be the finished instructions of an
+open text prefix and `Q = B%`. Complete the text with straight-line code `R`, instructions
+without `=`, then `%`: a run of `B R %` that halts in `Q` reaches the start of `R` with its data
+read, and then halts on every continuation of one bit per `!`, so `B R %` halts with at least
+the mass of `Q` (`hmass_straight`, with the registers `R` adds padded by zeros). The
+straight-line completions weigh `F(key)`, computed by value iteration from 0 rounding down
+(`slTable`), with `0` inside `=`. Every iterate is a lower bound, because the mass satisfies the
+equations each round rounds down, so neither a fixed point nor a check is needed; the induction
+needs `feed` to accept the same symbols on a state as on its key (`feed_map_key`, for the
+well-formed states that the parser reaches). `=` needs at least six symbols, so `F` at the empty
+text equals the potential's `T` to five digits. The mass of `Q` (`qOf`) comes from its run on the
+empty data: `1` if it halts, `0` if it fails or loops, `1` if no `=` follows its first read, and
+otherwise the lower end of `dataBound` from that read (`dataLo`). The leaf gets
+`potLo = qOf · F / potD`, added to the lower bound. `exploreTPL` is `exploreTPB` with it, and
+`exploreTPLC` keeps `qOf` of the finished code down the tree (`exploreTPLC_eq`).
+`omega2_bounds_potL` certifies `u2BoundsPotL fuel r k`, and `omega2_bounds_44_l` in `LowPotTests`
+is a small certificate. `lake exe omega u2-bounds-l r [fuel] [k]` prints both bounds; precision is
+`−log2(hi − lo)`, and the time ratio is that of the two runs:
+
+| text depth `r` | `u2-bounds-b` gap, precision | `u2-bounds-l` gap, precision | open text above, below | precision gained | time ratio |
+|---|---|---|---|---|---|
+| 52 | 3778 / 2^52, 40.12 | 635 / 2^52, 42.69 | 3777, 3143 | 2.57 | 1.6 |
+| 56 | 24587 / 2^56, 41.41 | 5685 / 2^56, 43.53 | 24586, 18901 | 2.12 | 1.6 |
+| 60 | 40583 / 2^60, 44.69 | 7948 / 2^60, 47.04 | 40578, 32634 | 2.35 | 2.0 |
+| 64 | 266465 / 2^64, 45.98 | 67380 / 2^64, 47.96 | 266397, 199084 | 1.98 | 1.8 |
+
+One more bit of text depth adds about 0.8 of precision for 1.5 to 2 times the time, so the lower
+bound is worth about 2.5 to 3 bits of depth for the cost of one: `u2-bounds-l 60` is more precise
+than `u2-bounds-b 64` in less time. Almost all of the extra time is `dataLo` on the programs `Q`
+with an `=` after their first read. What the lower bound misses is the text inside an
+unfinished `=` (no lower bound there) and the completions through `=`.
+
 **Chunked certificates.** `lake exe omega u2-chunks r k root [slices] [fuel]` writes the
 certificate for text depth `r` and margin `k` as modules under `root/Chaitin/U2/Chunks/` (target
 `ChaitinChunks`, not in the default build): `Jobs.lean` holds the frontier, the text prefixes
@@ -445,8 +489,9 @@ Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use
 
 ## Next steps
 
-* Ω_U2: with the data-mode bounds (`u2-bounds-b`) almost all of the gap is open text, so the
-  next gains are a sharper potential on text, or deeper text.
+* Ω_U2: with the data-mode bounds and the lower bound on open text (`u2-bounds-l`), what is
+  left is mostly the open text below an unfinished `=`, and completions through `=`: a lower
+  bound that follows `=` with known register values would take more of it.
 * Randomness: the converse direction of Levin–Schnorr, and Ω not dyadic as a corollary. The
   converse does not need the exact Kraft–Chaitin theorem: the test `V_k = {σ | K(encode σ) ≤ |σ| − k}` has measure
   at most `2^{-k}·Ω`, which needs only Kraft's inequality over shortest programs and a missing
