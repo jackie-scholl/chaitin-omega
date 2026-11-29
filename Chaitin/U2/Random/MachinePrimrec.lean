@@ -3,9 +3,8 @@ import Chaitin.U2.Random.Copies
 /-!
 # U2's `step` and `run` are primitive recursive
 
-Each function is primitive recursive through its copy in `Chaitin.U2.Random.Copies`: `exec`
-through `execS`, `step` through `stepS`, and `run`, an iteration of one step on `Result`, through
-`runS`.
+`exec` and `step` are primitive recursive as written; `run` is, through its copy `runS` in
+`Chaitin.U2.Random.Copies`, an iteration of one step on `Result`.
 -/
 
 namespace Chaitin.U2
@@ -23,7 +22,7 @@ theorem config_get_primrec {r : α → ℕ} (hr : Primrec r) : Primrec fun a => 
 
 @[fun_prop]
 theorem config_val_primrec {x : α → Arg} (hx : Primrec x) : Primrec fun a => (c a).val (x a) := by
-  rw [val_eq]; unfold valS; primrec
+  unfold Config.val; primrec
 
 @[fun_prop]
 theorem config_put_primrec {r v : α → ℕ} (hr : Primrec r) (hv : Primrec v) :
@@ -37,7 +36,7 @@ theorem config_adv_primrec : Primrec fun a => (c a).adv := by
 end Config
 
 theorem exec_primrec : Primrec fun p : Program × Instr × Config => exec p.1 p.2.1 p.2.2 := by
-  rw [exec_eq]; unfold execS; primrec
+  unfold exec; primrec
 
 @[fun_prop]
 theorem exec_primrec' {P : α → Program} {i : α → Instr} {c : α → Config} (hP : Primrec P)
@@ -45,7 +44,7 @@ theorem exec_primrec' {P : α → Program} {i : α → Instr} {c : α → Config
   exec_primrec.comp (hP.pair (hi.pair hc))
 
 theorem step_primrec : Primrec₂ step := by
-  rw [step_eq]; unfold stepS; primrec
+  unfold step; primrec
 
 @[fun_prop]
 theorem step_primrec' {P : α → Program} {c : α → Config} (hP : Primrec P) (hc : Primrec c) :
@@ -53,7 +52,7 @@ theorem step_primrec' {P : α → Program} {c : α → Config} (hP : Primrec P) 
   step_primrec.comp hP hc
 
 theorem run_primrec : Primrec fun p : Program × ℕ × Config => run p.1 p.2.1 p.2.2 := by
-  rw [run_eq]; unfold runS runF; primrec
+  rw [Copies.run_eq]; unfold Copies.runS Copies.runF; primrec
 
 @[fun_prop]
 theorem run_primrec' {P : α → Program} {n : α → ℕ} {c : α → Config} (hP : Primrec P)
@@ -61,7 +60,7 @@ theorem run_primrec' {P : α → Program} {n : α → ℕ} {c : α → Config} (
   run_primrec.comp (hP.pair (hn.pair hc))
 
 theorem start_primrec : Primrec₂ Program.start := by
-  rw [start_eq]; unfold startS; primrec
+  unfold Program.start; primrec
 
 @[fun_prop]
 theorem start_primrec' {P : α → Program} {d : α → List Bool} (hP : Primrec P)

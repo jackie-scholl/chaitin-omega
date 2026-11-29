@@ -7,7 +7,8 @@ import Mathlib.Logic.Equiv.Array
 Machine-independent facts used to show that a machine is effective: `Primcodable` arrays,
 `sum_elim₂` (one level of a case split on a sum, keeping the context), `Primrec.finite_cases`
 (a primitive recursive choice among finitely many cases), `foldlM_option` (a monadic fold in
-`Option` as a plain fold), and the `primrec` tactic: `fun_prop` with `Primrec` rules.
+`Option` as a plain fold), and the `primrec` tactic: `fun_prop` with `Primrec` rules, after
+`cases_matchers` turns each `match` into `casesOn`.
 -/
 
 /-! Upstream candidates for Mathlib, at the root on purpose: drop them if Mathlib adds them. -/
@@ -59,6 +60,8 @@ attribute [fun_prop] Primrec.id Primrec.const Primrec.fst Primrec.snd Primrec.co
   Primrec.option_some
   Primrec.option_isSome Primrec.list_length Primrec.list_reverse Primrec.list_range
   Primrec.list_toArray Primrec.array_size
+
+universe u
 
 namespace Primrec
 
@@ -169,10 +172,112 @@ variable {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
     Primrec fun a => (f a).setIfInBounds (g a) (h a) :=
   array_setIfInBounds.comp hf (hg.pair hh)
 
+@[fun_prop] theorem option_bind_bind {β σ : Type u} [Primcodable β] [Primcodable σ]
+    {f : α → Option β} {g : α → β → Option σ} (hf : Primrec f)
+    (hg : Primrec fun p : α × β => g p.1 p.2) : Primrec fun a => f a >>= g a :=
+  option_bind hf hg
+
+@[fun_prop] theorem nat_shiftRight' {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a >>> g a :=
+  (nat_div.comp hf (nat_pow.comp (const 2) hg)).of_eq fun _ => (Nat.shiftRight_eq_div_pow _ _).symm
+
+@[fun_prop] theorem list_replicate' {n : α → ℕ} {v : α → β} (hn : Primrec n) (hv : Primrec v) :
+    Primrec fun a => List.replicate (n a) (v a) := by
+  refine (nat_iterate' (h := fun a l => v a :: l) hn (const []) (by fun_prop)).of_eq fun a => ?_
+  induction n a with
+  | zero => rfl
+  | succ k ih => rw [Function.iterate_succ_apply', ih, List.replicate_succ]
+
+@[fun_prop] theorem array_replicate' {n : α → ℕ} {v : α → β} (hn : Primrec n) (hv : Primrec v) :
+    Primrec fun a => Array.replicate (n a) (v a) :=
+  (list_toArray.comp (list_replicate' hn hv)).of_eq fun _ => List.toArray_replicate _ _
+
 end Primrec
 
-/-- Prove `Primrec f` or `Primrec₂ f` with `fun_prop`. -/
-macro "primrec" : tactic => `(tactic| ((try unfold Primrec₂); fun_prop))
+/-! ## `match` as `casesOn`
+
+`fun_prop` has no rules for the auxiliary functions that `match` compiles to. `cases_matchers`
+rewrites each `match` with a constant motive to `T.casesOn` on its discriminants (or to
+projections, for a structure), for which a type can have a `fun_prop` rule. -/
+
+namespace Chaitin.CasesMatchers
+
+open Lean Meta
+
+/-- The free variable that a stuck `casesOn` application waits on. -/
+partial def stuckFVar? (t : Expr) : MetaM (Option Expr) := do
+  let t ← whnf t
+  if t.isFVar then return some t
+  let .const n _ := t.getAppFn | return none
+  let .recInfo rv ← getConstInfo n | return none
+  let args := t.getAppArgs
+  if h : rv.getMajorIdx < args.size then stuckFVar? args[rv.getMajorIdx] else return none
+
+/-- What to split the `match` application `e` on: its first discriminant that is not a
+constructor application, or else the variable of a nested pattern it is stuck on. -/
+def splitTarget? (e : Expr) (info : Match.MatcherInfo) : MetaM (Option Expr) := do
+  let args := e.getAppArgs
+  for i in [0:info.numDiscrs] do
+    let d := args[info.numParams + 1 + i]!
+    unless ← isConstructorApp (← whnfR d) do return some d
+  match ← reduceMatcher? e with
+  | .stuck t => stuckFVar? t
+  | _ => return none
+
+/-- Split one `match` with a constant motive, reducing it in each case. -/
+def matchToCasesOn : Simp.Simproc := fun e => do
+  let .const declName _ := e.getAppFn | return .continue
+  let some info ← getMatcherInfo? declName | return .continue
+  let args := e.getAppArgs
+  if args.size != info.numParams + 1 + info.numDiscrs + info.numAlts then return .continue
+  let some σ ← lambdaBoundedTelescope args[info.numParams]! info.numDiscrs fun xs b =>
+      pure <| if xs.size == info.numDiscrs && !xs.any (b.containsFVar ·.fvarId!) then some b
+        else none
+    | return .continue
+  let some d ← splitTarget? e info | return .continue
+  let ty ← whnf (← inferType d)
+  let .const tName us := ty.getAppFn | return .continue
+  let .inductInfo iv ← getConstInfo tName | return .continue
+  if iv.numIndices != 0 then return .continue
+  let params := ty.getAppArgs
+  let eAbs ← kabstract e d
+  let reduce (x : Expr) : MetaM Expr := do
+    let e' := eAbs.instantiate1 x
+    match ← reduceMatcher? e' with
+    | .reduced v => pure v
+    | _ => pure e'
+  let ctorApp (c : Name) := mkAppN (.const c us) params
+  if isStructure (← getEnv) tName then
+    let c := iv.ctors[0]!
+    let n := (← getConstInfoCtor c).numFields
+    let rhs ← reduce (mkAppN (ctorApp c) ((List.range n).toArray.map (Expr.proj tName · d)))
+    return .visit { expr := rhs }
+  let casesOn (l : Level) := mkAppN (.const (mkCasesOnName tName) (l :: us)) params
+  let mut minors := #[]
+  let mut proofs := #[]
+  for c in iv.ctors do
+    let (minor, proof) ← forallTelescope (← inferType (ctorApp c)) fun fs _ => do
+      let body ← reduce (mkAppN (ctorApp c) fs)
+      pure (← mkLambdaFVars fs body, ← mkLambdaFVars fs (← mkEqRefl body))
+    minors := minors.push minor
+    proofs := proofs.push proof
+  let lσ ← getLevel σ
+  let rhsAt (x : Expr) : Expr := mkAppN (mkApp2 (casesOn lσ) (.lam `x ty σ .default) x) minors
+  let motive ← withLocalDeclD `x ty fun x => do
+    mkLambdaFVars #[x] (← mkEq (eAbs.instantiate1 x) (rhsAt x))
+  return .visit { expr := rhsAt d, proof? := mkAppN (mkApp2 (casesOn .zero) motive d) proofs }
+
+/-- Rewrite each `match` with a constant motive in the goal to `casesOn`. -/
+elab "cases_matchers" : tactic => Elab.Tactic.liftMetaTactic1 fun g => do
+  let ctx ← Simp.mkContext (config := { zeta := true }) (congrTheorems := ← getSimpCongrTheorems)
+  let tgt ← instantiateMVars (← g.getType)
+  let (r, _) ← Simp.main tgt ctx (methods := { post := matchToCasesOn })
+  applySimpResultToTarget g tgt r
+
+end Chaitin.CasesMatchers
+
+/-- Prove `Primrec f` or `Primrec₂ f` with `fun_prop`, after `cases_matchers`. -/
+macro "primrec" : tactic => `(tactic| ((try unfold Primrec₂); (try cases_matchers); fun_prop))
 
 end FunProp
 
@@ -237,5 +342,13 @@ theorem foldlM_option {β γ : Type*} (f : β → γ → Option β) :
     | some s =>
       simp only [List.foldl_cons, Option.bind_some, List.foldlM_cons]
       rw [ih]; rfl
+
+@[fun_prop] theorem _root_.Primrec.list_foldlM_option {β γ : Type*} [Primcodable β] [Primcodable γ]
+    {l : α → List γ} {g : α → β} {f : α → β → γ → Option β} (hl : Primrec l) (hg : Primrec g)
+    (hf : Primrec fun p : α × β × γ => f p.1 p.2.1 p.2.2) :
+    Primrec fun a => (l a).foldlM (f a) (g a) := by
+  have : Primrec fun a => (l a).foldl (fun o b => o.bind fun s => f a s b) (some (g a)) := by
+    primrec
+  exact this.of_eq fun a => by rw [foldlM_option]; rfl
 
 end Chaitin

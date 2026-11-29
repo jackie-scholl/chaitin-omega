@@ -3,8 +3,8 @@ import Chaitin.U2.Random.MachinePrimrec
 /-!
 # U2's `decode` is primitive recursive
 
-Each parser function is primitive recursive through its copy in `Chaitin.U2.Random.Copies`.
-`buildS` is split on its opcode, which ranges over a finite type.
+Each parser function is primitive recursive as written, except `BState.feedProg`, which is
+through its copy `feedProgS` in `Chaitin.U2.Random.Copies`.
 -/
 
 namespace Chaitin.U2
@@ -14,21 +14,15 @@ open Chaitin
 variable {α : Type*} [Primcodable α]
 
 theorem finishTok_primrec : Primrec₂ finishTok := by
-  rw [finishTok_eq]; unfold finishTokS; primrec
+  unfold finishTok; primrec
 
 @[fun_prop]
 theorem finishTok_primrec' {n : α → ℕ} {t : α → Tok} (hn : Primrec n) (ht : Primrec t) :
     Primrec fun a => finishTok (n a) (t a) :=
   finishTok_primrec.comp hn ht
 
-@[fun_prop]
-theorem argReg_primrec : Primrec argReg := by
-  unfold argReg; primrec
-
 theorem build_primrec : Primrec₂ Op.build := by
-  rw [build_eq]
-  refine Primrec.finite_cases (F := fun o p => buildS o p.2) Primrec.fst fun o => ?_
-  cases o <;> simp only [buildS] <;> primrec
+  unfold Op.build; primrec
 
 @[fun_prop]
 theorem build_primrec' {o : α → Op} {l : α → List Arg} (ho : Primrec o) (hl : Primrec l) :
@@ -37,7 +31,7 @@ theorem build_primrec' {o : α → Op} {l : α → List Arg} (ho : Primrec o) (h
 
 @[fun_prop]
 theorem close_primrec : Primrec PState.close := by
-  rw [close_eq]; unfold closeS; primrec
+  unfold PState.close; primrec
 
 theorem pstart_primrec : Primrec₂ PState.start := by
   unfold PState.start; primrec
@@ -48,7 +42,7 @@ theorem pstart_primrec' {s : α → PState} {c : α → Code} (hs : Primrec s) (
   pstart_primrec.comp hs hc
 
 theorem feed_primrec : Primrec₂ feed := by
-  rw [feed_eq]; unfold feedS; primrec
+  unfold feed; primrec
 
 @[fun_prop]
 theorem feed_primrec' {s : α → PState} {c : α → Code} (hs : Primrec s) (hc : Primrec c) :
@@ -58,10 +52,10 @@ theorem feed_primrec' {s : α → PState} {c : α → Code} (hs : Primrec s) (hc
 @[fun_prop]
 theorem viable_primrec {s : α → PState} {n acc : α → ℕ} (hs : Primrec s) (hn : Primrec n)
     (hacc : Primrec acc) : Primrec fun a => viable (s a) (n a) (acc a) := by
-  rw [viable_eq]; unfold viableS; primrec
+  unfold viable; primrec
 
 theorem feedProg_primrec : Primrec₂ BState.feedProg := by
-  rw [feedProg_eq]; unfold feedProgS; primrec
+  rw [Copies.feedProg_eq]; unfold Copies.feedProgS; primrec
 
 @[fun_prop]
 theorem feedProg_primrec' {s : α → BState} {b : α → Bool} (hs : Primrec s) (hb : Primrec b) :
@@ -69,7 +63,7 @@ theorem feedProg_primrec' {s : α → BState} {b : α → Bool} (hs : Primrec s)
   feedProg_primrec.comp hs hb
 
 theorem feedBit_primrec : Primrec₂ BState.feedBit := by
-  rw [feedBit_eq]; unfold feedBitS; primrec
+  unfold BState.feedBit; primrec
 
 @[fun_prop]
 theorem feedBit_primrec' {s : α → BState} {b : α → Bool} (hs : Primrec s) (hb : Primrec b) :
@@ -78,10 +72,10 @@ theorem feedBit_primrec' {s : α → BState} {b : α → Bool} (hs : Primrec s) 
 
 @[fun_prop]
 theorem parse_primrec : Primrec parse := by
-  rw [parse_eq]; unfold parseS; primrec
+  unfold parse; primrec
 
 @[fun_prop]
 theorem decode_primrec : Primrec decode := by
-  unfold decode; rw [finish_eq]; unfold finishS; primrec
+  unfold decode PState.finish; primrec
 
 end Chaitin.U2
