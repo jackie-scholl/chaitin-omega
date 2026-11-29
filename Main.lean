@@ -1,37 +1,42 @@
-import Chaitin.Deciders
-import Chaitin.Explore
-import Chaitin.Count
-import Chaitin.Potential
+import Chaitin.U.Deciders
+import Chaitin.U.Explore
+import Chaitin.U.Count
+import Chaitin.U.Potential
 import Chaitin.U2.Count
 import Chaitin.U2.Potential
 
 /-!
-* `lake exe omega table [maxBits] [fuel]` enumerates every word of at most `maxBits` bits and
+The machine U2:
+
+* `lake exe omega u2-table [maxBits] [fuel]` (or `table`) prints the exact halting counts of the
+  machine U2 (`Chaitin.U2.countU2`) next to Table 2 of Calude & Dinneen (2007), and the binary
+  digits of the partial sums `Ω^k_{U2}`.
+* `lake exe omega u2-bounds [depth] [fuel] [cap] [budget]` (or `bounds`) prints the bounds on
+  `Ω_U2` from every word of at most `depth` bits with the check for unreachable `%` and the
+  potential bound on open text (`Chaitin.U2.u2TallyPotWith`; the certificates use the defaults
+  `deadCap` and `deadBudget`, proved sound by `omega2_bounds_pot`), how the gap splits, and the
+  bits of `Ω_U2` that the interval fixes. `u2-bounds-dead` does the same with open text at full
+  weight (`u2TallyDeadWith`, `omega2_bounds_dead`), and `u2-bounds-plain` with neither the check
+  nor the potential (`u2Tally`, `omega2_bounds`).
+
+The deprecated machine `U` (`Chaitin.U`), under the prefix `u`:
+
+* `lake exe omega u table [maxBits] [fuel]` enumerates every word of at most `maxBits` bits and
   prints, per length, how many halt and how many are still `unknown` after `fuel` steps.
-* `lake exe omega bounds [depth] [fuel] [chars]` runs `tailBoundsBasePar fuel chars depth`
+* `lake exe omega u bounds [depth] [fuel] [chars]` runs `tailBoundsBasePar fuel chars depth`
   (default `chars = 3`, as in `omega_bounds_base`), which explores the subtrees below the first
   `chars` characters in parallel, and prints the interval and the binary digits of Ω that it pins
   down, with how many come after the leading zeros. `chars = 0` runs a single task.
-* `lake exe omega compare [depth] [fuel] [chars]` also runs the plain bound, which counts the
+* `lake exe omega u compare [depth] [fuel] [chars]` also runs the plain bound, which counts the
   full weight of every open prefix (`omega_bounds_plain`), sequentially.
-* `lake exe omega chunks depth chars root [slices] [fuel]` writes a chunked certificate for
-  `depth` bits into `root/Chaitin/Chunks/` (see `Chaitin.Chunked`): the jobs below the first
+* `lake exe omega u chunks depth chars root [slices] [fuel]` writes a chunked certificate for
+  `depth` bits into `root/Chaitin/U/Chunks/` (see `Chaitin.U.Chunked`): the jobs below the first
   `chars` characters, timed at a depth of at most 63 bits and cut into about `slices` slices
   (default 100) of similar cost, each with its value computed here, so that the build evaluates
   it only once. Running it again resumes: slices that already have a value are kept.
-* `lake exe omega u2-table [maxBits] [fuel]` prints the exact halting counts of the machine U2
-  (`Chaitin.U2.countU2`) next to Table 2 of Calude & Dinneen (2007), and the binary digits of
-  the partial sums `Ω^k_{U2}`.
-* `lake exe omega u2-bounds [depth] [fuel] [cap] [budget]` prints the bounds on `Ω_U2` from
-  every word of at most `depth` bits with the check for unreachable `%` and the potential bound
-  on open text (`Chaitin.U2.u2TallyPotWith`; the certificates use the defaults `deadCap` and
-  `deadBudget`, proved sound by `omega2_bounds_pot`), how the gap splits, and the bits of `Ω_U2`
-  that the interval fixes. `u2-bounds-dead` does the same with open text at full weight
-  (`u2TallyDeadWith`, `omega2_bounds_dead`), and `u2-bounds-plain` with neither the check nor
-  the potential (`u2Tally`, `omega2_bounds`).
 -/
 
-open Chaitin
+open Chaitin Chaitin.U
 
 def table (maxLen fuel : Nat) : IO Unit := do
   let r := countWords maxLen fuel
@@ -110,7 +115,7 @@ def tokens (s : String) : List String :=
 /-- The statement of a slice: its value `(h, q)` as a literal, or `chunk_cert` to compute it. -/
 def sliceStmt (fuel chars depth a n : Nat) : Option (Nat × Nat) → String
   | some (h, q) =>
-    s!"theorem chunk : Chaitin.chunkSum {fuel} {chars} {depth} {a} {n} = ({h}, {q}) := by native_decide"
+    s!"theorem chunk : Chaitin.U.chunkSum {fuel} {chars} {depth} {a} {n} = ({h}, {q}) := by native_decide"
   | none => s!"chunk_cert chunk : {fuel} {chars} {depth} {a} {n}"
 
 /-- The `(fuel, chars, depth, a, n)` of a slice module written by `sliceStmt`, and its value if
@@ -122,7 +127,7 @@ def readSlice (p : System.FilePath) :
     | ["chunk_cert", "chunk", ":", f, d, r, a, n] =>
       if let [f, d, r, a, n] := [f, d, r, a, n].filterMap String.toNat? then
         return some ((f, d, r, a, n), none)
-    | ["theorem", "chunk", ":", "Chaitin.chunkSum", f, d, r, a, n, "=", h, q, ":=", "by",
+    | ["theorem", "chunk", ":", "Chaitin.U.chunkSum", f, d, r, a, n, "=", h, q, ":=", "by",
         "native_decide"] =>
       if let [f, d, r, a, n, h, q] := [f, d, r, a, n, h, q].filterMap String.toNat? then
         return some ((f, d, r, a, n), some (h, q))
@@ -137,26 +142,28 @@ def writeIfChanged (p : System.FilePath) (s : String) : IO Unit := do
 
 def sliceFile (base c : String) (i count fuel chars depth a n : Nat) (v : Option (Nat × Nat)) :
     String :=
-  s!"import Chaitin.Chunked\n\n/-! Slice {i} of {count} of `Chaitin.Chunks.{base}`, " ++
-  s!"written by `omega chunks`:\njobs {a} to {a + n - 1} of `baseJobs {fuel} {chars} {depth}`. -/\n\n" ++
-  s!"namespace Chaitin.Chunks.{base}.{c}\n\n{sliceStmt fuel chars depth a n v}\n\n" ++
-  s!"end Chaitin.Chunks.{base}.{c}\n"
+  s!"import Chaitin.U.Chunked\n\n/-! Slice {i} of {count} of `Chaitin.U.Chunks.{base}`, " ++
+  s!"written by `omega u chunks`:\njobs {a} to {a + n - 1} of `baseJobs {fuel} {chars} {depth}`.\n" ++
+  s!"Deprecated, like the rest of the machine `U`; not to be extended. -/\n\n" ++
+  s!"namespace Chaitin.U.Chunks.{base}.{c}\n\n{sliceStmt fuel chars depth a n v}\n\n" ++
+  s!"end Chaitin.U.Chunks.{base}.{c}\n"
 
 def topFile (base : String) (names : Array String) (depth chars k fuel count : Nat) : String :=
-  let imports := String.join (names.toList.map fun c => s!"import Chaitin.Chunks.{base}.{c}\n")
+  let imports := String.join (names.toList.map fun c => s!"import Chaitin.U.Chunks.{base}.{c}\n")
   let cs := ",\n".intercalate (names.toList.map fun c => s!"  {base}.{c}.chunk")
-  s!"import Chaitin.CharStep\n{imports}\n" ++
+  s!"import Chaitin.U.CharStep\n{imports}\n" ++
   s!"/-! The {depth}-bit certificate from {names.size} slices of the {count} jobs below " ++
-  s!"{chars} characters,\nwritten by `omega chunks {depth} {chars} <root> {k} {fuel}`. " ++
-  s!"Build it with\n`LEAN_NUM_THREADS=N lake build Chaitin.Chunks.{base}`; see `Chaitin.Chunked`. -/\n\n" ++
-  s!"set_option maxRecDepth 100000\n\nnamespace Chaitin.Chunks\n\n" ++
-  s!"chunked_bounds omega_bounds_{depth} : {fuel} {chars} {depth} [\n{cs}]\n\nend Chaitin.Chunks\n"
+  s!"{chars} characters,\nwritten by `omega u chunks {depth} {chars} <root> {k} {fuel}`. " ++
+  s!"Build it with\n`LEAN_NUM_THREADS=N lake build Chaitin.U.Chunks.{base}`; see `Chaitin.U.Chunked`.\n" ++
+  s!"Deprecated, like the rest of the machine `U`; not to be extended. -/\n\n" ++
+  s!"set_option maxRecDepth 100000\n\nnamespace Chaitin.U.Chunks\n\n" ++
+  s!"chunked_bounds omega_bounds_{depth} : {fuel} {chars} {depth} [\n{cs}]\n\nend Chaitin.U.Chunks\n"
 
 def sliceNames (count : Nat) : Array String :=
   let w := max 3 (toString (count - 1)).length
   (Array.range count).map fun i => s!"C{padNum w i}"
 
-/-- Write the chunk modules of `Chaitin.Chunks.D<depth>` under `root` (see `Chaitin.Chunked`),
+/-- Write the chunk modules of `Chaitin.U.Chunks.D<depth>` under `root` (see `Chaitin.U.Chunked`),
 then compute the missing slice values in parallel and write each into its module as it is done.
 When the slices already there cover the jobs and `D<depth>.lean` is what this command writes, it
 keeps their cuts and values, so an interrupted run resumes; otherwise it cuts again and keeps the
@@ -164,8 +171,8 @@ values of the slices whose `(a, n)` did not change. -/
 def chunks (depth chars : Nat) (root : System.FilePath) (k fuel : Nat) : IO Unit := do
   let jobs := baseJobs fuel chars depth
   let base := s!"D{depth}"
-  let dir := root / "Chaitin" / "Chunks" / base
-  let top := root / "Chaitin" / "Chunks" / s!"{base}.lean"
+  let dir := root / "Chaitin" / "U" / "Chunks" / base
+  let top := root / "Chaitin" / "U" / "Chunks" / s!"{base}.lean"
   let mut old : Array (Nat × Nat × Option (Nat × Nat)) := #[]
   if ← dir.pathExists then
     for e in ← dir.readDir do
@@ -235,7 +242,7 @@ def chunks (depth chars : Nat) (root : System.FilePath) (k fuel : Nat) : IO Unit
       IO.ofExcept (← IO.wait t)
     let t1 ← IO.monoMsNow
     IO.println s!"computed them in {t1 - t0} ms"
-  IO.println s!"wrote {dir}/C*.lean and {dir}.lean; build with `LEAN_NUM_THREADS=N lake build Chaitin.Chunks.{base}`"
+  IO.println s!"wrote {dir}/C*.lean and {dir}.lean; build with `LEAN_NUM_THREADS=N lake build Chaitin.U.Chunks.{base}`"
 
 /-! ### `u2-table` -/
 
@@ -286,21 +293,36 @@ def u2BoundsCmd (mode : Nat) (depth fuel cap budget : Nat) : IO Unit := do
   IO.println s!"  gap {hi - t.halt} / 2^{depth}: open text {text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
   IO.println s!"  the endpoints share {k} leading bits, {k - zeros} significant: 0.{bits}"
 
-def main (args : List String) : IO Unit := do
+def usage : String :=
+  "usage: omega (u2-table [maxBits] [fuel] | u2-bounds [depth] [fuel] [cap] [budget] | " ++
+  "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel])\n" ++
+  "  `table` and `bounds` are `u2-table` and `u2-bounds`.\n" ++
+  "Deprecated machine U: omega u (table [maxBits] [fuel] | bounds [depth] [fuel] [chars] | " ++
+  "compare [depth] [fuel] [chars] | chunks depth chars root [slices] [fuel])"
+
+/-- The commands for the deprecated machine `U`, after the prefix `u`. -/
+def uMain (args : List String) : IO Unit := do
   let num (i : Nat) (dflt : Nat) := (args[i]? >>= String.toNat?).getD dflt
   match args[0]? with
   | some "bounds" => bounds (num 1 28) (num 2 100) (num 3 3) false
   | some "compare" => bounds (num 1 28) (num 2 100) (num 3 3) true
   | some "table" => table (num 1 42) (num 2 100)
-  | some "u2-table" => u2Table (num 1 50) (num 2 10000)
-  | some "u2-bounds" =>
+  | some "chunks" =>
+    match (args[3]? : Option String) with
+    | some root => chunks (num 1 56) (num 2 3) root (num 4 100) (num 5 100)
+    | none => IO.println "usage: omega u chunks depth chars root [slices] [fuel]"
+  | _ => IO.println usage
+
+def main (args : List String) : IO Unit := do
+  let num (i : Nat) (dflt : Nat) := (args[i]? >>= String.toNat?).getD dflt
+  match args[0]? with
+  | some "u" => uMain args.tail
+  | some "u2-table" | some "table" => u2Table (num 1 50) (num 2 10000)
+  | some "u2-bounds" | some "bounds" =>
     u2BoundsCmd 2 (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget)
   | some "u2-bounds-dead" =>
     u2BoundsCmd 1 (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget)
   | some "u2-bounds-plain" => u2BoundsCmd 0 (num 1 44) (num 2 1000) 0 0
-  | some "chunks" =>
-    match (args[3]? : Option String) with
-    | some root => chunks (num 1 56) (num 2 3) root (num 4 100) (num 5 100)
-    | none => IO.println "usage: omega chunks depth chars root [slices] [fuel]"
-  | _ =>
-    IO.println "usage: omega (table [maxBits] [fuel] | bounds [depth] [fuel] | compare [depth] [fuel] | chunks depth chars root [slices] [fuel])"
+  | some "compare" | some "chunks" =>
+    IO.println s!"`{args[0]!}` is a command of the deprecated machine U: run `omega u {args[0]!} …`"
+  | _ => IO.println usage

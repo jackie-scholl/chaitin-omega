@@ -3,7 +3,7 @@
 
 C. S. Calude, M. J. Dinneen, *Exact Approximations of Omega Numbers*, Int. J. Bifurcation and
 Chaos 17(6) (2007); CDMTCS report 293 (2006), §3 and §6. The machine is separate from `U`
-(`Chaitin.Syntax`) and shares no code with it.
+(`Chaitin.U.Syntax`) and shares no code with it.
 
 The alphabet has 16 symbols, 4 bits each:
 
