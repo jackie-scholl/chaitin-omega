@@ -127,6 +127,83 @@ theorem step_pad {Q P : Program} {N : Nat} {ins : Instr} {c c' d : Config}
       · cases hd
         exact ⟨_, rfl, ⟨by simp [Config.adv, hpad.1], hpad.2⟩⟩
 
+theorem step_regs_size {P : Program} {c d : Config} (h : step P c = .next d) :
+    d.regs.size = c.regs.size := by
+  unfold step at h
+  split at h
+  · cases h
+  · next i _ =>
+    cases i with
+    | eq r x t =>
+      simp only [exec] at h
+      split_ifs at h <;> cases h <;> rfl
+    | read r =>
+      simp only [exec] at h
+      split at h
+      · cases h
+      · cases h; simp [Config.put, Config.adv]
+    | halt => simp only [exec] at h; split_ifs at h
+    | set r x | add r x => simp only [exec] at h; cases h; simp [Config.put, Config.adv]
+
+/-- The induction of `hmass_straight`: the runs of `Bl %` that halt within `k` steps, from a
+configuration with `n` registers, weigh at most the halting mass of `P` from its padding. -/
+theorem hmassN_le_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
+    (hgetP : ∀ i : Nat, P.body[i]? = (Bl ++ (Rl ++ [Instr.halt]))[i]?)
+    (hB : ∀ i ∈ Bl, i.regsBelow n = true)
+    (hone : ∀ c : Config, Bl.length ≤ c.pc → c.pc ≤ Bl.length + Rl.length → hmass P c = 1)
+    (hQsz : Bl.length + 1 ≤ P.body.size) :
+    ∀ k (c c' : Config), c.regs.size = n → c.Pad P.nregs c' →
+      hmassN ⟨(Bl ++ [Instr.halt]).toArray, n⟩ k c ≤ hmass P c' := by
+  intro k
+  induction k with
+  | zero => intro c c' _ _; rw [hmassN_zero]; exact bot_le
+  | succ k ih =>
+    intro c c' hsz hpad
+    by_cases hlt : c.pc < Bl.length
+    · have hQi : (Program.body ⟨(Bl ++ [Instr.halt]).toArray, n⟩)[c.pc]? = Bl[c.pc]? := by
+        simp [List.getElem?_append_left hlt]
+      have hPi : P.body[c.pc]? = Bl[c.pc]? := by rw [hgetP, List.getElem?_append_left hlt]
+      obtain ⟨ins, hins⟩ : ∃ ins, Bl[c.pc]? = some ins :=
+        ⟨_, List.getElem?_eq_getElem hlt⟩
+      rw [hins] at hQi hPi
+      have hPi' : P.body[c'.pc]? = some ins := by rw [hpad.1]; exact hPi
+      have hreg : ins.regsBelow c.regs.size = true := by
+        rw [hsz]; exact hB ins (List.mem_of_getElem? hins)
+      cases ins with
+      | halt =>
+        unfold hmass
+        rw [hmassOf_halt (stepOf_halts P) hPi']
+        exact hmassN_le_one _ k.succ c
+      | read r =>
+        unfold hmassN hmass
+        rw [hmassOf_read (stepOf_run _ k) hQi, hmassOf_read (stepOf_halts P) hPi']
+        simp only [Instr.regsBelow, decide_eq_true_eq] at hreg
+        gcongr
+        · exact ih _ _ (by simp [Config.put, Config.adv, hsz]) (hpad.put hreg 0)
+        · exact ih _ _ (by simp [Config.put, Config.adv, hsz]) (hpad.put hreg 1)
+      | eq r x t | set r x | add r x =>
+        unfold hmassN
+        rcases hmassOf_det (stepOf_run _ k) hQi (by simp) (by simp) with ⟨-, h0⟩ | ⟨d, hd, he⟩
+        · rw [h0]; exact bot_le
+        · rw [he]
+          obtain ⟨d', hd', hpd⟩ := step_pad hQi hPi (by simpa using hQsz) hreg hpad hd
+          rcases hmassOf_det (stepOf_halts P) hPi' (by simp) (by simp) with
+            ⟨hf, -⟩ | ⟨e, he2, he3⟩
+          · rw [hd'] at hf; cases hf
+          · rw [hd'] at he2
+            cases he2
+            unfold hmass
+            rw [he3]
+            exact ih d d' (by rw [step_regs_size hd]; exact hsz) hpd
+    · by_cases heq : c.pc = Bl.length
+      · rw [hone c' (by rw [hpad.1]; omega) (by rw [hpad.1]; omega)]
+        exact hmassN_le_one _ _ c
+      · have hnone : (Program.body ⟨(Bl ++ [Instr.halt]).toArray, n⟩)[c.pc]? = none := by
+          simp; omega
+        unfold hmassN
+        rw [hmassOf_none (stepOf_run _ k) hnone]
+        exact bot_le
+
 /-- **The straight-line bound on programs.** `P` runs the instructions `Bl`, then
 instructions without `=` up to a final `%`. Its halting mass is at least that of `Bl %`, with
 `n ≤ P.nregs` registers, when `Bl` names only registers below `n`. -/
@@ -135,7 +212,6 @@ theorem hmass_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
     (hR : ∀ i ∈ Rl, i.isEq = false) (hlast : Rl.getLast? = some .halt) :
     hmass ⟨(Bl ++ [Instr.halt]).toArray, n⟩ (Program.start ⟨(Bl ++ [Instr.halt]).toArray, n⟩ []) ≤
       hmass P (P.start []) := by
-  set Q : Program := ⟨(Bl ++ [Instr.halt]).toArray, n⟩ with hQdef
   obtain ⟨Rl', rfl⟩ : ∃ l, Rl = l ++ [Instr.halt] := by
     rcases List.eq_nil_or_concat Rl with h | ⟨l, a, h⟩
     · subst h; simp at hlast
@@ -156,69 +232,13 @@ theorem hmass_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
     exact hR ins (List.mem_of_getElem? h)
   have hone : ∀ c : Config, Bl.length ≤ c.pc → c.pc ≤ Bl.length + Rl'.length → hmass P c = 1 :=
     fun c h1 h2 => hmass_straight_one hsize hlastP hRP _ c (Nat.add_sub_cancel' h2) h1
-  have hQsz : Q.body.size ≤ P.body.size := by simp [hQdef, hsize]
-  have key : ∀ k (c c' : Config), c.regs.size = n → c.Pad P.nregs c' →
-      hmassN Q k c ≤ hmass P c' := by
-    intro k
-    induction k with
-    | zero => intro c c' _ _; rw [hmassN_zero]; exact bot_le
-    | succ k ih =>
-      intro c c' hsz hpad
-      by_cases hlt : c.pc < Bl.length
-      · have hQi : Q.body[c.pc]? = Bl[c.pc]? := by
-          simp [hQdef, List.getElem?_append_left hlt]
-        have hPi : P.body[c.pc]? = Bl[c.pc]? := by rw [hgetP, List.getElem?_append_left hlt]
-        obtain ⟨ins, hins⟩ : ∃ ins, Bl[c.pc]? = some ins :=
-          ⟨_, List.getElem?_eq_getElem hlt⟩
-        rw [hins] at hQi hPi
-        have hPi' : P.body[c'.pc]? = some ins := by rw [hpad.1]; exact hPi
-        have hreg : ins.regsBelow c.regs.size = true := by
-          rw [hsz]; exact hB ins (List.mem_of_getElem? hins)
-        cases ins with
-        | halt =>
-          unfold hmass
-          rw [hmassOf_halt (stepOf_halts P) hPi']
-          exact hmassN_le_one Q k.succ c
-        | read r =>
-          unfold hmassN hmass
-          rw [hmassOf_read (stepOf_run Q k) hQi, hmassOf_read (stepOf_halts P) hPi']
-          simp only [Instr.regsBelow, decide_eq_true_eq] at hreg
-          gcongr
-          · exact ih _ _ (by simp [Config.put, Config.adv, hsz]) (hpad.put hreg 0)
-          · exact ih _ _ (by simp [Config.put, Config.adv, hsz]) (hpad.put hreg 1)
-        | eq r x t | set r x | add r x =>
-          unfold hmassN
-          rcases hmassOf_det (stepOf_run Q k) hQi (by simp) (by simp) with ⟨-, h0⟩ | ⟨d, hd, he⟩
-          · rw [h0]; exact bot_le
-          · rw [he]
-            obtain ⟨d', hd', hpd⟩ := step_pad hQi hPi hQsz hreg hpad hd
-            rcases hmassOf_det (stepOf_halts P) hPi' (by simp) (by simp) with
-              ⟨hf, -⟩ | ⟨e, he2, he3⟩
-            · rw [hd'] at hf; cases hf
-            · rw [hd'] at he2
-              cases he2
-              unfold hmass
-              rw [he3]
-              have hds : d.regs.size = n := by
-                revert hd
-                simp only [step, hQi, exec]
-                first
-                | (split_ifs <;> intro hd <;> cases hd <;> simp [Config.adv, hsz])
-                | (intro hd; cases hd; simp [Config.put, Config.adv, hsz])
-              exact ih d d' hds hpd
-      · by_cases heq : c.pc = Bl.length
-        · rw [hone c' (by rw [hpad.1]; omega) (by rw [hpad.1]; omega)]
-          exact hmassN_le_one Q _ c
-        · have hnone : Q.body[c.pc]? = none := by
-            simp [hQdef]; omega
-          unfold hmassN
-          rw [hmassOf_none (stepOf_run Q k) hnone]
-          exact bot_le
-  have h := mul_hmass_le (K := 1) (P := Q) (c := Q.start []) (y := hmass P (P.start []))
+  have h := mul_hmass_le (K := 1) (c := Program.start ⟨(Bl ++ [Instr.halt]).toArray, n⟩ [])
+    (y := hmass P (P.start []))
     fun k => by
       rw [one_mul]
-      refine key k _ _ (by simp [Program.start, hQdef]) ⟨rfl, ?_⟩
-      simp [Program.start, hQdef, Array.replicate_append_replicate, Nat.add_sub_cancel' hn]
+      refine hmassN_le_straight hgetP hB hone (by omega) k _ _ (by simp [Program.start])
+        ⟨rfl, ?_⟩
+      simp [Program.start, Array.replicate_append_replicate, Nat.add_sub_cancel' hn]
   simpa using h
 
 end Chaitin.U2
