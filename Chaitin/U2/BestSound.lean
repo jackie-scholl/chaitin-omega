@@ -2,6 +2,7 @@ import Chaitin.U2.Best
 import Chaitin.U2.AdaptiveSound
 import Chaitin.U2.DataBoundSound
 import Chaitin.U2.TextDeadSound
+import Chaitin.U2.LowPotSound
 
 /-!
 # Soundness of the combined explorer
@@ -13,11 +14,13 @@ read (`haltMass_eq_hmass`), so `dataBound` is a sound leaf charge (`chargeData_s
 builds, is kept by every charge, and makes every bound it gives hold; for `chargerTable` the
 invariant is `BTable.Sound`.
 
-* `omega2_bounds_best_with`: bounds on `Ω_U2` for any sound text check, sound charger and
-  potential that bounds open text;
-* `omega2_bounds_best` for `u2BoundsBest`, and `omega2_bounds_jobsBest` for its jobs;
-* `exploreTB_none`: with no check and no charge, `exploreTB` is `exploreTA` with the full-weight
-  charge.
+* `omega2_bounds_best_with`: bounds on `Ω_U2` for any sound text check, sound charger,
+  potential that bounds open text from above and lower potential that bounds it from below;
+* `omega2_bounds_best` for `u2BoundsBest` (with `potLo`, by `tailOf_ge_potLo` and
+  `exploreTBC_eq`), and `omega2_bounds_jobsBest` for its jobs; `omega2_bounds_best0` and
+  `omega2_bounds_jobsBest0` without the lower bound on open text;
+* `exploreTB_none`: with no check, no charge and `potL = 0`, `exploreTB` is `exploreTA` with the
+  full-weight charge.
 -/
 
 open scoped ENNReal
@@ -203,14 +206,29 @@ theorem exploreDBtS_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D
 
 /-! ## Text nodes -/
 
+/-- An open text leaf charged `pot s` from above and `potL s` from below. -/
+theorem boundsA_textL {D : Nat} {pot potL : PState → Nat}
+    (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
+      tailOf Halts p * D ≤ weight p * pot s)
+    (hlo : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
+      weight p * potL s ≤ tailOf Halts p * D)
+    {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits)
+    (b x y : Nat) :
+    (⟨0, 0, 2 ^ b * pot s, 2 ^ b * potL s, 0, x, y⟩ : ATally).BoundsA D p (p.length + b) :=
+  boundsA_leaf (lo := potL s) (hi := pot s) (by rw [mul_comm (potL s : ℝ≥0∞)]; exact hlo p s hp hm)
+    (by rw [mul_comm (pot s : ℝ≥0∞)]; exact hpot p s hp hm) (by simp [ATally.loS])
+    (by simp [ATally.hiS])
+
 theorem exploreTB_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk : TextCheck}
     (hchk : chk.Sound) {D : Nat} {ch : Charger α} (hch : ch.Sound D) (fuel : Nat)
-    {pot : PState → Nat}
+    {pot potL : PState → Nat}
     (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      tailOf Halts p * D ≤ weight p * pot s) (E Ed : Nat) :
+      tailOf Halts p * D ≤ weight p * pot s)
+    (hlo : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
+      weight p * potL s ≤ tailOf Halts p * D) (E Ed : Nat) :
     ∀ (b : Nat) (s : PState) (p : Word),
     parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      (exploreTB dead chk D ch fuel pot E Ed b s).BoundsA D p (p.length + b)
+      (exploreTB dead chk D ch fuel pot potL E Ed b s).BoundsA D p (p.length + b)
   | b + 4, s, p, hp, hm => by
     rw [exploreTB]
     split
@@ -236,47 +254,119 @@ theorem exploreTB_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk
           have hpc' : parse (p ++ c.toBits) = some ⟨s', 0, 0⟩ := by simpa using hpc
           split
           · next hk => exact boundsA_dead (hchk _ _ hpc' hk) rfl _
-          · refine exploreTB_sound hdead hchk hch fuel hpot E Ed b s' _ hpc' ?_
+          · refine exploreTB_sound hdead hchk hch fuel hpot hlo E Ed b s' _ hpc' ?_
             intro bits h
             simp [PState.finish, h] at hfin
-    · exact boundsA_text hpot hp hm _ _ _
+    · exact boundsA_textL hpot hlo hp hm _ _ _
   | 0, s, p, hp, hm | 1, s, p, hp, hm | 2, s, p, hp, hm | 3, s, p, hp, hm => by
     simp only [exploreTB]
-    exact boundsA_text hpot hp hm _ _ _
+    exact boundsA_textL hpot hlo hp hm _ _ _
+
+/-- The cached explorer is `exploreTB` with `potLoWith F prm`. -/
+theorem exploreTBC_eq {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
+    (fuel : Nat) (pot : PState → Nat) (F : Array Nat) (prm : DBParams) (E Ed : Nat) :
+    ∀ b (qc : List Instr × Nat) (s : PState), qc = (s.done, qOf prm s.done) →
+      exploreTBC dead chk D ch fuel pot F prm E Ed b qc s =
+        exploreTB dead chk D ch fuel pot (potLoWith F prm) E Ed b s
+  | b + 4, qc, s, hq => by
+    rw [exploreTBC, exploreTB]
+    split
+    · congr 1
+      refine congrArg (fun f => List.foldr f 0 (List.finRange 16)) (funext fun c => funext fun acc => ?_)
+      congr 1
+      cases feed s c with
+      | none => rfl
+      | some s' =>
+        simp only
+        cases s'.finish with
+        | some x => rfl
+        | none =>
+          simp only
+          split
+          · rfl
+          · refine exploreTBC_eq dead chk D ch fuel pot F prm E Ed b _ s' ?_
+            unfold qCache
+            split
+            · next h =>
+              rw [hq] at h ⊢
+              simp only at h
+              rw [h]
+            · rfl
+    · subst hq
+      simp [potLoWith]
+  | 0, qc, s, h | 1, qc, s, h | 2, qc, s, h | 3, qc, s, h => by
+    subst h
+    simp [exploreTBC, exploreTB, potLoWith]
+
+theorem u2TallyBest_eq (fuel R E Ed : Nat) :
+    u2TallyBest fuel R E Ed =
+      u2TallyBestWith textCheck u2Charger u2Pot (potLoWith slTable dbDefault) fuel R E Ed :=
+  exploreTBC_eq _ _ _ _ _ _ _ _ _ _ R _ PState.init rfl
+
+theorem jobValBestC_eq {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
+    (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat) (j : Job) :
+    jobValBestC chk ch pot F prm fuel E Ed j = jobValBest chk ch pot (potLoWith F prm) fuel E Ed j := by
+  unfold jobValBestC jobValBest
+  split
+  · rfl
+  · split
+    · rfl
+    · exact exploreTBC_eq _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
 
 /-! ## Bounds on `Ω_U2` -/
 
 /-- **Bounds on `Ω_U2` from the combined explorer**, for any sound text check, any sound
-charger in units of `1 / potD` and any potential that bounds the mass below open text. -/
+charger in units of `1 / potD`, any potential that bounds the mass below open text from above
+and any lower potential that bounds it from below. -/
 theorem omega2_bounds_best_with {α : Type} {chk : TextCheck} (hchk : chk.Sound)
-    {ch : Charger α} (hch : ch.Sound potD) {pot : PState → Nat}
+    {ch : Charger α} (hch : ch.Sound potD) {pot potL : PState → Nat}
     (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      tailOf Halts p * potD ≤ weight p * pot s) (fuel R E Ed : Nat) :
-    let t := u2TallyBestWith chk ch pot fuel R E Ed
+      tailOf Halts p * potD ≤ weight p * pot s)
+    (hlo : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
+      weight p * potL s ≤ tailOf Halts p * potD) (fuel R E Ed : Nat) :
+    let t := u2TallyBestWith chk ch pot potL fuel R E Ed
     (t.lo potD : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi potD : ℝ≥0∞) / 2 ^ R := by
-  have hs := exploreTB_sound u2Dead_sound hchk hch fuel hpot E Ed R PState.init [] rfl
+  have hs := exploreTB_sound u2Dead_sound hchk hch fuel hpot hlo E Ed R PState.init [] rfl
     (by intro bits h; cases h)
   simp only [List.length_nil, zero_add] at hs
   exact omega2_bounds_of_boundsA (by simp [potD]) hs
 
+/-- No lower bound on open text. -/
+theorem zero_le_tailOf_mul : ∀ (p : Word) (s : PState), parse p = some ⟨s, 0, 0⟩ →
+    (∀ bits, s.mode ≠ .data bits) →
+      weight p * (((fun _ => 0) : PState → Nat) s : ℝ≥0∞) ≤ tailOf Halts p * potD := by
+  intro _ _ _ _
+  simp
+
 /-- **Bounds on `Ω_U2` from the combined explorer** (`deadFrom`, `textCheck`, `dataBound` with
-one table per program, `u2Pot`): `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` for any thresholds. -/
+one table per program, `u2Pot`, `potLo`): `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` for any thresholds. -/
 theorem omega2_bounds_best (fuel R E Ed lo hi : Nat) (h : u2BoundsBest fuel R E Ed = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
-  simp only [u2BoundsBest, Prod.mk.injEq] at h
+  simp only [u2BoundsBest, u2TallyBest_eq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_best_with textCheck_sound u2Charger_sound u2Pot_sound fuel R E Ed
+  exact omega2_bounds_best_with textCheck_sound u2Charger_sound u2Pot_sound
+    (fun _ _ hp hm => tailOf_ge_potLo hp hm) fuel R E Ed
+
+/-- `omega2_bounds_best` without the lower bound on open text. -/
+theorem omega2_bounds_best0 (fuel R E Ed lo hi : Nat) (h : u2BoundsBest0 fuel R E Ed = (lo, hi)) :
+    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
+  simp only [u2BoundsBest0, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact omega2_bounds_best_with textCheck_sound u2Charger_sound u2Pot_sound zero_le_tailOf_mul
+    fuel R E Ed
 
 /-! ## Jobs -/
 
 /-- The combined values of the jobs of any frontier bound the mass below its root. -/
 theorem frontier_boundsBest {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch : Charger α}
-    (hch : ch.Sound potD) {pot : PState → Nat}
+    (hch : ch.Sound potD) {pot potL : PState → Nat}
     (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      tailOf Halts p * potD ≤ weight p * pot s) (fuel E Ed : Nat) (splits : List (List Nat)) :
+      tailOf Halts p * potD ≤ weight p * pot s)
+    (hlo : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
+      weight p * potL s ≤ tailOf Halts p * potD) (fuel E Ed : Nat) (splits : List (List Nat)) :
     ∀ (b : Nat) (path : List Nat) (s : PState) (p : Word),
     parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      (sumTA ((frontier splits path b s).map (jobValBest chk ch pot fuel E Ed))).BoundsA potD p
+      (sumTA ((frontier splits path b s).map (jobValBest chk ch pot potL fuel E Ed))).BoundsA potD p
         (p.length + b)
   | b + 4, path, s, p, hp, hm => by
     have hs : s.finish = none := by
@@ -303,15 +393,15 @@ theorem frontier_boundsBest {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch
         cases hfin : s'.finish with
         | some x =>
           obtain ⟨P, d⟩ := x
-          show (jobValBest chk ch pot fuel E Ed _ + 0).BoundsA _ _ _
+          show (jobValBest chk ch pot potL fuel E Ed _ + 0).BoundsA _ _ _
           rw [ATally.add_zero]
           simp only [jobValBest, hfin]
           exact exploreDBtS_sound u2Dead_sound hch Ed P fuel b d _ (by simp [decode, hpc, hfin])
         | none =>
-          refine frontier_boundsBest hchk hch hpot fuel E Ed splits b _ s' _ (by simpa using hpc) ?_
+          refine frontier_boundsBest hchk hch hpot hlo fuel E Ed splits b _ s' _ (by simpa using hpc) ?_
           intro bits h
           simp [PState.finish, h] at hfin
-    · show (jobValBest chk ch pot fuel E Ed _ + 0).BoundsA _ _ _
+    · show (jobValBest chk ch pot potL fuel E Ed _ + 0).BoundsA _ _ _
       rw [ATally.add_zero]
       exact job path (b + 4) s p hp hm hs
   | 0, path, s, p, hp, hm | 1, path, s, p, hp, hm | 2, path, s, p, hp, hm
@@ -322,17 +412,17 @@ theorem frontier_boundsBest {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch
       · next bits h => exact absurd h (hm bits)
       · rfl
     simp only [frontier]
-    show (jobValBest chk ch pot fuel E Ed _ + 0).BoundsA _ _ _
+    show (jobValBest chk ch pot potL fuel E Ed _ + 0).BoundsA _ _ _
     rw [ATally.add_zero]
     exact job path _ s p hp hm hs
 where
   job (path : List Nat) (b : Nat) (s : PState) (p : Word) (hp : parse p = some ⟨s, 0, 0⟩)
       (hm : ∀ bits, s.mode ≠ .data bits) (hs : s.finish = none) :
-      (jobValBest chk ch pot fuel E Ed (path, b, s)).BoundsA potD p (p.length + b) := by
+      (jobValBest chk ch pot potL fuel E Ed (path, b, s)).BoundsA potD p (p.length + b) := by
     simp only [jobValBest, hs]
     split
     · next hk => exact boundsA_dead (hchk _ _ hp hk) rfl _
-    · exact exploreTB_sound u2Dead_sound hchk hch fuel hpot E Ed _ s p hp hm
+    · exact exploreTB_sound u2Dead_sound hchk hch fuel hpot hlo E Ed _ s p hp hm
 
 /-- **Bounds on `Ω_U2` from the combined values of the jobs** of any frontier, as in
 `omega2_bounds_best`. -/
@@ -340,12 +430,31 @@ theorem omega2_bounds_jobsBest {fuel E Ed R : Nat} {splits : List (List Nat)} {t
     {lo hi : Nat} (h : u2JobsFromBest fuel E Ed R splits 0 = t) (hlo : t.lo potD = lo)
     (hhi : t.hi potD = hi) :
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
-  have hs := frontier_boundsBest textCheck_sound u2Charger_sound u2Pot_sound fuel E Ed splits R []
+  have hs := frontier_boundsBest textCheck_sound u2Charger_sound u2Pot_sound
+    (fun _ _ hp hm => tailOf_ge_potLo (prm := dbDefault) hp hm) fuel E Ed splits R []
     PState.init [] rfl (by intro bits h; cases h)
   simp only [List.length_nil, zero_add] at hs
   rw [u2JobsFromBest, List.drop_zero] at h
   have e : sumTA ((frontier splits [] R PState.init).map
-      (jobValBest textCheck u2Charger u2Pot fuel E Ed)) = t := h
+      (jobValBest textCheck u2Charger u2Pot (potLoWith slTable dbDefault) fuel E Ed)) = t := by
+    rw [← h]
+    congr 1
+    exact List.map_congr_left fun j _ => (jobValBestC_eq _ _ _ _ _ _ _ _ j).symm
+  rw [e] at hs
+  subst hlo hhi
+  exact omega2_bounds_of_boundsA (by simp [potD]) hs
+
+/-- `omega2_bounds_jobsBest` without the lower bound on open text. -/
+theorem omega2_bounds_jobsBest0 {fuel E Ed R : Nat} {splits : List (List Nat)} {t : ATally}
+    {lo hi : Nat} (h : u2JobsFromBest0 fuel E Ed R splits 0 = t) (hlo : t.lo potD = lo)
+    (hhi : t.hi potD = hi) :
+    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
+  have hs := frontier_boundsBest textCheck_sound u2Charger_sound u2Pot_sound zero_le_tailOf_mul
+    fuel E Ed splits R [] PState.init [] rfl (by intro bits h; cases h)
+  simp only [List.length_nil, zero_add] at hs
+  rw [u2JobsFromBest0, List.drop_zero] at h
+  have e : sumTA ((frontier splits [] R PState.init).map
+      (jobValBest textCheck u2Charger u2Pot (fun _ => 0) fuel E Ed)) = t := h
   rw [e] at hs
   subst hlo hhi
   exact omega2_bounds_of_boundsA (by simp [potD]) hs
@@ -377,11 +486,11 @@ theorem exploreDBt_none (dead : DeadCheck) {D : Nat} (hD : 1 < D) (Ed : Nat) (P 
           rw [i0, i1]
         · rfl
 
-/-- With no text check and no charge, the combined explorer is the adaptive one with the
-full-weight charge. -/
+/-- With no text check, no charge and no lower potential, the combined explorer is the adaptive
+one with the full-weight charge. -/
 theorem exploreTB_none (dead : DeadCheck) {D : Nat} (hD : 1 < D) (fuel : Nat) (pot : PState → Nat)
     (E Ed : Nat) : ∀ b s,
-    exploreTB dead (fun _ => false) D Charger.none fuel pot E Ed b s =
+    exploreTB dead (fun _ => false) D Charger.none fuel pot (fun _ => 0) E Ed b s =
       exploreTA dead (chargeFull D) fuel pot E Ed b s
   | b + 4, s => by
     rw [exploreTB, exploreTA]
@@ -399,11 +508,12 @@ theorem exploreTB_none (dead : DeadCheck) {D : Nat} (hD : 1 < D) (fuel : Nat) (p
           obtain ⟨P, d⟩ := x
           exact exploreDBt_none dead hD Ed P _ _ _ _ _ _ _
         | none => exact exploreTB_none dead hD fuel pot E Ed b s'
-    · simp only [h, ↓reduceIte]
-  | 0, s | 1, s | 2, s | 3, s => by simp only [exploreTB, exploreTA]
+    · simp only [h, ↓reduceIte, mul_zero]
+  | 0, s | 1, s | 2, s | 3, s => by simp only [exploreTB, exploreTA, mul_zero]
 
 theorem u2TallyBestWith_none (fuel R E Ed : Nat) :
-    u2TallyBestWith (fun _ => false) Charger.none u2Pot fuel R E Ed = u2TallyA fuel R E Ed :=
+    u2TallyBestWith (fun _ => false) Charger.none u2Pot (fun _ => 0) fuel R E Ed =
+      u2TallyA fuel R E Ed :=
   exploreTB_none u2Dead (by simp [potD]) fuel u2Pot E Ed R PState.init
 
 end Chaitin.U2

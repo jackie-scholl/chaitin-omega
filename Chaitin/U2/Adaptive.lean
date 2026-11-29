@@ -35,7 +35,8 @@ structure ATally where
   undec : Nat
   /-- Open text leaves. -/
   text : Nat
-  /-- The lower charges of the data leaves. -/
+  /-- The lower charges of the data leaves (and, in `Chaitin.U2.exploreTB`, of the open text
+  leaves). -/
   dlo : Nat
   /-- The upper charges of the data leaves. -/
   dhi : Nat

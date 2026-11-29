@@ -1,6 +1,7 @@
 import Chaitin.U2.Adaptive
 import Chaitin.U2.DataBound
 import Chaitin.U2.TextDead
+import Chaitin.U2.LowPot
 
 /-!
 # One explorer with every bound
@@ -17,13 +18,19 @@ Where the run is still going after `fuel` steps with all its data read, the char
 well, as in `exploreDB`. A data node is expanded only when its interval is wider than one unit
 (`lo + 1 < hi`), since rounding down in a loop leaves `lo` one below `hi` for good.
 
-With no text check and no charge (`Charger.none`) this is `exploreTA` with the full-weight charge
-(`Chaitin.U2.exploreTB_none`). The potential `pot` is a parameter, `u2Pot` by default.
+An open text leaf `s` with `b` bits left is charged `2^b · pot s` from above and
+`2^b · potL s` from below, both in units of `1 / D`; the lower charge goes to `dlo`, with the
+lower charges of the data leaves. The potential `pot` is `u2Pot` by default, and the lower
+potential `potL` is `potLo` of `Chaitin.U2.LowPot`, whose `qOf` depends only on the finished code
+`s.done`: `exploreTBC` keeps it down the tree (`Chaitin.U2.exploreTBC_eq`).
+With no text check, no charge (`Charger.none`) and `potL = 0` this is `exploreTA` with the
+full-weight charge (`Chaitin.U2.exploreTB_none`).
 Soundness: `Chaitin.U2.omega2_bounds_best_with`, `Chaitin.U2.omega2_bounds_best`.
 
 The default instance is `u2TallyBest` (`deadFrom`, `textCheck`, `dataBound` with `dbDefault`,
-`u2Pot`), and `u2JobValBest`, `u2ChunkSumBest`, `u2JobsFromBest` are the jobs of
-`Chaitin.U2.Jobs` with it, for chunked certificates.
+`u2Pot`, `potLo`), and `u2JobValBest`, `u2ChunkSumBest`, `u2JobsFromBest` are the jobs of
+`Chaitin.U2.Jobs` with it, for chunked certificates. The same without the lower bound on open
+text (`potL = 0`) is `u2TallyBest0`, `u2JobValBest0`, `u2ChunkSumBest0` and `u2JobsFromBest0`.
 -/
 
 namespace Chaitin.U2
@@ -96,9 +103,9 @@ def exploreDBtS {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed :
     (fuel b : Nat) (d : List Bool) : ATally :=
   exploreDBt dead D ch Ed P Option.none b fuel (P.start d) (P.start d) 1 0
 
-/-- `exploreTA` with the text check `chk` and the charger `ch`. -/
+/-- `exploreTA` with the text check `chk`, the charger `ch` and the lower potential `potL`. -/
 def exploreTB {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
-    (fuel : Nat) (pot : PState → Nat) (E Ed : Nat) : Nat → PState → ATally
+    (fuel : Nat) (pot potL : PState → Nat) (E Ed : Nat) : Nat → PState → ATally
   | b + 4, s =>
     if E ≤ 2 ^ (b + 4) * pot s then
       ⟨0, 0, 0, 0, 0, 1, 0⟩ + (List.finRange 16).foldr (init := 0) fun c acc =>
@@ -107,37 +114,81 @@ def exploreTB {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : C
           | some s' =>
             match s'.finish with
             | some (P, d) => exploreDBtS dead D ch Ed P fuel b d
-            | Option.none => if chk s' then 0 else exploreTB dead chk D ch fuel pot E Ed b s') + acc
-    else ⟨0, 0, 2 ^ (b + 4) * pot s, 0, 0, 1, 0⟩
-  | b, s => ⟨0, 0, 2 ^ b * pot s, 0, 0, 1, 0⟩
+            | Option.none =>
+              if chk s' then 0 else exploreTB dead chk D ch fuel pot potL E Ed b s') + acc
+    else ⟨0, 0, 2 ^ (b + 4) * pot s, 2 ^ (b + 4) * potL s, 0, 1, 0⟩
+  | b, s => ⟨0, 0, 2 ^ b * pot s, 2 ^ b * potL s, 0, 1, 0⟩
 
-/-- The combined tally of `Ω_U2` with depth at most `R`, for any text check, charger and
-potential, in units of `1 / potD`, with `deadFrom`. -/
-def u2TallyBestWith {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
+/-- `exploreTB` with `potLoWith F prm`, keeping `qOf` of the nearest ancestor's finished code
+(`qc`, `Chaitin.U2.exploreTBC_eq`). -/
+def exploreTBC {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
+    (fuel : Nat) (pot : PState → Nat) (F : Array Nat) (prm : DBParams) (E Ed : Nat) :
+    Nat → List Instr × Nat → PState → ATally
+  | b + 4, qc, s =>
+    if E ≤ 2 ^ (b + 4) * pot s then
+      ⟨0, 0, 0, 0, 0, 1, 0⟩ + (List.finRange 16).foldr (init := 0) fun c acc =>
+        (match feed s c with
+          | Option.none => 0
+          | some s' =>
+            match s'.finish with
+            | some (P, d) => exploreDBtS dead D ch Ed P fuel b d
+            | Option.none =>
+              if chk s' then 0
+              else exploreTBC dead chk D ch fuel pot F prm E Ed b (qCache prm qc s'.done) s') + acc
+    else ⟨0, 0, 2 ^ (b + 4) * pot s, 2 ^ (b + 4) * potLoQ F s qc.2, 0, 1, 0⟩
+  | b, qc, s => ⟨0, 0, 2 ^ b * pot s, 2 ^ b * potLoQ F s qc.2, 0, 1, 0⟩
+
+/-- The combined tally of `Ω_U2` with depth at most `R`, for any text check, charger,
+potential and lower potential, in units of `1 / potD`, with `deadFrom`. -/
+def u2TallyBestWith {α : Type} (chk : TextCheck) (ch : Charger α) (pot potL : PState → Nat)
     (fuel R E Ed : Nat) : ATally :=
-  exploreTB u2Dead chk potD ch fuel pot E Ed R PState.init
+  exploreTB u2Dead chk potD ch fuel pot potL E Ed R PState.init
 
 /-- The default charger: `dataBound` with `dbDefault`, one table per program. -/
 def u2Charger : Charger BTable := chargerTable dbDefault
 
-def u2TallyBest (fuel R E Ed : Nat) : ATally := u2TallyBestWith textCheck u2Charger u2Pot fuel R E Ed
+/-- The default tally: `u2TallyBestWith textCheck u2Charger u2Pot potLo`, with `qOf` cached
+(`Chaitin.U2.u2TallyBest_eq`). -/
+def u2TallyBest (fuel R E Ed : Nat) : ATally :=
+  exploreTBC u2Dead textCheck potD u2Charger fuel u2Pot slTable dbDefault E Ed R
+    ([], qOf dbDefault []) PState.init
 
 /-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.omega2_bounds_best`). -/
 def u2BoundsBest (fuel R E Ed : Nat) : Nat × Nat :=
   let t := u2TallyBest fuel R E Ed
   (t.lo potD, t.hi potD)
 
+/-- The default tally without the lower bound on open text. -/
+def u2TallyBest0 (fuel R E Ed : Nat) : ATally :=
+  u2TallyBestWith textCheck u2Charger u2Pot (fun _ => 0) fuel R E Ed
+
+/-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.omega2_bounds_best0`). -/
+def u2BoundsBest0 (fuel R E Ed : Nat) : Nat × Nat :=
+  let t := u2TallyBest0 fuel R E Ed
+  (t.lo potD, t.hi potD)
+
 /-! ## Jobs -/
 
 /-- The combined tally below a job of `Chaitin.U2.Jobs`, whose bits left now count to `R`. -/
-def jobValBest {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
+def jobValBest {α : Type} (chk : TextCheck) (ch : Charger α) (pot potL : PState → Nat)
     (fuel E Ed : Nat) (j : Job) : ATally :=
   match j.2.2.finish with
   | some (P, d) => exploreDBtS u2Dead potD ch Ed P fuel j.2.1 d
-  | Option.none => if chk j.2.2 then 0 else exploreTB u2Dead chk potD ch fuel pot E Ed j.2.1 j.2.2
+  | Option.none =>
+    if chk j.2.2 then 0 else exploreTB u2Dead chk potD ch fuel pot potL E Ed j.2.1 j.2.2
+
+/-- `jobValBest` with `potLoWith F prm`, `qOf` cached (`Chaitin.U2.jobValBestC_eq`). -/
+def jobValBestC {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
+    (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat) (j : Job) : ATally :=
+  match j.2.2.finish with
+  | some (P, d) => exploreDBtS u2Dead potD ch Ed P fuel j.2.1 d
+  | Option.none =>
+    if chk j.2.2 then 0
+    else exploreTBC u2Dead chk potD ch fuel pot F prm E Ed j.2.1
+      (j.2.2.done, qOf prm j.2.2.done) j.2.2
 
 def u2JobValBest (fuel E Ed : Nat) (j : Job) : ATally :=
-  jobValBest textCheck u2Charger u2Pot fuel E Ed j
+  jobValBestC textCheck u2Charger u2Pot slTable dbDefault fuel E Ed j
 
 def u2ChunkSumBest (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : ATally :=
   sumTA ((((u2Jobs splits R).drop a).take n).map (u2JobValBest fuel E Ed))
@@ -159,5 +210,31 @@ theorem u2JobsFromBest_step {fuel E Ed R : Nat} {splits : List (List Nat)} {a n 
 theorem u2JobsFromBest_of_length {fuel E Ed R : Nat} {splits : List (List Nat)} {a : Nat}
     (h : (u2Jobs splits R).length ≤ a) : u2JobsFromBest fuel E Ed R splits a = 0 := by
   simp [u2JobsFromBest, List.drop_eq_nil_of_le h, sumTA]
+
+/-! ## Jobs without the lower bound on open text -/
+
+def u2JobValBest0 (fuel E Ed : Nat) (j : Job) : ATally :=
+  jobValBest textCheck u2Charger u2Pot (fun _ => 0) fuel E Ed j
+
+def u2ChunkSumBest0 (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : ATally :=
+  sumTA ((((u2Jobs splits R).drop a).take n).map (u2JobValBest0 fuel E Ed))
+
+def u2JobsFromBest0 (fuel E Ed R : Nat) (splits : List (List Nat)) (a : Nat) : ATally :=
+  sumTA (((u2Jobs splits R).drop a).map (u2JobValBest0 fuel E Ed))
+
+theorem u2JobsFromBest0_step {fuel E Ed R : Nat} {splits : List (List Nat)} {a n b : Nat}
+    {x y : ATally} (hx : u2ChunkSumBest0 fuel E Ed R splits a n = x)
+    (hy : u2JobsFromBest0 fuel E Ed R splits b = y) (hab : a + n = b := by rfl) :
+    u2JobsFromBest0 fuel E Ed R splits a = x + y := by
+  subst hab hx hy
+  unfold u2JobsFromBest0 u2ChunkSumBest0
+  calc _ = sumTA ((((u2Jobs splits R).drop a).take n ++
+        ((u2Jobs splits R).drop a).drop n).map (u2JobValBest0 fuel E Ed)) := by
+        rw [List.take_append_drop]
+    _ = _ := by rw [List.map_append, sumTA_append, List.drop_drop]
+
+theorem u2JobsFromBest0_of_length {fuel E Ed R : Nat} {splits : List (List Nat)} {a : Nat}
+    (h : (u2Jobs splits R).length ≤ a) : u2JobsFromBest0 fuel E Ed R splits a = 0 := by
+  simp [u2JobsFromBest0, List.drop_eq_nil_of_le h, sumTA]
 
 end Chaitin.U2

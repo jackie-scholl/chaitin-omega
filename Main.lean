@@ -41,8 +41,9 @@ The machine U2:
 * `lake exe omega u2-adaptive R t td [fuel]` prints the bounds of the adaptive explorer
   (`Chaitin.U2.u2TallyA`, `omega2_bounds_adaptive`) with depth at most `R`: a text prefix stops
   when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
-* `lake exe omega u2-best R t td [fuel]` is `u2-adaptive` with the dead check on unfinished text
-  and `dataBound` with one table per program (`Chaitin.U2.u2TallyBest`, `omega2_bounds_best`).
+* `lake exe omega u2-best R t td [fuel]` is `u2-adaptive` with the dead check on unfinished text,
+  `dataBound` with one table per program and the lower bound on open text `potLo`
+  (`Chaitin.U2.u2TallyBest`, `omega2_bounds_best`).
   `u2-chunks-best R t td root [slices] [fuel]` and `u2-estimate-best R t td [samples] [threads]`
   are `u2-chunks` and `u2-estimate` for its job value (`u2JobValBest`).
 
@@ -206,7 +207,7 @@ def u2BestCmd (R t td fuel : Nat) : IO Unit := do
   let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
   IO.println s!"{lo} / 2^{R} ≤ Ω_U2 ≤ {hi} / 2^{R}   ({t1 - t0} ms)"
   let up (n : Nat) := (n + U2.potD - 1) / U2.potD
-  IO.println s!"  gap {hi - lo} / 2^{R}: open text {up x.text}, data leaves {up (x.dhi - x.dlo)}, undecided after {fuel} steps {x.undec}"
+  IO.println s!"  gap {hi - lo} / 2^{R}: open text and data leaves {up (x.text + x.dhi - x.dlo)} (open text above {up x.text}), undecided after {fuel} steps {x.undec}"
   IO.println s!"  nodes: text {x.tnodes}, data {x.dnodes}"
   IO.println (sharedLine R lo hi)
 
@@ -246,7 +247,7 @@ def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
   let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
   IO.println s!"{lo} / 2^{R} ≤ Ω_U2 ≤ {hi} / 2^{R}   ({t1 - t0} ms)"
   let up (n : Nat) := (n + U2.potD - 1) / U2.potD
-  IO.println s!"  gap {hi - lo} / 2^{R}: open text {up x.text}, data leaves {up (x.dhi - x.dlo)}, undecided after {fuel} steps {x.undec}"
+  IO.println s!"  gap {hi - lo} / 2^{R}: open text and data leaves {up (x.text + x.dhi - x.dlo)} (open text above {up x.text}), undecided after {fuel} steps {x.undec}"
   IO.println (sharedLine R lo hi)
   IO.println s!"  by omega2_bounds_jobsBest: u2JobsFromBest {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (runSplits {R} {target}) 0"
 
@@ -411,7 +412,7 @@ def u2BestMode (fuel R t td : Nat) : ChunkMode U2.ATally :=
     summary := fun x =>
       let up (n : Nat) := (n + U2.potD - 1) / U2.potD
       (x.lo U2.potD, x.hi U2.potD,
-        s!"open text {up x.text}, data leaves {up (x.dhi - x.dlo)}, undecided {x.undec}") }
+        s!"open text and data leaves {up (x.text + x.dhi - x.dlo)} (open text above {up x.text}), undecided {x.undec}") }
 
 /-- Write the chunked certificate `Chaitin.U2.Chunks.<base>` of `m` under `root`, with frontier
 depth `depth`: refine the frontier where a job's estimated cost (timed with 8 fewer text bits)
@@ -754,10 +755,10 @@ def u2Estimate (r k samples threads fuel : Nat) : IO Unit :=
   u2EstimateWith s!"u2-estimate r {r} k {k} fuel {fuel}" (U2.u2JobVal fuel k) r (r + k) samples
     threads fuel
 
-/-- The combined job value as a `Tally` for the estimate: the data leaves go to the lower bound
-and, by their width, to the open text. -/
+/-- The combined job value as a `Tally` for the estimate: the lower charges (data leaves and
+open text) go to the lower bound, and the width of all charges to the open text. -/
 def bestAsTally (x : U2.ATally) : U2.Tally :=
-  ⟨x.halt + x.dlo / U2.potD, x.text + (x.dhi - x.dlo), 0, x.undec⟩
+  ⟨x.halt + x.dlo / U2.potD, x.text + x.dhi - x.dlo, 0, x.undec⟩
 
 def u2EstimateBest (R t td samples threads fuel : Nat) : IO Unit :=
   u2EstimateWith s!"u2-estimate-best R {R} t {t} td {td} fuel {fuel}"
