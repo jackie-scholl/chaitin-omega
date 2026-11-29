@@ -4,6 +4,7 @@ import Chaitin.U2.Potential
 import Chaitin.U2.Jobs
 import Chaitin.U2.ProfileCli
 import Chaitin.U2.TextDead
+import Chaitin.U2.DataBound
 
 /-!
 The machine U2:
@@ -23,6 +24,10 @@ The machine U2:
   `u2-bounds` without and with the dead check on unfinished text (`Chaitin.U2.TextDead`).
 * `lake exe omega u2-profile r k [top] [fuel] [cap] [budget]` (`Chaitin.U2.Profile`) shows where
   the gap and the time of `u2-bounds r fuel cap budget k` go. Untrusted.
+* `lake exe omega u2-bounds-b [depth] [fuel] [cap] [budget] [k] [lazy] [loRounds] [hiRounds]`
+  is `u2-bounds` with the bounds on the halting mass in data mode at the runs still reading
+  (`Chaitin.U2.u2TallyPotB`, `omega2_bounds_potB_with`); `cap`, `budget` and the rounds are those
+  of `dataBound`, and the check for unreachable `%` keeps its defaults.
 
 The commands for the deprecated machine `U` are in `Chaitin.U.Cli`, under the prefix `u`.
 -/
@@ -104,6 +109,22 @@ def u2BoundsXCmd (depth fuel cap budget margin tcap tbudget : Nat) : IO Unit := 
     IO.println s!"  gap {hi - t.halt} / 2^{n}: open text {(t.text + U2.potD - 1) / U2.potD} (raw {t.text} / 2^32), complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
     IO.println s!"  text states walked {nt}, complete programs reached {np}"
     IO.println (sharedLine n t.halt hi)
+
+/-! ### `u2-bounds-b` -/
+
+/-- `u2-bounds` with `dataBound` at the runs still reading at the cutoff (`u2TallyPotB`, sound by
+`omega2_bounds_potB_with`). -/
+def u2BoundsBCmd (depth fuel cap budget margin lazy loR hiR : Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let prm : U2.DBParams := ⟨cap, budget, loR, hiR⟩
+  let t := U2.u2TallyPotB U2.deadCap U2.deadBudget prm lazy fuel depth margin
+  let n := depth + margin
+  let lo := t.lo
+  let hi := t.hi
+  let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
+  IO.println s!"{lo} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
+  IO.println s!"  gap {hi - lo} / 2^{n}: open text {(t.text + U2.potD - 1) / U2.potD}, data-mode bounds {(t.bhi - t.blo + U2.potD - 1) / U2.potD}, still reading without a bound {t.data}, undecided after {fuel} steps {t.undec}"
+  IO.println (sharedLine n lo hi)
 
 /-! ### `u2-chunks` -/
 
@@ -521,6 +542,7 @@ def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
 
 def usage : String :=
   "usage: omega (u2-table [maxBits] [fuel] | u2-bounds [depth] [fuel] [cap] [budget] [k] | " ++
+  "u2-bounds-b [depth] [fuel] [cap] [budget] [k] [lazy] [loRounds] [hiRounds] | " ++
   "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel] | " ++
   "u2-bounds-x [depth] [fuel] [cap] [budget] [k] [tcap] [tbudget] | " ++
   "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads] | " ++
@@ -539,6 +561,9 @@ def main (args : List String) : IO Unit := do
   | some "u2-table" | some "table" => u2Table (num 1 50) (num 2 10000)
   | some "u2-bounds" | some "bounds" =>
     u2BoundsCmd .pot (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) (num 5 0)
+  | some "u2-bounds-b" =>
+    u2BoundsBCmd (num 1 44) (num 2 1000) (num 3 U2.dbDefault.cap) (num 4 U2.dbDefault.budget)
+      (num 5 0) (num 6 U2.dbLazy) (num 7 U2.dbDefault.loRounds) (num 8 U2.dbDefault.hiRounds)
   | some "u2-bounds-dead" =>
     u2BoundsCmd .dead (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) 0
   | some "u2-bounds-plain" => u2BoundsCmd .plain (num 1 44) (num 2 1000) 0 0 0

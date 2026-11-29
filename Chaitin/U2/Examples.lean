@@ -1,6 +1,7 @@
 import Chaitin.U2.PotentialSound
 import Chaitin.U2.JobsSound
 import Chaitin.U2.Digits
+import Chaitin.U2.DataBoundSound
 
 /-!
 # Certified bounds on Ω_U2
@@ -66,6 +67,20 @@ theorem omega2_bounds_52_k4 :
       Ω_U2 ≤ 4521910968415346 / 2 ^ (52 + 4) :=
   omega2_bounds_potK 1000 52 4 4521910968344537 4521910968415346 (by native_decide)
 
+/-- Every word of at most 28 bits, with the check for unreachable `%`, the potential and the
+data-mode bounds (`omega2_bounds_potB`). Fixes 24 bits (21 significant):
+`0.000100000001000010100111`. -/
+theorem omega2_bounds_28_b :
+    (16845427 : ℝ≥0∞) / 2 ^ (28 + 0) ≤ Ω_U2 ∧ Ω_U2 ≤ 16845432 / 2 ^ (28 + 0) :=
+  omega2_bounds_potB 1000 28 0 16845427 16845432 (by native_decide)
+
+/-- Every word of at most 44 bits, with the check for unreachable `%`, the potential and the
+data-mode bounds (`omega2_bounds_potB`). Fixes 35 bits (32 significant), as many as
+`omega2_bounds_48`: `0.00010000000100001010011101110000111`. -/
+theorem omega2_bounds_44_b :
+    (1103982169677 : ℝ≥0∞) / 2 ^ (44 + 0) ≤ Ω_U2 ∧ Ω_U2 ≤ 1103982170051 / 2 ^ (44 + 0) :=
+  omega2_bounds_potB 1000 44 0 1103982169677 1103982170051 (by native_decide)
+
 /-! The fixed bits as theorems about `Ω2pre`, the first bits of Ω_U2 (`Ω2pre_of_bounds`). -/
 
 open Chaitin.Random in
@@ -128,6 +143,29 @@ info: 'Chaitin.U2.omega2_bounds_52_k4' depends on axioms: [propext,
  omega2_bounds_52_k4._native.native_decide.ax_1_1]
 -/
 #guard_msgs in #print axioms omega2_bounds_52_k4
+
+/--
+info: 'Chaitin.U2.dataBound_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms dataBound_sound
+
+/--
+info: 'Chaitin.U2.tailOf_mem_dataBound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms tailOf_mem_dataBound
+
+/--
+info: 'Chaitin.U2.omega2_bounds_potB' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega2_bounds_potB
+
+/--
+info: 'Chaitin.U2.omega2_bounds_44_b' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega2_bounds_44_b._native.native_decide.ax_1_1]
+-/
+#guard_msgs in #print axioms omega2_bounds_44_b
 
 /--
 info: 'Chaitin.U2.Ω2pre_of_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]

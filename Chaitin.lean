@@ -40,3 +40,5 @@ import Chaitin.U2.Random.ParserPrimrec
 import Chaitin.U2.Random.Computable
 import Chaitin.U2.Random.MartinLof
 import Chaitin.U2.Digits
+import Chaitin.U2.DataBound
+import Chaitin.U2.DataBoundSound
