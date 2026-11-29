@@ -3,6 +3,13 @@
 Lean 4.36 + Mathlib v4.36.0. The toolchain is in `~/.elan/bin`, which is not on `PATH` by default:
 prefix commands with `export PATH=$HOME/.elan/bin:$PATH;`.
 
+**Time limit: never, ever run a command that can take more than 3 minutes without explicit
+permission from the owner.** This covers builds, certificate generation and `omega` runs, by
+people and by agents. Agents wrap every long command in `timeout 180`, and when it hits the
+limit, they stop and report it instead of retrying with a longer one. The only reason for a long
+run is a specific bound the owner asked for; everything else must be fast. To learn what a deep
+run would cost, estimate it, don't run it.
+
 The project's machine is U2 (`Chaitin/U2/`), with the machine-independent theory in
 `Chaitin/Computability/`. The machine `U` (`Chaitin/U/`, namespace `Chaitin.U`) is deprecated:
 keep it building and its tests passing, but don't extend it.
