@@ -68,7 +68,7 @@ theorem lt_binA (hx : x ≠ ⊤) (n : ℕ) : x * 2 ^ n < binA x n + 1 := by
   exact (ENNReal.ofReal_lt_ofReal_iff (by positivity)).2 this
 
 theorem binA_one (n : ℕ) : binA 1 n = 2 ^ n := by
-  rw [binA, ENNReal.toReal_one, one_mul, show (2 : ℝ) ^ n = ((2 ^ n : ℕ) : ℝ) by push_cast; rfl,
-    Nat.floor_natCast]
+  rw [binA, ENNReal.toReal_one, one_mul]
+  exact_mod_cast Nat.floor_natCast (2 ^ n)
 
 end Chaitin

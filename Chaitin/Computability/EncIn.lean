@@ -30,8 +30,7 @@ theorem pairs_append_inj :
     simp only [pairs, List.flatMap_cons, List.cons_append, List.nil_append, List.append_assoc,
       List.cons.injEq, true_and] at h
     obtain ⟨rfl, h⟩ := h
-    have := pairs_append_inj (L := L) (L' := L') (u := u) (u' := u') (by simpa [pairs] using h)
-    exact ⟨by rw [this.1], this.2⟩
+    exact (pairs_append_inj (by simpa [pairs] using h)).imp (congrArg _) id
 
 theorem encIn_primrec : Primrec encIn := by
   have hb : Primrec fun n : ℕ => (Nat.bits n).reverse := by

@@ -37,7 +37,7 @@ theorem val_append_singleton (w : List Bool) (b : Bool) :
   rw [val_append, List.length_singleton, pow_one, mul_comm]; simp [val]
 
 theorem val_cons (b : Bool) (w : List Bool) : val (b :: w) = b.toNat * 2 ^ w.length + val w := by
-  rw [show b :: w = [b] ++ w from rfl, val_append]; simp [val]
+  rw [← List.singleton_append, val_append]; simp [val]
 
 theorem val_lt (w : List Bool) : val w < 2 ^ w.length := by
   induction w with

@@ -223,8 +223,7 @@ private theorem mem_kcMachine (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (h
 
 private theorem kcMachine_dom {x : List Bool} (h : (kcMachine req x).Dom) :
     ∃ i d y, req i = some (d, y) ∧ codeword req i = x := by
-  obtain ⟨k, hk⟩ := Part.dom_iff_mem.1
-    (show (rfindB (fun x i => (req i).isSome && decide (codeword req i = x)) x).Dom from h)
+  obtain ⟨k, hk⟩ := Part.dom_iff_mem.1 ((Part.map_Dom _ _).mp h)
   have hspec := rfindB_spec hk
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hspec
   obtain ⟨⟨⟨d, y⟩, hk'⟩, hcw⟩ := hspec

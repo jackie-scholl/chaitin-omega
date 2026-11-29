@@ -205,12 +205,9 @@ private theorem tsum_testReq_le :
         · simp only [hk, true_and, ↓reduceIte]
           exact tsum_level_le T k
         · simp [hk]
-    _ = ∑' k : ℕ, (2⁻¹ : ℝ≥0∞) ^ (k + 1) := by
-        rw [tsum_eq_zero_add' CompleteLattice.summable]
-        simp
     _ = 1 := by
-        rw [ENNReal.tsum_geometric_add_one, ENNReal.one_sub_inv_two, inv_inv,
-          ENNReal.inv_mul_cancel (by norm_num) (by norm_num)]
+        rw [tsum_eq_zero_add' CompleteLattice.summable]
+        simp [ENNReal.tsum_geometric_add_one, ENNReal.one_sub_inv_two, ENNReal.inv_mul_cancel]
 
 private theorem length_of_firstCovered {k : ℕ} {τ : List Bool} (h : firstCovered T k τ = true) :
     k ≤ τ.length := by
