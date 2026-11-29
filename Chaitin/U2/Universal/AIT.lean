@@ -198,16 +198,6 @@ theorem codeAt_test :
       (aitTest (addrs aitRegs (aitPieces c₁ c₂)) (addrs aitRegs (aitPieces c₁ c₂) pTest)) :=
   codeAt_ait c₁ c₂ pTest (by omega)
 
-/-- `pPush0` pushes the bit `0`, `pPush1` the bit `1`. -/
-theorem codeAt_push (b : Bool) :
-    CodeAt (aitProg c₁ c₂) (if b then addrs aitRegs (aitPieces c₁ c₂) pPush1 else
-        addrs aitRegs (aitPieces c₁ c₂) pPush0)
-      (pushBit (symΓ (bitΓ b)) (addrs aitRegs (aitPieces c₁ c₂))
-        (if b then addrs aitRegs (aitPieces c₁ c₂) pPush1 else
-          addrs aitRegs (aitPieces c₁ c₂) pPush0)) := by
-  cases b
-  exacts [codeAt_ait c₁ c₂ pPush0 (by omega), codeAt_ait c₁ c₂ pPush1 (by omega)]
-
 /-- The test falls through to `pPush0`. -/
 theorem addrs_ait_push0 :
     addrs aitRegs (aitPieces c₁ c₂) pPush0 = addrs aitRegs (aitPieces c₁ c₂) pTest + 5 :=
@@ -341,6 +331,13 @@ structure Clean (u : Config) (p rest : Word) : Prop where
   get_d : u.get 3 = 0
   get_e : u.get regE = enc symΓ (trList [num p])
 
+/-- `Clean` survives changes to `a` and to the registers from `f` on. -/
+theorem Clean.of_agree {u u' : Config} {p rest : Word} (hu : Clean u p rest)
+    (hA : Agree u u' fun r => r = 0 ∨ regF ≤ r) : Clean u' p rest :=
+  ⟨hA.input.trans hu.input, hA.size.trans hu.size, (hA.get 1 (by omega)).trans hu.get_b,
+    (hA.get 2 (by omega)).trans hu.get_c, (hA.get 3 (by omega)).trans hu.get_d,
+    (hA.get regE (by omega)).trans hu.get_e⟩
+
 /-- At the loop (piece 1). -/
 def AtLoop (A : ℕ → ℕ) (u : Config) (p rest : Word) : Prop := u.pc = A pLoop ∧ Clean u p rest
 
@@ -383,18 +380,18 @@ theorem call_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n]
 /-- Push the digit `s` on `e` and jump to the loop. -/
 theorem pushBit_run {P : Program} {A : ℕ → ℕ} {q s : ℕ} (h : CodeAt P q (pushBit s A q))
     (hA : A pLoop < P.body.size) {u : Config} (hpc : u.pc = q) (hsz : u.regs.size = aitRegs) :
-    ∃ u', Reach P u u' ∧ u'.pc = A pLoop ∧ u'.input = u.input ∧ u'.regs.size = aitRegs ∧
-      u'.get regE = u.get regE * 128 + s ∧ ∀ r, r ≠ regE → r ≠ regM → u'.get r = u.get r := by
+    ∃ u', Reach P u u' ∧ u'.pc = A pLoop ∧ u'.get regE = u.get regE * 128 + s ∧
+      Agree u u' fun r => r = regE ∨ r = regM := by
   have h' : CodeAt P q ((dbl7 regE ++ [.add regE (.const s)]) ++ jmpTo regM (A 1)) := by
     simpa [pushBit] using h
   set u1 := execStraight (dbl7 regE ++ [.add regE (.const s)]) u
   have r1 := straight_run h'.left (by simp [dbl7, Instr.straight]) hpc
   have r2 := jmpTo_run (codeAt_right h' rfl) (c := u1) (by simp [u1, hpc, dbl7])
     (by simp [u1, hsz]) hA
-  refine ⟨_, r1.trans (Reach.of_reach1 r2), rfl, by simp [u1], by simp [u1, hsz], ?_,
-    fun r h4 h6 => ?_⟩ <;> simp only [get_mk, u1] <;> regs
+  refine ⟨_, r1.trans (Reach.of_reach1 r2), rfl, ?_, ⟨by simp [u1], by simp [u1],
+    fun r hr => ?_⟩⟩ <;> simp only [get_mk, u1] <;> regs
   · rw [dbl7, get_execStraight_dbl (c := u) 7 (by omega)]; simp
-  · rw [dbl7, get_execStraight_dbl (c := u) 7 (by omega)]; simp [h4]
+  · rw [dbl7, get_execStraight_dbl (c := u) 7 (by omega)]; simp only [not_or] at hr; simp [hr.1]
 
 section Run
 
@@ -406,12 +403,10 @@ theorem ait_start (x : Word) :
   set A := addrs aitRegs (aitPieces c₁ c₂)
   obtain ⟨u0, r0, p0, i0, z0, g0⟩ := layout_start aitRegs (aitPieces c₁ c₂) x
   have hcode : CodeAt (aitProg c₁ c₂) (A 0) (aitStart A (A 0)) := codeAt_ait c₁ c₂ 0 (by omega)
-  have hA0 : A 0 = aitRegs := rfl
-  set u1 := (u0.put regE (Config.val u0 (.const 260))).adv
-  have r1 : Reach (aitProg c₁ c₂) u0 u1 := Reach.at hcode (j := 0) rfl (by simp [hA0, p0])
-    (exec_set _ _ _ _) (Reach.refl _ _)
-  have r2 := jmpTo_run (M := regM) (v := A pLoop) (codeAt_right hcode rfl) (c := u1)
-    (by simp [u1, p0, hA0]) (by simp [u1, z0]) (addrs_lt aitRegs (lenOK_ait c₁ c₂) pLoop)
+  set u1 := execStraight [.set regE (.const 260)] u0
+  have r1 : Reach (aitProg c₁ c₂) u0 u1 := straight_run hcode.left rfl p0
+  have r2 := jmpTo_run (codeAt_right hcode rfl) (c := u1) (by simp [u1, p0]; rfl)
+    (by simp [u1, z0]) (addrs_lt aitRegs (lenOK_ait c₁ c₂) pLoop)
   refine ⟨_, r0.trans (r1.trans (Reach.of_reach1 r2)), rfl, by simp [u1, i0],
     by simp [u1, z0], ?_, ?_, ?_, ?_⟩ <;> simp only [get_mk, u1] <;> regs
   · exact g0 1
@@ -438,32 +433,22 @@ theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config
       u'.pc = addrs aitRegs (aitPieces c₁ c₂) (aitPieces c₁ c₂).length ∧ u'.input = rest ∧
       u'.get 0 = v := by
   obtain ⟨hpc, h0, hu⟩ := hu
-  have hcode := codeAt_test c₁ c₂
   set A := addrs aitRegs (aitPieces c₁ c₂)
-  set u1 := (u.put regM (Config.val u (.const (A pFound)))).adv
-  have g1 : u1.get regM = A pFound := by
-    simp only [u1, get_adv, val_const]; exact get_put_self (by rw [hu.size]; omega)
-  have hj : exec (aitProg c₁ c₂) (.eq 0 (.const 2) regM) u1 = .next { u1 with pc := A pFound } := by
-    rw [← g1]
-    exact exec_eq_jump _ (x := .const 2) (by simp only [u1]; regs; rw [h0, outVal_zero])
-      (by rw [g1]; exact addrs_lt aitRegs (lenOK_ait c₁ c₂) pFound)
-  have r0 : Reach (aitProg c₁ c₂) u { u1 with pc := A pFound } :=
-    Reach.at hcode (j := 0) rfl (by simp [hpc]) (exec_set _ _ _ _) <|
-      Reach.at hcode (j := 1) rfl (by simp [hpc]) hj (Reach.refl _ _)
-  have hcl : Clean { u1 with pc := A pFound } p rest := by
-    obtain ⟨hin, hsz, h1, h2, h3, h4⟩ := hu
-    refine ⟨by simp [u1, hin], by simp [u1, hsz], ?_, ?_, ?_, ?_⟩ <;> simp only [get_mk, u1] <;>
-      regs <;> assumption
+  have hz := hu.size
+  have r0 := jmpIf_yes ((codeAt_test c₁ c₂).slice 0 rfl) hpc (by omega)
+    (by regs; rw [h0, outVal_zero]) (addrs_lt aitRegs (lenOK_ait c₁ c₂) pFound)
   obtain ⟨hd, hv⟩ := call_run h₂ (compiled₂ c₁ c₂) (codeAt_ait c₁ c₂ pFound (by omega))
-    (u := { u1 with pc := A pFound }) rfl hcl
+    (u := { u.put regM (A pFound) with pc := A pFound }) rfl
+    (hu.of_agree (agree_put u _ (by omega) _))
   rw [pre_num] at hd hv
-  refine ⟨fun hnd => run_ne_halt_of_next r0.choose_spec (hd hnd), fun v hv' => ?_⟩
-  obtain ⟨u', r1, pc1, g0, hin, hsz, -⟩ := hv v hv'
+  refine ⟨fun hnd => run_ne_halt_of_next (Reach.of_reach1 r0).choose_spec (hd hnd),
+    fun v hv' => ?_⟩
+  obtain ⟨u', r1, pc1, g0, hcl⟩ := hv v hv'
   have hlt := addrs_lt aitRegs (lenOK_ait c₁ c₂) (aitPieces c₁ c₂).length
   rw [addrs_ait_end] at hlt
-  obtain ⟨u'', r2, pc2, i2, g2⟩ := aitOut_run (codeAt_out c₁ c₂) hlt pc1 hsz g0
-  exact ⟨u'', r0.trans (r1.trans r2), by rw [pc2]; exact (addrs_ait_end c₁ c₂).symm,
-    by rw [i2, hin], g2⟩
+  obtain ⟨u'', r2, pc2, i2, g2⟩ := aitOut_run (codeAt_out c₁ c₂) hlt pc1 hcl.size g0
+  exact ⟨u'', (Reach.of_reach1 r0).trans (r1.trans r2),
+    by rw [pc2]; exact (addrs_ait_end c₁ c₂).symm, by rw [i2, hcl.input], g2⟩
 
 /-- The search returned `m ≠ 0`: read one more bit. -/
 theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
@@ -471,51 +456,43 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
     (rest = [] → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
     ∀ b rest', rest = b :: rest' → ∃ u', Reach (aitProg c₁ c₂) u u' ∧
       AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u' (p ++ [b]) rest' := by
-  obtain ⟨hpc, h0, hin, hsz, h1, h2, h3, h4⟩ := hu
+  obtain ⟨hpc, h0, hu⟩ := hu
   have hcode := codeAt_test c₁ c₂
   set A := addrs aitRegs (aitPieces c₁ c₂)
-  set u1 := (u.put regM (Config.val u (.const (A pFound)))).adv
-  have hne : u1.get 0 ≠ Config.val u1 (.const 2) := by
-    simp only [u1]; regs; rw [h0]; exact outVal_ne_two hm
-  have r0 : Reach (aitProg c₁ c₂) u u1.adv :=
-    Reach.at hcode (j := 0) rfl (by simp [hpc]) (exec_set _ _ _ _) <|
-      Reach.at hcode (j := 1) rfl (by simp [hpc]) (exec_eq_next _ hne) (Reach.refl _ _)
-  have s2 := step_at hcode (j := 2) rfl (c := u1.adv) (by simp [u1, hpc])
-  have hin1 : u1.input = rest := by simp [u1, hin]
-  refine ⟨fun hr => run_ne_halt_of_next r0.choose_spec (run_ne_halt_of_final (n := 1)
-    (by simp [run, s2, exec, hin1, hr]) (.inr rfl)), fun b rest' hr => ?_⟩
-  set u2 : Config := { (u1.adv.put regF b.toNat).adv with input := rest' }
-  have s2' : U2.step (aitProg c₁ c₂) u1.adv = .next u2 := by
+  have hz := hu.size
+  have r0 := jmpIf_no (hcode.slice 0 rfl) hpc (by regs; rw [h0]; exact outVal_ne_two hm)
+  set u1 : Config := { u.put regM (A pFound) with pc := A pTest + 0 + 2 }
+  have s2 := step_at hcode (j := 2) rfl (c := u1) rfl
+  have hin1 : u1.input = rest := hu.input
+  refine ⟨fun hr => run_ne_halt_of_next (Reach.of_reach1 r0).choose_spec
+    (run_ne_halt_of_final (n := 1) (by simp [run, s2, exec, hin1, hr]) (.inr rfl)),
+    fun b rest' hr => ?_⟩
+  set u2 : Config := { (u1.put regF b.toNat).adv with input := rest' }
+  have s2' : U2.step (aitProg c₁ c₂) u1 = .next u2 := by
     rw [s2]; simp [exec, hin1, hr, u2]
-  set u3 := (u2.put regM (Config.val u2 (.const (A pPush1)))).adv
-  have g3 : u3.get regM = A pPush1 := by simp only [u3, u2, u1]; regs
-  have g35 : u3.get regF = b.toNat := by simp only [u3, u2, u1]; regs
-  have gr : ∀ r, r ≠ regF → r ≠ regM → u3.get r = u.get r := fun r h5 h6 => by
-    simp only [u3, u2, u1]; regs
-  have z3 : u3.regs.size = aitRegs := by simp [u3, u2, u1, hsz]
-  have i3 : u3.input = rest' := by simp [u3, u2]
-  have hp3 : u3.pc = A pTest + 4 := by simp [u3, u2, u1, hpc]
-  set q := if b then A pPush1 else A pPush0
-  have r1 : Reach (aitProg c₁ c₂) u2 ⟨q, u3.regs, u3.input⟩ := by
-    refine Reach.at hcode (j := 3) rfl (by simp [u2, u1, hpc]) (exec_set _ _ _ _) ?_
+  have g2 : (u2.put regM (A pPush1)).get regF = b.toNat := by simp only [u2, u1]; regs
+  -- `=f,1,M` falls through to `pPush0` or jumps to `pPush1`
+  obtain ⟨q, r1, hq⟩ : ∃ q, Reach (aitProg c₁ c₂) u2 { u2.put regM (A pPush1) with pc := q } ∧
+      CodeAt (aitProg c₁ c₂) q (pushBit (symΓ (bitΓ b)) A q) := by
     cases b
-    · refine Reach.at hcode (j := 4) rfl (by simp [u2, u1, hpc]) (exec_eq_next _ ?_) ?_
-      · rw [g35]; simp
-      · have : u3.adv = ⟨q, u3.regs, u3.input⟩ := by
-          simp [q, Config.adv, hp3, A, addrs_ait_push0]
-        rw [← this]; exact Reach.refl _ _
-    · have hj := exec_eq_jump (aitProg c₁ c₂) (r := regF) (x := .const 1) (t := regM) (c := u3)
-        (by rw [g35]; rfl) (by rw [g3]; exact addrs_lt aitRegs (lenOK_ait c₁ c₂) pPush1)
-      rw [g3] at hj
-      exact Reach.at hcode (j := 4) rfl (by simp [u2, u1, hpc]) hj (Reach.refl _ _)
-  obtain ⟨u4, r4, p4, i4, z4, g44, k4⟩ := pushBit_run (codeAt_push c₁ c₂ b)
-    (addrs_lt aitRegs (lenOK_ait c₁ c₂) pLoop) (u := ⟨q, u3.regs, u3.input⟩) rfl z3
-  refine ⟨u4, r0.trans (Reach.step s2' (r1.trans r4)), p4, by rw [i4]; exact i3, z4, ?_,
-    ?_, ?_, ?_⟩
-  · rw [k4 1 (by omega) (by omega), get_mk, gr 1 (by omega) (by omega), h1]
-  · rw [k4 2 (by omega) (by omega), get_mk, gr 2 (by omega) (by omega), h2]
-  · rw [k4 3 (by omega) (by omega), get_mk, gr 3 (by omega) (by omega), h3]
-  · rw [g44, get_mk, gr regE (by omega) (by omega), h4, enc_num, Nat.mod_eq_of_lt (symΓ_lt _)]
+    · refine ⟨_, Reach.of_reach1 (jmpIf_no (hcode.slice 3 rfl) rfl (by rw [g2]; simp)), ?_⟩
+      rw [show A pTest + 3 + 2 = A pPush0 by rw [show A pPush0 = A pTest + 5 from
+        addrs_ait_push0 c₁ c₂]]
+      exact codeAt_ait c₁ c₂ pPush0 (by omega)
+    · exact ⟨_, Reach.of_reach1 (jmpIf_yes (hcode.slice 3 rfl) rfl (by simp [u2, u1]; omega)
+        (by rw [g2]; rfl) (addrs_lt aitRegs (lenOK_ait c₁ c₂) pPush1)),
+        codeAt_ait c₁ c₂ pPush1 (by omega)⟩
+  obtain ⟨u4, r4, p4, g4, a4⟩ := pushBit_run hq (addrs_lt aitRegs (lenOK_ait c₁ c₂) pLoop)
+    (u := { u2.put regM (A pPush1) with pc := q }) rfl (by simp [u2, u1, hz])
+  have gr : ∀ r, r ≠ regE → r ≠ regF → r ≠ regM → u4.get r = u.get r := fun r he hf hm => by
+    rw [a4.get r (by omega)]; simp only [get_mk, u2, u1]; regs
+  refine ⟨u4, (Reach.of_reach1 r0).trans (Reach.step s2' (r1.trans r4)), p4, a4.input,
+    by rw [a4.size]; simp [u2, u1, hz], ?_, ?_, ?_, ?_⟩
+  · rw [gr 1 (by omega) (by omega) (by omega), hu.get_b]
+  · rw [gr 2 (by omega) (by omega) (by omega), hu.get_c]
+  · rw [gr 3 (by omega) (by omega) (by omega), hu.get_d]
+  · rw [g4]; simp only [get_mk, u2, u1]; regs
+    rw [hu.get_e, enc_num, Nat.mod_eq_of_lt (symΓ_lt _)]
 
 /-- The final `%`: it halts exactly when all the data has been read. -/
 theorem final_step {u : Config}
