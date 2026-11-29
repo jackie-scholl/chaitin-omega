@@ -117,22 +117,20 @@ theorem exploreData_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D
     cases hb : brentS P n sp c pow lam with
     | halt =>
       rw [hb] at ho
-      exact bounds_halts (halts_of_outcome_halt hd ho) b (by simp) (by simp)
+      exact bounds_outcome_halt hd ho D b
     | fatal =>
       rw [hb] at ho
-      exact bounds_dead (dead_of_outcome_fatal hd ho) rfl _
+      exact bounds_outcome_fatal hd ho D _
     | loops =>
       rw [hb] at ho
-      exact bounds_dead (dead_of_outcome_loops hd ho) rfl _
+      exact bounds_outcome_loops hd ho D _
     | undecided c' =>
       rw [hb] at ho
-      have hh := outcome_holds P fuel d
-      rw [ho] at hh
-      obtain ⟨j, hj⟩ := hh
+      obtain ⟨j, hj⟩ := Outcome.holds_of_eq ho
       have full := bounds_open (D := D) (t := .ofUndec (2 ^ b)) p b rfl (by simp [mul_comm])
       simp only
       split
-      · next h => exact bounds_dead (dead_of_outcome_undecided hd ho (hdead _ _ _ h)) rfl _
+      · next h => exact bounds_outcome_dead hd hdead ho (.inl rfl) h D _
       split
       · next hin =>
         have hin' : c'.input = [] := List.isEmpty_iff.mp hin
@@ -148,10 +146,8 @@ theorem exploreData_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D
       simp only [Stop.toOutcome] at ho
       simp only
       split
-      · next h => exact bounds_dead (dead_of_outcome_eof hd ho (hdead _ _ _ h)) rfl _
-      have hh := outcome_holds P fuel d
-      rw [ho] at hh
-      obtain ⟨j, hj, hs⟩ := hh
+      · next h => exact bounds_outcome_dead hd hdead ho (.inr rfl) h D _
+      obtain ⟨j, hj, hs⟩ := Outcome.holds_of_eq ho
       have hin := step_eof_input hs
       obtain ⟨hgood, hbd⟩ := hch.2 P _ c' (hst c')
       generalize ch.charge P (ch.state P x c') c' = r at hgood hbd ⊢

@@ -125,22 +125,30 @@ theorem RunAt.push {P : Program} {fuel : Nat} {d : List Bool} {n : Nat} {sp c : 
 
 /-! ## Data prefixes -/
 
+/-- `dead` accepts only configurations from which no run halts, on any input. -/
+def DeadCheck.Sound (dead : DeadCheck) : Prop :=
+  ∀ P pc regs, dead P pc regs = true → ∀ input m, run P m ⟨pc, regs, input⟩ ≠ .halt
+
+theorem DeadCheck.sound_false : DeadCheck.Sound fun _ _ _ => false := by
+  intro _ _ _ h
+  cases h
+
+theorem Outcome.holds_of_eq {P : Program} {fuel : Nat} {d : List Bool} {o : Outcome}
+    (ho : outcome P fuel d = o) : o.Holds P (P.start d) :=
+  ho ▸ outcome_holds P fuel d
+
 section Data
 
 variable {p : Word} {P : Program} {d : List Bool} (hd : decode p = some (P, d))
 include hd
 
 theorem halts_of_outcome_halt {fuel : Nat} (ho : outcome P fuel d = .halt) : Halts p := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj⟩ := h
+  obtain ⟨j, hj⟩ := Outcome.holds_of_eq ho
   exact ⟨P, d, hd, j, hj⟩
 
 theorem not_halts_of_outcome_eof {fuel : Nat} {c : Config} (ho : outcome P fuel d = .eof c) :
     ¬ Halts p := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj, hs⟩ := h
+  obtain ⟨j, hj, hs⟩ := Outcome.holds_of_eq ho
   have he : run P (j + 1) (P.start d) = .eof := by rw [run_add, hj]; simp [run, hs]
   exact not_halts_of_decode hd (run_ne_halt_of_final he (.inr rfl))
 
@@ -153,26 +161,21 @@ theorem dead_of_reaches {j : Nat} {c : Config} (hj : run P j (P.start d) = .next
     rw [run_app P u j _ (by simp [hj]), hj]; rfl
   exact run_ne_halt_of_next hj' (hc (c.input ++ u)) m hm
 
-theorem dead_of_outcome_eof {fuel : Nat} {c : Config} (ho : outcome P fuel d = .eof c)
-    (hc : ∀ input m, run P m ⟨c.pc, c.regs, input⟩ ≠ .halt) (u : Word) : ¬ Halts (p ++ u) := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj, -⟩ := h
-  exact dead_of_reaches hd hj hc u
-
-theorem dead_of_outcome_undecided {fuel : Nat} {c : Config}
-    (ho : outcome P fuel d = .undecided c)
-    (hc : ∀ input m, run P m ⟨c.pc, c.regs, input⟩ ≠ .halt) (u : Word) : ¬ Halts (p ++ u) := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj⟩ := h
-  exact dead_of_reaches hd hj hc u
+/-- A run that reaches a configuration `c` (`.undecided c` or `.eof c`) from which no run halts
+halts on no extension. -/
+theorem dead_of_outcome {fuel : Nat} {o : Outcome} {c : Config} (ho : outcome P fuel d = o)
+    (hoc : o = .undecided c ∨ o = .eof c) (hc : ∀ input m, run P m ⟨c.pc, c.regs, input⟩ ≠ .halt)
+    (u : Word) : ¬ Halts (p ++ u) := by
+  have h := Outcome.holds_of_eq ho
+  rcases hoc with rfl | rfl
+  · obtain ⟨j, hj⟩ := h
+    exact dead_of_reaches hd hj hc u
+  · obtain ⟨j, hj, -⟩ := h
+    exact dead_of_reaches hd hj hc u
 
 theorem dead_of_outcome_fatal {fuel : Nat} (ho : outcome P fuel d = .fatal) (u : Word) :
     ¬ Halts (p ++ u) := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, hj⟩ := h
+  obtain ⟨j, hj⟩ := Outcome.holds_of_eq ho
   rw [halts_append_iff hd]
   rintro ⟨m, hm⟩
   have hf : run P j ((P.start d).app u) = .fatal := by
@@ -181,9 +184,7 @@ theorem dead_of_outcome_fatal {fuel : Nat} (ho : outcome P fuel d = .fatal) (u :
 
 theorem dead_of_outcome_loops {fuel : Nat} (ho : outcome P fuel d = .loops) (u : Word) :
     ¬ Halts (p ++ u) := by
-  have h := outcome_holds P fuel d
-  rw [ho] at h
-  obtain ⟨j, c, k, hj, hk, hc⟩ := h
+  obtain ⟨j, c, k, hj, hk, hc⟩ := Outcome.holds_of_eq ho
   rw [halts_append_iff hd]
   rintro ⟨m, hm⟩
   have hj' : run P j ((P.start d).app u) = .next (c.app u) := by
@@ -355,6 +356,34 @@ theorem bounds_open {D : Nat} {t : Tally} (p : Word) (b : Nat) (ht : t.loS D = 0
   gcongr
   exact tailOf_le_weight halts_prefixFree p
 
+section DataLeaves
+
+variable {p : Word} {P : Program} {d : List Bool} (hd : decode p = some (P, d)) {fuel : Nat}
+include hd
+
+/-- A data node whose run halts: its full weight. -/
+theorem bounds_outcome_halt (ho : outcome P fuel d = .halt) (D b : Nat) :
+    (Tally.ofHalt (2 ^ b)).Bounds D p (p.length + b) :=
+  bounds_halts (halts_of_outcome_halt hd ho) b (by simp) (by simp)
+
+/-- A data node whose run fails: nothing. -/
+theorem bounds_outcome_fatal (ho : outcome P fuel d = .fatal) (D n : Nat) :
+    (0 : Tally).Bounds D p n :=
+  bounds_dead (dead_of_outcome_fatal hd ho) rfl n
+
+/-- A data node whose run loops: nothing. -/
+theorem bounds_outcome_loops (ho : outcome P fuel d = .loops) (D n : Nat) :
+    (0 : Tally).Bounds D p n :=
+  bounds_dead (dead_of_outcome_loops hd ho) rfl n
+
+/-- A data node whose run reaches a configuration a sound `dead` rejects: nothing. -/
+theorem bounds_outcome_dead {dead : DeadCheck} (hdead : dead.Sound) {o : Outcome} {c : Config}
+    (ho : outcome P fuel d = o) (hoc : o = .undecided c ∨ o = .eof c)
+    (h : dead P c.pc c.regs = true) (D n : Nat) : (0 : Tally).Bounds D p n :=
+  bounds_dead (dead_of_outcome hd ho hoc (hdead _ _ _ h)) rfl n
+
+end DataLeaves
+
 theorem foldr_add_init {α : Type} (l : List α) (X : α → Tally) (z : Tally) :
     l.foldr (init := z) (fun c acc => X c + acc) =
       l.foldr (init := 0) (fun c acc => X c + acc) + z := by
@@ -464,33 +493,24 @@ theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
 
 /-! ## The plain explorer -/
 
-/-- `dead` accepts only configurations from which no run halts, on any input. -/
-def DeadCheck.Sound (dead : DeadCheck) : Prop :=
-  ∀ P pc regs, dead P pc regs = true → ∀ input m, run P m ⟨pc, regs, input⟩ ≠ .halt
-
-theorem DeadCheck.sound_false : DeadCheck.Sound fun _ _ _ => false := by
-  intro _ _ _ h
-  cases h
-
 theorem exploreD_sound {dead : DeadCheck} (hdead : dead.Sound) (P : Program) (fuel : Nat) :
     ∀ (b : Nat) (d : List Bool) (p : Word),
     decode p = some (P, d) → (exploreD dead P fuel b d).Bounds 1 p (p.length + b)
   | b, d, p, hd => by
     unfold exploreD
     cases ho : outcome P fuel d with
-    | halt =>
-      exact bounds_halts (halts_of_outcome_halt hd ho) b (by simp) (by simp)
-    | fatal => exact bounds_dead (dead_of_outcome_fatal hd ho) rfl _
-    | loops => exact bounds_dead (dead_of_outcome_loops hd ho) rfl _
+    | halt => exact bounds_outcome_halt hd ho 1 b
+    | fatal => exact bounds_outcome_fatal hd ho 1 _
+    | loops => exact bounds_outcome_loops hd ho 1 _
     | undecided c =>
       simp only
       split
-      · next hc => exact bounds_dead (dead_of_outcome_undecided hd ho (hdead _ _ _ hc)) rfl _
+      · next hc => exact bounds_outcome_dead hd hdead ho (.inl rfl) hc 1 _
       · exact bounds_open p b rfl (by simp)
     | eof c =>
       simp only
       split
-      · next hc => exact bounds_dead (dead_of_outcome_eof hd ho (hdead _ _ _ hc)) rfl _
+      · next hc => exact bounds_outcome_dead hd hdead ho (.inr rfl) hc 1 _
       match b with
       | 0 => exact bounds_open p 0 rfl (by simp)
       | b + 1 =>

@@ -220,11 +220,9 @@ theorem qOf_sound (prm : DBParams) (B : List Instr) :
   unfold qOf
   simp only
   split
-  · have ho := outcome_holds (progQ B) qFuel []
-    split
+  · split
     · next hh =>
-      rw [hh] at ho
-      obtain ⟨j, hj⟩ := ho
+      obtain ⟨j, hj⟩ := Outcome.holds_of_eq hh
       have h1 : 1 ≤ hmass (progQ B) ((progQ B).start []) := by
         unfold hmass hmassOf
         refine le_trans ?_ (le_tsum _ [])
@@ -233,8 +231,7 @@ theorem qOf_sound (prm : DBParams) (B : List Instr) :
       calc (potD : ℝ≥0∞) = potD * 1 := by simp
         _ ≤ _ := by gcongr
     · next c hc =>
-      rw [hc] at ho
-      obtain ⟨j, hj, hs⟩ := ho
+      obtain ⟨j, hj, hs⟩ := Outcome.holds_of_eq hc
       rw [hmass_start_of_next hj (step_eof_input hs)]
       split
       · next hne =>
