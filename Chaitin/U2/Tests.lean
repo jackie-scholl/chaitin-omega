@@ -2,6 +2,7 @@ import Chaitin.U2.Count
 import Chaitin.U2.Explore
 import Chaitin.U2.Potential
 import Chaitin.U2.Jobs
+import Chaitin.U2.DataBound
 
 /-!
 # Tests for U2
@@ -301,6 +302,70 @@ def noDead : DeadCheck := fun _ _ _ => false
 #guard exploreTP noDead 100 (fun _ => 1) 3 4 PState.init == ⟨8, 32, 0, 0⟩
 /- `k = 0` is the cut of `u2BoundsPot`. -/
 #guard u2BoundsPotK 1000 20 0 == u2BoundsPot 1000 20
+
+/-! ## Data-mode bounds, derived by hand
+
+`dataBound P dbDefault pc regs` bounds `potD · h`, where `h` is the probability that the run from
+`(pc, regs)` halts on fair coins; `potD = 2^32`. `prog` is the program of a text. -/
+
+def prog (w : Word) : Program :=
+  match decode w with
+  | some (P, _) => P
+  | none => ⟨#[], 0⟩
+
+/- `!a%` reads one bit and halts: every first bit leads to `%`, where the word may end, so
+`h = 1` and the graph has no cycle, so both bounds are exact. -/
+#guard dataBound (prog u2!"!a%") dbDefault 0 #[0] == (potD, potD)
+
+/- `!a=a,0,b%` reads until it sees a `1` (`=a,0,b` jumps back to label `b = 0` on a `0`), so
+`h = 1`. The lower bound rounds down around the loop: at the read, `x = ⌊(x + potD)/2⌋`, whose
+fixed point reached from `0` is `potD - 1`. The upper bound starts at `potD` (every node reaches
+`%`) and stays there. -/
+#guard dataBound (prog u2!"!a=a,0,b%") dbDefault 0 #[0, 0] == (potD - 1, potD)
+
+/- `&a,10!b=b,1,a%`: `a := 2`, read `b`; on `1`, `=b,1,a` jumps to label 2, itself, forever;
+on `0` it falls through to `%`. So `h = 1/2`, exactly: the loop cannot reach `%`, so both
+bounds give it `0`, and the read averages `potD` and `0`. -/
+#guard dataBound (prog u2!"&a,10!b=b,1,a%") dbDefault 0 #[0, 0] == (potD / 2, potD / 2)
+
+/- From label 1 (the read) with `a = 2`, the same `h = 1/2`. -/
+#guard dataBound (prog u2!"&a,10!b=b,1,a%") dbDefault 1 #[2, 0] == (potD / 2, potD / 2)
+
+/- `&a,111!b=b,0,a!b=b,1,c&d,110=d,d,d%`: read `b`; on `0` jump to `%` (label 7, in `a`);
+otherwise read `b` again; on `1` jump back to label 0 (in `c`); on `0` set `d := 6` and loop at
+`=d,d,d` (label 6) forever. So `h = 1/2 + h/4`, `h = 2/3`: the bounds straddle `2·potD/3`
+(`3·lo ≤ 2·potD ≤ 3·hi`) and are a few units apart. -/
+#guard
+  let (lo, hi) := dataBound (prog u2!"&a,111!b=b,0,a!b=b,1,c&d,110=d,d,d%") dbDefault 0 #[0, 0, 0, 0]
+  3 * lo ≤ 2 * potD && 2 * potD ≤ 3 * hi && hi ≤ lo + 4
+
+/- `=a,a,a%`, from label 0, jumps to label `a = 0` forever: `h = 0`, as `deadFrom` shows. -/
+#guard dataBound (prog u2!"=a,a,a%") dbDefault 0 #[0] == (0, 0)
+
+/- The explorer below `!a=a,0,b%` with no data: the run reads past the data at once, at
+label 0 with `a = b = 0`. With no bits left it adds the bounds above; with one bit left the
+table built there is exact up to rounding (`hi ≤ lo + 1`), so it stops and adds twice the
+bounds. -/
+#guard exploreDBS noDead (fun P pc regs => mkTable P dbDefault pc regs) dbLazy
+  (prog u2!"!a=a,0,b%") 1000 0 [] == ⟨0, 0, 0, 0, potD - 1, potD⟩
+#guard exploreDBS noDead (fun P pc regs => mkTable P dbDefault pc regs) dbLazy
+  (prog u2!"!a=a,0,b%") 1000 1 [] == ⟨0, 0, 0, 0, 2 * (potD - 1), 2 * potD⟩
+
+/- Below `&a,10!b=b,1,a%` with 3 bits left: the run reads past the data at label 1 with
+`a = 2`, where `h = 1/2` exactly, so the explorer stops there with `2^3 · potD / 2`. -/
+#guard exploreDBS noDead (fun P pc regs => mkTable P dbDefault pc regs) dbLazy
+  (prog u2!"&a,10!b=b,1,a%") 1000 3 [] == ⟨0, 0, 0, 0, 4 * potD, 4 * potD⟩
+
+/- Below `!a%` with the data `0` and no bits left, the run halts: one unit of `2^{-R}`. -/
+#guard exploreDBS noDead (fun P pc regs => mkTable P dbDefault pc regs) dbLazy
+  (prog u2!"!a%") 1000 0 [false] == ⟨1, 0, 0, 0, 0, 0⟩
+
+/- The data-mode bounds only tighten: at 28 bits they keep every halting word of
+`u2BoundsPot` and bound the 41 units still reading (`u2-bounds 28`). -/
+#guard
+  let (lo, hi) := u2BoundsPotB 1000 28 0
+  let (lo', hi') := u2BoundsPot 1000 28
+  lo' ≤ lo && hi ≤ hi'
 
 /-! ## Jobs, derived by hand
 

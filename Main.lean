@@ -2,6 +2,7 @@ import Chaitin.U.Cli
 import Chaitin.U2.Count
 import Chaitin.U2.Potential
 import Chaitin.U2.Jobs
+import Chaitin.U2.DataBound
 
 /-!
 The machine U2:
@@ -77,6 +78,20 @@ def u2BoundsCmd (mode : BoundsMode) (depth fuel cap budget margin : Nat) : IO Un
   IO.println s!"{t.halt} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
   IO.println s!"  gap {hi - t.halt} / 2^{n}: open text {text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
   IO.println (sharedLine n t.halt hi)
+
+/-- `u2-bounds` with `dataBound` at the runs still reading at the cutoff (`u2TallyPotB`, sound by
+`omega2_bounds_potB_with`). -/
+def u2BoundsBCmd (depth fuel cap budget margin lazy loR hiR : Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let prm : U2.DBParams := ⟨cap, budget, loR, hiR⟩
+  let t := U2.u2TallyPotB U2.deadCap U2.deadBudget prm lazy fuel depth margin
+  let n := depth + margin
+  let lo := t.lo
+  let hi := t.hi
+  let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
+  IO.println s!"{lo} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
+  IO.println s!"  gap {hi - lo} / 2^{n}: open text {(t.text + U2.potD - 1) / U2.potD}, data-mode bounds {(t.bhi - t.blo + U2.potD - 1) / U2.potD}, still reading without a bound {t.data}, undecided after {fuel} steps {t.undec}"
+  IO.println (sharedLine n lo hi)
 
 /-! ### `u2-chunks` -/
 
@@ -509,6 +524,9 @@ def main (args : List String) : IO Unit := do
   | some "u2-table" | some "table" => u2Table (num 1 50) (num 2 10000)
   | some "u2-bounds" | some "bounds" =>
     u2BoundsCmd .pot (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) (num 5 0)
+  | some "u2-bounds-b" =>
+    u2BoundsBCmd (num 1 44) (num 2 1000) (num 3 U2.dbDefault.cap) (num 4 U2.dbDefault.budget)
+      (num 5 0) (num 6 U2.dbLazy) (num 7 U2.dbDefault.loRounds) (num 8 U2.dbDefault.hiRounds)
   | some "u2-bounds-dead" =>
     u2BoundsCmd .dead (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) 0
   | some "u2-bounds-plain" => u2BoundsCmd .plain (num 1 44) (num 2 1000) 0 0 0
