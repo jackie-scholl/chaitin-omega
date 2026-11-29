@@ -152,7 +152,7 @@ example : outVal 0 = 2 := by decide
 `outDec 0 = 0`. -/
 example : 0 ∈ Uf prog!"%" :=
   mem_Uf.2 ⟨0, ⟨⟨#[], #[.halt]⟩, [], by decide, 0, _, rfl, by decide, by decide⟩, by
-    rw [outDec_eq]; simp⟩
+    rw [outDec]; simp⟩
 
 example : (Uf prog!"%").Dom := Uf_dom.2 (halts_of_haltsWithin (n := 1) (by decide))
 

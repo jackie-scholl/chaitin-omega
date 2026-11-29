@@ -10,14 +10,14 @@ partial computable `g : ℕ →. ℕ` read from the data `encIn n` (`onEncIn g`)
 computable function with a prefix-free domain (`onEncIn_partrec`, `onEncIn_prefixFree`).
 -/
 
-namespace Chaitin.Universal
+namespace Chaitin
+
+/-- Each bit of `L` after a `1`, then a `0`. -/
+def pairs (L : List Bool) : List Bool := L.flatMap (fun b => [true, b]) ++ [false]
 
 /-- The data for input `n`: its binary digits, most significant first, each after a `1`, then
 a `0`. -/
-def encIn (n : ℕ) : List Bool := (Nat.bits n).reverse.flatMap (fun b => [true, b]) ++ [false]
-
-/-- The words `encIn n` are `pairs` of the digits of `n`. -/
-def pairs (L : List Bool) : List Bool := L.flatMap (fun b => [true, b]) ++ [false]
+def encIn (n : ℕ) : List Bool := pairs (Nat.bits n).reverse
 
 theorem pairs_append_inj :
     ∀ {L L' u u' : List Bool}, pairs L ++ u = pairs L' ++ u' → L = L' ∧ u = u'
@@ -30,8 +30,6 @@ theorem pairs_append_inj :
     obtain ⟨rfl, h⟩ := h
     have := pairs_append_inj (L := L) (L' := L') (u := u) (u' := u') (by simpa [pairs] using h)
     exact ⟨by rw [this.1], this.2⟩
-
-theorem encIn_eq (n : ℕ) : encIn n = pairs (Nat.bits n).reverse := by simp [encIn, pairs]
 
 theorem encIn_computable : Computable encIn := by
   have hb : Computable fun n : ℕ => (Nat.bits n).reverse := by
@@ -48,12 +46,11 @@ theorem encIn_computable : Computable encIn := by
       (Primrec.list_cons.comp (Primrec.const true)
         (Primrec.list_cons.comp Primrec.snd (Primrec.const []))).to₂)
       (Primrec.const [false])
-  simpa [Function.comp_def, ← encIn_eq] using hp.to_comp.comp hb
+  exact hp.to_comp.comp hb
 
 theorem encIn_injective : Function.Injective encIn := by
   intro n m h
-  rw [encIn_eq, encIn_eq] at h
-  have h' := List.reverse_injective (pairs_append_inj (u := []) (u' := []) (by simpa using h)).1
+  have h' := List.reverse_injective (pairs_append_inj (u := []) (u' := []) (by simpa [encIn] using h)).1
   exact Nat.eq_of_testBit_eq fun i => by rw [Nat.testBit_eq_inth, Nat.testBit_eq_inth, h']
 
 /-- `g` read from the data `encIn n`; undefined on other words. -/
@@ -81,7 +78,16 @@ theorem onEncIn_prefixFree (g : ℕ →. ℕ) : PrefixFree fun x => (onEncIn g x
   intro u v hu huv
   obtain ⟨n, rfl⟩ := onEncIn_dom hu
   obtain ⟨m, hm⟩ := onEncIn_dom huv
-  rw [encIn_eq, encIn_eq] at hm
   exact (pairs_append_inj (hm.trans (List.append_nil _).symm)).2
 
-end Chaitin.Universal
+/-- **Turing universality from universality for prefix-free machines.** If every partial
+computable `C` with a prefix-free domain has a program `σ` with `Φ σ x (C x)` for all data `x`,
+then every partial computable `g` has one with `Φ σ (encIn n) (g n)` for all `n`. -/
+theorem turing_of_ait {T : Type*} {Φ : T → List Bool → Part ℕ → Prop}
+    (h : ∀ C : List Bool →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
+      ∃ σ : T, ∀ x, Φ σ x (C x))
+    {g : ℕ →. ℕ} (hg : Partrec g) : ∃ σ : T, ∀ n, Φ σ (encIn n) (g n) := by
+  obtain ⟨σ, hσ⟩ := h _ (onEncIn_partrec hg) (onEncIn_prefixFree g)
+  exact ⟨σ, fun n => onEncIn_encIn g n ▸ hσ (encIn n)⟩
+
+end Chaitin

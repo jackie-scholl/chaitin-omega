@@ -185,7 +185,7 @@ def aitMore : List Piece :=
 /-- The prefix `e` after reading `1` then `0`: the stack `trList [num [true, false]]`. Each
 round pushes the bit on `e` with seven doublings and `+e,4` or `+e,3`. -/
 example : 260 * 128 * 128 + 4 * 128 + 3 =
-    enc Chaitin.Universal.symΓ (PartrecToTM2.trList [Chaitin.Universal.num [true, false]]) := by
+    enc Chaitin.Universal.symΓ (PartrecToTM2.trList [Chaitin.num [true, false]]) := by
   decide
 
 /-! ## Axioms -/

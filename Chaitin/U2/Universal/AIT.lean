@@ -1,3 +1,5 @@
+import Chaitin.Computability.Machine
+import Chaitin.Computability.Output
 import Chaitin.U2.Universal.Partrec
 
 /-!
@@ -63,25 +65,19 @@ theorem halts_iff_haltsWith {w : Word} : Halts w ↔ ∃ y, HaltsWith w y := by
   obtain ⟨k, c, -, hk, hs⟩ := run_halt_split n _ hn
   exact ⟨c.get 0, P, d, hd, k, c, hk, hs, rfl⟩
 
+/-- U2's halting behaviour. -/
+def haltSpec : HaltSpec := ⟨Halts, HaltsWith, fun _ => halts_iff_haltsWith, HaltsWith.unique⟩
+
 /-- U2 as a partial function: defined exactly when `w` halts, with value `outDec` of register
 `a` at the halt. -/
-noncomputable def Uf (w : Word) : Part ℕ :=
-  ⟨Halts w, fun h => outDec (Classical.choose (halts_iff_haltsWith.1 h))⟩
+noncomputable def Uf : Word →. ℕ := haltSpec.fn
 
-theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m := by
-  constructor
-  · rintro ⟨h, rfl⟩
-    exact ⟨_, Classical.choose_spec (halts_iff_haltsWith.1 h), rfl⟩
-  · rintro ⟨y, hy, rfl⟩
-    exact ⟨hy.halts,
-      congrArg outDec ((Classical.choose_spec (halts_iff_haltsWith.1 hy.halts)).unique hy)⟩
+theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m :=
+  HaltSpec.mem_fn
 
 theorem Uf_eq_of {w : Word} {f : Part ℕ} (h1 : Halts w ↔ f.Dom)
-    (h2 : ∀ m ∈ f, HaltsWith w (outVal m)) : Uf w = f := by
-  refine Part.ext fun m => ⟨fun h => ?_, fun h => mem_Uf.2 ⟨_, h2 m h, outDec_outVal m⟩⟩
-  obtain ⟨y, hy, rfl⟩ := mem_Uf.1 h
-  obtain ⟨m', hm'⟩ := Part.dom_iff_mem.1 (h1.1 hy.halts)
-  rwa [hy.unique (h2 m' hm'), outDec_outVal]
+    (h2 : ∀ m ∈ f, HaltsWith w (outVal m)) : Uf w = f :=
+  HaltSpec.fn_eq_of h1 h2
 
 /-! ## The program -/
 
@@ -503,10 +499,6 @@ text `σ` with `K_{U2}(y) ≤ K_C(y) + 4·|σ|` for every `y`. -/
 theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 4 * σ.length := by
   obtain ⟨σ, hσ⟩ := U2_ait_computes C hC hpf
-  refine ⟨σ, fun y => ?_⟩
-  rw [K, ENat.iInf₂_add]
-  refine le_iInf₂ fun w hw => ?_
-  refine (iInf₂_le (σ.toBits ++ w) (by rw [hσ]; exact hw)).trans ?_
-  simp [U2.length_toBits, add_comm]
+  exact ⟨σ, fun y => by simpa [U2.length_toBits] using K_le_of_prefix _ hσ y⟩
 
 end Chaitin.U2.Universal

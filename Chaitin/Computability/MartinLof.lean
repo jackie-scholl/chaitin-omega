@@ -24,7 +24,7 @@ open scoped ENNReal
 
 namespace Chaitin.Random
 
-open Chaitin Chaitin.Universal
+open Chaitin
 
 section Test
 
@@ -32,44 +32,26 @@ variable (T : MLTest)
 
 /-! ## Enumerating a test -/
 
-/-- A code enumerating the test. -/
-noncomputable def tcode : Nat.Partrec.Code := Classical.choose (Nat.Partrec.Code.exists_code.1 T.re)
-
-theorem tcode_eval (p : ℕ × List Bool) :
-    (tcode T).eval (Encodable.encode p) =
-      (Part.assert (T.V p.1 p.2) fun _ => Part.some ()).map Encodable.encode := by
-  have h := Classical.choose_spec (Nat.Partrec.Code.exists_code.1 T.re)
-  unfold tcode
-  rw [h]
-  simp [Encodable.encodek]
-
 /-- `σ` is enumerated into `T.V k` within `s` steps. -/
-noncomputable def inV (s k : ℕ) (σ : List Bool) : Bool :=
-  (Nat.Partrec.Code.evaln s (tcode T) (Encodable.encode (k, σ))).isSome
+noncomputable def inV (s k : ℕ) (σ : List Bool) : Bool := (boundedEval T.re s (k, σ)).isSome
 
 theorem inV_sound {s k : ℕ} {σ : List Bool} (h : inV T s k σ = true) : T.V k σ := by
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 h
-  have := Nat.Partrec.Code.evaln_sound hx
-  rw [tcode_eval] at this
-  obtain ⟨u, hu, -⟩ := Part.mem_map_iff _ |>.1 this
-  exact (Part.mem_assert_iff.1 hu).1
+  exact (Part.mem_assert_iff.1 (boundedEval_sound T.re hx)).1
 
 theorem inV_complete {k : ℕ} {σ : List Bool} (h : T.V k σ) : ∃ s, inV T s k σ = true := by
-  have : Encodable.encode () ∈ (tcode T).eval (Encodable.encode (k, σ)) := by
-    rw [tcode_eval]
-    exact Part.mem_map _ (Part.mem_assert_iff.2 ⟨h, Part.mem_some _⟩)
-  obtain ⟨s, hs⟩ := Nat.Partrec.Code.evaln_complete.1 this
+  obtain ⟨s, hs⟩ := boundedEval_complete T.re (a := (k, σ))
+    (Part.mem_assert_iff.2 ⟨h, Part.mem_some ()⟩)
   exact ⟨s, Option.isSome_iff_exists.2 ⟨_, hs⟩⟩
 
 theorem inV_mono {s s' k : ℕ} {σ : List Bool} (hs : s ≤ s') (h : inV T s k σ = true) :
     inV T s' k σ = true := by
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 h
-  exact Option.isSome_iff_exists.2 ⟨x, Nat.Partrec.Code.evaln_mono hs hx⟩
+  exact Option.isSome_iff_exists.2 ⟨x, boundedEval_mono T.re hs hx⟩
 
 theorem inV_primrec : Primrec fun p : (ℕ × ℕ) × List Bool => inV T p.1.1 p.1.2 p.2 :=
-  Primrec.option_isSome.comp (Nat.Partrec.Code.primrec_evaln.comp (Primrec.pair
-    (Primrec.pair (Primrec.fst.comp Primrec.fst) (Primrec.const _))
-    (Primrec.encode.comp (Primrec.pair (Primrec.snd.comp Primrec.fst) Primrec.snd))))
+  Primrec.option_isSome.comp ((boundedEval_primrec T.re).comp (Primrec.fst.comp Primrec.fst)
+    (Primrec.pair (Primrec.snd.comp Primrec.fst) Primrec.snd))
 
 /-! ## Disjoint generators -/
 

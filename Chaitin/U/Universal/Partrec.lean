@@ -80,14 +80,11 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
 /-! ## `U` as a partial function -/
 
 theorem mem_Uf_of {w : Word} {m : ℕ} (h : HaltsWith w (outVal m)) : m ∈ Uf w :=
-  mem_Uf.2 ⟨_, h, outDec_outVal m⟩
+  HaltSpec.mem_fn_of h
 
 /-- `Uf w = f` when `w` halts exactly when `f` is defined, with `outVal` of its value in `a`. -/
 theorem Uf_eq_of {w : Word} {f : Part ℕ} (h1 : Halts w ↔ f.Dom)
-    (h2 : ∀ m ∈ f, HaltsWith w (outVal m)) : Uf w = f := by
-  refine Part.ext fun m => ⟨fun h => ?_, fun h => mem_Uf_of (h2 m h)⟩
-  obtain ⟨y, hy, rfl⟩ := mem_Uf.1 h
-  obtain ⟨m', hm'⟩ := Part.dom_iff_mem.1 (h1.1 hy.halts)
-  rwa [hy.unique (h2 m' hm'), outDec_outVal]
+    (h2 : ∀ m ∈ f, HaltsWith w (outVal m)) : Uf w = f :=
+  HaltSpec.fn_eq_of h1 h2
 
 end Chaitin.U.Universal

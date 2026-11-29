@@ -2,41 +2,32 @@ import Mathlib.Data.ENat.Lattice
 import Mathlib.Data.PFun
 
 /-!
-# Outputs and prefix complexity
+# Prefix complexity
 
-A machine's output is read from a register with `outDec`, which decodes the stack `outVal m`
-(`Chaitin.Computability.PartrecTM2`) back to `m`. `K V y` is the prefix complexity of `y` for a
-machine `V : List Bool →. ℕ`.
+`K V y` is the prefix complexity of `y` for a machine `V : List Bool →. ℕ`. A machine `M` that
+runs `C` after a fixed prefix `σ` has `K M y ≤ K C y + |σ|` (`K_le_of_prefix`).
 -/
 
-namespace Chaitin.Universal
-
-/-! ## Reading the output -/
-
-/-- The value `outVal` encodes: read base-128 digits, lowest first, as binary digits (`4` is
-`1`, `3` is `0`) up to the first other digit. Every number decodes to something. -/
-def outDec (y : ℕ) : ℕ :=
-  if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0
-decreasing_by omega
-
-theorem outDec_eq (y : ℕ) :
-    outDec y = if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0 := by
-  rw [outDec]
-
-theorem outDec_le (y : ℕ) : outDec y ≤ y := by
-  induction y using Nat.strong_induction_on with
-  | _ y ih =>
-    rw [outDec_eq]
-    split
-    · have := ih (y / 128) (by omega)
-      omega
-    · omega
-
-/-! ## Complexity -/
+namespace Chaitin
 
 /-- The prefix complexity of `y` for the machine `V`: the length of a shortest `w` with
 `V w = y`, and `⊤` when there is none. -/
 noncomputable def K (V : List Bool →. ℕ) (y : ℕ) : ℕ∞ :=
   ⨅ (w : List Bool) (_ : y ∈ V w), (w.length : ℕ∞)
 
-end Chaitin.Universal
+variable {V : List Bool →. ℕ} {y : ℕ}
+
+theorem K_le_length {w : List Bool} (h : y ∈ V w) : K V y ≤ w.length := iInf₂_le w h
+
+theorem le_K_add_iff {n c : ℕ∞} : n ≤ K V y + c ↔ ∀ w, y ∈ V w → n ≤ w.length + c := by
+  rw [K, ENat.iInf₂_add, le_iInf₂_iff]
+
+theorem le_K_iff {n : ℕ∞} : n ≤ K V y ↔ ∀ w, y ∈ V w → n ≤ w.length := by
+  simpa using le_K_add_iff (V := V) (y := y) (n := n) (c := 0)
+
+/-- A machine that runs `C` after the prefix `σ` needs at most `|σ|` more bits. -/
+theorem K_le_of_prefix {M C : List Bool →. ℕ} (σ : List Bool) (h : ∀ x, M (σ ++ x) = C x)
+    (y : ℕ) : K M y ≤ K C y + σ.length :=
+  le_K_add_iff.2 fun w hw => (K_le_length (by rw [h]; exact hw)).trans (by simp [add_comm])
+
+end Chaitin

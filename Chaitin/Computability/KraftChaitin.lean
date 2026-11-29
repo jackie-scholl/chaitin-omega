@@ -1,4 +1,3 @@
-import Mathlib.Computability.PartrecCode
 import Chaitin.Computability.Random
 import Chaitin.Computability.Primrec
 
@@ -20,7 +19,7 @@ open scoped ENNReal
 
 namespace Chaitin.Random
 
-open Chaitin Chaitin.Universal
+open Chaitin
 
 /-! ## Numerals -/
 
@@ -295,7 +294,7 @@ theorem UniversalMachine.kraft_chaitin {M : List Bool →. ℕ} (hM : UniversalM
   obtain ⟨c, hc⟩ := hM.invariance (kcM req) (kcM_partrec hreq) (kcM_prefixFree req hS)
   refine ⟨1 + c, fun i d y hi => ?_⟩
   have hK : K (kcM req) y ≤ (d + 1 : ℕ) := by
-    refine (iInf₂_le (cw req i) (mem_kcM req hS hi)).trans ?_
+    refine (K_le_length (mem_kcM req hS hi)).trans ?_
     rw [length_cw]
     simp [reqLen, hi]
   calc K M y ≤ K (kcM req) y + c := hc y

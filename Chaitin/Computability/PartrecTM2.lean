@@ -1,7 +1,7 @@
 import Mathlib.Computability.TuringMachine.ToPartrec
 import Mathlib.Computability.PartrecBasis
+import Mathlib.Computability.Primrec.List
 import Chaitin.Computability.TM2
-import Chaitin.Computability.Output
 import Chaitin.Computability.Search
 
 /-!
@@ -26,18 +26,21 @@ open Turing PartrecToTM2 TM2C
 
 /-! ## Encodings -/
 
+/-- The digit of a stack symbol in the register holding the stack. -/
 def symΓ : Γ' → Nat
   | .consₗ => 1
   | .cons => 2
   | .bit0 => 3
   | .bit1 => 4
 
+/-- The register holding each stack: `main rev aux stack` in `a b c d`. -/
 def regK : K' → Nat
   | .main => 0
   | .rev => 1
   | .aux => 2
   | .stack => 3
 
+/-- The stack symbol of a binary digit. -/
 def bitΓ (b : Bool) : Γ' := if b then .bit1 else .bit0
 
 /-- What register `a` holds when the program for `g` halts with value `m`. -/
@@ -86,6 +89,7 @@ theorem trList_push (N : ℕ) (b : Bool) (hN : 1 ≤ N) :
 
 /-! ## The layout for a `ToPartrec.Code` -/
 
+/-- Every local state of the machine: no symbol, or one of the four. -/
 def statesΓ : List (Option Γ') := [none, some .consₗ, some .cons, some .bit0, some .bit1]
 
 /-- The compiler's data for code `c`, with block 0 at fragment `base` and halting going to
@@ -99,6 +103,7 @@ noncomputable def specAt (c : ToPartrec.Code) (base onHalt : ℕ) : Spec K' Γ' 
   base := base
   onHalt := onHalt
 
+/-- The layout `specAt` meets the compiler's conditions. -/
 theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base onHalt).Valid where
   reg_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, regK]
   syms_complete := by intro γ; cases γ <;> simp [specAt]
@@ -110,12 +115,49 @@ theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base o
 
 /-! ## Reading the output -/
 
-/-- `outVal m`, computed digit by digit. -/
-def ov (m : ℕ) : ℕ := if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2)
+/-- The value `outVal` encodes: read base-128 digits, lowest first, as binary digits (`4` is
+`1`, `3` is `0`) up to the first other digit. Every number decodes to something. -/
+def outDec (y : ℕ) : ℕ :=
+  if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0
 decreasing_by omega
 
-theorem ov_eq (m : ℕ) : ov m = if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2) := by
-  rw [ov]
+theorem outDec_le (y : ℕ) : outDec y ≤ y := by
+  induction y using Nat.strong_induction_on with
+  | _ y ih =>
+    rw [outDec]
+    split
+    · have := ih (y / 128) (by omega)
+      omega
+    · omega
+
+theorem outDec_primrec : Primrec outDec := by
+  have hg : Primrec₂ fun (_ : Unit) (L : List ℕ) =>
+      if L.length % 128 = 3 ∨ L.length % 128 = 4 then
+        (L[L.length / 128]?).map fun v => 2 * v + (L.length % 128 - 3)
+      else some 0 := by
+    have hmod : Primrec fun p : Unit × List ℕ => p.2.length % 128 :=
+      Primrec.nat_mod.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)
+    refine Primrec.ite
+      (PrimrecPred.or (Primrec.eq.comp hmod (Primrec.const 3)) (Primrec.eq.comp hmod (Primrec.const 4)))
+      (Primrec.option_map
+        (Primrec.list_getElem?.comp Primrec.snd
+          (Primrec.nat_div.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)))
+        (Primrec.nat_add.comp (Primrec.nat_mul.comp (Primrec.const 2) Primrec.snd)
+          (Primrec.nat_sub.comp (hmod.comp Primrec.fst) (Primrec.const 3))).to₂)
+      (Primrec.const _)
+  have := Primrec.nat_strong_rec (fun (_ : Unit) n => outDec n) hg fun _ n => by
+    simp only [List.length_map, List.length_range]
+    rw [outDec]
+    split
+    · next h =>
+      rw [List.getElem?_map, List.getElem?_range (by omega)]
+      simp
+    · rfl
+  exact this.comp (Primrec.const ()) Primrec.id
+
+/-- `outVal m`, computed digit by digit. -/
+private def ov (m : ℕ) : ℕ := if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2)
+decreasing_by omega
 
 theorem enc_bits (l : List Bool) :
     TM2C.enc symΓ (l.map bitΓ ++ [Γ'.cons]) = l.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 := by
@@ -125,11 +167,11 @@ theorem enc_bits (l : List Bool) :
     simp only [List.map_cons, List.cons_append, List.foldr_cons, TM2C.enc, ih]
     cases b <;> rfl
 
-theorem outVal_eq_ov (m : ℕ) : outVal m = ov m := by
+private theorem outVal_eq_ov (m : ℕ) : outVal m = ov m := by
   rw [outVal, show trList [m] = trNat m ++ [Γ'.cons] by simp [trList], trNat_eq, enc_bits]
   induction m using Nat.strong_induction_on with
   | _ m ih =>
-    rw [ov_eq]
+    rw [ov]
     by_cases h0 : m = 0
     · subst h0; simp
     · simp only [h0, ↓reduceIte]; rw [← ih (m / 2) (by omega)]
@@ -146,14 +188,14 @@ theorem outDec_outVal (m : ℕ) : outDec (outVal m) = m := by
   rw [outVal_eq_ov]
   induction m using Nat.strong_induction_on with
   | _ m ih =>
-    rw [ov_eq]
+    rw [ov]
     by_cases h0 : m = 0
-    · subst h0; simp only [↓reduceIte]; rw [outDec_eq]; simp
+    · subst h0; simp only [↓reduceIte]; rw [outDec]; simp
     · simp only [h0, ↓reduceIte]
       have h1 : (3 + m % 2 + 128 * ov (m / 2)) % 128 = 3 + m % 2 := by omega
       have h2 : (3 + m % 2 + 128 * ov (m / 2)) / 128 = ov (m / 2) := by omega
       have h3 : 3 + m % 2 = 3 ∨ 3 + m % 2 = 4 := by omega
-      rw [outDec_eq, h1, h2]
+      rw [outDec, h1, h2]
       simp only [h3, ↓reduceIte]
       rw [ih _ (by omega)]
       omega

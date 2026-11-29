@@ -1,17 +1,17 @@
 import Mathlib.Computability.Primrec.List
 import Mathlib.Data.Fintype.EquivFin
 import Mathlib.Logic.Equiv.Array
-import Chaitin.Computability.Output
 
 /-!
 # Primitive recursion helpers
 
 Machine-independent facts used to show that a machine is effective: `Primcodable` arrays,
 `sum_elim₂` (one level of a case split on a sum, keeping the context), `Primrec.finite_cases`
-(a primitive recursive choice among finitely many cases), `foldlM_option` (a monadic fold in
-`Option` as a plain fold), and `outDec_primrec`.
+(a primitive recursive choice among finitely many cases) and `foldlM_option` (a monadic fold in
+`Option` as a plain fold).
 -/
 
+/-! Upstream candidates for Mathlib, at the root on purpose: drop them if Mathlib adds them. -/
 section Upstream
 
 variable {β : Type*} [Primcodable β]
@@ -63,9 +63,15 @@ theorem sum_elim₂ {β γ : Type*} [Primcodable β] [Primcodable γ] {g : α �
 
 /-! ## Finite case splits -/
 
-theorem _root_.Primrec.finite_cases {β : Type*} [Primcodable β] [Fintype β] [DecidableEq β] [Inhabited β]
+theorem _root_.Primrec.finite_cases {β : Type*} [Primcodable β] [Fintype β] [DecidableEq β]
     {F : β → α → σ} {g : α → β} (hg : Primrec g) (hF : ∀ b, Primrec (F b)) :
     Primrec fun a => F (g a) a := by
+  cases isEmpty_or_nonempty β with
+  | inl _ =>
+    have : IsEmpty α := ⟨fun a => isEmptyElim (g a)⟩
+    exact Primrec.dom_finite _
+  | inr _ => ?_
+  inhabit β
   have key : ∀ L : List β,
       Primrec fun a => L.foldr (fun b acc => if g a = b then F b a else acc) (F default a) := by
     intro L
@@ -101,34 +107,3 @@ theorem foldlM_option {β γ : Type*} (f : β → γ → Option β) :
       rw [ih]; rfl
 
 end Chaitin
-
-namespace Chaitin.Random
-
-open Chaitin.Universal
-
-theorem outDec_primrec : Primrec outDec := by
-  have hg : Primrec₂ fun (_ : Unit) (L : List ℕ) =>
-      if L.length % 128 = 3 ∨ L.length % 128 = 4 then
-        (L[L.length / 128]?).map fun v => 2 * v + (L.length % 128 - 3)
-      else some 0 := by
-    have hmod : Primrec fun p : Unit × List ℕ => p.2.length % 128 :=
-      Primrec.nat_mod.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)
-    refine Primrec.ite
-      (PrimrecPred.or (Primrec.eq.comp hmod (Primrec.const 3)) (Primrec.eq.comp hmod (Primrec.const 4)))
-      (Primrec.option_map
-        (Primrec.list_getElem?.comp Primrec.snd
-          (Primrec.nat_div.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)))
-        (Primrec.nat_add.comp (Primrec.nat_mul.comp (Primrec.const 2) Primrec.snd)
-          (Primrec.nat_sub.comp (hmod.comp Primrec.fst) (Primrec.const 3))).to₂)
-      (Primrec.const _)
-  have := Primrec.nat_strong_rec (fun (_ : Unit) n => outDec n) hg fun _ n => by
-    simp only [List.length_map, List.length_range]
-    rw [outDec_eq n]
-    split
-    · next h =>
-      rw [List.getElem?_map, List.getElem?_range (by omega)]
-      simp
-    · rfl
-  exact this.comp (Primrec.const ()) Primrec.id
-
-end Chaitin.Random
