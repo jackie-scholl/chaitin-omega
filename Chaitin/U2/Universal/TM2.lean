@@ -132,8 +132,8 @@ theorem dispatch_ok (S : Spec K Γ Λ σ) {M N : Nat} (hN : M + 3 < N)
     intro i hi
     simp only [dispatch, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hi
     rcases hi with ((rfl | rfl) | hi) | hi
-    · simp [Instr.ok, Arg.ok]; omega
-    · simp [Instr.ok, Arg.ok]; omega
+    · simp only [Instr.ok, Arg.ok, Bool.and_true, decide_eq_true_eq]; omega
+    · simp only [Instr.ok, Arg.ok, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq]; omega
     · exact dispatch_ok S hN hF gs _ i hi
     · exact hF _ _ i hi
 
@@ -172,7 +172,8 @@ theorem compile_ok (S : Spec K Γ Λ σ) {M N : Nat} (A : Nat → Nat) (hreg : �
     simp only [compile, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hi
     rcases hi with (hi | rfl) | hi
     · exact divmod_ok (hreg k) hN i hi
-    · simp [Instr.ok, Arg.ok, hreg k]; omega
+    · simp only [Instr.ok, Arg.ok, Bool.and_eq_true, decide_eq_true_eq]
+      exact ⟨hreg k, by omega⟩
     · exact dispatch_ok S (by omega) (fun o p => compile_ok S A hreg hN q (f v o) p) _ _ i hi
   | .load a q, v, p => compile_ok S A hreg hN q (a v) p
   | .branch f q₁ q₂, v, p => by
@@ -219,10 +220,6 @@ theorem stk_frame_update [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid) {M
     exact (hT k').2
 
 /-! ## Dispatch -/
-
-/-- `CodeAt.right`, at a label given by an equation. -/
-theorem codeAt_right {P : Program} {p q : Nat} {is js : List Instr} (h : CodeAt P p (is ++ js))
-    (hq : q = p + is.length) : CodeAt P q js := hq ▸ h.right
 
 omit [DecidableEq Λ] [DecidableEq σ] in
 /-- Dispatch on the digit in `M + 3`, the top code of `o`: it reaches the code for `o`,
@@ -272,6 +269,61 @@ theorem dispatch_spec {S : Spec K Γ Λ σ} (hS : S.Valid) {P : Program} {M : Na
       refine ⟨c', r1.trans (r2.trans r3), hc', by rw [i3]; simp [c1], by rw [z3]; simp [c1],
         fun r hr => ?_⟩
       rw [k3 r hr]; simp only [get_adv, c1]; regs
+
+omit [DecidableEq Λ] [DecidableEq σ] in
+/-- `divmod` on stack `k` at label `p`, then `&R,Q` when `pop`, then a dispatch on the digit: the
+run reaches the code for the top symbol of stack `k`, which is popped when `pop`. -/
+theorem divmod_dispatch_run [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid) {M : Nat}
+    (hM : ∀ k, S.reg k < M) {P : Program} {bg : Config} (hsz : M + 4 < bg.regs.size)
+    {F : Option Γ → Nat → List Instr} (hF : ∀ o p, F o p ≠ []) (k : K) (pop : Bool)
+    {T : K → List Γ} {c : Config} {p : Nat}
+    (h : CodeAt P p (divmod M p (S.reg k) ++
+      (if pop then [.set (S.reg k) (.reg (M + 2))] else []) ++
+      dispatch S M F S.syms (p + 15 + if pop then 1 else 0)))
+    (hc : c.pc = p) (hT : StkOK S c T) (hFr : Frame S M bg c) :
+    ∃ c', Reach1 P c c' ∧ CodeAt P c'.pc (F (T k).head? c'.pc) ∧
+      StkOK S c' (Function.update T k (if pop then (T k).tail else T k)) ∧ Frame S M bg c' := by
+  have hc0 : c.regs.size = bg.regs.size := hFr.2.1
+  have hr := hM k
+  have hd : CodeAt P (p + 15 + if pop then 1 else 0)
+      (dispatch S M F S.syms (p + 15 + if pop then 1 else 0)) :=
+    codeAt_right h (by cases pop <;> simp)
+  have hlt : p + 15 + (if pop then 1 else 0) < P.body.size := by
+    have := hd.lt_size (j := 0) (List.length_pos_iff.2 (dispatch_ne_nil S M hF _ _)); omega
+  obtain ⟨c1, r1, ho1⟩ := divmod_run h.left.left (by omega) hr hc (by omega)
+  have hkept : ∀ r, r < M → c1.get r = c.get r := fun r hr' =>
+    ho1.kept r ⟨by omega, by omega, by omega, by omega⟩
+  have hdig : c1.get (M + 3) = topCode S.sym (T k).head? := by
+    rw [ho1.digit, (hT k).2, enc_mod hS.sym_lt]
+  obtain ⟨c2, r2, p2, z2, i2, d2, g2, k2⟩ : ∃ c2, Reach P c1 c2 ∧
+      c2.pc = p + 15 + (if pop then 1 else 0) ∧ c2.regs.size = c.regs.size ∧
+      c2.input = c.input ∧ c2.get (M + 3) = topCode S.sym (T k).head? ∧
+      c2.get (S.reg k) = enc S.sym (if pop then (T k).tail else T k) ∧
+      ∀ r, r < M → r ≠ S.reg k → c2.get r = c.get r := by
+    cases pop with
+    | false =>
+      exact ⟨c1, Reach.refl _ _, by simp [ho1.pc], ho1.size, ho1.input, hdig,
+        by simp [hkept _ hr, (hT k).2], fun r hr' _ => hkept r hr'⟩
+    | true =>
+      set c2 := (c1.put (S.reg k) (Config.val c1 (.reg (M + 2)))).adv
+      have r2 : Reach P c1 c2 := Reach.at (codeAt_right h.left rfl) (j := 0) rfl
+        (by simp [ho1.pc]) (exec_set _ _ _ _) (Reach.refl _ _)
+      refine ⟨c2, r2, by simp [c2, ho1.pc], by simp [c2, ho1.size], by simp [c2, ho1.input],
+        ?_, ?_, fun r hrM hrk => ?_⟩
+      · simp only [c2, get_adv]
+        rw [get_put_ne (by omega)]
+        exact hdig
+      · show c2.get (S.reg k) = enc S.sym (T k).tail
+        simp only [c2, get_adv, val_reg]
+        rw [get_put_self (by rw [ho1.size]; omega), ho1.quot, (hT k).2, enc_div hS.sym_lt]
+      · simp only [c2]; regs
+        exact hkept r hrM
+  obtain ⟨c3, r3, hc3, i3, z3, k3⟩ := dispatch_spec hS hF (T k).head? S.syms _ c2 hd p2
+    (by rw [z2]; omega) d2 (fun γ _ => hS.syms_complete γ)
+  obtain ⟨hT3, hF3⟩ := stk_frame_update hS hM hT hFr k (if pop then (T k).tail else T k)
+    (by rw [z3, z2]) (by rw [i3, i2]) (by rw [k3 _ (by omega), g2])
+    (fun r hrM hrk => by rw [k3 r (by omega), k2 r hrM hrk])
+  exact ⟨c3, r1.trans (r2.trans r3), hc3, hT3, hF3⟩
 
 /-! ## Simulation -/
 
@@ -327,52 +379,16 @@ theorem stmt_sim [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid) {M : Nat}
     exact ⟨c', r1.trans1 (r2.trans (Reach.of_reach1 r3)), by simpa using ho⟩
   | .peek k f q, v, T, c, p, h, hc, hT, hF => by
     simp only [compile] at h
-    have hc0 : c.regs.size = bg.regs.size := hF.2.1
-    have hd : CodeAt P (p + 15) (dispatch S M (fun o => compile S M A q (f v o)) S.syms (p + 15)) :=
-      codeAt_right h (by simp)
-    have h15 : p + 15 < P.body.size := by
-      have := hd.lt_size (j := 0) (List.length_pos_iff.2
-        (dispatch_ne_nil S M (fun o p => compile_ne_nil S M A q (f v o) p) _ _)); omega
-    obtain ⟨c1, r1, ho1⟩ := divmod_run h.left h15 (hM k) hc (by omega)
-    obtain ⟨c2, r2, hc2, i2, z2, k2⟩ := dispatch_spec hS (fun o p => compile_ne_nil S M A q (f v o) p)
-      (T k).head? S.syms (p + 15) c1 hd ho1.pc (by rw [ho1.size]; omega)
-      (by rw [ho1.digit, (hT k).2, enc_mod hS.sym_lt]) (fun γ _ => hS.syms_complete γ)
-    have hkept : ∀ r, r < M → c2.get r = c.get r := fun r hr => by
-      rw [k2 r (by omega), ho1.kept r ⟨by omega, by omega, by omega, by omega⟩]
-    obtain ⟨hT2, hF2⟩ := stk_frame_same hM hT hF (by rw [z2, ho1.size]) (by rw [i2, ho1.input])
-      hkept
-    obtain ⟨c', r3, ho⟩ := stmt_sim hS hM hsz hA hH q (f v (T k).head?) T c2 c2.pc hc2 rfl hT2 hF2
-    exact ⟨c', r1.trans (r2.trans (Reach.of_reach1 r3)), by simpa using ho⟩
+    obtain ⟨c1, r1, hc1, hT1, hF1⟩ := divmod_dispatch_run hS hM hsz
+      (fun o p => compile_ne_nil S M A q (f v o) p) k false (by simpa using h) hc hT hF
+    obtain ⟨c', r2, ho⟩ := stmt_sim hS hM hsz hA hH q (f v (T k).head?) _ c1 c1.pc hc1 rfl hT1 hF1
+    exact ⟨c', r1.trans (Reach.of_reach1 r2), by simpa using ho⟩
   | .pop k f q, v, T, c, p, h, hc, hT, hF => by
     simp only [compile] at h
-    have hc0 : c.regs.size = bg.regs.size := hF.2.1
-    have hd : CodeAt P (p + 16) (dispatch S M (fun o => compile S M A q (f v o)) S.syms (p + 16)) :=
-      codeAt_right h (by simp)
-    have h16 : p + 16 < P.body.size := by
-      have := hd.lt_size (j := 0) (List.length_pos_iff.2
-        (dispatch_ne_nil S M (fun o p => compile_ne_nil S M A q (f v o) p) _ _)); omega
-    obtain ⟨c1, r1, ho1⟩ := divmod_run h.left.left (by omega) (hM k) hc (by omega)
-    have hr := hM k
-    set c2 := (c1.put (S.reg k) (Config.val c1 (.reg (M + 2)))).adv
-    have r2 : Reach P c1 c2 := Reach.at (codeAt_right h.left rfl) (j := 0) rfl
-      (by simp [ho1.pc]) (exec_set _ _ _ _) (Reach.refl _ _)
-    have g2 : c2.get (S.reg k) = enc S.sym (T k).tail := by
-      simp only [c2, get_adv, val_reg]
-      rw [get_put_self (by rw [ho1.size]; omega), ho1.quot, (hT k).2, enc_div hS.sym_lt]
-    have d2 : c2.get (M + 3) = topCode S.sym (T k).head? := by
-      simp only [c2, get_adv]
-      rw [get_put_ne (by omega), ho1.digit, (hT k).2, enc_mod hS.sym_lt]
-    obtain ⟨c3, r3, hc3, i3, z3, k3⟩ := dispatch_spec hS (fun o p => compile_ne_nil S M A q (f v o) p)
-      (T k).head? S.syms (p + 16) c2 hd (by simp [c2, ho1.pc]) (by simp [c2, ho1.size]; omega) d2
-      (fun γ _ => hS.syms_complete γ)
-    obtain ⟨hT3, hF3⟩ := stk_frame_update hS hM hT hF k (T k).tail
-      (by rw [z3]; simp [c2, ho1.size]) (by rw [i3]; simp [c2, ho1.input])
-      (by rw [k3 _ (by omega), g2])
-      (fun r hrM hrk => by
-        rw [k3 r (by omega)]; simp only [c2]; regs
-        exact ho1.kept r ⟨by omega, by omega, by omega, by omega⟩)
-    obtain ⟨c', r4, ho⟩ := stmt_sim hS hM hsz hA hH q (f v (T k).head?) _ c3 c3.pc hc3 rfl hT3 hF3
-    exact ⟨c', r1.trans (r2.trans (r3.trans (Reach.of_reach1 r4))), by simpa using ho⟩
+    obtain ⟨c1, r1, hc1, hT1, hF1⟩ := divmod_dispatch_run hS hM hsz
+      (fun o p => compile_ne_nil S M A q (f v o) p) k true (by simpa using h) hc hT hF
+    obtain ⟨c', r2, ho⟩ := stmt_sim hS hM hsz hA hH q (f v (T k).head?) _ c1 c1.pc hc1 rfl hT1 hF1
+    exact ⟨c', r1.trans (Reach.of_reach1 r2), by simpa using ho⟩
   | .load a q, v, T, c, p, h, hc, hT, hF => by
     simp only [compile] at h
     obtain ⟨c', h1, h2⟩ := stmt_sim hS hM hsz hA hH q (a v) T c p h hc hT hF

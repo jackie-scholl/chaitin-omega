@@ -10,6 +10,9 @@ text back: `decode (P.render.toBits ++ d) = some (P, d)`.
 
 A register `r` is named by the bijective base-8 numeral of `r + 1` over `a`–`h`, and a
 constant is written in binary without leading zeros.
+
+The file is in namespace `Chaitin.U2`, not `Chaitin.U2.Universal`, because it adds methods to
+U2's types (`Program.render`, `Instr.ok`, `BState.feedProg`, …).
 -/
 
 namespace Chaitin.U2
@@ -381,22 +384,19 @@ theorem length_toBits (t : Text) : t.toBits.length = 4 * t.length := by
     simp only [Text.toBits, List.flatMap_cons, List.length_append, List.length_cons] at ih ⊢
     rw [Code.toBits_length, ih]; omega
 
+/-- `BState.feedBit` in program text: collect 4 bits, then `feed` the symbol. -/
+def BState.feedProg (s : BState) (b : Bool) : Option BState :=
+  if s.n + 1 < 4 then
+    (if viable s.ps (s.n + 1) (2 * s.acc + b.toNat) then
+      some ⟨s.ps, s.n + 1, 2 * s.acc + b.toNat⟩ else none)
+  else if h : 2 * s.acc + b.toNat < 16 then (feed s.ps ⟨_, h⟩).map (⟨·, 0, 0⟩) else none
+
 theorem feedBit_prog {s : BState} (hs : ∀ bits, s.ps.mode ≠ .data bits) (b : Bool) :
-    s.feedBit b = if s.n + 1 < 4 then
-        (if viable s.ps (s.n + 1) (2 * s.acc + b.toNat) then
-          some ⟨s.ps, s.n + 1, 2 * s.acc + b.toNat⟩ else none)
-      else if h : 2 * s.acc + b.toNat < 16 then (feed s.ps ⟨_, h⟩).map (⟨·, 0, 0⟩) else none := by
+    s.feedBit b = s.feedProg b := by
   unfold BState.feedBit
   cases hm : s.ps.mode with
   | data bits => exact absurd hm (hs bits)
   | _ => rfl
-
-theorem feedBit_ps {ps : PState} (hnd : ∀ bits, ps.mode ≠ .data bits) (n acc : Nat) (b : Bool) :
-    BState.feedBit ⟨ps, n, acc⟩ b = if n + 1 < 4 then
-        (if viable ps (n + 1) (2 * acc + b.toNat) then
-          some ⟨ps, n + 1, 2 * acc + b.toNat⟩ else none)
-      else if h : 2 * acc + b.toNat < 16 then (feed ps ⟨_, h⟩).map (⟨·, 0, 0⟩) else none :=
-  feedBit_prog (s := ⟨ps, n, acc⟩) hnd b
 
 /-- The four bits of a symbol that `feed` accepts. -/
 theorem foldlM_code {ps ps' : PState} {c : Code} (h : feed ps c = some ps') :
@@ -413,13 +413,14 @@ theorem foldlM_code {ps ps' : PState} {c : Code} (h : feed ps c = some ps') :
   have h2 : viable ps 2 (c.val >>> 2) = true := hv 2
   have h3 : viable ps 3 (c.val >>> 1) = true := hv 3
   have s1 : BState.feedBit ⟨ps, 0, 0⟩ b3 = some ⟨ps, 1, c.val >>> 3⟩ := by
-    rw [feedBit_ps hnd, show 2 * 0 + b3.toNat = c.val >>> 3 by omega]; simp [h1]
+    rw [feedBit_prog hnd, BState.feedProg, show 2 * 0 + b3.toNat = c.val >>> 3 by omega]
+    simp [h1]
   have s2 : BState.feedBit ⟨ps, 1, c.val >>> 3⟩ b2 = some ⟨ps, 2, c.val >>> 2⟩ := by
-    rw [feedBit_ps hnd, ← e3, e2]; simp [h2]
+    rw [feedBit_prog hnd, BState.feedProg, ← e3, e2]; simp [h2]
   have s3 : BState.feedBit ⟨ps, 2, c.val >>> 2⟩ b1 = some ⟨ps, 3, c.val >>> 1⟩ := by
-    rw [feedBit_ps hnd, ← e2, e1]; simp [h3]
+    rw [feedBit_prog hnd, BState.feedProg, ← e2, e1]; simp [h3]
   have s4 : BState.feedBit ⟨ps, 3, c.val >>> 1⟩ b0 = some ⟨ps', 0, 0⟩ := by
-    rw [feedBit_ps hnd, ← e1, e0]; simp [h]
+    rw [feedBit_prog hnd, BState.feedProg, ← e1, e0]; simp [h]
   rw [hb]
   simp [s1, s2, s3, s4]
 
@@ -442,7 +443,7 @@ theorem foldlM_text (t : Text) : ∀ ps ps' : PState, feedText ps t = some ps' �
 theorem foldlM_data (s : BState) (bits : List Bool) (hs : s.ps.mode = .data bits) (d : List Bool) :
     d.foldlM BState.feedBit s = some { s with ps := { s.ps with mode := .data (bits ++ d) } } := by
   induction d generalizing s bits with
-  | nil => cases s; simp; rw [← hs]
+  | nil => rw [List.append_nil, ← hs]; rfl
   | cons b d ih =>
     simp only [List.foldlM_cons]
     have h1 : s.feedBit b = some { s with ps := { s.ps with mode := .data (bits ++ [b]) } } := by

@@ -89,7 +89,8 @@ theorem place_getElem (A : Nat → Nat) {fs : List Piece} (hl : LenOK fs) :
 
 theorem length_layout (N : Nat) {fs : List Piece} (hl : LenOK fs) :
     (layout N fs).body.size = addrs N fs fs.length + 1 := by
-  simp [layout, prologue, length_place _ hl, addrs]; omega
+  simp only [layout, prologue, List.size_toArray, List.length_append, List.length_map,
+    List.length_range, length_place _ hl, List.length_singleton, addrs, List.take_length]
 
 /-- The layout lemma: piece `i` sits at its label. -/
 theorem codeAt_layout (N : Nat) {fs : List Piece} (hl : LenOK fs) (i : Nat) (hi : i < fs.length) :
