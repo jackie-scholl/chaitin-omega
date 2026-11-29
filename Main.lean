@@ -2,6 +2,7 @@ import Chaitin.U.Cli
 import Chaitin.U2.Count
 import Chaitin.U2.Potential
 import Chaitin.U2.Jobs
+import Chaitin.U2.ProfileCli
 
 /-!
 The machine U2:
@@ -18,6 +19,8 @@ The machine U2:
   `2^{-(depth+k)}`. `u2-bounds-dead` does the same with open text at full weight
   (`u2TallyDeadWith`, `omega2_bounds_dead_with`), and `u2-bounds-plain` with neither the check
   nor the potential (`u2Tally`, `omega2_bounds`).
+* `lake exe omega u2-profile r k [top] [fuel] [cap] [budget]` (`Chaitin.U2.Profile`) shows where
+  the gap and the time of `u2-bounds r fuel cap budget k` go. Untrusted.
 
 The commands for the deprecated machine `U` are in `Chaitin.U.Cli`, under the prefix `u`.
 -/
@@ -495,9 +498,11 @@ def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
 def usage : String :=
   "usage: omega (u2-table [maxBits] [fuel] | u2-bounds [depth] [fuel] [cap] [budget] [k] | " ++
   "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel] | " ++
-  "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads])\n" ++
+  "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads] | " ++
+  "u2-profile r k [top] [fuel] [cap] [budget])\n" ++
   "  `u2-estimate` estimates the time and result of `u2-chunks r k` from sampled runs, within\n" ++
   "  3 minutes; it is untrusted (timings and sampling, not a proof).\n" ++
+  "  `u2-profile` shows where the gap and the time of `u2-bounds r … k` go (untrusted).\n" ++
   "  `table` and `bounds` are `u2-table` and `u2-bounds`.\n" ++
   "Deprecated machine U: omega u (table [maxBits] [fuel] | bounds [depth] [fuel] [chars] | " ++
   "compare [depth] [fuel] [chars] | chunks depth chars root [slices] [fuel])"
@@ -517,6 +522,9 @@ def main (args : List String) : IO Unit := do
     | some root => u2Chunks (num 1 76) (num 2 0) root (num 4 32) (num 5 1000)
     | none => IO.println "usage: omega u2-chunks depth k root [slices] [fuel]"
   | some "u2-estimate" => u2Estimate (num 1 76) (num 2 4) (num 3 256) (num 4 0) 1000
+  | some "u2-profile" =>
+    U2.Profile.u2Profile (num 1 52) (num 2 0) (num 3 30) (num 4 1000) (num 5 U2.deadCap)
+      (num 6 U2.deadBudget)
   | some "compare" | some "chunks" =>
     IO.println s!"`{args[0]!}` is a command of the deprecated machine U: run `omega u {args[0]!} …`"
   | _ => IO.println usage
