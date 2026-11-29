@@ -1,0 +1,33 @@
+import Chaitin.U2.TotalCmd
+import ChaitinTest.Chunks.B32T32D0.C000
+import ChaitinTest.Chunks.B32T32D0.C001
+import ChaitinTest.Chunks.B32T32D0.C002
+
+/-! The certificate for Ω_U2 from the combined explorer with depth at most 32, text stopping
+below 2^-32 and no data bits walked (td = 0), from 3 slices of the 432 jobs of `B32T32D0.splits`,
+written by `omega u2-chunks-best 32 32 0`. Build it with
+`lake build ChaitinTest.Chunks.B32T32D0.Total`: `u2_total%` adds up the values of the slices and
+states the bounds `omega2_bounds_B32T32D0`, which it prints. -/
+
+namespace ChaitinTest.Chunks
+
+open Chaitin.U2
+
+theorem B32T32D0.length : (u2Jobs B32T32D0.splits 32).length = 432 := by native_decide
+
+u2_total% B32T32D0.total, omega2_bounds_B32T32D0 from B32T32D0.length B32T32D0.C000.chunk
+  B32T32D0.C001.chunk B32T32D0.C002.chunk
+
+end ChaitinTest.Chunks
+
+/--
+info: 'ChaitinTest.Chunks.omega2_bounds_B32T32D0' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ ChaitinTest.Chunks.B32T32D0.length._native.native_decide.ax_1_1,
+ ChaitinTest.Chunks.B32T32D0.C000.chunk._native.u2_slice.ax_1,
+ ChaitinTest.Chunks.B32T32D0.C001.chunk._native.u2_slice.ax_1,
+ ChaitinTest.Chunks.B32T32D0.C002.chunk._native.u2_slice.ax_1]
+-/
+#guard_msgs in
+#print axioms ChaitinTest.Chunks.omega2_bounds_B32T32D0

@@ -1,5 +1,6 @@
 import Chaitin.U2.TextDeadSound
-import Chaitin.U2.Tests
+import Chaitin.U2.Best
+import ChaitinTest.Helpers
 
 /-!
 # Tests of the dead check on unfinished text, derived by hand

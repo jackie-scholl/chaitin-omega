@@ -1,4 +1,4 @@
-import Chaitin.U2.Examples
+import Certificates.Examples
 import Chaitin.U2.ParRun
 import Chaitin.U2.Universal.Iff
 import Chaitin.U2.Universal.Acceptable

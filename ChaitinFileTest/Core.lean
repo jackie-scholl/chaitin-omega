@@ -57,7 +57,7 @@ run_cmd do
   let imps := coreModules (← getEnv)
   unless roots.length ≥ 10 && roots.length == imps.length && roots.all imps.contains do
     throwError "the roots of ChaitinCore in lakefile.toml, {roots}, are not the core imports of \
-      Chaitin.U2.CoreTests, {imps}"
+      ChaitinFileTest.Core, {imps}"
 
 /-- The declarations of the core modules, with the module of each. -/
 def coreDecls (env : Environment) : Array (Name × Name × ConstantInfo) :=

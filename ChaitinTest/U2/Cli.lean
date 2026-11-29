@@ -1,12 +1,12 @@
 import Chaitin.U2.Compare
 import Chaitin.U2.BestSound
-import Chaitin.U2.ChunksTest.B32T32D0.Total
+import ChaitinTest.Chunks.B32T32D0.Total
 
 /-!
 Tests of `omega`'s argument parser and of the certificate text of `u2-chunks-best`: the parsers
-read back what the templates write, and the test certificate `Chaitin.U2.ChunksTest.B32T32D0`
-(written by `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest`, built by
-`ChaitinTests`) is what the templates write now, with the bounds of `omega u2-run 32`. Also the
+read back what the templates write, and the test certificate `ChaitinTest.Chunks.B32T32D0`
+(written by `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks`, built by
+`ChaitinTest`) is what the templates write now, with the bounds of `omega u2-run 32`. Also the
 call that `omega u2-run 40` prints, as a theorem.
 -/
 
@@ -40,13 +40,13 @@ def parsed (name : String) (args : List String) : Option (List String) :=
 #guard numsOf "a12 b3,4" == [12, 3, 4]
 #guard numsOf "" == []
 
-def mode : ChunkMode Tally := u2BestMode "Chaitin.U2.ChunksTest" 1000 32 32 0 3
+def mode : ChunkMode Tally := u2BestMode "ChaitinTest.Chunks" 1000 32 32 0 3
 
 #guard parseJobs mode (jobsFile mode [[], [3, 12]] #[(0, 5), (5, 7)]) ==
   some ([[], [3, 12]], #[(0, 5), (5, 7)])
 #guard parseJobs mode (jobsFile mode [] #[(0, 1)]) == some ([], #[(0, 1)])
 -- Other settings do not resume.
-#guard parseJobs (u2BestMode "Chaitin.U2.ChunksTest" 1000 32 32 0 4)
+#guard parseJobs (u2BestMode "ChaitinTest.Chunks" 1000 32 32 0 4)
   (jobsFile mode [[]] #[(0, 1)]) == none
 
 -- Every generated line fits in 100 columns.
@@ -66,11 +66,11 @@ run_cmd do
   for (p, s) in certFiles mode splits cuts do
     unless (← rd p) == s do
       throwError "{p} differs from what \
-        `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest` writes"
+        `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks` writes"
 
 -- Its bounds are those that `omega u2-best 32` and `omega u2-run 32` print.
 example : (269526895 : ℝ≥0∞) / 2 ^ 32 ≤ Ω_U2 ∧ Ω_U2 ≤ 269526898 / 2 ^ 32 :=
-  Chaitin.U2.ChunksTest.omega2_bounds_B32T32D0
+  ChaitinTest.Chunks.omega2_bounds_B32T32D0
 
 /-! ### `u2-compare` -/
 

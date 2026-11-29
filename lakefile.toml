@@ -1,7 +1,16 @@
 name = "chaitin"
 version = "0.1.0"
-defaultTargets = ["Chaitin", "ChaitinCert", "ChaitinTests", "ChaitinCoreTests", "ChaitinReadme",
-  "omega"]
+defaultTargets = ["Chaitin", "ChaitinCert", "Certificates", "Statements", "omega"]
+# `lake test` builds the library `ChaitinTest`, which runs the tests.
+testDriver = "ChaitinTest"
+# `lake lint` runs Batteries' environment linters (`simpNF`, `unusedArguments`, `docBlame`, …),
+# which `linter.mathlibStandardSet` does not run, on the library, on the commands of the chunked
+# certificates (`Chaitin.U2.TotalCmd` imports `SliceCmd`) and on the `omega` commands
+# (`Chaitin.U2.Compare` imports them all). Each module given lints every declaration under its
+# root, `Chaitin`, that it imports. The tests and certificates are left out: `docBlame` on their
+# helpers is noise, and the chunk certificate is generated.
+lintDriver = "batteries/runLinter"
+lintDriverArgs = ["Chaitin", "Chaitin.U2.TotalCmd", "Chaitin.U2.Compare"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -19,13 +28,14 @@ name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.36.0"
 
-# The machine U2 and the machine-independent theory in `Chaitin/Computability/`.
+# The machine U2 and the machine-independent theory in `Chaitin/Computability/`: `Chaitin.lean`
+# and what it imports.
 [[lean_lib]]
 name = "Chaitin"
 
 # The Mathlib-free computational core of U2, compiled to native code so that `native_decide` in
 # modules importing it runs the explorer natively instead of in the interpreter. It is listed
-# after `Chaitin`, so it owns these modules. `Chaitin/U2/CoreTests.lean` imports these roots, fails
+# after `Chaitin`, so it owns these modules. `ChaitinFileTest/Core.lean` imports these roots, fails
 # if any of them imports a module outside `Init`, `Std`, `Lean` and `Chaitin`, and reads this list
 # to check that it imports exactly these roots: a new root goes in both lists.
 [[lean_lib]]
@@ -42,15 +52,24 @@ precompileModules = true
 name = "ChaitinCert"
 roots = ["Chaitin.U2.SliceCmd", "Chaitin.U2.TotalCmd", "Chaitin.U2.ChunkGen"]
 
-# Tests and certificates, built by default but not imported by `Chaitin`.
+# The certificates: `Certificates.lean` and what it imports.
 [[lean_lib]]
-name = "ChaitinTests"
-roots = ["Chaitin.U2.Tests", "Chaitin.U2.KernelExamples", "Chaitin.U2.Examples",
-  "Chaitin.U2.BestExamples",
-  "Chaitin.U2.Universal.Tests", "Chaitin.U2.Random.Tests", "Chaitin.U2.TextDeadTests",
-  "Chaitin.U2.LowPotTests", "Chaitin.Computability.Tests",
-  "Chaitin.U2.CliTests", "Chaitin.U2.ChunksTest.B32T32D0.Total", "Chaitin.U2.SliceCmdTests",
-  "Chaitin.Statements"]
+name = "Certificates"
+
+# The headline statements, for an auditor.
+[[lean_lib]]
+name = "Statements"
+
+[[lean_exe]]
+name = "omega"
+root = "Main"
+
+# The tests in `ChaitinTest/`, with the small chunked certificate `ChaitinTest.Chunks.B32T32D0`.
+# It needs the two libraries below, so `lake test` builds them too.
+[[lean_lib]]
+name = "ChaitinTest"
+globs = ["ChaitinTest.+"]
+needs = ["ChaitinCoreTests", "ChaitinReadme"]
 
 # The check of the computational core, which reads the roots of `ChaitinCore` above: a library
 # of its own, so that a change to this file reruns it without rebuilding the other tests.
@@ -61,7 +80,7 @@ text = true
 
 [[lean_lib]]
 name = "ChaitinCoreTests"
-roots = ["Chaitin.U2.CoreTests"]
+roots = ["ChaitinFileTest.Core"]
 needs = ["lakefile"]
 
 # The check that the README states the certificates in the tree. A library of its own, so that a
@@ -73,18 +92,14 @@ text = true
 
 [[lean_lib]]
 name = "ChaitinReadme"
-roots = ["Chaitin.U2.ReadmeTests"]
+roots = ["ChaitinFileTest.Readme"]
 needs = ["readme"]
 
-[[lean_exe]]
-name = "omega"
-root = "Main"
-
 # U2 certificates too slow for the default build: `lake build ChaitinDeep`. One module per
-# certificate, so that Lake checks them in parallel.
+# certificate, so that Lake checks them in parallel. Listed after `Certificates`, so it owns them.
 [[lean_lib]]
 name = "ChaitinDeep"
-globs = ["Chaitin.Deep.+"]
+globs = ["Certificates.Deep.+"]
 
 # U2's chunked certificates written by `omega u2-chunks-best` (see `Chaitin/U2/Jobs.lean`), one
 # directory per depth and thresholds. Not built by default:

@@ -1,12 +1,12 @@
 import Chaitin.U2.Best
 
-/-! The frontier of `Chaitin.U2.ChunksTest.B32T32D0`, written by `omega u2-chunks-best 32 32 0`:
-the text prefixes split into their children, and the thresholds. -/
+/-! The frontier of `ChaitinTest.Chunks.B32T32D0`, written by `omega u2-chunks-best 32 32 0`: the
+text prefixes split into their children, and the thresholds. -/
 
 -- u2-chunks-best R 32 t 32 td 0 slices 3 fuel 1000
 -- cuts 0 144 144 144 288 144
 
-namespace Chaitin.U2.ChunksTest.B32T32D0
+namespace ChaitinTest.Chunks.B32T32D0
 
 def E : Nat := Chaitin.U2.u2Thresh 32 32
 
@@ -70,4 +70,4 @@ def splits : List (List Nat) := [
   [12, 0, 12, 1, 11, 0], [12, 0, 12, 1, 11, 1], [12, 0, 12, 1, 11, 2], [12, 0, 12, 1, 12, 0],
   [12, 0, 12, 1, 12, 1], [12, 0, 12, 1, 12, 2]]
 
-end Chaitin.U2.ChunksTest.B32T32D0
+end ChaitinTest.Chunks.B32T32D0

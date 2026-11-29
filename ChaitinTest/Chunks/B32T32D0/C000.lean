@@ -1,0 +1,13 @@
+import ChaitinTest.Chunks.B32T32D0.Jobs
+import Chaitin.U2.SliceCmd
+
+/-! Slice 0 of 3 of `ChaitinTest.Chunks.B32T32D0`, written by `omega u2-chunks-best 32 32 0`:
+jobs 0 to 143, computed once by `u2_slice%` when the module is built. -/
+
+namespace ChaitinTest.Chunks.B32T32D0.C000
+
+open Chaitin.U2
+
+u2_slice% chunk : u2ChunkSum 1000 E Ed 32 splits 0 144
+
+end ChaitinTest.Chunks.B32T32D0.C000

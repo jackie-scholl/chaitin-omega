@@ -1,11 +1,12 @@
 import Chaitin.U2.Count
 import Chaitin.U2.Explore
 import Chaitin.U2.Best
+import ChaitinTest.Helpers
 
 /-!
 # Tests for U2
 
-Hand-checked examples of U2's semantics (`Chaitin.U2.Syntax`), checked by `lake build`. A word
+Hand-checked examples of U2's semantics (`Chaitin.U2.Syntax`), checked by `lake test`. A word
 is the 4-bit encoding of a text up to `%` (`u2!"…"`) followed by raw data bits. If a change is
 meant to alter an expected value, derive the new value by hand before updating it.
 -/
@@ -256,8 +257,6 @@ One round of value iteration from `potD = 2^32` everywhere gives `2^28` per acce
 After two rounds, `&a,0` (one register) has `(potD + 4 · 2 · 2^28) / 16 = 3 · 2^27`: `%` gives
 `potD`, and each opcode a key that accepts the two letters `a` and `b`. -/
 
-def stateOf (s : String) : PState := ((parse (Text.ofString s).toBits).map (·.ps)).getD PState.init
-
 def acceptedCount (k : PState) : Nat := ((List.finRange 16).filter fun c => (feed k c).isSome).length
 
 #guard allKeys.length == 1413
@@ -284,8 +283,6 @@ complete program to `b` bits; an open text prefix with `b` bits left counts `2^b
 accepted after `!a` are `%` and the 4 opcodes; with 4 bits left, each opcode leaves 0 text bits,
 so it counts `1` (`text`), and `!a%` reads past its empty data: `1` still reading (`dhi`).
 Below the empty text with 4 bits, `%` halts (`1`) and the 4 opcodes are open. -/
-
-def noDead : DeadCheck := fun _ _ _ => false
 
 #guard exploreT noDead 100 4 (stateOf "!a") == Tally.ofText 0 4 + .ofData 0 1
 #guard exploreT noDead 100 4 PState.init == Tally.ofHalt 1 + .ofText 0 4

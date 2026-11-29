@@ -1,5 +1,4 @@
-import Chaitin.U2.Examples
-import Chaitin.U2.BestExamples
+import Certificates
 import Chaitin.Cli
 
 /-!
@@ -9,7 +8,7 @@ Reads `README.md` (at the repository root, `Chaitin.Cli.repoRoot`) while this mo
 and checks that it states each certificate below as it is: the cells
 `| lo/2^r | hi/2^r | gap | precision | fixed bits |` of its table row, every number derived from
 the theorem's statement (read from its type, not recomputed), and the bits of the `Ω2pre`
-theorems. A changed certificate without a README update fails the build, and so does a README
+theorems. A changed certificate without a README update fails `lake test`, and so does a README
 edit that breaks a row (the library `ChaitinReadme` depends on `README.md`). The certificates of
 `ChaitinDeep` and the headline `u2-run 72` bounds are not checked: the first are outside the
 default build and the second are not recorded in the tree.

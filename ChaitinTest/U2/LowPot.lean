@@ -1,5 +1,5 @@
 import Chaitin.U2.LowPotSound
-import Chaitin.U2.TextDeadTests
+import ChaitinTest.Helpers
 
 /-!
 # Tests of the lower bound on unfinished text, derived by hand

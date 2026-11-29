@@ -1,17 +1,16 @@
 import Chaitin.U2.BestSound
 import Chaitin.U2.Digits
-import Chaitin.U2.KernelExamples
 import Chaitin.U2.HaltsAt
+import Certificates.KernelExamples
 
 /-!
 # Certified bounds on Ω_U2
 
 Every word of at most `r` bits. The plain certificates at depths 20 to 36, checked by the kernel,
-are in `Chaitin.U2.KernelExamples`. `omega2_bounds_28` and the certificates from 44 bits on use
+are in `Certificates.KernelExamples`. `omega2_bounds_28` and the certificates from 44 bits on use
 the combined explorer with both thresholds `0`, so that every word of at most `R` bits is walked
-(`omega2_bounds`), and
-`native_decide`; the deeper certificates are in `Chaitin/Deep/`, and `omega u2-chunks-best` writes
-chunked ones (`Chaitin/U2/ChunksTest/` holds a small one). Ω_U2
+(`omega2_bounds`), and `native_decide`; the deeper certificates are in `Certificates/Deep/`, and
+`omega u2-chunks-best` writes chunked ones (`ChaitinTest/Chunks/` holds a small one). Ω_U2
 starts with 3 zeros (`%` alone has 4 bits), so the significant bits are the fixed bits after them.
 -/
 
@@ -64,7 +63,7 @@ theorem omega2_pre_38 : Ω2pre 38 = numeral 38 0b0001000000010000101001110111000
 /-! Table 2 of Calude & Dinneen (2007) on `Halts` itself, checked by the kernel through
 `haltsAt` (`Chaitin.U2.HaltsAt`): the number of halting words of every length up to 32 bits, and
 the halting words of 20, 24 and 28 bits, exactly those that `haltingWordsU2` lists
-(`Chaitin/U2/Tests.lean`). -/
+(`ChaitinTest/U2/Basic.lean`). -/
 
 /-- The number of halting words of each length from 0 to 32 bits, as Table 2 gives them. -/
 theorem halts_table2_counts :
