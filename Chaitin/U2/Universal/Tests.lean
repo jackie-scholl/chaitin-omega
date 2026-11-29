@@ -1,4 +1,4 @@
-import Chaitin.U2.Universal.Iff
+import Chaitin.U2.Universal.Acceptable
 
 /-!
 # Tests for the universality of U2
@@ -258,5 +258,9 @@ end Codes
 /-- info: 'Chaitin.U2.Universal.U2_K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms U2_K_invariance
+
+/-- info: 'Chaitin.U2.Universal.U2_acceptable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms U2_acceptable
 
 end Chaitin.U2.Universal.Tests
