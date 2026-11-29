@@ -73,6 +73,10 @@ theorem place_getElem (A : Nat → Nat) {fs : List Piece} (hl : LenOK fs) :
           ((fs.take i).map plen).sum + j by omega,
         ih hl' (p + plen f) i (by simpa using hi) j hj, Nat.add_assoc]
 
+theorem layout_body (N : Nat) (fs : List Piece) (k : Nat) :
+    (layout N fs).body[k]? = (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt])[k]? :=
+  List.getElem?_toArray ..
+
 theorem length_layout (N : Nat) {fs : List Piece} (hl : LenOK fs) :
     (layout N fs).body.size = addrs N fs fs.length + 1 := by
   simp only [layout, prologue, List.size_toArray, List.length_append, List.length_map,
@@ -89,8 +93,7 @@ theorem codeAt_layout (N : Nat) {fs : List Piece} (hl : LenOK fs) (i : Nat) (hi 
     have h2 := ((fs.map plen).take_sublist (i + 1)).sum_le_sum fun _ _ => Nat.zero_le _
     simp only [← List.map_take, List.getElem_map] at h1 h2
     omega
-  change (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[addrs N fs i + j]? = _
-  rw [List.getElem?_toArray, List.append_assoc,
+  rw [layout_body, List.append_assoc,
     List.getElem?_append_right (by simp [prologue, addrs]; omega),
     show addrs N fs i + j - (prologue N).length = ((fs.take i).map plen).sum + j by
       simp [prologue, addrs]; omega,
@@ -100,8 +103,7 @@ theorem codeAt_layout (N : Nat) {fs : List Piece} (hl : LenOK fs) (i : Nat) (hi 
 /-- The final `%` is piece `fs.length`. -/
 theorem layout_halt (N : Nat) {fs : List Piece} (hl : LenOK fs) :
     (layout N fs).body[addrs N fs fs.length]? = some .halt := by
-  change (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[_]? = _
-  rw [List.getElem?_toArray, List.getElem?_append_right (by simp [prologue, length_place _ hl,
+  rw [layout_body, List.getElem?_append_right (by simp [prologue, length_place _ hl,
     addrs])]
   simp [prologue, length_place _ hl, addrs]
 
@@ -158,8 +160,7 @@ theorem layout_start (N : Nat) (fs : List Piece) (d : List Bool) :
       c.regs.size = N ∧ ∀ r, c.get r = 0 := by
   have hpro : ∀ k, k < N → (layout N fs).body[k]? = some (.set k (.const 0)) := by
     intro k hk
-    change (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[k]? = _
-    rw [List.getElem?_toArray, List.append_assoc,
+    rw [layout_body, List.append_assoc,
       List.getElem?_append_left (by simpa [prologue] using hk)]
     simp [prologue, hk]
   have key : ∀ k, k ≤ N → ∃ c, Reach (layout N fs) ((layout N fs).start d) c ∧ c.pc = k ∧

@@ -111,7 +111,8 @@ theorem divmod_dispatch_run [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid)
   have hr := hM k
   set q := p + (divmodPop M p (S.reg k) pop).length
   have hd : CodeAt P q (dispatch S M F S.syms q) := codeAt_right h rfl
-  have hq : p + 15 ≤ q := by simp only [q, length_divmodPop]; omega
+  have hq : p + (divmod M p (S.reg k)).length ≤ q := by
+    simp only [q, divmodPop, List.length_append]; omega
   have hlt : q < P.body.size := by
     have := hd.lt_size (j := 0) (List.length_pos_iff.2 (dispatch_ne_nil S M hF _ _)); omega
   obtain ⟨c1, r1, ho1⟩ := divmod_run h.left.left (by omega) hr hc (by omega)

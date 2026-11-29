@@ -76,13 +76,20 @@ def divCarry (M loop : Nat) : List Instr :=
 
 @[simp] theorem length_divCarry (M l : Nat) : (divCarry M l).length = 4 := rfl
 
+/-- The label of the loop of `divmod M a x`. -/
+def divLoopAt (M a : Nat) : Nat := a + (divInit M).length
+
+/-- The label of the carry of `divmod M a x`. -/
+def divCarryAt (M a : Nat) : Nat := divLoopAt M a + (divStep M 0 0 0 0).length
+
+/-- The label just after `divmod M a x`. -/
+def divDoneAt (M a : Nat) : Nat := divCarryAt M a + (divCarry M 0).length
+
 /-- Code at label `a` that divides register `x` by 128, leaving the quotient in `M + 2` and the
 remainder in `M + 3`, with scratch registers `M` and `M + 4` (see `DivOut`). -/
 def divmod (M a x : Nat) : List Instr :=
-  let loop := a + (divInit M).length
-  let carry := loop + (divStep M x 0 0 0).length
-  let done := carry + (divCarry M 0).length
-  divInit M ++ divStep M x loop carry done ++ divCarry M loop
+  divInit M ++ divStep M x (divLoopAt M a) (divCarryAt M a) (divDoneAt M a) ++
+    divCarry M (divLoopAt M a)
 
 @[simp] theorem length_divmod (M a x : Nat) : (divmod M a x).length = 15 := rfl
 
@@ -91,7 +98,7 @@ def DivRegs (M r : Nat) : Prop := r = M ∨ r = M + 2 ∨ r = M + 3 ∨ r = M + 
 
 /-- What `divmod M a x` leaves, started from `c0`. -/
 structure DivOut (M a x : Nat) (c0 c : Config) : Prop where
-  pc : c.pc = a + 15
+  pc : c.pc = a + (divmod M a x).length
   quot : c.get (M + 2) = c0.get x / 128
   digit : c.get (M + 3) = c0.get x % 128
   agree : Agree c0 c (DivRegs M)
@@ -102,68 +109,83 @@ theorem DivOut.get_lt {M a x : Nat} {c0 c : Config} (h : DivOut M a x c0 c) {r :
   h.agree.get r (by unfold DivRegs; omega)
 
 theorem divmod_loop {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
-    (hsz : a + 15 < P.body.size) (hx : x < M) {c0 : Config} (hM : M + 4 < c0.regs.size) :
-    ∀ k (c : Config), c.pc = a + 3 → Agree c0 c (DivRegs M) → c.get (M + 3) < 128 →
+    (hsz : a + (divmod M a x).length < P.body.size) (hx : x < M) {c0 : Config}
+    (hM : M + 4 < c0.regs.size) :
+    ∀ k (c : Config), c.pc = divLoopAt M a → Agree c0 c (DivRegs M) → c.get (M + 3) < 128 →
       c.get (M + 4) = 128 * c.get (M + 2) + c.get (M + 3) → c.get (M + 4) + k = c0.get x →
       ∃ c', Reach1 P c c' ∧ DivOut M a x c0 c' := by
+  have hs : CodeAt P (divLoopAt M a)
+      (divStep M x (divLoopAt M a) (divCarryAt M a) (divDoneAt M a)) := codeAt_right h.left rfl
+  have hk : CodeAt P (divCarryAt M a) (divCarry M (divLoopAt M a)) := codeAt_right h rfl
+  have e1 : divCarryAt M a = divLoopAt M a + (divStep M 0 0 0 0).length := rfl
+  have e2 : divDoneAt M a = a + (divmod M a x).length := rfl
+  have e3 : divLoopAt M a = a + (divInit M).length := rfl
+  have e4 : (divmod M a x).length =
+      (divInit M).length + (divStep M 0 0 0 0).length + (divCarry M 0).length := rfl
   intro k
   induction k with
   | zero =>
-    intro c hpc hag hd hs hk
+    intro c hpc hag hd hs' hk'
     have hxk : c.get x = c0.get x := hag.get x (by unfold DivRegs; omega)
     have hz := hag.size
-    exact ⟨_, jmpIf_yes (h.slice 3 rfl) hpc (by omega) (by regs; omega) hsz, rfl,
+    exact ⟨_, jmpIf_yes (hs.slice 0 rfl) hpc (by omega) (by regs; omega) (by omega), e2,
       by regs; omega, by regs; omega, hag.trans (agree_put c _ (.inl rfl) _)⟩
   | succ k ih =>
-    intro c hpc hag hd hs hk
+    intro c hpc hag hd hs' hk'
     have hxk : c.get x = c0.get x := hag.get x (by unfold DivRegs; omega)
     have hz := hag.size
-    have r1 := jmpIf_no (h.slice 3 rfl) hpc (by regs; omega)
+    have r1 := jmpIf_no (hs.slice 0 rfl) hpc (by regs; omega)
     let c1 := execStraight [.add (M + 4) (.const 1), .add (M + 3) (.const 1)]
-      { c.put M (a + 15) with pc := a + 3 + 2 }
-    have r2 : Reach P _ c1 := straight_run (h.slice 5 rfl) rfl rfl
+      { c.put M (divDoneAt M a) with pc := divLoopAt M a + 0 + 2 }
+    have r2 : Reach P _ c1 := straight_run (hs.slice 2 rfl) rfl rfl
     have g1 : Agree c c1 (DivRegs M) := ⟨by simp [c1], by simp [c1], fun r hr => by
       unfold DivRegs at hr; simp only [c1]; regs⟩
-    have p1 : c1.pc = a + 7 := by simp [c1]
+    have p1 : c1.pc = divLoopAt M a + 4 := by simp [c1]
     have z1 : M + 4 < c1.regs.size := by simp [c1]; omega
     by_cases hc : c.get (M + 3) + 1 = 128
     · -- carry: `D := 0`, `Q := Q + 1`, back to the loop
-      have r3 := jmpIf_yes (h.slice 7 rfl) p1 (by omega) (by simp only [c1]; regs; omega)
-        (by simp; omega)
+      have r3 := jmpIf_yes (hs.slice 4 rfl) p1 (by omega) (by simp only [c1]; regs; omega)
+        (by omega)
       let c2 := execStraight [.set (M + 3) (.const 0), .add (M + 2) (.const 1)]
-        { c1.put M (a + 11) with pc := a + 11 }
-      have r4 : Reach P _ c2 := straight_run (h.slice 11 rfl) rfl rfl
-      have r5 := jmpTo_run (h.slice 13 rfl) (c := c2) (by simp [c2]) (by simp [c2]; omega)
-        (by simp; omega)
-      obtain ⟨c', r6, hout⟩ := ih { c2.put M (a + 3) with pc := a + 3 } rfl
+        { c1.put M (divCarryAt M a) with pc := divCarryAt M a }
+      have r4 : Reach P _ c2 := straight_run (hk.slice 0 rfl) rfl rfl
+      have r5 := jmpTo_run (hk.slice 2 rfl) (c := c2) (by simp [c2]) (by simp [c2]; omega)
+        (by omega)
+      obtain ⟨c', r6, hout⟩ := ih { c2.put M (divLoopAt M a) with pc := divLoopAt M a } rfl
         (hag.trans (g1.trans ⟨by simp [c2], by simp [c2], fun r hr => by
           unfold DivRegs at hr; simp only [c2, Config.get_mk]; regs⟩))
-        (by simp only [c2, Config.get_mk]; regs; omega) (by simp only [c2, c1, Config.get_mk]; regs; omega)
+        (by simp only [c2, Config.get_mk]; regs; omega)
+        (by simp only [c2, c1, Config.get_mk]; regs; omega)
         (by simp only [c2, c1, Config.get_mk]; regs; omega)
       exact ⟨c', r1.trans (r2.trans (Reach.of_reach1 (r3.trans (r4.trans
         (Reach.of_reach1 (r5.trans (Reach.of_reach1 r6))))))), hout⟩
     · -- no carry: back to the loop
-      have r3 := jmpIf_no (h.slice 7 rfl) p1 (by simp only [c1]; regs; omega)
-      have r4 := jmpTo_run (h.slice 9 rfl) (c := { c1.put M (a + 11) with pc := a + 7 + 2 })
-        rfl (by simp; omega) (by simp; omega)
+      have r3 := jmpIf_no (hs.slice 4 rfl) p1 (by simp only [c1]; regs; omega)
+      have r4 := jmpTo_run (hs.slice 6 rfl)
+        (c := { c1.put M (divCarryAt M a) with pc := divLoopAt M a + 4 + 2 })
+        rfl (by simp; omega) (by omega)
       obtain ⟨c', r6, hout⟩ := ih
-        { ({ c1.put M (a + 11) with pc := a + 7 + 2 } : Config).put M (a + 3) with pc := a + 3 } rfl
+        { ({ c1.put M (divCarryAt M a) with pc := divLoopAt M a + 4 + 2 } : Config).put M
+          (divLoopAt M a) with pc := divLoopAt M a } rfl
         (hag.trans (g1.trans ⟨rfl, by simp, fun r hr => by
           unfold DivRegs at hr; simp only [Config.get_mk]; regs⟩))
-        (by simp only [Config.get_mk, c1]; regs; omega) (by simp only [Config.get_mk, c1]; regs; omega)
+        (by simp only [Config.get_mk, c1]; regs; omega)
+        (by simp only [Config.get_mk, c1]; regs; omega)
         (by simp only [Config.get_mk, c1]; regs; omega)
       exact ⟨c', r1.trans (r2.trans (Reach.of_reach1 (r3.trans (Reach.of_reach1 (r4.trans
         (Reach.of_reach1 r6)))))), hout⟩
 
 theorem divmod_run {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
-    (hsz : a + 15 < P.body.size) (hx : x < M) {c : Config} (hc : c.pc = a)
+    (hsz : a + (divmod M a x).length < P.body.size) (hx : x < M) {c : Config} (hc : c.pc = a)
     (hM : M + 4 < c.regs.size) : ∃ c', Reach1 P c c' ∧ DivOut M a x c c' := by
   let c1 := execStraight [.set (M + 2) (.const 0), .set (M + 3) (.const 0),
     .set (M + 4) (.const 0)] c
-  have r1 : Reach P c c1 := straight_run (h.slice 0 rfl) rfl hc
-  obtain ⟨c', r2, hout⟩ := divmod_loop h hsz hx hM (c.get x) c1 (by simp [c1, hc])
-    ⟨by simp [c1], by simp [c1], fun r hr => by unfold DivRegs at hr; simp only [c1]; regs⟩
-    (by simp only [c1]; regs; omega) (by simp only [c1]; regs) (by simp only [c1]; regs; omega)
+  have r1 : Reach P c c1 := straight_run h.left.left rfl hc
+  obtain ⟨c', r2, hout⟩ := divmod_loop h hsz hx hM (c.get x) c1 (by simp [c1, hc, divLoopAt])
+    ⟨by simp [c1], by simp [c1], fun r hr => by
+      unfold DivRegs at hr; simp only [c1]; regs⟩
+    (by simp only [c1]; regs; omega) (by simp only [c1]; regs)
+    (by simp only [c1]; regs; omega)
   exact ⟨c', r1.trans1 r2, hout⟩
 
 theorem get_execStraight_dbl {r : Nat} (k : Nat) {c : Config} (hr : r < c.regs.size) (r' : Nat) :

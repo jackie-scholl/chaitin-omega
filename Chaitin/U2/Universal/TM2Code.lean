@@ -55,7 +55,7 @@ def divmodPop (M p r : Nat) (pop : Bool) : List Instr :=
   divmod M p r ++ if pop then [.set r (.reg (M + 2))] else []
 
 @[simp] theorem length_divmodPop (M p r : Nat) (pop : Bool) :
-    (divmodPop M p r pop).length = 15 + if pop then 1 else 0 := by
+    (divmodPop M p r pop).length = (divmod M p r).length + if pop then 1 else 0 := by
   cases pop <;> rfl
 
 /-- At label `p`: read the top symbol of stack `k`, popping it when `pop`, and dispatch on it
@@ -108,8 +108,9 @@ omit [DecidableEq Λ] [DecidableEq σ] in
 theorem length_readTop (S : Spec K Γ Λ σ) (M : Nat) {F G : Option Γ → Nat → List Instr}
     (h : ∀ o p p', (F o p).length = (G o p').length) (k : K) (pop : Bool) (p p' : Nat) :
     (readTop S M F k pop p).length = (readTop S M G k pop p').length := by
-  simp only [readTop, List.length_append, length_divmodPop]
-  rw [length_dispatch S M h S.syms _ (p' + (15 + if pop then 1 else 0))]
+  simp only [readTop, List.length_append]
+  rw [length_dispatch S M h S.syms _ (p' + (divmodPop M p' (S.reg k) pop).length)]
+  simp only [length_divmodPop, length_divmod]
 
 theorem length_compile (S : Spec K Γ Λ σ) (M : Nat) (A A' : Nat → Nat) :
     ∀ (Q : TM2.Stmt (fun _ : K => Γ) Λ σ) (v : σ) (p p' : Nat),

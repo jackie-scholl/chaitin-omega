@@ -103,21 +103,41 @@ def outTest (exit next : ℕ) : List Instr :=
 
 @[simp] theorem length_outTest (exit next : ℕ) : (outTest exit next).length = 5 := rfl
 
+/-- `f := 2 f` and `a := Q`, in the output loop. -/
+def outDbl : List Instr := [.add regF (.reg regF), .set 0 (.reg (regM + 2))]
+
+/-- The label of the digit test in the output loop at `q`. -/
+def outTestAt (q : ℕ) : ℕ := q + (divmod regM q 0).length
+
+/-- The label of `outDbl` in the output loop at `q`. -/
+def outDblAt (q : ℕ) : ℕ := outTestAt q + (outTest 0 0).length
+
+/-- The label of the jump back in the output loop at `q`. -/
+def outJmpAt (q : ℕ) : ℕ := outDblAt q + outDbl.length
+
 /-- The output loop of `aitOut` at label `q`: `divmod` of `a`, the digit test, then `f := 2 f`,
 `a := Q` and loop. -/
 def outLoop (q exit : ℕ) : List Instr :=
-  let next := q + (divmod regM q 0 ++ outTest 0 0).length
-  divmod regM q 0 ++ outTest exit next ++
-    [.add regF (.reg regF), .set 0 (.reg (regM + 2))] ++ jmpTo regM q
+  divmod regM q 0 ++ outTest exit (outDblAt q) ++ outDbl ++ jmpTo regM q
+
+@[simp] theorem length_outLoop (q exit : ℕ) : (outLoop q exit).length = 24 := rfl
+
+/-- The start of `aitOut`: `e := 0` and `f := 1`. -/
+def outInit : List Instr := [.set regE (.const 0), .set regF (.const 1)]
+
+/-- The label of the output loop in `aitOut` at `p`. -/
+def outLoopAt (p : ℕ) : ℕ := p + outInit.length
+
+/-- The label of the last instruction of `aitOut` at `p`. -/
+def outLastAt (p : ℕ) : ℕ := outLoopAt p + (outLoop 0 0).length
 
 /-- The last piece, falling through to the final `%`: turn `outVal m` in `a` into `m`. With
 `e := 0` and `f := 1`, `outLoop` adds `f` to `e` for each digit `4` while doubling `f`, up to
 the digit `2`; then `a := e`. -/
 def aitOut : Piece := fun _ p =>
-  [.set regE (.const 0), .set regF (.const 1)] ++
-    outLoop (p + 2) (p + 2 + (outLoop 0 0).length) ++ [.set 0 (.reg regE)]
+  outInit ++ outLoop (outLoopAt p) (outLastAt p) ++ [.set 0 (.reg regE)]
 
-@[simp] theorem length_outLoop (q exit : ℕ) : (outLoop q exit).length = 24 := rfl
+theorem length_aitOut (A : ℕ → ℕ) (p : ℕ) : (aitOut A p).length = plen aitOut := rfl
 
 /-- The search machine: blocks from `pBlocks`, stopping at the test. -/
 def spec₁ (c₁ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') :=
@@ -175,8 +195,9 @@ theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
   rcases hf with (((rfl | rfl | rfl | rfl | rfl | rfl) | hf) | hf) | rfl
   all_goals first
     | exact blocks_ok _ tr hreg (by decide) f hf A p
-    | exact List.all_eq_true.1 (by simp [aitStart, aitCall, aitTest, pushBit, aitOut, outLoop,
-        outTest, divmod, divInit, divStep, divCarry, dbl7, jmpTo, Instr.ok, Arg.ok])
+    | exact List.all_eq_true.1 (by simp [aitStart, aitCall, aitTest, pushBit, aitOut, outInit,
+        outLoop, outDbl, outTest, divmod, divInit, divStep, divCarry, dbl7, jmpTo, Instr.ok,
+        Arg.ok])
 
 theorem compiled₁ :
     Compiled (spec₁ c₁) regM tr (aitProg c₁ c₂) (addrs aitRegs (aitPieces c₁ c₂)) := by
@@ -206,8 +227,14 @@ theorem codeAt_test :
 
 /-- The test falls through to `pPush0`. -/
 theorem addrs_ait_push0 :
-    addrs aitRegs (aitPieces c₁ c₂) pPush0 = addrs aitRegs (aitPieces c₁ c₂) pTest + 5 :=
+    addrs aitRegs (aitPieces c₁ c₂) pPush0 = addrs aitRegs (aitPieces c₁ c₂) pTest + plen aitTest :=
   addrs_succ aitRegs _ pTest (by rw [length_aitPieces, pOut]; omega)
+
+theorem getElem_aitPieces_out :
+    (aitPieces c₁ c₂)[pOut c₁ c₂]'(by rw [length_aitPieces]; omega) = aitOut := by
+  simp only [aitPieces]
+  rw [List.getElem_append_right (by rw [length_before_out])]
+  simp
 
 theorem codeAt_out :
     CodeAt (aitProg c₁ c₂) (addrs aitRegs (aitPieces c₁ c₂) (pOut c₁ c₂))
@@ -215,22 +242,14 @@ theorem codeAt_out :
         (addrs aitRegs (aitPieces c₁ c₂) (pOut c₁ c₂))) := by
   have h := codeAt_layout aitRegs (lenOK_ait c₁ c₂) (pOut c₁ c₂)
     (by rw [length_aitPieces]; omega)
-  have he : (aitPieces c₁ c₂)[pOut c₁ c₂]'(by rw [length_aitPieces]; omega) = aitOut := by
-    simp only [aitPieces]
-    rw [List.getElem_append_right (by rw [length_before_out])]
-    simp
-  rwa [he] at h
+  rwa [getElem_aitPieces_out] at h
 
 /-- `aitOut` falls through to the final `%`. -/
 theorem addrs_ait_end :
     addrs aitRegs (aitPieces c₁ c₂) (aitPieces c₁ c₂).length =
-      addrs aitRegs (aitPieces c₁ c₂) (pOut c₁ c₂) + 27 := by
-  rw [length_aitPieces, addrs_succ aitRegs _ _ (by rw [length_aitPieces]; omega)]
-  have he : (aitPieces c₁ c₂)[pOut c₁ c₂]'(by rw [length_aitPieces]; omega) = aitOut := by
-    simp only [aitPieces]
-    rw [List.getElem_append_right (by rw [length_before_out])]
-    simp
-  rw [he]; rfl
+      addrs aitRegs (aitPieces c₁ c₂) (pOut c₁ c₂) + plen aitOut := by
+  rw [length_aitPieces, addrs_succ aitRegs _ _ (by rw [length_aitPieces]; omega),
+    getElem_aitPieces_out]
 
 end Prog
 
@@ -244,9 +263,14 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
       c.get 0 = bitDigits l →
       ∃ c', Reach P c c' ∧ c'.pc = exit ∧ c'.input = c.input ∧ c'.regs.size = aitRegs ∧
         c'.get regE = c.get regE + c.get regF * ofBits l := by
-  have hq : q + 23 < P.body.size := h.lt_size (j := 23) (by simp)
   have hd : CodeAt P q (divmod regM q 0) := h.left.left.left
-  have hj : CodeAt P (q + 22) (jmpTo regM q) := codeAt_right h (by simp)
+  have ht : CodeAt P (outTestAt q) (outTest exit (outDblAt q)) := codeAt_right h.left.left rfl
+  have hb : CodeAt P (outDblAt q) outDbl := codeAt_right h.left rfl
+  have hj : CodeAt P (outJmpAt q) (jmpTo regM q) := codeAt_right h rfl
+  have hq : outJmpAt q + 1 < P.body.size := hj.lt_size (j := 1) (by simp [jmpTo])
+  have l1 : outTestAt q = q + (divmod regM q 0).length := rfl
+  have l2 : outDblAt q = outTestAt q + (outTest 0 0).length := rfl
+  have l3 : outJmpAt q = outDblAt q + outDbl.length := rfl
   intro l
   induction l with
   | nil =>
@@ -254,7 +278,7 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
     obtain ⟨c1, r1, ho⟩ := divmod_run hd (by omega) (by omega) hpc (by omega)
     have hD : c1.get (regM + 3) = 2 := by rw [ho.digit, h0]; rfl
     have hz := ho.agree.size
-    refine ⟨_, (Reach.of_reach1 r1).trans (Reach.of_reach1 (jmpIf_yes (h.slice 15 rfl) ho.pc
+    refine ⟨_, (Reach.of_reach1 r1).trans (Reach.of_reach1 (jmpIf_yes (ht.slice 0 rfl) ho.pc
       (by omega) (by regs; exact hD) hex)), rfl, ho.agree.input, by simp [hz, hsz], ?_⟩
     simp only [Config.get_mk]; regs
     rw [ho.get_lt (by omega)]
@@ -271,32 +295,32 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
     have hE : c1.get regE = c.get regE := ho.get_lt (by omega)
     have hF : c1.get regF = c.get regF := ho.get_lt (by omega)
     have hz := ho.agree.size
-    have r2 := jmpIf_no (h.slice 15 rfl) ho.pc (by regs; rw [hD]; cases b <;> simp)
-    set c2 : Config := { c1.put regM exit with pc := q + 15 + 2 }
+    have r2 := jmpIf_no (ht.slice 0 rfl) ho.pc (by regs; rw [hD]; cases b <;> simp)
+    set c2 : Config := { c1.put regM exit with pc := outTestAt q + 0 + 2 }
     -- the test of the digit `3`: both ways reach the doubling of `f`, with `e` increased by `f`
     -- exactly when the digit is `4`
-    obtain ⟨c3, r3, p3, e3, a3⟩ : ∃ c3, Reach P c2 c3 ∧ c3.pc = q + 20 ∧
+    obtain ⟨c3, r3, p3, e3, a3⟩ : ∃ c3, Reach P c2 c3 ∧ c3.pc = outDblAt q ∧
         c3.get regE = c.get regE + (if b then c.get regF else 0) ∧
         Agree c1 c3 fun r => r = regE ∨ r = regM := by
       have g9 : ∀ t, (c2.put regM t).get (regM + 3) = if b then 4 else 3 := fun t => by
         simp only [c2]; regs; exact hD
       cases b with
       | false =>
-        refine ⟨_, Reach.of_reach1 (jmpIf_yes (h.slice 17 rfl) rfl (by simp [c2]; omega)
-          (by rw [g9]; rfl) (by simp; omega)), rfl, ?_, ⟨rfl, by simp [c2], fun r hr => ?_⟩⟩
+        refine ⟨_, Reach.of_reach1 (jmpIf_yes (ht.slice 2 rfl) rfl (by simp [c2]; omega)
+          (by rw [g9]; rfl) (by omega)), rfl, ?_, ⟨rfl, by simp [c2], fun r hr => ?_⟩⟩
         · simp only [Config.get_mk, c2]; regs; simp [hE]
         · simp only [Config.get_mk, c2]; regs
       | true =>
-        have r := jmpIf_no (h.slice 17 rfl) (c := c2) rfl (by rw [g9]; simp)
+        have r := jmpIf_no (ht.slice 2 rfl) (c := c2) rfl (by rw [g9]; simp)
         refine ⟨_, (Reach.of_reach1 r).trans
-          (straight_run (is := [.add regE (.reg regF)]) (h.slice 19 rfl) rfl rfl), by simp, ?_,
+          (straight_run (is := [.add regE (.reg regF)]) (ht.slice 4 rfl) rfl rfl), by simp [l2], ?_,
           ⟨by simp [c2], by simp [c2], fun r hr => ?_⟩⟩
         · simp only [c2]; regs; simp [hE, hF]
         · simp only [c2]; regs
     set c4 := execStraight [.add regF (.reg regF), .set 0 (.reg (regM + 2))] c3
-    have r4 : Reach P c3 c4 := straight_run (h.slice 20 rfl) rfl p3
+    have r4 : Reach P c3 c4 := straight_run hb rfl p3
     have z3 : c3.regs.size = aitRegs := by rw [a3.size, hz, hsz]
-    have r5 := jmpTo_run hj (c := c4) (by simp [c4, p3]) (by simp [c4, z3]) (by omega)
+    have r5 := jmpTo_run hj (c := c4) (by simp [c4, p3, l3, outDbl]) (by simp [c4, z3]) (by omega)
     obtain ⟨c', r6, p6, i6, z6, e6⟩ := ih { c4.put regM q with pc := q } rfl
       (by simp [c4, z3])
       (by simp only [Config.get_mk, c4]; regs; rw [a3.get (regM + 2) (by omega), hQ])
@@ -309,19 +333,20 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
     cases b <;> simp only [ofBits, List.foldr_cons, Bool.toNat_true, Bool.toNat_false,
       Bool.false_eq_true, ↓reduceIte] <;> ring
 
-/-- `aitOut` at `p` turns `outVal m` in `a` into `m`, and falls through to `p + 27`. -/
+/-- `aitOut` at `p` turns `outVal m` in `a` into `m`, and falls through to `p + plen aitOut`. -/
 theorem aitOut_run {P : Program} {A : ℕ → ℕ} {p : ℕ} (h : CodeAt P p (aitOut A p))
-    (hsz : p + 27 < P.body.size) {c : Config} (hpc : c.pc = p) (hz : c.regs.size = aitRegs)
-    {m : ℕ} (h0 : c.get 0 = outVal m) :
-    ∃ c', Reach P c c' ∧ c'.pc = p + 27 ∧ c'.input = c.input ∧ c'.get 0 = m := by
+    {c : Config} (hpc : c.pc = p) (hz : c.regs.size = aitRegs) {m : ℕ} (h0 : c.get 0 = outVal m) :
+    ∃ c', Reach P c c' ∧ c'.pc = p + plen aitOut ∧ c'.input = c.input ∧ c'.get 0 = m := by
+  have hl : CodeAt P (outLastAt p) [.set 0 (.reg regE)] := codeAt_right h rfl
   have r1 := straight_run h.left.left (by rfl) hpc
-  set c1 := execStraight [.set regE (.const 0), .set regF (.const 1)] c
+  set c1 := execStraight outInit c
   obtain ⟨c2, r2, p2, i2, z2, e2⟩ :=
-    outLoop_run (codeAt_right h.left rfl) (by simp; omega) m.bits c1
-    (by simp [c1, hpc]) (by simp [c1, hz]) (by simp only [c1]; regs; rw [h0, outVal_eq])
-  have g : c1.get regE = 0 ∧ c1.get regF = 1 := by simp only [c1]; regs; simp
-  refine ⟨_, r1.trans (r2.trans (Reach.at h (j := 26) rfl (by rw [p2, length_outLoop])
-    (exec_set _ _ _ _) (Reach.refl _ _))), by simp [p2], by simp [i2, c1], ?_⟩
+    outLoop_run (codeAt_right h.left rfl) (hl.lt_size (j := 0) (by simp)) m.bits c1
+    (by simp [c1, hpc, outInit, outLoopAt]) (by simp [c1, hz, outInit])
+    (by simp only [c1, outInit]; regs; rw [h0, outVal_eq])
+  have g : c1.get regE = 0 ∧ c1.get regF = 1 := by simp only [c1, outInit]; regs; simp
+  refine ⟨_, r1.trans (r2.trans (Reach.at hl (j := 0) rfl p2 (exec_set _ _ _ _)
+    (Reach.refl _ _))), by simp [p2]; rfl, by simp [i2, c1, outInit], ?_⟩
   regs
   rw [e2, g.1, g.2, ofBits_bits]; simp
 
@@ -446,9 +471,7 @@ theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (prefixOfNum n)) {u 
   refine ⟨fun hnd => run_ne_halt_of_next (Reach.of_reach1 r0).choose_spec (hd hnd),
     fun v hv' => ?_⟩
   obtain ⟨u', r1, pc1, g0, hcl⟩ := hv v hv'
-  have hlt := addrs_lt aitRegs (lenOK_ait c₁ c₂) (aitPieces c₁ c₂).length
-  rw [addrs_ait_end] at hlt
-  obtain ⟨u'', r2, pc2, i2, g2⟩ := aitOut_run (codeAt_out c₁ c₂) hlt pc1 hcl.size g0
+  obtain ⟨u'', r2, pc2, i2, g2⟩ := aitOut_run (codeAt_out c₁ c₂) pc1 hcl.size g0
   exact ⟨u'', (Reach.of_reach1 r0).trans (r1.trans r2),
     by rw [pc2]; exact (addrs_ait_end c₁ c₂).symm, by rw [i2, hcl.input], g2⟩
 
@@ -478,8 +501,7 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
       CodeAt (aitProg c₁ c₂) q (pushBit (symΓ (bitΓ b)) A q) := by
     cases b
     · refine ⟨_, Reach.of_reach1 (jmpIf_no (hcode.slice 3 rfl) rfl (by rw [g2]; simp)), ?_⟩
-      rw [show A pTest + 3 + 2 = A pPush0 by rw [show A pPush0 = A pTest + 5 from
-        addrs_ait_push0 c₁ c₂]]
+      rw [show A pTest + 3 + 2 = A pPush0 from (addrs_ait_push0 c₁ c₂).symm]
       exact codeAt_ait c₁ c₂ pPush0 (by omega)
     · exact ⟨_, Reach.of_reach1 (jmpIf_yes (hcode.slice 3 rfl) rfl (by simp [u2, u1]; omega)
         (by rw [g2]; rfl) (addrs_lt aitRegs (lenOK_ait c₁ c₂) pPush1)),
