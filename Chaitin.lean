@@ -38,6 +38,9 @@ import Chaitin.Universal.Turing
 import Chaitin.U2.Universal.Render
 import Chaitin.U2.Universal.Run
 import Chaitin.U2.Universal.Macros
+import Chaitin.U2.Universal.Layout
+import Chaitin.U2.Universal.TM2
+import Chaitin.U2.Universal.Partrec
 import Chaitin.U2.Universal.Sim
 import Chaitin.U2.Universal.AIT
 import Chaitin.U2.Universal.Turing
