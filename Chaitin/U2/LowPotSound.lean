@@ -441,21 +441,28 @@ theorem slSound_iter {B : List Instr} {q : Nat}
     rw [show slIter (n + 1) F = slIter n (slStep F) from slIter.eq_def _ _]
     exact ih _ (slSound_step hq hB h)
 
-/-- **The lower bound on open text.** For every number of rounds `n`, the words extending a text
-prefix `p` at a symbol boundary weigh at least `2^{-|p|} · potLoWith F prm s / potD`, with `F`
-the table after `n` rounds. -/
-theorem tailOf_ge_potLoWith (n : Nat) (prm : DBParams) {p : Word} {s : PState}
-    (ho : OpenText p s) :
-    weight p * potLoWith (slIter n (Array.replicate keyCount 0)) prm s ≤ tailOf Halts p * potD := by
-  set F := slIter n (Array.replicate keyCount 0)
+/-- The table after `n` rounds bounds the straight-line mass for every finished code. -/
+theorem slIter_loSound (prm : DBParams) (n : Nat) (B : List Instr) :
+    LoSound B (qOf prm B) (slIter n (Array.replicate keyCount 0)) :=
+  slSound_iter (qOf_sound prm B) (qOf_check prm B) n _ (loSound_zero B (qOf prm B))
+
+theorem slTable_loSound (prm : DBParams) (B : List Instr) : LoSound B (qOf prm B) slTable := by
+  unfold slTable
+  exact slIter_loSound prm slRounds B
+
+/-- **The lower bound on open text.** For any table `F` that bounds the straight-line mass for
+every finished code (`LoSound`), the words extending a text prefix `p` at a symbol boundary
+weigh at least `2^{-|p|} · potLoWith F prm s / potD`. -/
+theorem tailOf_ge_potLoWith {F : Array Nat} {prm : DBParams}
+    (hF : ∀ B, LoSound B (qOf prm B) F) {p : Word} {s : PState} (ho : OpenText p s) :
+    weight p * potLoWith F prm s ≤ tailOf Halts p * potD := by
   unfold potLoWith potLoQ
   simp only
   split
   · simp
   split
   · next hn =>
-    have hL := slSound_iter (qOf_sound prm s.done) (qOf_check prm s.done) n _
-      (loSound_zero s.done (qOf prm s.done)) p s ho ⟨[], by simp, by simp⟩ hn
+    have hL := hF s.done p s ho ⟨[], by simp, by simp⟩ hn
     have hD0 : (potD : ℝ≥0∞) ≠ 0 := by simp [potD]
     have hDt : (potD : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
     refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
@@ -472,6 +479,6 @@ theorem tailOf_ge_potLoWith (n : Nat) (prm : DBParams) {p : Word} {s : PState}
 /-- `tailOf_ge_potLoWith` for the table `slTable`. -/
 theorem tailOf_ge_potLo {prm : DBParams} {p : Word} {s : PState} (ho : OpenText p s) :
     weight p * potLoWith slTable prm s ≤ tailOf Halts p * potD :=
-  tailOf_ge_potLoWith slRounds prm ho
+  tailOf_ge_potLoWith (slTable_loSound prm) ho
 
 end Chaitin.U2
