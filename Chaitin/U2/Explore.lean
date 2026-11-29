@@ -259,11 +259,6 @@ def exploreT (dead : DeadCheck) (fuel : Nat) : Nat → PState → Tally
 /-- The tally of every word of at most `r` bits, with no check for unreachable `%`. -/
 def u2Tally (fuel r : Nat) : Tally := exploreT (fun _ _ _ => false) fuel r PState.init
 
-/-- The cap on abstract values and the search budget of `deadFrom` in `u2TallyDead`. -/
-def deadCap : Nat := 64
-
-def deadBudget : Nat := 2000
-
 /-- The tally of every word of at most `r` bits, with `deadFrom` capped at `T` and searching
 for at most `budget` steps. -/
 def u2TallyDeadWith (T budget fuel r : Nat) : Tally :=

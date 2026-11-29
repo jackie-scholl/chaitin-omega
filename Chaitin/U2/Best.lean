@@ -46,13 +46,6 @@ structure Charger (α : Type) where
 /-- No charge: the full weight at every read past the data. -/
 def Charger.none : Charger Unit := ⟨fun _ _ => (), fun _ _ _ => ((), Option.none)⟩
 
-/-- A charge without state. -/
-def Charger.ofLeaf (ch : LeafCharge) : Charger Unit := ⟨fun _ _ => (), fun P _ c => ((), some (ch P c))⟩
-
-/-- `dataBound` at the configurations a program reaches, as a stateless leaf charge. It builds
-a table at every call. -/
-def chargeData (prm : DBParams) : LeafCharge := fun P c => dataBound P prm c.pc c.regs
-
 /-- `dataBound` with one table per program: the table built at the first read past the data,
 and a new one (for the nodes below) where a configuration is not in it. -/
 def chargerTable (prm : DBParams) : Charger BTable where

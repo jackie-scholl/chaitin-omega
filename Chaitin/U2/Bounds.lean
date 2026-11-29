@@ -414,8 +414,6 @@ theorem cast_foldr {α : Type} (l : List α) (f : α → Nat) :
       (l.map fun c => (f c : ℝ≥0∞)).sum :=
   cast_foldr_add id rfl (fun _ _ => rfl) l f
 
-theorem toBits_length (c : Code) : c.toBits.length = 4 := by simp [Code.toBits]
-
 /-- The plain explorer bounds the mass below every text prefix at a symbol boundary. -/
 theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) :
     ∀ (b : Nat) (s : PState) (p : Word),
@@ -434,7 +432,7 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) :
       have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
         rw [parse_append, hp, Option.bind_some, parse_toBits hm]
       have hl : p.length + (b + 4) = (p ++ c.toBits).length + b := by
-        simp [toBits_length]; omega
+        simp [Code.toBits_length]; omega
       cases hf : feed s c with
       | none =>
         rw [hf] at hpc

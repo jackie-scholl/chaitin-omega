@@ -7,12 +7,9 @@ import Chaitin.U2.LowPotSound
 /-!
 # Soundness of the combined explorer
 
-The halting mass of a leaf charge (`haltMass`, data appended to the input) and that of
-the data-mode bounds (`hmass`, input replaced) agree at every configuration with all its data
-read (`haltMass_eq_hmass`), so `dataBound` is a sound leaf charge (`chargeData_sound`). A
-`Charger` is sound (`Charger.Sound`) when some invariant on its states holds for every state it
-builds, is kept by every charge, and makes every bound it gives hold; for `chargerTable` the
-invariant is `BTable.Sound`.
+A `Charger` is sound (`Charger.Sound`) when some invariant on its states holds for every state it
+builds, is kept by every charge, and makes every bound it gives on the halting mass `hmass`
+hold; for `chargerTable` the invariant is `BTable.Sound`.
 
 * `omega2_bounds_best_with`: bounds on `Ω_U2` for any sound text check, sound charger,
   potential that bounds open text from above and lower potential that bounds it from below;
@@ -23,27 +20,6 @@ invariant is `BTable.Sound`.
 open scoped ENNReal
 
 namespace Chaitin.U2
-
-/-! ## The two halting masses -/
-
-/-- With all its data read, the halting mass of `c` with data appended is that with data in
-place of the input. -/
-theorem haltMass_eq_hmass (P : Program) {c : Config} (hc : c.input = []) :
-    haltMass P c = hmass P c := by
-  classical
-  unfold haltMass hmass hmassOf tailOf
-  refine tsum_congr fun u => ?_
-  have : c.app u = { c with input := u } := by
-    cases c
-    simp only at hc
-    simp [Config.app, hc]
-  simp only [List.nil_append, this, HaltsFrom]
-  congr 1
-
-theorem chargeData_sound (prm : DBParams) : (chargeData prm).Sound potD := by
-  intro P _ _ c _ hs
-  rw [haltMass_eq_hmass P (step_eof_input hs)]
-  exact dataBound_sound P prm c.pc c.regs
 
 /-! ## Chargers -/
 
@@ -233,7 +209,7 @@ theorem exploreTB_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk
       have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
         rw [parse_append, hp, Option.bind_some, parse_toBits hm]
       have hl : p.length + (b + 4) = (p ++ c.toBits).length + b := by
-        simp [toBits_length]; omega
+        simp [Code.toBits_length]; omega
       rw [hl]
       cases hf : feed s c with
       | none =>
@@ -363,7 +339,7 @@ theorem frontier_boundsBest {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch
       have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
         rw [parse_append, hp, Option.bind_some, parse_toBits hm]
       have hl : p.length + (b + 4) = (p ++ c.toBits).length + b := by
-        simp [toBits_length]; omega
+        simp [Code.toBits_length]; omega
       rw [hl]
       cases hf : feed s c with
       | none =>

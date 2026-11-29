@@ -7,11 +7,7 @@ import Chaitin.U2.Jobs
 `2^{-R}` for its maximum depth `R`, so a node with `b` bits left weighs `2^b`: the halting mass
 and the runs still going (`halt`, `undec`), and, in units of `2^{-R} / D`, the open text and the
 lower and upper charges of the leaves (`text`, `dlo`, `dhi`). `ATally.lo` and `ATally.hi` round
-them to bounds in units of `2^{-R}`.
-
-A `LeafCharge` gives bounds `(lo, hi)` on `D` times the halting mass from a configuration that
-reads past its data; its soundness is `LeafCharge.Sound` (`Chaitin.U2.AdaptiveSound`). `sumTA`
-sums the tallies of jobs.
+them to bounds in units of `2^{-R}`. `sumTA` sums the tallies of jobs.
 -/
 
 namespace Chaitin.U2
@@ -45,10 +41,6 @@ def ATally.lo (D : Nat) (t : ATally) : Nat := t.halt + t.dlo / D
 
 /-- The upper bound, in units of `2^{-R}`, rounding the open text and the data leaves up. -/
 def ATally.hi (D : Nat) (t : ATally) : Nat := t.halt + t.undec + (t.text + t.dhi + D - 1) / D
-
-/-- The bounds `(lo, hi)` on the halting mass from the configuration `c` of `P` that reads past
-its data, in units of `1 / D` of its weight. -/
-abbrev LeafCharge := Program → Config → Nat × Nat
 
 /-! ## Jobs -/
 

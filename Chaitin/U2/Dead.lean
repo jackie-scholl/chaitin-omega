@@ -155,6 +155,11 @@ def dClosed (P : Program) (T : Nat) (H : DSet) : Bool :=
 def DConf.ofConcrete (T pc : Nat) (regs : Array Nat) : DConf :=
   ⟨pc, regs.map fun v => (DVal.exact v).norm T⟩
 
+/-- The cap on abstract values and the search budget of `deadFrom` in the explorers. -/
+def deadCap : Nat := 64
+
+def deadBudget : Nat := 2000
+
 /-- No run from `(pc, regs)` halts, for any data (`Chaitin.U2.deadFrom_sound`). -/
 def deadFrom (P : Program) (T budget pc : Nat) (regs : Array Nat) : Bool :=
   let a0 := DConf.ofConcrete T pc regs

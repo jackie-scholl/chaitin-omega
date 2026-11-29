@@ -7,9 +7,7 @@ import Chaitin.U2.PotentialSound
 
 A node of the combined explorer (`Chaitin.U2.Best`) may stop early: its leaf charge bounds the
 mass below it. For open text that is the potential bound (`u2Pot_sound`); for a run that reads
-past its data it is `LeafCharge.Sound`, stated with the halting mass `haltMass P c` of the
-configuration `c` (`tailOf_eq_weight_mul_haltMass`: the mass below the prefix is its weight times
-`haltMass`).
+past its data it is a bound on the halting mass `hmass` (`Chaitin.U2.HaltMass`).
 
 `ATally.BoundsA` says what a tally bounds below a prefix, with the lemmas that build it from the
 leaves (`boundsA_leaf`, `boundsA_dead`) and the splits (`boundsA_codes`, `ATally.BoundsA.add`);
@@ -19,60 +17,6 @@ leaves (`boundsA_leaf`, `boundsA_dead`) and the splits (`boundsA_codes`, `ATally
 open scoped ENNReal
 
 namespace Chaitin.U2
-
-/-! ## Leaf charges -/
-
-/-- The mass of the data words `u` on which the run from `c`, with `u` appended to its input,
-halts. -/
-noncomputable def haltMass (P : Program) (c : Config) : ℝ≥0∞ :=
-  tailOf (fun u => ∃ m, run P m (c.app u) = .halt) []
-
-/-- `ch P c = (lo, hi)` bounds `D` times the halting mass at every reachable configuration that
-reads past its data. -/
-def LeafCharge.Sound (D : Nat) (ch : LeafCharge) : Prop :=
-  ∀ P d j c, run P j (P.start d) = .next c → step P c = .eof →
-    ((ch P c).1 : ℝ≥0∞) ≤ D * haltMass P c ∧ D * haltMass P c ≤ ((ch P c).2 : ℝ≥0∞)
-
-theorem Config.app_app (c : Config) (u v : List Bool) : (c.app u).app v = c.app (u ++ v) := by
-  simp [Config.app, List.append_assoc]
-
-theorem haltMass_le_one (P : Program) (c : Config) : haltMass P c ≤ 1 := by
-  have h : PrefixFree fun u => ∃ m, run P m (c.app u) = .halt := by
-    rintro u v ⟨n, hn⟩ ⟨m, hm⟩
-    by_contra hne
-    have hf : run P n ((c.app u).app v) = .fatal := by
-      rw [run_app P v n _ (by simp [hn]), hn]
-      simp [Result.app, hne]
-    rw [Config.app_app] at hf
-    exact run_ne_halt_of_final hf (.inl rfl) m hm
-  unfold haltMass
-  simpa [weight] using tailOf_le_weight h []
-
-/-- The mass below a prefix whose run has reached `c` is its weight times the halting mass of
-`c`. -/
-theorem tailOf_eq_weight_mul_haltMass {p : Word} {P : Program} {d : List Bool} {j : Nat}
-    {c : Config} (hd : decode p = some (P, d)) (hj : run P j (P.start d) = .next c) :
-    tailOf Halts p = weight p * haltMass P c := by
-  classical
-  rw [tailOf_eq_weight_mul, haltMass, tailOf]
-  congr 1
-  refine tsum_congr fun u => ?_
-  simp only [List.nil_append]
-  refine if_congr ?_ rfl rfl
-  rw [halts_append_iff hd]
-  have hj' : run P j ((P.start d).app u) = .next (c.app u) := by
-    rw [run_app P u j _ (by simp [hj]), hj]; rfl
-  constructor
-  · rintro ⟨n, hn⟩
-    rcases Nat.le_total n j with h | h
-    · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le h
-      rw [run_add, hn] at hj'
-      cases hj'
-    · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le h
-      rw [run_add, hj'] at hn
-      exact ⟨k, hn⟩
-  · rintro ⟨m, hm⟩
-    exact ⟨j + m, by rw [run_add, hj']; exact hm⟩
 
 /-! ## Bounds from a tally -/
 

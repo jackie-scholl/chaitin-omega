@@ -264,7 +264,7 @@ theorem tailOf_within_eq_codes {p : Word} {s : PState} (hp : parse p = some ⟨s
 
 theorem weight_append_code (p : Word) (c : Code) :
     weight (p ++ c.toBits) = weight p * 2⁻¹ ^ 4 := by
-  rw [weight_append, weight, weight, toBits_length]
+  rw [weight_append, weight, weight, Code.toBits_length]
 
 theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
     ∀ k p s m, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
@@ -304,7 +304,7 @@ theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
             gcongr
             exact tailOf_le_weight (haltsWithin_prefixFree m) _
           · simp only [not_exists] at hd
-            exact ih _ _ _ (by simpa using hpc) hd (by simp [toBits_length]; omega)
+            exact ih _ _ _ (by simpa using hpc) hd (by simp [Code.toBits_length]; omega)
       rw [tailOf_within_eq_codes hp hmode, ← List.sum_map_mul_right]
       have h16 : (2 : ℝ≥0∞)⁻¹ ^ 4 * 16 = 1 := by
         rw [show (16 : ℝ≥0∞) = 2 ^ 4 by norm_num, mul_comm]; exact pow_mul_inv_pow 4

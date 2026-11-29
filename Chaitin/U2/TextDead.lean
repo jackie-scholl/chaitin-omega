@@ -166,7 +166,4 @@ def textBudget : Nat := 2000
 
 def textCheck : TextCheck := textCheckWith textCap textBudget
 
-/-- `textDead` at every state. -/
-def textCheckAll : TextCheck := textDead textCap textBudget
-
 end Chaitin.U2

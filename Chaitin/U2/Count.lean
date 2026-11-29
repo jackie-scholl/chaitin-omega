@@ -1,4 +1,4 @@
-import Chaitin.U2.Explore
+import Chaitin.U2.Dead
 import Std.Data.HashSet
 
 /-!

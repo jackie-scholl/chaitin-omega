@@ -59,11 +59,6 @@ info: 'Chaitin.U2.exploreTBC_eq' depends on axioms: [propext, Classical.choice, 
 #guard_msgs in #print axioms exploreTBC_eq
 
 /--
-info: 'Chaitin.U2.chargeData_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms chargeData_sound
-
-/--
 info: 'Chaitin.U2.omega2_bounds_best_44' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,

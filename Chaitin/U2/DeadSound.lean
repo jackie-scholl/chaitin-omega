@@ -211,6 +211,15 @@ theorem dsucc_sound {P : Program} {T : Nat} {a : DConf} {c : Config} (h : a.Rel 
           refine ⟨_, List.mem_append_right _ ?_, h1.adv⟩
           simp [hsure]
 
+theorem DConf.ofConcrete_rel (T pc : Nat) (regs : Array Nat) (input : List Bool) :
+    (DConf.ofConcrete T pc regs).Rel ⟨pc, regs, input⟩ := by
+  refine ⟨rfl, by simp [DConf.ofConcrete], fun r => ?_⟩
+  simp only [DConf.ofConcrete, DConf.get, Config.get, Array.getD_eq_getD_getElem?,
+    Array.getElem?_map]
+  cases regs[r]? with
+  | none => simp [DVal.Rel]
+  | some v => exact DVal.norm_rel (a := .exact v) T rfl
+
 /-- `deadFrom` proves that no run from `(pc, regs)` halts, whatever the input. -/
 theorem deadFrom_sound {P : Program} {T budget pc : Nat} {regs : Array Nat}
     (h : deadFrom P T budget pc regs = true) (input : List Bool) (m : Nat) :
@@ -238,13 +247,6 @@ theorem deadFrom_sound {P : Program} {T budget pc : Nat} {regs : Array Nat}
         refine ⟨h1, fun c' hc' => ?_⟩
         obtain ⟨a', ha', hr⟩ := h2 c' hc'
         exact ⟨a', List.all_eq_true.mp hx a' ha', hr⟩
-    have start : (DConf.ofConcrete T pc regs).Rel ⟨pc, regs, input⟩ := by
-      refine ⟨rfl, by simp [DConf.ofConcrete], fun r => ?_⟩
-      simp only [DConf.ofConcrete, DConf.get, Config.get, Array.getD_eq_getD_getElem?,
-        Array.getElem?_map]
-      cases regs[r]? with
-      | none => simp [DVal.Rel]
-      | some v => exact DVal.norm_rel (a := .exact v) T rfl
-    exact run_ne_halt_of_inv _ inv ⟨_, h0, start⟩ m
+    exact run_ne_halt_of_inv _ inv ⟨_, h0, DConf.ofConcrete_rel T pc regs input⟩ m
 
 end Chaitin.U2

@@ -361,8 +361,4 @@ theorem textCheckWith_sound (T budget : Nat) : (textCheckWith T budget).Sound :=
 
 theorem textCheck_sound : textCheck.Sound := textCheckWith_sound textCap textBudget
 
-theorem textCheckAll_sound : textCheckAll.Sound := by
-  intro p s hp h u
-  exact textDead_sound h hp rfl u
-
 end Chaitin.U2
