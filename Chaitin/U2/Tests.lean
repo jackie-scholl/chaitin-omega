@@ -335,18 +335,18 @@ otherwise read `b` again; on `1` jump back to label 0 (in `c`); on `0` set `d :=
 label 0 with `a = b = 0`, where the table is built. With no bits left it adds the bounds above;
 with one bit left they are exact up to rounding (`lo + 1 = hi`), so it stops and adds twice the
 bounds. One data node each. -/
-#guard exploreDBtS noDead potD u2Charger 0 (prog u2!"!a=a,0,b%") 1000 0 [] ==
+#guard exploreDataS noDead potD u2Charger 0 (prog u2!"!a=a,0,b%") 1000 0 [] ==
   ⟨0, 0, 0, potD - 1, potD, 0, 1⟩
-#guard exploreDBtS noDead potD u2Charger 0 (prog u2!"!a=a,0,b%") 1000 1 [] ==
+#guard exploreDataS noDead potD u2Charger 0 (prog u2!"!a=a,0,b%") 1000 1 [] ==
   ⟨0, 0, 0, 2 * (potD - 1), 2 * potD, 0, 1⟩
 
 /- Below `&a,10!b=b,1,a%` with 3 bits left: the run reads past the data at label 1 with
 `a = 2`, where `h = 1/2` exactly, so the walk stops there with `2^3 · potD / 2`. -/
-#guard exploreDBtS noDead potD u2Charger 0 (prog u2!"&a,10!b=b,1,a%") 1000 3 [] ==
+#guard exploreDataS noDead potD u2Charger 0 (prog u2!"&a,10!b=b,1,a%") 1000 3 [] ==
   ⟨0, 0, 0, 4 * potD, 4 * potD, 0, 1⟩
 
 /- Below `!a%` with the data `0` and no bits left, the run halts: one unit of `2^{-R}`. -/
-#guard exploreDBtS noDead potD u2Charger 0 (prog u2!"!a%") 1000 0 [false] ==
+#guard exploreDataS noDead potD u2Charger 0 (prog u2!"!a%") 1000 0 [false] ==
   ⟨1, 0, 0, 0, 0, 0, 1⟩
 
 /- The combined explorer only tightens: at 28 bits it keeps every halting word of

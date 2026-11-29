@@ -58,9 +58,9 @@ with it, and their subtrees are not walked: 5 text nodes (the root and the 4 chi
 
 def noDead : DeadCheck := fun _ _ _ => false
 
-#guard exploreTB noDead (fun _ => false) potD Charger.none 100 (fun _ => 1) (fun _ => 0) 0 0 4
+#guard exploreText noDead (fun _ => false) potD Charger.none 100 (fun _ => 1) (fun _ => 0) 0 0 4
   (stateOf "=a,a,a") == ⟨0, 0, 4, 0, 0, 5, 1⟩
-#guard exploreTB noDead textCheck potD Charger.none 100 (fun _ => 1) (fun _ => 0) 0 0 4
+#guard exploreText noDead textCheck potD Charger.none 100 (fun _ => 1) (fun _ => 0) 0 0 4
   (stateOf "=a,a,a") == ⟨0, 0, 0, 0, 0, 1, 1⟩
 
 end Chaitin.U2.TextDeadTests

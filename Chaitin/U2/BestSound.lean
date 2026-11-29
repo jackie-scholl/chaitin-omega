@@ -1,11 +1,17 @@
 import Chaitin.U2.Best
-import Chaitin.U2.AdaptiveSound
 import Chaitin.U2.DataBoundSound
 import Chaitin.U2.TextDeadSound
 import Chaitin.U2.LowPotSound
 
 /-!
 # Soundness of the combined explorer
+
+A node of the combined explorer may stop early: its leaf charge bounds the mass below it. For
+open text that is the potential bound (`u2Pot_sound`) and the lower potential; for a run that
+reads past its data it is a bound on the halting mass `hmass` (`Chaitin.U2.HaltMass`).
+`ATally.BoundsA` says what a tally bounds below a prefix, with the lemmas that build it from the
+leaves (`boundsA_leaf`, `boundsA_dead`) and the splits (`boundsA_codes`, `ATally.BoundsA.add`);
+`omega2_bounds_of_boundsA` turns it into bounds on `Ω_U2`.
 
 A `Charger` is sound (`Charger.Sound`) when some invariant on its states holds for every state it
 builds, is kept by every charge, and makes every bound it gives on the halting mass `hmass`
@@ -14,12 +20,136 @@ hold; for `chargerTable` the invariant is `BTable.Sound`.
 * `omega2_bounds_best_with`: bounds on `Ω_U2` for any sound text check, sound charger,
   potential that bounds open text from above and lower potential that bounds it from below;
 * `omega2_bounds_best` for `u2BoundsBest` (with `potLo`, by `tailOf_ge_potLo` and
-  `exploreTBC_eq`), and `omega2_bounds_jobsBest` for its jobs.
+  `exploreTextQ_eq`), and `omega2_bounds_jobsBest` for its jobs.
 -/
 
 open scoped ENNReal
 
 namespace Chaitin.U2
+
+/-! ## Bounds from a tally -/
+
+/-- The lower bound, in units of `2^{-n} / D`. -/
+def ATally.loS (D : Nat) (t : ATally) : Nat := D * t.halt + t.dlo
+
+/-- The upper bound, in units of `2^{-n} / D`. -/
+def ATally.hiS (D : Nat) (t : ATally) : Nat := D * (t.halt + t.undec) + t.text + t.dhi
+
+/-- The bounds a tally gives on the mass below `p`, in units of `2^{-n} / D`. -/
+def ATally.BoundsA (D : Nat) (t : ATally) (p : Word) (n : Nat) : Prop :=
+  (t.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ tailOf Halts p * D ∧
+    tailOf Halts p * D ≤ (t.hiS D : ℝ≥0∞) * 2⁻¹ ^ n
+
+theorem ATally.loS_add (D : Nat) (a b : ATally) : (a + b).loS D = a.loS D + b.loS D := by
+  show D * (a.halt + b.halt) + (a.dlo + b.dlo) = D * a.halt + a.dlo + (D * b.halt + b.dlo)
+  ring
+
+theorem ATally.hiS_add (D : Nat) (a b : ATally) : (a + b).hiS D = a.hiS D + b.hiS D := by
+  show D * (a.halt + b.halt + (a.undec + b.undec)) + (a.text + b.text) + (a.dhi + b.dhi) =
+    D * (a.halt + a.undec) + a.text + a.dhi + (D * (b.halt + b.undec) + b.text + b.dhi)
+  ring
+
+theorem ATally.loS_zero (D : Nat) : (0 : ATally).loS D = 0 := by
+  show D * 0 + 0 = 0
+  simp
+
+theorem ATally.hiS_zero (D : Nat) : (0 : ATally).hiS D = 0 := by
+  show D * (0 + 0) + 0 + 0 = 0
+  simp
+
+/-- A node counter adds nothing to the bounds. -/
+theorem ATally.BoundsA.node {D : Nat} {t : ATally} {p : Word} {n : Nat} (h : t.BoundsA D p n)
+    (x y : Nat) : (⟨0, 0, 0, 0, 0, x, y⟩ + t : ATally).BoundsA D p n := by
+  have hl : (⟨0, 0, 0, 0, 0, x, y⟩ + t : ATally).loS D = t.loS D := by
+    rw [ATally.loS_add]; simp [ATally.loS]
+  have hh : (⟨0, 0, 0, 0, 0, x, y⟩ + t : ATally).hiS D = t.hiS D := by
+    rw [ATally.hiS_add]; simp [ATally.hiS]
+  rw [ATally.BoundsA, hl, hh]
+  exact h
+
+theorem ATally.BoundsA.add {D : Nat} {a b : ATally} {p : Word} {n : Nat}
+    {x y : ℝ≥0∞} (ha : (a.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ x * D ∧ x * D ≤ (a.hiS D : ℝ≥0∞) * 2⁻¹ ^ n)
+    (hb : (b.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ y * D ∧ y * D ≤ (b.hiS D : ℝ≥0∞) * 2⁻¹ ^ n)
+    (hp : tailOf Halts p = x + y) : (a + b).BoundsA D p n := by
+  rw [ATally.BoundsA, ATally.loS_add, ATally.hiS_add, hp]
+  push_cast
+  rw [add_mul, add_mul, add_mul]
+  exact ⟨add_le_add ha.1 hb.1, add_le_add ha.2 hb.2⟩
+
+theorem boundsA_dead {D : Nat} {t : ATally} {p : Word} (h : ∀ u, ¬ Halts (p ++ u))
+    (ht : t.loS D = 0) (n : Nat) : t.BoundsA D p n := by
+  rw [ATally.BoundsA, tailOf_of_dead h, ht]
+  simp
+
+/-- A leaf charged `lo` and `hi` in units of `1 / D` of its weight `2^{-|p|} = 2^b · 2^{-n}`. -/
+theorem boundsA_leaf {D : Nat} {t : ATally} {p : Word} {b : Nat} {lo hi : ℝ≥0∞}
+    (h1 : lo * weight p ≤ tailOf Halts p * D) (h2 : tailOf Halts p * D ≤ hi * weight p)
+    (hl : (t.loS D : ℝ≥0∞) ≤ 2 ^ b * lo) (hh : 2 ^ b * hi ≤ (t.hiS D : ℝ≥0∞)) :
+    t.BoundsA D p (p.length + b) := by
+  rw [weight_eq p b] at h1 h2
+  constructor
+  · calc (t.loS D : ℝ≥0∞) * 2⁻¹ ^ (p.length + b) ≤ 2 ^ b * lo * 2⁻¹ ^ (p.length + b) := by
+          gcongr
+      _ = lo * (2 ^ b * 2⁻¹ ^ (p.length + b)) := by ring
+      _ ≤ _ := h1
+  · calc tailOf Halts p * D ≤ hi * (2 ^ b * 2⁻¹ ^ (p.length + b)) := h2
+      _ = 2 ^ b * hi * 2⁻¹ ^ (p.length + b) := by ring
+      _ ≤ _ := by gcongr
+
+/-! ## Text nodes -/
+
+/-- The mass below a text prefix at a symbol boundary splits over its 16 symbols. -/
+theorem boundsA_codes {D : Nat} {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
+    (hm : ∀ bits, s.mode ≠ .data bits) {n : Nat} (X : Code → ATally)
+    (hX : ∀ c, (X c).BoundsA D (p ++ c.toBits) n) :
+    ((List.finRange 16).foldr (init := 0) fun c acc => X c + acc).BoundsA D p n := by
+  rw [ATally.BoundsA, tailOf_eq_codes hp hm, cast_foldr_add (ATally.loS D) (ATally.loS_zero D)
+    (ATally.loS_add D), cast_foldr_add (ATally.hiS D) (ATally.hiS_zero D) (ATally.hiS_add D)]
+  simp only [← List.sum_map_mul_right]
+  exact ⟨List.sum_le_sum fun c _ => (hX c).1, List.sum_le_sum fun c _ => (hX c).2⟩
+
+/-! ## Bounds on `Ω_U2` -/
+
+theorem omega2_bounds_of_boundsA {D : Nat} (hD : 0 < D) {t : ATally} {n : Nat}
+    (hs : t.BoundsA D [] n) :
+    (t.lo D : ℝ≥0∞) / 2 ^ n ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi D : ℝ≥0∞) / 2 ^ n := by
+  simp only [Ω_U2, div_eq_mul_inv, ENNReal.inv_pow]
+  have hD0 : (D : ℝ≥0∞) ≠ 0 := by exact_mod_cast hD.ne'
+  have hDt : (D : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
+  have hlo : D * t.lo D ≤ t.loS D := by
+    have := Nat.div_mul_le_self t.dlo D
+    simp only [ATally.lo, ATally.loS, Nat.mul_add]
+    rw [Nat.mul_comm D (t.dlo / D)]
+    omega
+  have hhi : t.hiS D ≤ D * t.hi D := by
+    have h1 := Nat.div_add_mod (t.text + t.dhi + D - 1) D
+    have h2 := Nat.mod_lt (t.text + t.dhi + D - 1) hD
+    simp only [ATally.hi, ATally.hiS, Nat.mul_add]
+    omega
+  constructor
+  · refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
+    calc (t.lo D : ℝ≥0∞) * 2⁻¹ ^ n * D = ((D * t.lo D : Nat) : ℝ≥0∞) * 2⁻¹ ^ n := by
+          push_cast; ring
+      _ ≤ (t.loS D : ℝ≥0∞) * 2⁻¹ ^ n := by gcongr
+      _ ≤ _ := hs.1
+  · refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
+    calc tailOf Halts [] * D ≤ (t.hiS D : ℝ≥0∞) * 2⁻¹ ^ n := hs.2
+      _ ≤ ((D * t.hi D : Nat) : ℝ≥0∞) * 2⁻¹ ^ n := by gcongr
+      _ = _ := by push_cast; ring
+
+theorem u2Pot_sound : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
+    tailOf Halts p * potD ≤ weight p * u2Pot s :=
+  fun _ _ hp hm => tailOf_le_pot (mkPotTable potRounds) hp hm
+
+theorem u2Dead_sound : u2Dead.Sound := deadFrom_check_sound
+
+/-! ## Jobs -/
+
+theorem sumTA_flatMap {α β : Type} (l : List α) (g : α → List β) (f : β → ATally) :
+    sumTA ((l.flatMap g).map f) = l.foldr (init := 0) fun c acc => sumTA ((g c).map f) + acc := by
+  induction l with
+  | nil => rfl
+  | cons c l ih => rw [List.flatMap_cons, List.map_append, sumTA_append, ih]; rfl
 
 /-! ## Chargers -/
 
@@ -52,7 +182,7 @@ theorem u2Charger_sound : u2Charger.Sound potD := chargerTable_sound dbDefault
 
 /-! ## Data nodes -/
 
-theorem exploreDBt_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D : Nat}
+theorem exploreData_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D : Nat}
     {ch : Charger α} {Good : Program → α → Prop} (hb0 : ∀ P c, Good P (ch.build P c))
     (hch : ∀ P x c, Good P x → Good P (ch.charge P x c).1 ∧
       ∀ d j lo hi, run P j (P.start d) = .next c → c.input = [] →
@@ -62,7 +192,7 @@ theorem exploreDBt_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D 
     ∀ (b : Nat) (d : List Bool) (x : Option α) (n : Nat) (sp c : Config) (pow lam : Nat)
       (p : Word), decode p = some (P, d) → (∀ y, x = some y → Good P y) →
     RunAt P fuel d n sp c pow lam →
-    (exploreDBt dead D ch Ed P x b n sp c pow lam).BoundsA D p (p.length + b)
+    (exploreData dead D ch Ed P x b n sp c pow lam).BoundsA D p (p.length + b)
   | b, d, x, n, sp, c, pow, lam, p, hd, hx, hI => by
     have ho := hI.outcome
     have hst : ∀ c', Good P (ch.state P x c') := by
@@ -85,7 +215,7 @@ theorem exploreDBt_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D 
         calc weight p * hmass P c' * D = weight p * (D * hmass P c') := by ring
           _ ≤ weight p * hi := by gcongr
           _ = _ := mul_comm _ _
-    rw [exploreDBt]
+    rw [exploreData]
     cases hb : brentS P n sp c pow lam with
     | halt =>
       rw [hb] at ho
@@ -148,9 +278,9 @@ theorem exploreDBt_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D 
         split
         · refine ATally.BoundsA.node ?_ _ _
           have hx' : ∀ z : Bool,
-              (exploreDBt dead D ch Ed P (some r.1) b m (sp'.push z) (c'.push z) pow' lam').BoundsA
+              (exploreData dead D ch Ed P (some r.1) b m (sp'.push z) (c'.push z) pow' lam').BoundsA
                 D (p ++ [z]) (p.length + (b + 1)) := fun z => by
-            have := exploreDBt_sound hdead hb0 hch Ed P fuel b (d ++ [z]) (some r.1) m (sp'.push z)
+            have := exploreData_sound hdead hb0 hch Ed P fuel b (d ++ [z]) (some r.1) m (sp'.push z)
               (c'.push z) pow' lam' (p ++ [z]) (decode_append hd _)
               (fun y hy => by cases hy; exact hgood) (hI.push hb z)
             simpa [show p.length + 1 + b = p.length + (b + 1) by omega] using this
@@ -159,12 +289,12 @@ theorem exploreDBt_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D 
         · exact leaf c' j hj hin q.1 q.2 hq.1 hq.2 (b + 1) _ (by simp [ATally.loS])
             (by simp [ATally.hiS])
 
-theorem exploreDBtS_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D : Nat}
+theorem exploreDataS_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D : Nat}
     {ch : Charger α} (hch : ch.Sound D) (Ed : Nat) (P : Program) (fuel b : Nat) (d : List Bool)
     (p : Word) (hd : decode p = some (P, d)) :
-    (exploreDBtS dead D ch Ed P fuel b d).BoundsA D p (p.length + b) := by
+    (exploreDataS dead D ch Ed P fuel b d).BoundsA D p (p.length + b) := by
   obtain ⟨Good, hb0, hc⟩ := hch
-  exact exploreDBt_sound hdead hb0 hc Ed P fuel b d Option.none fuel _ _ 1 0 p hd
+  exact exploreData_sound hdead hb0 hc Ed P fuel b d Option.none fuel _ _ 1 0 p hd
     (fun _ h => by cases h) (RunAt.start P fuel d)
 
 /-! ## Text nodes -/
@@ -182,7 +312,7 @@ theorem boundsA_textL {D : Nat} {pot potL : PState → Nat}
     (by rw [mul_comm (pot s : ℝ≥0∞)]; exact hpot p s hp hm) (by simp [ATally.loS])
     (by simp [ATally.hiS])
 
-theorem exploreTB_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk : TextCheck}
+theorem exploreText_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk : TextCheck}
     (hchk : chk.Sound) {D : Nat} {ch : Charger α} (hch : ch.Sound D) (fuel : Nat)
     {pot potL : PState → Nat}
     (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
@@ -191,9 +321,9 @@ theorem exploreTB_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk
       weight p * potL s ≤ tailOf Halts p * D) (E Ed : Nat) :
     ∀ (b : Nat) (s : PState) (p : Word),
     parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      (exploreTB dead chk D ch fuel pot potL E Ed b s).BoundsA D p (p.length + b)
+      (exploreText dead chk D ch fuel pot potL E Ed b s).BoundsA D p (p.length + b)
   | b + 4, s, p, hp, hm => by
-    rw [exploreTB]
+    rw [exploreText]
     split
     · refine ATally.BoundsA.node (boundsA_codes hp hm _ fun c => ?_) _ _
       have hpc := parse_append_code hp hm c
@@ -208,27 +338,27 @@ theorem exploreTB_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk
         cases hfin : s'.finish with
         | some x =>
           obtain ⟨P, d⟩ := x
-          exact exploreDBtS_sound hdead hch Ed P fuel b d _ (by simp [decode, hpc, hfin])
+          exact exploreDataS_sound hdead hch Ed P fuel b d _ (by simp [decode, hpc, hfin])
         | none =>
           simp only
           have hpc' : parse (p ++ c.toBits) = some ⟨s', 0, 0⟩ := by simpa using hpc
           split
           · next hk => exact boundsA_dead (hchk _ _ hpc' hk) rfl _
-          · exact exploreTB_sound hdead hchk hch fuel hpot hlo E Ed b s' _ hpc'
+          · exact exploreText_sound hdead hchk hch fuel hpot hlo E Ed b s' _ hpc'
               (PState.finish_eq_none_iff.mp hfin)
     · exact boundsA_textL hpot hlo hp hm _ _ _
   | 0, s, p, hp, hm | 1, s, p, hp, hm | 2, s, p, hp, hm | 3, s, p, hp, hm => by
-    simp only [exploreTB]
+    simp only [exploreText]
     exact boundsA_textL hpot hlo hp hm _ _ _
 
-/-- The cached explorer is `exploreTB` with `potLoWith F prm`. -/
-theorem exploreTBC_eq {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
+/-- The cached explorer is `exploreText` with `potLoWith F prm`. -/
+theorem exploreTextQ_eq {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
     (fuel : Nat) (pot : PState → Nat) (F : Array Nat) (prm : DBParams) (E Ed : Nat) :
     ∀ b (qc : List Instr × Nat) (s : PState), qc = (s.done, qOf prm s.done) →
-      exploreTBC dead chk D ch fuel pot F prm E Ed b qc s =
-        exploreTB dead chk D ch fuel pot (potLoWith F prm) E Ed b s
+      exploreTextQ dead chk D ch fuel pot F prm E Ed b qc s =
+        exploreText dead chk D ch fuel pot (potLoWith F prm) E Ed b s
   | b + 4, qc, s, hq => by
-    rw [exploreTBC, exploreTB]
+    rw [exploreTextQ, exploreText]
     split
     · congr 1
       refine congrArg (fun f => List.foldr f 0 (List.finRange 16)) (funext fun c => funext fun acc => ?_)
@@ -243,7 +373,7 @@ theorem exploreTBC_eq {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat)
           simp only
           split
           · rfl
-          · refine exploreTBC_eq dead chk D ch fuel pot F prm E Ed b _ s' ?_
+          · refine exploreTextQ_eq dead chk D ch fuel pot F prm E Ed b _ s' ?_
             unfold qCache
             split
             · next h =>
@@ -255,22 +385,22 @@ theorem exploreTBC_eq {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat)
       simp [potLoWith]
   | 0, qc, s, h | 1, qc, s, h | 2, qc, s, h | 3, qc, s, h => by
     subst h
-    simp [exploreTBC, exploreTB, potLoWith]
+    simp [exploreTextQ, exploreText, potLoWith]
 
 theorem u2TallyBest_eq (fuel R E Ed : Nat) :
     u2TallyBest fuel R E Ed =
       u2TallyBestWith textCheck u2Charger u2Pot (potLoWith slTable dbDefault) fuel R E Ed :=
-  exploreTBC_eq _ _ _ _ _ _ _ _ _ _ R _ PState.init rfl
+  exploreTextQ_eq _ _ _ _ _ _ _ _ _ _ R _ PState.init rfl
 
-theorem jobValBestC_eq {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
+theorem jobValBestQ_eq {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
     (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat) (j : Job) :
-    jobValBestC chk ch pot F prm fuel E Ed j = jobValBest chk ch pot (potLoWith F prm) fuel E Ed j := by
-  unfold jobValBestC jobValBest
+    jobValBestQ chk ch pot F prm fuel E Ed j = jobValBest chk ch pot (potLoWith F prm) fuel E Ed j := by
+  unfold jobValBestQ jobValBest
   split
   · rfl
   · split
     · rfl
-    · exact exploreTBC_eq _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
+    · exact exploreTextQ_eq _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
 
 /-! ## Bounds on `Ω_U2` -/
 
@@ -285,7 +415,7 @@ theorem omega2_bounds_best_with {α : Type} {chk : TextCheck} (hchk : chk.Sound)
       weight p * potL s ≤ tailOf Halts p * potD) (fuel R E Ed : Nat) :
     let t := u2TallyBestWith chk ch pot potL fuel R E Ed
     (t.lo potD : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi potD : ℝ≥0∞) / 2 ^ R := by
-  have hs := exploreTB_sound u2Dead_sound hchk hch fuel hpot hlo E Ed R PState.init [] rfl
+  have hs := exploreText_sound u2Dead_sound hchk hch fuel hpot hlo E Ed R PState.init [] rfl
     (by intro bits h; cases h)
   simp only [List.length_nil, zero_add] at hs
   exact omega2_bounds_of_boundsA (by simp [potD]) hs
@@ -332,7 +462,7 @@ theorem frontier_boundsBest {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch
           show (jobValBest chk ch pot potL fuel E Ed _ + 0).BoundsA _ _ _
           rw [ATally.add_zero]
           simp only [jobValBest, hfin]
-          exact exploreDBtS_sound u2Dead_sound hch Ed P fuel b d _ (by simp [decode, hpc, hfin])
+          exact exploreDataS_sound u2Dead_sound hch Ed P fuel b d _ (by simp [decode, hpc, hfin])
         | none =>
           exact frontier_boundsBest hchk hch hpot hlo fuel E Ed splits b _ s' _ (by simpa using hpc)
             (PState.finish_eq_none_iff.mp hfin)
@@ -352,7 +482,7 @@ where
     simp only [jobValBest, hs]
     split
     · next hk => exact boundsA_dead (hchk _ _ hp hk) rfl _
-    · exact exploreTB_sound u2Dead_sound hchk hch fuel hpot hlo E Ed _ s p hp hm
+    · exact exploreText_sound u2Dead_sound hchk hch fuel hpot hlo E Ed _ s p hp hm
 
 /-- **Bounds on `Ω_U2` from the combined values of the jobs** of any frontier, as in
 `omega2_bounds_best`. -/
@@ -369,7 +499,7 @@ theorem omega2_bounds_jobsBest {fuel E Ed R : Nat} {splits : List (List Nat)} {t
       (jobValBest textCheck u2Charger u2Pot (potLoWith slTable dbDefault) fuel E Ed)) = t := by
     rw [← h]
     congr 1
-    exact List.map_congr_left fun j _ => (jobValBestC_eq _ _ _ _ _ _ _ _ j).symm
+    exact List.map_congr_left fun j _ => (jobValBestQ_eq _ _ _ _ _ _ _ _ j).symm
   rw [e] at hs
   subst hlo hhi
   exact omega2_bounds_of_boundsA (by simp [potD]) hs

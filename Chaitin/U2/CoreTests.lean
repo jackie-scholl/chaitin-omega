@@ -9,7 +9,6 @@ import Chaitin.U2.Potential
 import Chaitin.U2.Jobs
 import Chaitin.U2.TextDead
 import Chaitin.U2.DataBound
-import Chaitin.U2.Adaptive
 import Chaitin.U2.LowPot
 import Chaitin.U2.Best
 

@@ -26,7 +26,7 @@ is at least `2^{-|p|} · q · F(key) / potD²`, where `q ≤ potD · hmass Q` is
 `F` at the empty text equals the potential's `T` to five digits: `=` needs at least six symbols,
 so almost all of the completion mass is straight-line.
 
-The combined explorer (`Chaitin.U2.exploreTBC`) adds `potLo` to the lower bound at its open
+The combined explorer (`Chaitin.U2.exploreTextQ`) adds `potLo` to the lower bound at its open
 text leaves, keeping `qOf` of the nearest ancestor's finished code (`qCache`), since the finished
 code changes only at the end of an instruction.
 -/

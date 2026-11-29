@@ -23,7 +23,7 @@ proves it. The result depends only on the finished code, which changes only when
 or `data` (`PState.atBoundary`). An explorer that checks every child therefore loses nothing by
 checking only there (`textCheck`).
 
-The combined explorer (`Chaitin.U2.exploreTB`) takes a text check: a child whose check holds
+The combined explorer (`Chaitin.U2.exploreText`) takes a text check: a child whose check holds
 adds nothing, and its subtree is not walked.
 -/
 

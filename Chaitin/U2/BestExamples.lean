@@ -27,7 +27,7 @@ theorem omega2_bounds_best_48_jobs :
 example : u2BoundsBest 1000 48 (2 ^ 34) (2 ^ 28) = (17663714719924, 17663714720475) := by
   native_decide
 
-/-! The cached default is `exploreTB` with `potLo` (`u2TallyBest_eq`). -/
+/-! The cached default is `exploreText` with `potLo` (`u2TallyBest_eq`). -/
 
 example (fuel R E Ed : Nat) :
     u2TallyBest fuel R E Ed = u2TallyBestWith textCheck u2Charger u2Pot potLo fuel R E Ed :=
@@ -54,9 +54,9 @@ info: 'Chaitin.U2.omega2_bounds_jobsBest' depends on axioms: [propext, Classical
 #guard_msgs in #print axioms omega2_bounds_jobsBest
 
 /--
-info: 'Chaitin.U2.exploreTBC_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.exploreTextQ_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms exploreTBC_eq
+#guard_msgs in #print axioms exploreTextQ_eq
 
 /--
 info: 'Chaitin.U2.omega2_bounds_best_44' depends on axioms: [propext,

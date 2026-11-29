@@ -8,14 +8,14 @@ a sharper potential could remove. Untrusted CLI code: it is not used by any proo
 
 At each open text leaf of the walk to depth `r` (a text prefix with `b < 4` bits left and parser
 state `s`), the charge is `2^b · pot s`, in units of `2^{-r} / potD`. Below the leaf, the
-combined explorer `exploreTB` with `b + extra` bits, both thresholds `0`, no text check and no
+combined explorer `exploreText` with `b + extra` bits, both thresholds `0`, no text check and no
 lower potential gives an interval on the true mass (halting words found plus data-mode lower
 bounds, and that plus whatever is still open). The ratio of the interval to the charge is what an
 ideal potential would charge instead. It prints the totals, and the ratios by parser key.
 
 `omega u2-hfrac L extra` prints, per text length up to `L` symbols, the mass of the complete
 texts and the interval on the halting mass below them (data walked `extra` bits by
-`exploreDBtS`, with the data-mode bounds).
+`exploreDataS`, with the data-mode bounds).
 -/
 
 namespace Chaitin.U2.Headroom
@@ -106,7 +106,7 @@ partial def walk (e : HEnv) : Nat → PState → IO Unit
         | none => walk e b s'
   | b, s => do
     let charge := 2 ^ (b + e.extra) * e.pot s
-    let t := exploreTB e.dead (fun _ => false) potD u2Charger 1000 e.pot (fun _ => 0) 0 0
+    let t := exploreText e.dead (fun _ => false) potD u2Charger 1000 e.pot (fun _ => 0) 0 0
       (b + e.extra) s
     let Q := progQ s
     let q := (dataBound Q dbDefault 0 (Array.replicate Q.nregs 0)).1
@@ -155,7 +155,7 @@ partial def hwalk (dead : DeadCheck) (extra : Nat)
       | some s' =>
         match s'.finish with
         | some (P, d) =>
-          let t := exploreDBtS dead potD u2Charger 0 P 1000 extra d
+          let t := exploreDataS dead potD u2Charger 0 P 1000 extra d
           acc.modify fun a => a.modify (n + 1) fun (k, lo, hi) => (k + 1, lo + (potD * t.halt + t.dlo), hi + (potD * (t.halt + t.undec) + t.text + t.dhi))
         | none => hwalk dead extra acc b (n + 1) s'
 
