@@ -74,19 +74,14 @@ theorem tsum_word (f : List Bool → ℝ≥0∞) :
   congr 1
   have hinj : Function.Injective (fun p : Bool × List Bool => p.1 :: p.2) := by
     intro x y h; simp only [List.cons.injEq] at h; exact Prod.ext h.1 h.2
-  let g : List Bool → ℝ≥0∞ := fun w => if w = [] then 0 else f w
-  have hsupp : Function.support g ⊆ Set.range (fun p : Bool × List Bool => p.1 :: p.2) := by
-    intro w hw
+  rw [← hinj.tsum_eq, tsum_prod', tsum_fintype, Fintype.sum_bool]
+  · simp [add_comm]
+  · intro w hw
     cases w with
-    | nil => simp [g] at hw
+    | nil => simp at hw
     | cons a u => exact ⟨(a, u), rfl⟩
-  have key := hinj.tsum_eq hsupp
-  rw [tsum_prod', tsum_fintype, Fintype.sum_bool] at key
-  convert key.symm using 1
-  · exact tsum_congr fun x => by congr
-  · simp [g, add_comm]
 
-theorem weight_append (u v : List Bool) : weight (u ++ v) = weight u * weight v := by
+@[simp] theorem weight_append (u v : List Bool) : weight (u ++ v) = weight u * weight v := by
   simp [weight, pow_add]
 
 /-! ## Powers of two in `ℝ≥0∞` -/
@@ -128,7 +123,7 @@ theorem tailOf_eq_weight_mul (S : List Bool → Prop) (p : List Bool) :
     tailOf S p = weight p * ∑' u, (if S (p ++ u) then weight u else 0) := by
   rw [tailOf, ← ENNReal.tsum_mul_left]
   refine tsum_congr fun u => ?_
-  split <;> simp [weight_append]
+  split <;> simp
 
 theorem tailOf_le_weight {S : List Bool → Prop} (hS : PrefixFree S) (p : List Bool) :
     tailOf S p ≤ weight p := by

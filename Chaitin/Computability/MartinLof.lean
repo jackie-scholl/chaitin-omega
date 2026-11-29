@@ -129,7 +129,7 @@ private theorem exists_firstCovered_prefixOf (x : ℕ → Bool) {j n : ℕ}
   classical
   obtain ⟨s, hs⟩ := enumAt_complete T.re (a := (j, prefixOf x n)) h
   have hcov : ∃ L, coveredAt T j (prefixOf x L) = true := by
-    refine ⟨max s n, (coveredAt_iff T).2 ⟨n, by simp [length_prefixOf], ?_⟩⟩
+    refine ⟨max s n, (coveredAt_iff T).2 ⟨n, by simp, ?_⟩⟩
     rw [take_prefixOf _ (le_max_right _ _), length_prefixOf]
     exact enumAt_mono T.re (le_max_left _ _) hs
   refine ⟨Nat.find hcov, (firstCovered_iff T).2 ⟨Nat.find_spec hcov, fun m hm => ?_⟩⟩
@@ -233,8 +233,7 @@ theorem IsOptimal.mlRandom_of_K {M : List Bool →. ℕ} (hM : IsOptimal M) {x :
   set k := c₀ + c₁ + 1
   obtain ⟨n, hn⟩ := hT (2 * k)
   obtain ⟨m, hm⟩ := exists_firstCovered_prefixOf T x hn
-  have hlen := length_of_firstCovered T hm
-  rw [length_prefixOf] at hlen
+  have hlen : 2 * k ≤ m := by simpa using length_of_firstCovered T hm
   have hreq : testReq T (k, prefixOf x m) = some (m - k, Encodable.encode (prefixOf x m)) := by
     have h' : (decide (1 ≤ k) && firstCovered T (2 * k) (prefixOf x m)) = true := by simp [hm, k]
     simp only [testReq, h', Bool.cond_true, length_prefixOf]

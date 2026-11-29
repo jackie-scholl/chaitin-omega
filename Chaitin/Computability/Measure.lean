@@ -46,18 +46,25 @@ theorem cyl_eq_pi (w : List Bool) :
     refine List.ext_getElem (length_prefixOf _ _) fun i h1 h2 => ?_
     simp [prefixOf, h i h2, h2]
 
+/-- `cyl w` is Mathlib's `PiNat.cylinder` around any sequence that starts with `w`. -/
+theorem cyl_eq_cylinder {w : List Bool} {x : ℕ → Bool} (hx : x ∈ cyl w) :
+    cyl w = PiNat.cylinder x w.length := by
+  ext y
+  simp only [cyl, Set.mem_ofPred_eq] at hx ⊢
+  rw [PiNat.mem_cylinder_iff, ← prefixOf_inj, hx]
+
 theorem measurableSet_cyl (w : List Bool) : MeasurableSet (cyl w) := by
   rw [cyl_eq_pi]
   exact MeasurableSet.pi (Set.to_countable _) fun _ _ => MeasurableSet.of_discrete
 
-theorem cantor_cyl (w : List Bool) : cantor (cyl w) = weight w := by
+@[simp] theorem cantor_cyl (w : List Bool) : cantor (cyl w) = weight w := by
   rw [cyl_eq_pi, cantor, Measure.infinitePi_pi _ fun _ _ => MeasurableSet.of_discrete]
   simp [coin_singleton, weight]
 
 /-- A prefix of `x` with a shorter prefix in `S` is not minimal. -/
 theorem not_minimal_prefixOf {S : List Bool → Prop} {x : ℕ → Bool} {m n : ℕ} (h : m < n)
     (hm : S (prefixOf x m)) : ¬ MinimalPrefix S (prefixOf x n) := fun hn =>
-  (minimalPrefix_iff_take.1 hn).2 m (by rwa [length_prefixOf]) (by rwa [take_prefixOf x h.le])
+  (minimalPrefix_iff_take.1 hn).2 m (by simpa using h) (by rwa [take_prefixOf x h.le])
 
 theorem minimal_prefixOf_find {S : List Bool → Prop} {x : ℕ → Bool}
     [DecidablePred fun n => S (prefixOf x n)] (h : ∃ n, S (prefixOf x n)) :
@@ -77,7 +84,7 @@ theorem coverMeasure_eq (S : List Bool → Prop) :
     simp only [Set.mem_ofPred_eq, Set.mem_iUnion, cyl, exists_prop]
     constructor
     · intro h
-      exact ⟨_, minimal_prefixOf_find h, by rw [length_prefixOf]⟩
+      exact ⟨_, minimal_prefixOf_find h, by simp⟩
     · rintro ⟨w, hw, hx⟩
       exact ⟨w.length, by rw [hx]; exact hw.1⟩
   have hd : Set.PairwiseDisjoint {w | MinimalPrefix S w} cyl := by
@@ -93,7 +100,7 @@ theorem coverMeasure_eq (S : List Bool → Prop) :
   rw [hU, measure_biUnion (Set.to_countable _) hd fun w _ => measurableSet_cyl w,
     tsum_subtype {w | MinimalPrefix S w} fun w => cantor (cyl w), coverMeasure]
   refine tsum_congr fun w => ?_
-  simp [Set.indicator_apply, cantor_cyl]
+  simp [Set.indicator_apply]
 
 /-- Level `k` of a Martin-Löf test has fair-coin measure at most `2^{-k}`. -/
 theorem MLTest.cantor_le (T : MLTest) (k : ℕ) :

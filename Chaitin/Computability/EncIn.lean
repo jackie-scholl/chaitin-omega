@@ -60,7 +60,7 @@ theorem encIn_injective : Function.Injective encIn := by
 noncomputable def onEncIn (g : ℕ →. ℕ) (x : List Bool) : Part ℕ :=
   (rfindB (fun x n => decide (encIn n = x)) x).bind g
 
-theorem onEncIn_encIn (g : ℕ →. ℕ) (n : ℕ) : onEncIn g (encIn n) = g n := by
+@[simp] theorem onEncIn_encIn (g : ℕ →. ℕ) (n : ℕ) : onEncIn g (encIn n) = g n := by
   have : rfindB (fun x k => decide (encIn k = x)) (encIn n) = Part.some n :=
     Part.eq_some_iff.2 (mem_rfindB.2 ⟨by simp, fun k hk => by
       simpa using fun h => (Nat.ne_of_lt hk) (encIn_injective h)⟩)

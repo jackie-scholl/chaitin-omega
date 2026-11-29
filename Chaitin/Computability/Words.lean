@@ -1,4 +1,5 @@
 import Mathlib.Computability.Partrec
+import Mathlib.Data.Nat.Digits.Defs
 import Mathlib.Tactic.Ring
 import Chaitin.Computability.Primrec
 
@@ -32,19 +33,27 @@ theorem foldl_val (w : List Bool) (a : ℕ) :
 theorem val_append (u v : List Bool) : val (u ++ v) = val u * 2 ^ v.length + val v := by
   rw [val, List.foldl_append, foldl_val]; rfl
 
-theorem val_append_singleton (w : List Bool) (b : Bool) :
+@[simp] theorem val_append_singleton (w : List Bool) (b : Bool) :
     val (w ++ [b]) = 2 * val w + b.toNat := by
   rw [val_append, List.length_singleton, pow_one, mul_comm]; simp [val]
 
 theorem val_cons (b : Bool) (w : List Bool) : val (b :: w) = b.toNat * 2 ^ w.length + val w := by
   rw [← List.singleton_append, val_append]; simp [val]
 
+/-- `val w` is `w` read as base-2 digits. -/
+theorem val_eq_ofDigits (w : List Bool) : val w = Nat.ofDigits 2 (w.reverse.map Bool.toNat) := by
+  rw [val, List.foldl_eq_foldr_reverse]
+  induction w.reverse with
+  | nil => rfl
+  | cons b l ih => rw [List.foldr_cons, ih, List.map_cons, Nat.ofDigits_cons, add_comm]
+
+private theorem digits_lt_two (w : List Bool) : ∀ x ∈ w.reverse.map Bool.toNat, x < 2 := by
+  simp only [List.mem_map]
+  rintro _ ⟨b, -, rfl⟩
+  exact Bool.toNat_lt b
+
 theorem val_lt (w : List Bool) : val w < 2 ^ w.length := by
-  induction w with
-  | nil => simp [val]
-  | cons b w ih =>
-    rw [val_cons, List.length_cons, pow_succ]
-    cases b <;> grind
+  simpa [val_eq_ofDigits] using Nat.ofDigits_lt_base_pow_length Nat.one_lt_two (digits_lt_two w)
 
 /-- The dyadic interval of `u` contains that of `u ++ v`. -/
 theorem val_append_mem (u v : List Bool) :
@@ -53,21 +62,10 @@ theorem val_append_mem (u v : List Bool) :
   exact ⟨Nat.le_add_right _ _, Nat.add_lt_add_left (val_lt v) _⟩
 
 theorem val_inj {u v : List Bool} (hl : u.length = v.length) (hv : val u = val v) : u = v := by
-  induction u generalizing v with
-  | nil => cases v <;> simp_all
-  | cons b u ih =>
-    cases v with
-    | nil => simp at hl
-    | cons c v =>
-      simp only [List.length_cons, Nat.add_right_cancel_iff] at hl
-      rw [val_cons, val_cons, hl] at hv
-      have hu := val_lt u
-      have hw := val_lt v
-      rw [hl] at hu
-      have hbc : b = c := by
-        cases b <;> cases c <;> simp only [Bool.toNat_false, Bool.toNat_true] at hv ⊢ <;> omega
-      subst hbc
-      rw [ih hl (by omega)]
+  rw [val_eq_ofDigits, val_eq_ofDigits] at hv
+  have hinj : Function.Injective Bool.toNat := fun a b h => by cases a <;> cases b <;> simp_all
+  exact List.reverse_injective <| List.map_injective_iff.2 hinj <|
+    Nat.ofDigits_inj_of_len_eq Nat.one_lt_two (by simp [hl]) (digits_lt_two u) (digits_lt_two v) hv
 
 theorem val_primrec : Primrec val := by
   unfold val; primrec
@@ -100,7 +98,7 @@ theorem pre_bit (N : ℕ) (b : Bool) (hN : 1 ≤ N) : pre (2 * N + b.toNat) = pr
   · simp only [Bool.toNat_true, Nat.div2_val, Nat.bodd_add, Nat.bodd_mul]
     congr 2; omega
 
-theorem pre_num (p : List Bool) : pre (num p) = p := by
+@[simp] theorem pre_num (p : List Bool) : pre (num p) = p := by
   induction p using List.reverseRecOn with
   | nil => simp [num, pre]
   | append_singleton p b ih => rw [num_append, pre_bit _ _ (one_le_num p), ih]
@@ -141,7 +139,7 @@ theorem pre_computable : Computable pre := pre_primrec.to_comp
 /-- The `l`-bit numeral of `t`, most significant bit first. -/
 def numeral (l t : ℕ) : List Bool := (List.range l).reverse.map fun k => decide (t / 2 ^ k % 2 = 1)
 
-theorem length_numeral (l t : ℕ) : (numeral l t).length = l := by simp [numeral]
+@[simp] theorem length_numeral (l t : ℕ) : (numeral l t).length = l := by simp [numeral]
 
 theorem val_numeral (l t : ℕ) : val (numeral l t) = t % 2 ^ l := by
   induction l with
@@ -162,8 +160,16 @@ theorem numeral_primrec : Primrec₂ numeral := by
 /-- The first `n` bits of a sequence. -/
 def prefixOf (x : ℕ → Bool) (n : ℕ) : List Bool := (List.range n).map x
 
-theorem length_prefixOf (x : ℕ → Bool) (n : ℕ) : (prefixOf x n).length = n := by
+theorem prefixOf_eq_ofFn (x : ℕ → Bool) (n : ℕ) :
+    prefixOf x n = List.ofFn fun i : Fin n => x i := by
+  apply List.ext_getElem <;> simp [prefixOf]
+
+@[simp] theorem length_prefixOf (x : ℕ → Bool) (n : ℕ) : (prefixOf x n).length = n := by
   simp [prefixOf]
+
+theorem prefixOf_inj {x y : ℕ → Bool} {n : ℕ} :
+    prefixOf x n = prefixOf y n ↔ ∀ i < n, x i = y i := by
+  rw [prefixOf_eq_ofFn, prefixOf_eq_ofFn, List.ofFn_inj, funext_iff, Fin.forall_iff]
 
 theorem prefixOf_succ (x : ℕ → Bool) (n : ℕ) : prefixOf x (n + 1) = prefixOf x n ++ [x n] := by
   simp [prefixOf, List.range_succ]
