@@ -70,7 +70,7 @@ theorem PState.key_mem {s : PState} {i : Nat} (h : s.kidx = some i) : s.key ∈ 
 
 /-! ## One symbol of the potential -/
 
-theorem foldr_mono (l : List Code) {f g : Code → Nat} (h : ∀ c, f c ≤ g c) :
+private theorem foldr_mono (l : List Code) {f g : Code → Nat} (h : ∀ c, f c ≤ g c) :
     (l.foldr (init := 0) fun c acc => f c + acc) ≤ l.foldr (init := 0) fun c acc => g c + acc := by
   induction l with
   | nil => simp

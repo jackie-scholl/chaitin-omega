@@ -281,7 +281,7 @@ theorem le_tailOf_mul_of_codes {S : Word → Prop} {p : Word} {K v : ℝ≥0∞}
 
 /-! ## Data prefixes in the explorer -/
 
-theorem weight_eq (p : Word) (b : Nat) : weight p = 2 ^ b * 2⁻¹ ^ (p.length + b) := by
+private theorem weight_eq (p : Word) (b : Nat) : weight p = 2 ^ b * 2⁻¹ ^ (p.length + b) := by
   rw [weight, pow_add, mul_left_comm, pow_mul_inv_pow, mul_one]
 
 /-! ## Bounds from a tally -/

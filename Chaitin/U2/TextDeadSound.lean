@@ -88,7 +88,7 @@ theorem DConf.tjumps_jumps {a : DConf} {size size' : Nat} {v : DVal} {L : List D
 
 /-! ## `tsucc` is `dsucc` on every completion -/
 
-theorem prefix_getElem? {B : Array Instr} {P : Program} (hB : B.toList <+: P.body.toList)
+private theorem prefix_getElem? {B : Array Instr} {P : Program} (hB : B.toList <+: P.body.toList)
     {i : Nat} {x : Instr} (h : B[i]? = some x) : P.body[i]? = some x := by
   obtain ⟨l, hl⟩ := hB
   have hi : i < B.toList.length := by

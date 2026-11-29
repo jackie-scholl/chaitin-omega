@@ -168,7 +168,7 @@ theorem DGraph.edgesOk_mem {G : DGraph} : ∀ {L : List DConf} {js : List Nat},
   | [], _ :: _, h, _, _ => by simp [DGraph.edgesOk] at h
   | _ :: _, [], h, _, _ => by simp [DGraph.edgesOk] at h
 
-theorem minL_le : ∀ {l : List Nat} {y : Nat}, y ∈ l → minL l ≤ y
+private theorem minL_le : ∀ {l : List Nat} {y : Nat}, y ∈ l → minL l ≤ y
   | [x], y, h => by simp at h; simp [minL, h]
   | x :: z :: l, y, h => by
     simp only [minL]
@@ -176,14 +176,14 @@ theorem minL_le : ∀ {l : List Nat} {y : Nat}, y ∈ l → minL l ≤ y
     · exact Nat.min_le_left _ _
     · exact (Nat.min_le_right _ _).trans (minL_le h)
 
-theorem getD_of_size_le {v : Array Nat} {j d : Nat} (h : v.size ≤ j) : v.getD j d = d := by
+private theorem getD_of_size_le {v : Array Nat} {j d : Nat} (h : v.size ≤ j) : v.getD j d = d := by
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
 
-theorem two_inv_mul_le {x y : ℝ≥0∞} (h : x ≤ 2 * y) : 2⁻¹ * x ≤ y := by
+private theorem two_inv_mul_le {x y : ℝ≥0∞} (h : x ≤ 2 * y) : 2⁻¹ * x ≤ y := by
   calc 2⁻¹ * x ≤ 2⁻¹ * (2 * y) := by gcongr
     _ = y := by rw [← mul_assoc, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_mul]
 
-theorem natCast_half_le (x : Nat) : ((x / 2 : Nat) : ℝ≥0∞) ≤ 2⁻¹ * x := by
+private theorem natCast_half_le (x : Nat) : ((x / 2 : Nat) : ℝ≥0∞) ≤ 2⁻¹ * x := by
   have h : 2 * (x / 2) ≤ x := Nat.mul_div_le x 2
   calc ((x / 2 : Nat) : ℝ≥0∞) = 2⁻¹ * (2 * (x / 2 : Nat)) := by
         rw [← mul_assoc, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_mul]

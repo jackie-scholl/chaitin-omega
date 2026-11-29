@@ -66,7 +66,7 @@ theorem hmassOf_zero (S : Config → Prop) (c : Config) (h : ∀ x, ¬ S { c wit
 theorem hmassN_zero (P : Program) (c : Config) : hmassN P 0 c = 0 :=
   hmassOf_zero _ c fun x => by simp [run]
 
-theorem weight_cons (b : Bool) (u : Word) : weight (b :: u) = 2⁻¹ * weight u := by
+private theorem weight_cons (b : Bool) (u : Word) : weight (b :: u) = 2⁻¹ * weight u := by
   simp [weight, pow_succ']
 
 theorem hmassOf_halt {P : Program} {S' S : Config → Prop} (hS : StepOf P S' S) {c : Config}
