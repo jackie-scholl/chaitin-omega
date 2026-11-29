@@ -21,7 +21,7 @@ name = "Chaitin"
 [[lean_lib]]
 name = "ChaitinCore"
 roots = ["Chaitin.U2.Syntax", "Chaitin.U2.Machine", "Chaitin.U2.Count", "Chaitin.U2.Dead",
-  "Chaitin.U2.Explore", "Chaitin.U2.Potential", "Chaitin.U2.Jobs"]
+  "Chaitin.U2.DeadFast", "Chaitin.U2.Explore", "Chaitin.U2.Potential", "Chaitin.U2.Jobs"]
 precompileModules = true
 
 # Tests and certificates for U2, built by default but not imported by `Chaitin`.
