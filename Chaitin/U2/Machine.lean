@@ -119,19 +119,31 @@ theorem run_ne_halt_of_final {P : Program} {n : Nat} {c : Config} {r : Result}
     rw [run_add, h] at hm
     rcases hr with rfl | rfl <;> simp at hm
 
+/-- A run at `c'` after `n` steps that halts after `m` steps halts from `c'` after the other
+`m - n`. -/
+theorem run_halt_after {P : Program} {n m : Nat} {c c' : Config} (h : run P n c = .next c')
+    (hm : run P m c = .halt) : n < m ∧ run P (m - n) c' = .halt := by
+  rcases Nat.lt_or_ge n m with hlt | hle
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le (Nat.le_of_lt hlt)
+    rw [run_add, h] at hm
+    exact ⟨hlt, by rwa [Nat.add_sub_cancel_left]⟩
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hle
+    rw [run_add, hm] at h
+    cases h
+
+/-- A run that gets to `c'` and never halts from there never halts. -/
+theorem run_ne_halt_of_next {P : Program} {n : Nat} {c c' : Config} (h : run P n c = .next c')
+    (h' : ∀ m, run P m c' ≠ .halt) (m : Nat) : run P m c ≠ .halt :=
+  fun hm => h' _ (run_halt_after h hm).2
+
 /-- A run that comes back to its start never halts. -/
 theorem run_ne_halt_of_cycle {P : Program} {k : Nat} {c : Config} (hk : 0 < k)
     (h : run P k c = .next c) (m : Nat) : run P m c ≠ .halt := by
   induction m using Nat.strongRecOn with
   | _ m ih =>
     intro hm
-    rcases Nat.lt_or_ge m k with hlt | hle
-    · obtain ⟨j, hj⟩ := Nat.exists_eq_add_of_le (Nat.le_of_lt hlt)
-      rw [hj, run_add, hm] at h
-      simp at h
-    · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hle
-      rw [run_add, h] at hm
-      exact ih j (by omega) hm
+    obtain ⟨hkm, h2⟩ := run_halt_after h hm
+    exact ih (m - k) (by omega) h2
 
 /-- A run from a configuration in a set closed under `step`, none of whose configurations
 halts, never halts. -/

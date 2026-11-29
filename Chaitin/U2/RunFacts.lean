@@ -78,18 +78,6 @@ theorem Reach.trans1 {P : Program} {a b c : Config} (h1 : Reach P a b) (h2 : Rea
   obtain ⟨m, hm⟩ := h2
   exact ⟨n + m, by rw [Nat.add_assoc, run_add, hn]; exact hm⟩
 
-/-- A run that gets to `c'` and never halts from there never halts. -/
-theorem run_ne_halt_of_next {P : Program} {n : Nat} {c c' : Config} (h : run P n c = .next c')
-    (h' : ∀ m, run P m c' ≠ .halt) (m : Nat) : run P m c ≠ .halt := by
-  intro hm
-  rcases Nat.le_total m n with hle | hle
-  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hle
-    rw [run_add, hm] at h
-    cases h
-  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hle
-    rw [run_add, h] at hm
-    exact h' k hm
-
 theorem run_succ_halt {P : Program} {c0 c : Config} {n : Nat} (h : run P n c0 = .next c)
     (hs : U2.step P c = .halt) : run P (n + 1) c0 = .halt := by
   rw [run_add, h]; simp [run, hs]
