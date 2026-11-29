@@ -26,8 +26,9 @@ is at least `2^{-|p|} · q · F(key) / potD²`, where `q ≤ potD · hmass Q` is
 `F` at the empty text equals the potential's `T` to five digits: `=` needs at least six symbols,
 so almost all of the completion mass is straight-line.
 
-`exploreTPL` is `exploreTPB` with `potLo` at the open text leaves, added to the lower bound.
-Soundness: `Chaitin.U2.omega2_bounds_potL`.
+The combined explorer (`Chaitin.U2.exploreTBC`) adds `potLo` to the lower bound at its open
+text leaves, keeping `qOf` of the nearest ancestor's finished code (`qCache`), since the finished
+code changes only at the end of an instruction.
 -/
 
 namespace Chaitin.U2
@@ -149,55 +150,10 @@ def potLoWith (F : Array Nat) (prm : DBParams) (s : PState) : Nat :=
 
 def potLo (s : PState) : Nat := potLoWith slTable dbDefault s
 
-/-! ## The explorer -/
-
-/-- `exploreTPB` with `potL s` added to the lower bound at the open text leaves. -/
-def exploreTPL (dead : DeadCheck) (mk : TableMaker) (lazy fuel : Nat) (pot potL : PState → Nat)
-    (k : Nat) : Nat → PState → TallyB
-  | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>
-      (match feed s c with
-        | none => 0
-        | some s' =>
-          match s'.finish with
-          | some (P, d) => exploreDBS dead mk lazy P fuel (b + k) d
-          | none => exploreTPL dead mk lazy fuel pot potL k b s') + acc
-  | b, s => ⟨0, 2 ^ (b + k) * pot s, 0, 0, 2 ^ (b + k) * potL s, 0⟩
+/-! ## Caching `qOf` -/
 
 /-- `qc` with `qOf` at `B`: the cached value if it is for `B`. -/
 def qCache (prm : DBParams) (qc : List Instr × Nat) (B : List Instr) : List Instr × Nat :=
   if qc.1 = B then qc else (B, qOf prm B)
-
-/-- `exploreTPL` with `potLoWith F prm`, keeping `qOf` of the nearest ancestor's finished code
-(`qc`), since the finished code changes only at the end of an instruction
-(`Chaitin.U2.exploreTPLC_eq`). -/
-def exploreTPLC (dead : DeadCheck) (mk : TableMaker) (lazy fuel : Nat) (pot : PState → Nat)
-    (F : Array Nat) (prm : DBParams) (k : Nat) : Nat → List Instr × Nat → PState → TallyB
-  | b + 4, qc, s => (List.finRange 16).foldr (init := 0) fun c acc =>
-      (match feed s c with
-        | none => 0
-        | some s' =>
-          match s'.finish with
-          | some (P, d) => exploreDBS dead mk lazy P fuel (b + k) d
-          | none => exploreTPLC dead mk lazy fuel pot F prm k b (qCache prm qc s'.done) s') + acc
-  | b, qc, s => ⟨0, 2 ^ (b + k) * pot s, 0, 0, 2 ^ (b + k) * potLoQ F s qc.2, 0⟩
-
-/-- The tally of `u2TallyPotB` with `potLoWith slTable qprm` at the open text leaves. -/
-def u2TallyPotLQ (T budget : Nat) (prm qprm : DBParams) (lazy fuel r k : Nat) : TallyB :=
-  let tb := mkPotTable potRounds
-  let ok := tb.ok
-  exploreTPLC (fun P pc regs => deadFrom P T budget pc regs) (fun P pc regs => mkTable P prm pc regs)
-    lazy fuel (tb.potIf ok) slTable qprm k r ([], qOf qprm []) PState.init
-
-def u2TallyPotL (T budget : Nat) (prm : DBParams) (lazy fuel r k : Nat) : TallyB :=
-  u2TallyPotLQ T budget prm prm lazy fuel r k
-
-/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potL_with`). -/
-def u2BoundsPotLWith (T budget : Nat) (prm : DBParams) (lazy fuel r k : Nat) : Nat × Nat :=
-  let t := u2TallyPotL T budget prm lazy fuel r k
-  (t.lo, t.hi)
-
-/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potL`). -/
-def u2BoundsPotL (fuel r k : Nat) : Nat × Nat :=
-  u2BoundsPotLWith deadCap deadBudget dbDefault dbLazy fuel r k
 
 end Chaitin.U2

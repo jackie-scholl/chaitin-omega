@@ -6,16 +6,20 @@ import Chaitin.U2.LowPot
 /-!
 # One explorer with every bound
 
-`exploreTB` is the adaptive text walk of `exploreTA` with the dead check on unfinished text of
-`exploreTPX`: a text child on which the check holds adds nothing and is not walked. Below each
-complete program `exploreDBt` is `exploreDA` with a leaf charge that keeps a state per program
+`exploreTB` walks the text tree adaptively: everything is in units of `2^{-R}` for a hard
+maximum depth `R`, so a node with `b` bits left weighs `2^b`. A text node at a symbol boundary
+with parser state `s` is expanded into its 16 symbols when `b ≥ 4` and `E ≤ 2^b · pot s`, and is
+otherwise an open leaf. A text child on which the dead check on unfinished text (`TextCheck`)
+holds adds nothing and is not walked. Below each complete program `exploreDBt` walks the data
+bits from the state of `brentS`, with a leaf charge that keeps a state per program
 (`Charger`): the state is built at the program's first configuration with all its data read, and
 passed down to the data bits below it, so that `dataBound`'s table (`BTable`) is built once per
-program instead of at every node (`chargerTable`). A charge may also say nothing (`none`): at a
-read past the data that counts as the full weight `(0, D)`.
+program instead of at every node (`chargerTable`). A data node is expanded into its two bits when
+its charge leaves at least `Ed` open. A charge may also say nothing (`none`): at a read past the
+data that counts as the full weight `(0, D)`.
 
 Where the run is still going after `fuel` steps with all its data read, the charge bounds it as
-well, as in `exploreDB`. A data node is expanded only when its interval is wider than one unit
+well. A data node is expanded only when its interval is wider than one unit
 (`lo + 1 < hi`), since rounding down in a loop leaves `lo` one below `hi` for good.
 
 An open text leaf `s` with `b` bits left is charged `2^b · pot s` from above and
@@ -23,8 +27,6 @@ An open text leaf `s` with `b` bits left is charged `2^b · pot s` from above an
 lower charges of the data leaves. The potential `pot` is `u2Pot` by default, and the lower
 potential `potL` is `potLo` of `Chaitin.U2.LowPot`, whose `qOf` depends only on the finished code
 `s.done`: `exploreTBC` keeps it down the tree (`Chaitin.U2.exploreTBC_eq`).
-With no text check, no charge (`Charger.none`) and `potL = 0` this is `exploreTA` with the
-full-weight charge (`Chaitin.U2.exploreTB_none`).
 Soundness: `Chaitin.U2.omega2_bounds_best_with`, `Chaitin.U2.omega2_bounds_best`.
 
 The default instance is `u2TallyBest` (`deadFrom`, `textCheck`, `dataBound` with `dbDefault`,
@@ -69,8 +71,9 @@ def Charger.state {α : Type} (ch : Charger α) (P : Program) (x : Option α) (c
   | some x => x
   | Option.none => ch.build P c
 
-/-- A data node: `exploreDA` with the charger `ch` (state `x` so far, `none` before the first
-read past the data), in units of `1 / D`. -/
+/-- A data node, from the state of `brentS` on the current data, with `b` bits left and the
+charger `ch` (state `x` so far, `none` before the first read past the data), in units of
+`1 / D`. -/
 def exploreDBt {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat) (P : Program) :
     Option α → Nat → Nat → Config → Config → Nat → Nat → ATally
   | x, b, n, sp, c, pow, lam =>
@@ -103,7 +106,8 @@ def exploreDBtS {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed :
     (fuel b : Nat) (d : List Bool) : ATally :=
   exploreDBt dead D ch Ed P Option.none b fuel (P.start d) (P.start d) 1 0
 
-/-- `exploreTA` with the text check `chk`, the charger `ch` and the lower potential `potL`. -/
+/-- The texts below the parser state `s`, at a symbol boundary, with `b` bits left, the text
+check `chk`, the charger `ch`, the potential `pot` and the lower potential `potL`. -/
 def exploreTB {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
     (fuel : Nat) (pot potL : PState → Nat) (E Ed : Nat) : Nat → PState → ATally
   | b + 4, s =>

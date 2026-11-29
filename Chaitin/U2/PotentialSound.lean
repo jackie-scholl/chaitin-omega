@@ -11,10 +11,7 @@ otherwise `pot = potD` and it is `tailOf_le_weight`. The proof is by induction o
 cutoff: below it, the mass splits over the next symbol (`tailOf_eq_codes`), and `feed_key`
 transfers the inequality that `PotTable.ok` checks on the keys to the parser's actual states.
 
-`omega2_bounds_potK` turns `u2BoundsPotK fuel r k = (lo, hi)` into
-`lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`omega2_bounds_potK_with` for any cap and budget of
-`deadFrom`), and `omega2_bounds_pot` is the case `k = 0`. They apply `exploreTP_sound`
-(`Chaitin.U2.Bounds`) with `D = potD`.
+The combined explorer uses it as `Chaitin.U2.u2Pot_sound`.
 -/
 
 open scoped ENNReal
@@ -345,30 +342,5 @@ theorem tailOf_le_pot (tb : PotTable) {p : Word} {s : PState}
   · next hok => exact tailOf_le_potT tb hok hp hm
   · gcongr
     exact tailOf_le_weight halts_prefixFree p
-
-/-! ## The explorer with the potential -/
-
-/-- **Bounds on `Ω_U2` with the potential**, the check for unreachable `%` capped at `T` and
-searching for at most `budget` steps, and a data margin of `k` bits:
-`lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)`. -/
-theorem omega2_bounds_potK_with (T budget fuel r k lo hi : Nat)
-    (h : u2BoundsPotWith T budget fuel r k = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ (r + k) := by
-  simp only [u2BoundsPotWith, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_potOf deadFrom_check_sound fuel r k (by simp [potD])
-    (fun _ _ hp hm => tailOf_le_pot (mkPotTable potRounds) hp hm)
-
-/-- **Bounds on `Ω_U2` with the potential**, the check for unreachable `%` and a data margin of
-`k` bits: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)`. -/
-theorem omega2_bounds_potK (fuel r k lo hi : Nat) (h : u2BoundsPotK fuel r k = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ (r + k) :=
-  omega2_bounds_potK_with deadCap deadBudget fuel r k lo hi h
-
-/-- **Bounds on `Ω_U2` with the potential** and the check for unreachable `%`:
-`lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
-theorem omega2_bounds_pot (fuel r lo hi : Nat) (h : u2BoundsPot fuel r = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ r :=
-  omega2_bounds_potK fuel r 0 lo hi h
 
 end Chaitin.U2

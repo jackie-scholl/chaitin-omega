@@ -3,9 +3,9 @@ import Chaitin.U2.BestSound
 /-!
 # Certificates and tests of the combined explorer
 
-The thresholds are in units of `2^{-R} / potD = 2^{-(R+32)}`, as in
-`Chaitin.U2.AdaptiveExamples`: `E = 2^(R + 32 - t)` stops a text prefix whose open mass is below
-`2^{-t}` (`omega u2-best R t td`).
+The thresholds are in units of `2^{-R} / potD = 2^{-(R+32)}`: `E = 2^(R + 32 - t)` stops a text
+prefix whose open mass is below `2^{-t}` (`omega u2-best R t td`); with both thresholds `0` every
+word of at most `R` bits is walked.
 -/
 
 open scoped ENNReal
@@ -38,18 +38,8 @@ theorem omega2_bounds_best0_48_jobs :
   omega2_bounds_jobsBest0 (t := u2JobsFromBest0 1000 (2 ^ 34) (2 ^ 28) 48 [[], [12]] 0) rfl
     (by native_decide) (by native_decide)
 
-/-! With no text check, no charge and no lower potential the combined explorer is the adaptive
-one with the full-weight charge (`exploreTB_none`, at every depth); with thresholds `0`, the
-text check and no lower potential it gives the bounds of `exploreTPX` with no data margin,
-checked here at depth 36. Without the lower potential it is `u2TallyBest0`; the cached default
-is `exploreTB` with `potLo` (`u2TallyBest_eq`), which leaves the upper bound as it is. -/
-
-example : u2TallyBestWith (fun _ => false) Charger.none u2Pot (fun _ => 0) 1000 36 0 0 =
-    u2TallyA 1000 36 0 0 :=
-  u2TallyBestWith_none 1000 36 0 0
-
-example : (let t := u2TallyBestWith textCheck Charger.none u2Pot (fun _ => 0) 1000 36 0 0;
-    (t.lo potD, t.hi potD)) = u2BoundsPotX 1000 36 0 := by native_decide
+/-! Without the lower potential the combined explorer is `u2TallyBest0`; the cached default is
+`exploreTB` with `potLo` (`u2TallyBest_eq`), which leaves the upper bound as it is. -/
 
 example (fuel R E Ed : Nat) :
     u2TallyBest0 fuel R E Ed = u2TallyBestWith textCheck u2Charger u2Pot (fun _ => 0) fuel R E Ed :=
@@ -61,6 +51,11 @@ example (fuel R E Ed : Nat) :
 
 example : u2BoundsBest 1000 36 0 0 = (4312430349, 4312430353) ∧
     u2BoundsBest0 1000 36 0 0 = (4312430314, 4312430353) := by native_decide
+
+/-- Every word of at most 36 bits. -/
+theorem omega2_bounds_best_36 :
+    (4312430349 : ℝ≥0∞) / 2 ^ 36 ≤ Ω_U2 ∧ Ω_U2 ≤ (4312430353 : ℝ≥0∞) / 2 ^ 36 :=
+  omega2_bounds_best 1000 36 0 0 _ _ (by native_decide)
 
 /-- info: 'Chaitin.U2.omega2_bounds_best' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms omega2_bounds_best
@@ -84,9 +79,6 @@ info: 'Chaitin.U2.omega2_bounds_best0' depends on axioms: [propext, Classical.ch
 info: 'Chaitin.U2.omega2_bounds_jobsBest0' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms omega2_bounds_jobsBest0
-
-/-- info: 'Chaitin.U2.exploreTB_none' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms exploreTB_none
 
 /--
 info: 'Chaitin.U2.exploreTBC_eq' depends on axioms: [propext, Classical.choice, Quot.sound]

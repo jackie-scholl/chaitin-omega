@@ -25,8 +25,6 @@ in units of `1 / potD`, `potD = 2^32`.
   at `=a,a,a!`, `q = 0` and `potLo = 0`.
 -/
 
-open scoped ENNReal
-
 namespace Chaitin.U2.LowPotTests
 
 open Chaitin.U2 Chaitin.U2.TextDeadTests
@@ -50,11 +48,5 @@ def doneOf (s : String) : List Instr := (stateOf s).done
 #guard potLo (stateOf "!a!") == slAt slTable (stateOf "!a!")
 #guard potLo (stateOf "!a!") > 0
 #guard potLo (stateOf "=a,a,a!") == 0
-
-/-- A small certificate with the lower bound on open text: 37 bits at text depth 44, against
-35 for `u2BoundsPotB 1000 44 0`. -/
-theorem omega2_bounds_44_l :
-    (1103982169995 : ℝ≥0∞) / 2 ^ 44 ≤ Ω_U2 ∧ Ω_U2 ≤ (1103982170051 : ℝ≥0∞) / 2 ^ 44 :=
-  omega2_bounds_potL 1000 44 0 _ _ (by native_decide)
 
 end Chaitin.U2.LowPotTests

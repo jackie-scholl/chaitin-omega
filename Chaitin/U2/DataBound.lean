@@ -30,12 +30,8 @@ so the proof does not rely on the search.
   elsewhere, then updates rounding up, taking the maximum at a choice. `hiOk` checks that the
   result is a *super-solution*; then `hi ≥ potD · h`, by induction on the number of steps.
 
-`exploreDB` is `exploreDR` with these bounds at the runs still reading at the data cutoff (and at
-runs still going after `fuel` steps with all data read): `lo` goes to the lower bound and `hi`
-to the upper one. It builds one `BTable` per program when `lazy` or fewer data bits are left
-and looks up later configurations in it; a node whose interval is exact up to rounding
-(`hi ≤ lo + 1`; rounding down in a loop leaves `lo` one below `hi`) ends the walk below it. `exploreTPB` and `u2TallyPotB` are `exploreTP` and `u2TallyPotWith` with it.
-Soundness: `Chaitin.U2.omega2_bounds_potB`.
+The combined explorer (`Chaitin.U2.Best`) charges its data leaves with these bounds, building
+one `BTable` per program (`Chaitin.U2.chargerTable`).
 -/
 
 namespace Chaitin.U2
@@ -277,112 +273,5 @@ def mkTable (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTabl
 `(0, potD)` when the graph is not usable. -/
 def dataBound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat × Nat :=
   ((mkTable P prm pc regs).findC pc regs).getD (0, potD)
-
-/-! ## The explorer -/
-
-/-- Weights in units of `2^{-R}` (`halt`, `data`, `undec`) and of `2^{-R} / potD` (`text`, and
-the bounds `blo`, `bhi` on the runs that `dataBound` bounds). -/
-structure TallyB where
-  halt : Nat
-  text : Nat
-  data : Nat
-  undec : Nat
-  blo : Nat
-  bhi : Nat
-  deriving DecidableEq, Repr
-
-instance : Add TallyB := ⟨fun a b => ⟨a.halt + b.halt, a.text + b.text, a.data + b.data,
-  a.undec + b.undec, a.blo + b.blo, a.bhi + b.bhi⟩⟩
-
-instance : Zero TallyB := ⟨⟨0, 0, 0, 0, 0, 0⟩⟩
-
-/-- The lower bound, in units of `2^{-R}`, rounded down. -/
-def TallyB.lo (t : TallyB) : Nat := t.halt + t.blo / potD
-
-/-- The upper bound, in units of `2^{-R}`, rounded up. -/
-def TallyB.hi (t : TallyB) : Nat := t.halt + t.data + t.undec + (t.text + t.bhi + potD - 1) / potD
-
-/-- A table for the program `P`, built at `(pc, regs)`. -/
-abbrev TableMaker := Program → Nat → Array Nat → BTable
-
-/-- The bounds for `(pc, regs)`: from the table `tb` if it has them, else from a new table. -/
-def boundOf (mk : TableMaker) (P : Program) (tb : Option BTable) (pc : Nat) (regs : Array Nat) :
-    Option (Nat × Nat) :=
-  match tb.bind (·.findC pc regs) with
-  | some lh => some lh
-  | none => (mk P pc regs).findC pc regs
-
-/-- `exploreDR` with `dataBound` at the runs still reading at the cutoff, at runs still going
-with all data read, and at reads past the data whose interval is exact up to rounding. `tb` is the table built
-for this program so far; one is built at the first read past the data with at most `lazy` bits
-left. -/
-def exploreDB (dead : DeadCheck) (mk : TableMaker) (lazy : Nat) (P : Program) :
-    Option BTable → Nat → Nat → Config → Config → Nat → Nat → TallyB
-  | tb, b, n, sp, c, pow, lam =>
-    match brentS P n sp c pow lam with
-    | .halt => ⟨2 ^ b, 0, 0, 0, 0, 0⟩
-    | .fatal | .loops => 0
-    | .undecided c =>
-      if dead P c.pc c.regs then 0
-      else if c.input = [] then
-        match boundOf mk P tb c.pc c.regs with
-        | some (lo, hi) => ⟨0, 0, 0, 0, 2 ^ b * lo, 2 ^ b * hi⟩
-        | none => ⟨0, 0, 0, 2 ^ b, 0, 0⟩
-      else ⟨0, 0, 0, 2 ^ b, 0, 0⟩
-    | .eof m sp c pow lam =>
-      if dead P c.pc c.regs then 0
-      else
-        let tb := if tb.isNone && b ≤ lazy then some (mk P c.pc c.regs) else tb
-        match b with
-        | 0 =>
-          match boundOf mk P tb c.pc c.regs with
-          | some (lo, hi) => ⟨0, 0, 0, 0, lo, hi⟩
-          | none => ⟨0, 0, 1, 0, 0, 0⟩
-        | b + 1 =>
-          match tb.bind (·.findC c.pc c.regs) with
-          | some (lo, hi) =>
-            if hi ≤ lo + 1 then ⟨0, 0, 0, 0, 2 ^ (b + 1) * lo, 2 ^ (b + 1) * hi⟩
-            else exploreDB dead mk lazy P tb b m (sp.push false) (c.push false) pow lam +
-              exploreDB dead mk lazy P tb b m (sp.push true) (c.push true) pow lam
-          | none =>
-            exploreDB dead mk lazy P tb b m (sp.push false) (c.push false) pow lam +
-              exploreDB dead mk lazy P tb b m (sp.push true) (c.push true) pow lam
-
-/-- `exploreDB` from the start of the run on `d`, with `b` more bits allowed. -/
-def exploreDBS (dead : DeadCheck) (mk : TableMaker) (lazy : Nat) (P : Program) (fuel b : Nat)
-    (d : List Bool) : TallyB :=
-  exploreDB dead mk lazy P none b fuel (P.start d) (P.start d) 1 0
-
-/-- `exploreTP` with `exploreDB` below each complete program. -/
-def exploreTPB (dead : DeadCheck) (mk : TableMaker) (lazy fuel : Nat) (pot : PState → Nat)
-    (k : Nat) : Nat → PState → TallyB
-  | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>
-      (match feed s c with
-        | none => 0
-        | some s' =>
-          match s'.finish with
-          | some (P, d) => exploreDBS dead mk lazy P fuel (b + k) d
-          | none => exploreTPB dead mk lazy fuel pot k b s') + acc
-  | b, s => ⟨0, 2 ^ (b + k) * pot s, 0, 0, 0, 0⟩
-
-/-- The tally of every word with at most `r` bits of text and `r + k` bits in all, with
-`deadFrom`, the potential and `dataBound`, in units of `2^{-(r+k)}` (and `/ potD`). -/
-def u2TallyPotB (T budget : Nat) (prm : DBParams) (lazy fuel r k : Nat) : TallyB :=
-  let tb := mkPotTable potRounds
-  let ok := tb.ok
-  exploreTPB (fun P pc regs => deadFrom P T budget pc regs) (fun P pc regs => mkTable P prm pc regs)
-    lazy fuel (tb.potIf ok) k r PState.init
-
-/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potB_with`). -/
-def u2BoundsPotBWith (T budget : Nat) (prm : DBParams) (lazy fuel r k : Nat) : Nat × Nat :=
-  let t := u2TallyPotB T budget prm lazy fuel r k
-  (t.lo, t.hi)
-
-/-- The table is built at the first read past the data with at most this many bits left. -/
-def dbLazy : Nat := 4
-
-/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potB`). -/
-def u2BoundsPotB (fuel r k : Nat) : Nat × Nat :=
-  u2BoundsPotBWith deadCap deadBudget dbDefault dbLazy fuel r k
 
 end Chaitin.U2

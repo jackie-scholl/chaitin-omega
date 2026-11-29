@@ -24,8 +24,8 @@ which changes only when an instruction is finished, that is when `feed` enters `
 or `data` (`PState.atBoundary`). An explorer that checks every child therefore loses nothing by
 checking only there (`textCheck`).
 
-`exploreTPX` is `exploreTP` with a text check: a child whose check holds adds nothing, and its
-subtree is not walked. `Chaitin.U2.omega2_bounds_potX` proves `u2BoundsPotX`.
+The combined explorer (`Chaitin.U2.exploreTB`) takes a text check: a child whose check holds
+adds nothing, and its subtree is not walked.
 -/
 
 namespace Chaitin.U2
@@ -148,7 +148,7 @@ def PState.atBoundary (s : PState) : Bool :=
   | .data _ => true
   | _ => false
 
-/-! ## The explorer with a text check -/
+/-! ## Text checks -/
 
 /-- A check that no word extending a text prefix with this parser state halts. -/
 abbrev TextCheck := PState → Bool
@@ -168,44 +168,5 @@ def textCheck : TextCheck := textCheckWith textCap textBudget
 
 /-- `textDead` at every state. -/
 def textCheckAll : TextCheck := textDead textCap textBudget
-
-/-- `exploreTP`, except that a text child on which `chk` holds adds nothing and is not walked. -/
-def exploreTPX (dead : DeadCheck) (chk : TextCheck) (fuel : Nat) (pot : PState → Nat) (k : Nat) :
-    Nat → PState → Tally
-  | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>
-      (match feed s c with
-        | none => 0
-        | some s' =>
-          match s'.finish with
-          | some (P, d) => exploreDS dead P fuel (b + k) d
-          | none => if chk s' then 0 else exploreTPX dead chk fuel pot k b s') + acc
-  | b, s => ⟨0, 2 ^ (b + k) * pot s, 0, 0⟩
-
-/-- The text states `exploreTPX` visits (with the root) and the complete programs it reaches. -/
-def textNodesX (chk : TextCheck) : Nat → PState → Nat × Nat
-  | b + 4, s => (List.finRange 16).foldl (init := (1, 0)) fun (nt, np) c =>
-      match feed s c with
-      | none => (nt, np)
-      | some s' =>
-        match s'.finish with
-        | some _ => (nt, np + 1)
-        | none =>
-          if chk s' then (nt, np) else
-          let (a, b) := textNodesX chk b s'
-          (nt + a, np + b)
-  | _, _ => (1, 0)
-
-/-- `u2TallyPotWith` with the text check `chk`. -/
-def u2TallyPotXWith (chk : TextCheck) (T budget fuel r k : Nat) : Tally :=
-  let tb := mkPotTable potRounds
-  let ok := tb.ok
-  exploreTPX (fun P pc regs => deadFrom P T budget pc regs) chk fuel (tb.potIf ok) k r PState.init
-
-def u2TallyPotX (fuel r k : Nat) : Tally := u2TallyPotXWith textCheck deadCap deadBudget fuel r k
-
-/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potX`). -/
-def u2BoundsPotX (fuel r k : Nat) : Nat × Nat :=
-  let t := u2TallyPotX fuel r k
-  (t.halt, t.hiPot)
 
 end Chaitin.U2
