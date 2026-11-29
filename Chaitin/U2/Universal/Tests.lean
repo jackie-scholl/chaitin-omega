@@ -1,4 +1,5 @@
 import Chaitin.U2.Universal.Turing
+import Chaitin.U2.Random.Computable
 
 /-!
 # Tests for the universality of U2
@@ -54,14 +55,8 @@ example : (⟨#[.halt, .halt], 0⟩ : Program).WF = false := by decide
 
 /-! ## The TM2 compiler -/
 
-/-- Register `a` when the run halts within `n` steps. -/
-def haltA (P : Program) : Nat → Config → Option Nat
-  | 0, _ => none
-  | n + 1, c =>
-    match U2.step P c with
-    | .halt => some (c.get 0)
-    | .next c' => haltA P n c'
-    | _ => none
+/-- Register `a` when `w` halts within `n` steps. -/
+def haltWithin (n : Nat) (w : Word) : Option Nat := (List.range n).findSome? (haltReg · w)
 
 open Turing Chaitin.Universal.TM2C
 
@@ -87,7 +82,7 @@ example : p0.WF = true := by decide
 
 /- Seventeen steps: the prologue (6), the doublings and the push (8), the jump (2) and the `%`;
 `a` is then `0 · 128 + 2`. -/
-#guard haltA p0 17 (p0.start []) == some 2 && haltA p0 16 (p0.start []) == none
+#guard haltWithin 17 p0.render.toBits == some 2 && haltWithin 16 p0.render.toBits == none
 
 /-- One stack of booleans. Label 0 pushes `true` then `false` and goes to label 1, which pops
 until the stack is empty and then halts. The local state remembers the last pop. -/
@@ -135,7 +130,7 @@ the `%`. Then the jumps for `true` (to block `(1, some true)` at 112) and `false
 
 /- `tm1` pops both symbols and halts with the stack empty; `tm2` pops `false` and halts with
 the stack `[true]`, the number `2`. -/
-#guard haltA p1 100000 (p1.start []) == some 0 && haltA p2 100000 (p2.start []) == some 2
+#guard haltWithin 100000 p1.render.toBits == some 0 && haltWithin 100000 p2.render.toBits == some 2
 
 /-! ## The loop with stub machines -/
 
@@ -187,6 +182,16 @@ round pushes the bit on `e` with seven doublings and `+e,4` or `+e,3`. -/
 example : 260 * 128 * 128 + 4 * 128 + 3 =
     enc Chaitin.Universal.symΓ (PartrecToTM2.trList [Chaitin.num [true, false]]) := by
   decide
+
+/-! ## Reading the output -/
+
+open Chaitin.Universal (outDec) in
+/- `outDec` reads base-128 digits, lowest first, `3` as `0` and `4` as `1`, up to the first other
+digit, so it also decodes registers that are not an `outVal`: `0`, `3` (no end digit), `7`, and
+`517 = 5 + 4 · 128` (`5` first) all give `0`; `515 = 3 + 4 · 128` gives `10₂` and
+`516 = 4 + 4 · 128` gives `11₂`. -/
+#guard outDec 0 == 0 && outDec 3 == 0 && outDec 7 == 0 && outDec 517 == 0 && outDec 515 == 2 &&
+  outDec 516 == 3
 
 /-! ## Axioms -/
 

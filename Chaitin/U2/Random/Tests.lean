@@ -32,6 +32,14 @@ example : decode [false, true, false, true] = none := by decide
 #guard_msgs in
 #print axioms Uf_partrec
 
+/-- info: 'Chaitin.U2.halts_re' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms halts_re
+
+/-- info: 'Chaitin.U2.omega2_le_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms omega2_le_half
+
 /-- info: 'Chaitin.U2.omega2_lt_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms omega2_lt_one
@@ -47,6 +55,10 @@ example : decode [false, true, false, true] = none := by decide
 /-- info: 'Chaitin.U2.kraft_chaitin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms kraft_chaitin
+
+/-- info: 'Chaitin.U2.mlRandom_of_K' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms mlRandom_of_K
 
 /-- info: 'Chaitin.U2.omega_mlRandom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
