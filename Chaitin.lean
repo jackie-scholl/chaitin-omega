@@ -25,6 +25,7 @@ import Chaitin.U2.Universal.Partrec
 import Chaitin.U2.Universal.AIT
 import Chaitin.U2.Universal.Turing
 import Chaitin.Computability.Random
+import Chaitin.Computability.Measure
 import Chaitin.Computability.Primrec
 import Chaitin.Computability.ChaitinBound
 import Chaitin.Computability.KraftChaitin
