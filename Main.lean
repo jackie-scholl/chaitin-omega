@@ -6,6 +6,7 @@ import Chaitin.U2.ProfileCli
 import Chaitin.U2.TextDead
 import Chaitin.U2.DataBound
 import Chaitin.U2.Adaptive
+import Chaitin.U2.Best
 
 /-!
 The machine U2:
@@ -138,6 +139,20 @@ def u2Thresh (R t : Nat) : Nat := 2 ^ (R + 32) / 2 ^ t
 def u2AdaptiveCmd (R t td fuel : Nat) : IO Unit := do
   let t0 ← IO.monoMsNow
   let x := U2.u2TallyA fuel R (u2Thresh R t) (u2Thresh R td)
+  let lo := x.lo U2.potD
+  let hi := x.hi U2.potD
+  let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
+  IO.println s!"{lo} / 2^{R} ≤ Ω_U2 ≤ {hi} / 2^{R}   ({t1 - t0} ms)"
+  let up (n : Nat) := (n + U2.potD - 1) / U2.potD
+  IO.println s!"  gap {hi - lo} / 2^{R}: open text {up x.text}, data leaves {up (x.dhi - x.dlo)}, undecided after {fuel} steps {x.undec}"
+  IO.println s!"  nodes: text {x.tnodes}, data {x.dnodes}"
+  IO.println (sharedLine R lo hi)
+
+/-! ### `u2-best` -/
+
+def u2BestCmd (R t td fuel : Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let x := U2.u2TallyBest fuel R (u2Thresh R t) (u2Thresh R td)
   let lo := x.lo U2.potD
   let hi := x.hi U2.potD
   let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
@@ -597,6 +612,7 @@ def main (args : List String) : IO Unit := do
     | some root => u2Chunks (num 1 76) (num 2 0) root (num 4 32) (num 5 1000)
     | none => IO.println "usage: omega u2-chunks depth k root [slices] [fuel]"
   | some "u2-adaptive" => u2AdaptiveCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
+  | some "u2-best" => u2BestCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
   | some "u2-estimate" => u2Estimate (num 1 76) (num 2 4) (num 3 256) (num 4 0) 1000
   | some "u2-profile" =>
     U2.Profile.u2Profile (num 1 52) (num 2 0) (num 3 30) (num 4 1000) (num 5 U2.deadCap)
