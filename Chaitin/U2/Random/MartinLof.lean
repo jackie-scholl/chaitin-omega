@@ -49,6 +49,7 @@ theorem U2_universal : UniversalMachine Uf where
     exact ⟨4 * σ.length, fun y => by exact_mod_cast hσ y⟩
   omega_lt_one := omega2_lt_one
 
+/-- The halting probability of `Uf` is `Ω_U2`. -/
 theorem ΩOf_Uf : ΩOf Uf = Ω_U2 := rfl
 
 /-! ## The binary expansion of `Ω_U2` -/
