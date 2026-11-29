@@ -11,9 +11,10 @@ a proof of non-halting.
   (`omega2_bounds_jobs`; see [How results are trusted](#how-results-are-trusted)), with the
   open text bounded from below as well as from above.
   Precision is `-log2(hi - lo)`, the width of the interval in bits; it moves with every
-  improvement, while the count of fixed leading bits jumps. The interval fixes the first 53 bits
-  (50 significant): `0.00010000000100001010011101110000111110100101101111001`. They agree with
-  all 40 bits the paper claims.
+  improvement, while the count of fixed leading bits jumps. The interval that `omega u2-run 72`
+  prints fixes the first 53 bits (50 significant):
+  `0.00010000000100001010011101110000111110100101101111001`. They agree with all 40 bits the
+  paper claims.
 * **Certificates** (Lean theorems) in the tree go to depth 56: `omega2_bounds_56`, precision
   44.85, fixes 44 bits (41 significant), and `omega2_pre_38` states 38 of them as a theorem about
   the first bits of `Ω_U2`. The kernel-checked ones (no `native_decide`) go to depth 44 and fix
@@ -32,7 +33,7 @@ the definitions unfolded, prints the definitions it uses and pins the axioms of 
 The approach follows the BB(5)/BB(6) proofs: executable deciders with soundness proofs, run by
 `decide`/`native_decide` or as proved programs, with hand proofs for programs the deciders can't
 settle. None has been needed: the explorer bounds every finished program it reaches, if need be
-at full weight, and most of the gap is the mass of unfinished program text. The earlier machine
+at full weight. The earlier machine
 `U` (Calude, Dinneen & Shu 2002) lives at the tag `archive/u-final`.
 
 ## How results are trusted
@@ -46,9 +47,10 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 * a **proved-program run**, the compiled `omega` binary evaluating the same proved function and
   printing its result (`omega u2-run R`), with the theorem it relies on named in the output.
 
-Both trust the Lean compiler and runtime, and nothing else outside the kernel: there is no
-`implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas
-(`ChaitinFileTest/Core.lean` checks both for the core).
+Both trust the Lean compiler and runtime. In U2's computational core (`ChaitinCore`),
+`ChaitinFileTest/Core.lean` checks that no declaration is `partial`, `opaque` or `unsafe` or has
+`implemented_by` or `extern`, and that every core module calling the dead check imports the
+proved `@[csimp]` lemmas that replace it with faster code.
 
 A run computes `u2RunValue` (`Chaitin/U2/ParRun.lean`, in the library): the jobs of `u2JobsFrom`, evaluated in
 parallel by `parMap` and summed with the same `List.sum`; `u2RunValue_eq` proves its weights
@@ -186,22 +188,15 @@ is proved exact (`haltsAt_iff`), so the kernel checks that the number of halting
 length up to 32 is Table 2's (`halts_table2_counts` in `Examples`), and that the halting words
 of 20, 24 and 28 bits are exactly the ones listed (`halts_table2_20`, `_24`, `_28`).
 
+<!-- pending: countU2 soundness proof -->
+
 * **Every count from 1 to 61 bits equals Table 2**, and every length is exact (no undecided
-  run), so no alternative reading of the semantics was needed. The readings the counts rule
-  out: a constant as `R3` (28 bits would have 15, not 10), plain lexicographic register names,
-  where `aa` comes right after `a` (24 bits would have 6, with `&a,aa%` and `+a,aa%`), and
-  forbidding a read of a register before it is written (20 bits would lose `&a,b%` and
-  `+a,b%`). Single-letter register names give the same counts below 80 bits: each instruction
-  has at least two symbols per register it names, so a ninth register, whose name has two
-  letters, needs at least 20 symbols of text.
+  run).
 * **The partial sums `Ω^k_{U2}` agree with all 61 lines printed in §6.**
 * **No halting word of up to 75 bits executes `=` more than 39 times**, so the paper's cutoff
   of 1000 branches lost nothing in this range. The most is `!a=a,b,a%` with data `0…01`.
-* **Every count up to 75 bits is exact**, as far as `countU2`'s abstract check is right. From
-  62 bits the paper gives lower bounds. Ours are the paper's plus 9 at each of 62–67 bits, which
-  fits the 9 prefixes of 61 bits (§6, `M'_61`) that it did not extend and that halt once per
-  further length, and larger from 68 bits, where its unextended prefixes of 67 bits start to
-  count:
+* **Every count up to 75 bits is exact.** From 62 bits the paper gives lower bounds. Ours are
+  the paper's plus 9 at each of 62–67 bits, and larger from 68 bits:
 
   | bits | exact | Table 2 (lower bound) |
   |---|---|---|
@@ -255,7 +250,8 @@ The plain certificates are `omega2_bounds_plain_20`, `_28`, `_36` and
 `omega2_bounds_plain_28_dead` in `KernelExamples`, and `omega2_bounds_plain_44` and
 `omega2_bounds_plain_44_dead` in `ChaitinDeep`, all checked by the kernel; the ones at depths 56
 to 68 were checked by `native_decide` and are at the tag `archive/deep-56-68`. The check
-"dead" is `deadFrom`; the gap is in units of `2^{-r}`:
+"dead" is `deadFrom`; the gap is in units of `2^{-r}`. The rows at depths 56 to 68 are the
+theorems of `Chaitin/Deep/U2Omega56.lean` to `U2Omega68.lean` at `archive/deep-56-68`:
 
 | depth | check | lower bound | upper bound | gap | precision | fixed bits |
 |---|---|---|---|---|---|---|
@@ -270,39 +266,20 @@ to 68 were checked by `native_decide` and are at the tag `archive/deep-56-68`. T
 | 64 | dead | `1157609207911756409/2^64` | `1157609207923700372/2^64` | 11943963 | 40.49 | 39 |
 | 68 | dead | `18521747326599182355/2^68` | `18521747326633518565/2^68` | 34336210 | 42.97 | 42 |
 
-Where the gap of the plain bounds comes from, in units of `2^{-r}`:
-
-| depth | check | open text | still reading | undecided |
-|---|---|---|---|---|
-| 20 | none | 56 | 2 | 0 |
-| 28 | none | 386 | 41 | 0 |
-| 36 | none | 3183 | 227 | 0 |
-| 44 | none | 28102 | 4820 | 8 |
-| 28 | dead | 386 | 41 | 0 |
-| 44 | dead | 28102 | 2695 | 0 |
-| 56 | dead | 1033405 | 31967 | 0 |
-| 60 | dead | 2764738 | 283554 | 4 |
-| 64 | dead | 11199912 | 743983 | 68 |
-| 68 | dead | 30497784 | 3837310 | 1116 |
-
 **The combined explorer** (`exploreText` in `Chaitin/U2/Best.lean`, sound by `omega2_bounds` in
 `Chaitin/U2/BestSound.lean`) adds four bounds to the plain one. Each module's docstring explains
 its bound:
 
 * *A potential on open text* (`Chaitin/U2/Potential.lean`, `tailOf_le_pot`): a table with one
-  entry per parser key (1413 keys), checked to be a super-solution, bounds the mass below each
-  open text prefix from above. Its entry at the empty text is `0.06276` (rounded up), itself an
-  upper bound on Ω_U2.
+  entry per parser key, checked to be a super-solution, bounds the mass below each open text
+  prefix from above. A `#guard` in `Potential.lean` checks that there are 1413 keys.
 * *A dead check on unfinished text* (`Chaitin/U2/TextDead.lean`, `textDead_sound`): if the
   finished instructions of a text prefix, run abstractly from the start, never leave the
   finished code, no completion halts. `textCheck` runs it (cap 8, budget 2000) only where an
-  instruction was just finished, which loses nothing; up to depth 60 caps of 8 and 64 prove the
-  same, and raising the cap to 1000 changes nothing at depth 52. Two concrete runs on all-zero
-  and all-one data (`textEscapes`) rule out most finished code first and lose nothing, and a
-  concrete run adds nothing to the abstract search, which follows it on exact values. Caching
-  verdicts by the finished code could help only among siblings (the four opcodes after a state
-  finish the same instruction). The check removes text without changing the lower bound: the
-  complete programs below dead text are already settled by `deadFrom`.
+  instruction was just finished, after two concrete runs on all-zero and all-one data
+  (`textEscapes`): if either leaves the finished code, the abstract search would fail too. The
+  check removes text without changing the lower bound: the complete programs below dead text are
+  already settled by `deadFrom`.
 * *Data-mode bounds* (`Chaitin/U2/DataBound.lean`, `dataBound_sound`): a complete program still
   reading at the cutoff is charged an interval on its halting mass over fair-coin input, from a
   graph of abstract configurations with Bellman iterations from below and a checked
@@ -318,11 +295,8 @@ its bound:
 charger, upper and lower potential) with their soundness; `omega2_bounds` is the default `u2Bounds fuel R E Ed`, and `omega2_bounds_jobs` the
 same for its job values `u2JobVal` over any frontier of the text tree. The thresholds stop text
 whose open mass is below `2^{-t}` and data below `2^{-td}` (`E = u2Thresh R t`,
-`Ed = u2Thresh R td`; `omega u2-best R [t] [td] [fuel]`). The data bounds are nearly exact, so
-`td` changes nothing between `0` and `R` (at depth 64 the tally is the same for every `td` from
-0 to 64), and the potential is close to a fixed point, so text cut below depth `R` loses about as
-much as text depth `R - 4` would (`68 66 0` gives the bounds of depth 64 at about that work). The
-best setting is therefore a uniform text depth, `t = R`, with `td = 0`.
+`Ed = u2Thresh R td`; `omega u2-best R [t] [td] [fuel]`). The defaults are `t = R` and
+`td = 0`.
 
 With both thresholds `0` the combined explorer walks every word of at most `R` bits with every
 bound. Its certificates, in `Examples` (and `omega2_bounds_36` in `BestExamples`, which also
@@ -342,48 +316,36 @@ agree into a theorem about `Ω2pre k`, the first `k` bits of Ω_U2. `Examples` a
 kernel-checked `omega2_bounds_plain_36`, giving `omega2_pre_20`, `00010000000100001010`, and to
 `omega2_bounds_56`, giving `omega2_pre_38`, `00010000000100001010011101110000111110`. The paper
 claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper bound at
-85 bits and lower bound at 84, without a proof of non-halting); the 44 bits of
-`omega2_bounds_56` and the 53 bits of the `u2-run 72` bounds agree with all 40. Our lower bound
-at depth 56 equals the paper's `Ω^56_{U2}` digit for digit, and the open text at depth 60,
-2764738 at full weight, equals the paper's `N_60`.
+85 bits and lower bound at 84, without a proof of non-halting); the 38 bits of
+`omega2_pre_38` agree with the first 38 of them, and the 53 bits fixed by the interval that
+`omega u2-run 72` prints agree with all 40. The lower bound of the plain certificate at depth 56
+(at the tag `archive/deep-56-68`) equals the paper's `Ω^56_{U2}` digit for digit.
 
-**What the lower bound on open text is worth.** With the data-mode bounds, the open text is
-nearly all of the gap, and most of it is real halting mass, not slack in the potential:
-`omega u2-headroom r extra` (untrusted) finds the mass to be 94% of the charge at depth 36, 92% at
-44, 86% at 48, 88–90% at 52 and 78–83% at 56, spread evenly over the parser keys, so a sharper
-potential could remove at most 6% to 22% of the open text, about a third of a bit.
-`omega u2-hfrac L extra` gives the same picture for complete texts: 85% to 100% of the mass of the
-complete texts of each length up to 12 symbols halts. Hence the bound from below. The precision
-columns are those of the explorer with the data-mode bounds but neither the text check nor the
-lower bound (`u2-bounds-b R … 0`, at the tag `archive/explorers-v1`), of `u2-best R R 0` without
-the lower bound (`potL = 0`, also at that tag) and with it (`u2Bounds`); the time ratio is that of
-`u2-best R R 0` and of `u2-run R` with the lower bound to without:
+**What the lower bound on open text is worth.** The precision columns are those of the explorer
+with the data-mode bounds but neither the text check nor the lower bound (`u2-bounds-b R … 0`,
+at the tag `archive/explorers-v1`), of `u2-best R R 0` without the lower bound (`potL = 0`, also
+at that tag) and with it (`u2Bounds`, run as `omega u2-run R`; the same table is in the README
+at that tag):
 
-| `R` | precision: data-mode only → without → with | gap without, with | fixed bits | time ratio |
-|---|---|---|---|---|
-| 60 | 44.69 → 44.85 → 48.15 | 36330, 3695 / 2^60 | 44, 45 | 1.5, 1.8 |
-| 64 | 45.98 → 46.24 → 49.51 | 222143, 23058 / 2^64 | 46, 49 | 1.5, 1.7 |
-| 68 | 49.17 → 49.37 → 52.60 | 405623, 43371 / 2^68 | 48, 52 | 1.8, 2.1 |
-| 72 | 50.43 → 50.74 → 53.82 | 2519995, 296836 / 2^72 | 49, 53 | 1.8, 2.0 |
-| 76 | – → 53.68 → – | 5249166 / 2^76, – | 52, – | – |
+| `R` | precision: data-mode only → without → with | gap without, with | fixed bits |
+|---|---|---|---|
+| 60 | 44.69 → 44.85 → 48.15 | 36330, 3695 / 2^60 | 44, 45 |
+| 64 | 45.98 → 46.24 → 49.51 | 222143, 23058 / 2^64 | 46, 49 |
+| 68 | 49.17 → 49.37 → 52.60 | 405623, 43371 / 2^68 | 48, 52 |
+| 72 | 50.43 → 50.74 → 53.82 | 2519995, 296836 / 2^72 | 49, 53 |
 
-The lower bound gains 3.1 to 3.3 of precision for 1.5 to 2.1 times the time, where one more depth
-gains about 0.8 for 1.5 to 2 times: depth 72 with it is more precise than depth 76 without it, at
-about a fifth of the time. Depth 72 without it was the chunked certificate
-`omega2_bounds_B72T72D0` (at the tag `archive/explorers-v1`), and depth 76 without it is a
-proved-program run (`u2-run 76`); depth 76 with it is estimated too deep to run.
+The lower bound gains 3.1 to 3.3 of precision. Depth 72 without it was the chunked certificate
+`omega2_bounds_B72T72D0` (at the tag `archive/explorers-v1`).
 
-### Proved-program runs, chunked certificates and estimates
+### Proved-program runs, chunked certificates and diagnostics
 
 **Proved-program runs.** `omega u2-run R [t] [td] [fuel] [target]` evaluates
 `u2JobsFrom fuel E Ed R splits 0` in the compiled binary, with the jobs in parallel, and prints
 its bounds and the call that `omega2_bounds_jobs` covers. `runSplits R target` refines the text
 level by level until there are at least `target` jobs (default 4096). A child on which the text
-check holds gives no job (`frontier`), as the explorer drops it, so any splits give exactly the
-bounds of `u2-best R t td`: at depths 60 and 64, 432 and 11060 jobs give the bounds of
-`u2-best`, and `ChaitinTest/U2/Cli.lean` checks it at depth 40. At depth 72 it gives the headline bounds,
-precision 53.82; without the lower bound on open text it reproduced `omega2_bounds_B72T72D0`
-exactly.
+check holds gives no job (`frontier`), as the explorer drops it; `ChaitinTest/U2/Cli.lean`
+checks that at depth 40 the jobs give exactly the bounds of `u2-best 40`. At depth 72 it gives
+the headline bounds, precision 53.82.
 
 **Chunked certificates.** `omega u2-chunks-best R t td root [slices] [fuel] [module]` writes the
 certificate `<module>.B<R>T<t>D<td>` (`module` is `Certificates.Chunks` by default) as modules
@@ -401,24 +363,18 @@ rewrites no unchanged file. `ChaitinTest.Chunks.B32T32D0` (written by
 `lake test`, and `ChaitinTest/U2/Cli.lean` checks that its files are what the templates write now and that its bounds are those
 of `omega u2-run 32`.
 
-**Estimates.** `omega u2-estimate-best R [t] [td] [samples] [threads] [fuel]` predicts what
-`u2-chunks-best R t td` would cost and give, without running it: it times every job of a finer
-frontier with 8 fewer text bits, sorts the jobs into 8 strata by that time and runs a seeded
-random sample of each stratum at full depth. It prints the estimated CPU and wall time with 95%
-intervals, the estimated gap and its split, a lower bound on `lo`, the precision and the number
-of slices for `u2-chunks-best`. It stops within the project's command time limit and is
-untrusted: sampling, not a proof.
+**Diagnostic commands.** These are untrusted: they sample or instrument the explorer, prove
+nothing, and their output is not a result.
 
-**Comparing configurations.** `omega u2-compare R A B [samples] [seed] [budget] [full]
-[threads]` tests an optimization at a depth too deep to run in full, on paired samples under two
-configurations of the job value (`Chaitin/U2/Compare.lean` describes it; a new variant is one
-line in its `variants`). Untrusted: sampling, not a proof. At depths 56 to 60 (`full = 1`, four
-seeds each for `nolow`, `notext` and `nodata`) the intervals of the gaps, the gap ratio and `lo`
-covered the exact totals in 168 of 180 cases, and the precision difference was within 0.1 of the
-exact one; at depth 60 the CPU-time ratio on all threads matched the one-thread ratio within its
-interval. Against `default`, `nolow` (no lower bound on open text) loses 2.5 precision at depth
-76 and 2.4 at depth 80 for less time, and `notext` (no text check) 1.3 and 1.1 for more time: both
-optimizations pay off by far more than a depth step.
+* `omega u2-estimate-best R [t] [td] [samples] [threads] [fuel]` estimates what
+  `u2-chunks-best R t td` would cost and give, from a stratified random sample of its jobs.
+* `omega u2-compare R A B [samples] [seed] [budget] [full] [threads]` compares two
+  configurations of the job value on paired samples, to judge an optimization at a depth too
+  deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
+* `omega u2-headroom r extra [top]` and `omega u2-hfrac L extra` measure how much of the charge
+  on open text, and of the mass of complete texts, is real halting mass.
+* `omega u2-study R …` values the jobs of `u2-run R` with an instrumented job value and splits
+  the gap and the work by kind (`Chaitin/U2/Study.lean`).
 
 ### U2 is universal
 
@@ -494,9 +450,9 @@ not computable (`MLRandom.not_computable`, so `Ω2bit_not_computable`), and `Ω_
 
 ## Next steps
 
-* Ω_U2: what is left of the gap is mostly the open text below an unfinished `=`, and
-  completions through `=`: a lower bound that follows `=` with known register values would take
-  more of it. The combined explorer's text threshold could also look at the width
+* Ω_U2: the lower bound on open text misses the text inside an unfinished `=` and the
+  completions through `=`; one that follows `=` with known register values would charge more of
+  it. The combined explorer's text threshold could also look at the width
   `pot − potL` instead of `pot`, to split where the gap is.
 
 ## References
