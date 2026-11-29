@@ -484,10 +484,244 @@ def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO U
   IO.println s!"  the endpoints share {j} leading bits, {j - zeros} significant: 0.{bits}"
   IO.println s!"wrote {dir}/ and {top}; build with `lake build Chaitin.U2.Chunks.{base}`"
 
+/-! ### `u2-estimate` -/
+
+/-- Each job's time in nanoseconds and tally with `shift` fewer text bits, in parallel. -/
+def u2JobProxies (fuel k shift : Nat) (jobs : Array U2.Job) : IO (Array (Nat × U2.Tally)) := do
+  let tasks ← jobs.mapM fun (p, b, s) => IO.asTask do
+    let t0 ← IO.monoNanosNow
+    let x := U2.u2JobVal fuel k (p, b - shift, s)
+    let t1 ← if x.halt + x.text == 0 then IO.monoNanosNow else IO.monoNanosNow
+    return (t1 - t0, x)
+  tasks.mapM fun t => do IO.ofExcept (← IO.wait t)
+
+/-- An estimated total and its variance. -/
+instance : Inhabited U2.Tally := ⟨0⟩
+
+instance : Inhabited U2.PState := ⟨U2.PState.init⟩
+
+structure Est where
+  val : Float
+  var : Float
+  deriving Inhabited
+
+instance : Add Est := ⟨fun a b => ⟨a.val + b.val, a.var + b.var⟩⟩
+
+instance : Zero Est := ⟨⟨0, 0⟩⟩
+
+def sumF (a : Array Float) : Float := a.foldl (· + ·) 0
+
+/-- A stratum's total of `y` from a sample of `n` of its `N` jobs: `R·X + N·mean(y − R·x)` with
+`R = Σy/Σx` when `ratio` (else 0) and `X` the stratum's total of `x`, and variance
+`N²(1 − n/N)/n · s²(y − R·x)`. An empty sample uses `fallback` as `R` (or as the mean of `y`);
+an empty or single sample counts as 100% uncertain. -/
+def stratumEst (N : Nat) (X : Float) (ys xs : Array Float) (ratio : Bool) (fallback : Float) :
+    Est :=
+  let n := ys.size
+  if n == 0 then
+    let v := if ratio then fallback * X else fallback * N.toFloat
+    ⟨v, v * v⟩
+  else
+    let sx := sumF xs
+    let R := if ratio && sx > 0 then sumF ys / sx else 0
+    let ds := (ys.zip xs).map fun (y, x) => y - R * x
+    let md := sumF ds / n.toFloat
+    let v := R * X + N.toFloat * md
+    if n ≥ N then ⟨v, 0⟩
+    else if n < 2 then ⟨v, v * v⟩
+    else
+      let s2 := ds.foldl (fun a d => a + (d - md) * (d - md)) 0 / (n - 1).toFloat
+      ⟨v, N.toFloat * N.toFloat * (1 - n.toFloat / N.toFloat) * s2 / n.toFloat⟩
+
+/-- `x` with `d` decimals (negative numbers print as 0). -/
+def fmtF (x : Float) (d : Nat := 1) : String :=
+  let m := 10 ^ d
+  let i := (x * m.toFloat).round.toUInt64.toNat
+  if d == 0 then toString i
+  else
+    let f := toString (i % m)
+    s!"{i / m}.{String.ofList (List.replicate (d - f.length) '0')}{f}"
+
+def shuffle (a : Array Nat) (g : StdGen) : Array Nat × StdGen := Id.run do
+  let mut a := a
+  let mut g := g
+  for t in [0:a.size] do
+    let i := a.size - 1 - t
+    if i == 0 then break
+    let (j, g') := randNat g 0 i
+    a := a.swapIfInBounds i j
+    g := g'
+  return (a, g)
+
+/-- The leading bits that `lo / 2^n` and `hi / 2^n` share. -/
+def sharedBits (n lo hi : Nat) : Nat :=
+  ((List.range (n + 1)).takeWhile fun j => lo * 2 ^ j / 2 ^ n = hi * 2 ^ j / 2 ^ n).length - 1
+
+/-- Estimate the cost and the result of `u2-chunks r k` without running it: build a frontier
+as `u2-chunks` does (a finer one, so that the sample has more jobs), time and tally every job with `shift` fewer text bits, stratify the jobs by
+that cost, run a random sample (seeded) from every stratum at the full depth within a time
+budget, and scale the sampled times and tallies up to all jobs. Untrusted: nothing here is a
+proof. -/
+def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
+  let hw := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
+  let threads := if threads == 0 then hw else threads
+  let n := r + k
+  let shift := if r ≤ 76 then min 8 r else r - 68
+  let strataWanted := 8
+  let tStart ← IO.monoMsNow
+  IO.println s!"u2-estimate r {r} k {k} fuel {fuel}: an untrusted estimate from sampled runs, not a proof"
+  let mut splits : List (List Nat) := []
+  for _ in [0:12] do
+    if (U2.u2Jobs splits r).length ≥ 256 then break
+    splits := splits ++ ((U2.u2Jobs splits r).filter fun (p, b, s) =>
+      b ≥ 4 && s.finish.isNone && !splits.contains p).map (·.1)
+  let mut known : Std.HashMap (List Nat) (Nat × U2.Tally) := {}
+  let mut jobs : Array U2.Job := #[]
+  let mut px : Array (Nat × U2.Tally) := #[]
+  let mut rounds := 0
+  repeat
+    jobs := (U2.u2Jobs splits r).toArray
+    let todo := jobs.filter fun j => !known.contains j.1
+    let c ← u2JobProxies fuel k shift todo
+    for j in todo, x in c do
+      known := known.insert j.1 x
+    px := jobs.map fun j => known.getD j.1 (0, 0)
+    let total := px.foldl (· + ·.1) 0
+    let big := (jobs.zip px).filter fun ((_, b, s), (x, _)) =>
+      4 * 64 * x > total && b ≥ 4 && s.finish.isNone
+    rounds := rounds + 1
+    if big.isEmpty || rounds ≥ 8 || (← IO.monoMsNow) - tStart > 40000 then break
+    splits := splits ++ big.toList.map (·.1.1)
+  let tProxy ← IO.monoMsNow
+  let pxTotal := px.foldl (· + ·.1) 0
+  IO.println s!"frontier: {jobs.size} jobs ({splits.length} split prefixes); every job run with {shift} fewer text bits: {pxTotal / 1000000} ms CPU, {tProxy - tStart} ms wall with the refinement"
+  (← IO.getStdout).flush
+  let scale := jobs.map fun (_, b, _) => 2 ^ (min b shift)
+  let lo0 := (Array.range jobs.size).foldl (fun a i => a + scale[i]! * px[i]!.2.halt) 0
+  -- Strata: the jobs sorted by proxy cost, cut into ranges of similar total proxy cost.
+  let order := (Array.range jobs.size).qsort fun a b => px[a]!.1 < px[b]!.1
+  let strata := (cutSlices (order.map (px[·]!.1)) strataWanted).filter (·.2 > 0)
+  let quota := (samples + strata.size - 1) / max strata.size 1
+  let mut g := mkStdGen 2026
+  let mut picks : Array (Array Nat) := #[]
+  for (a, m) in strata do
+    let (p, g') := shuffle (order.extract a (a + m)) g
+    g := g'
+    picks := picks.push (p.extract 0 quota)
+  let mut queue : Array (Nat × Nat) := #[]
+  for j in [0:quota] do
+    for h in (List.range picks.size).reverse do
+      if let some x := (picks[h]!)[j]? then queue := queue.push (h, x)
+  let elapsed := tProxy - tStart
+  let budget := min 60000 (max 10000 (110000 - elapsed))
+  let grace := 25000
+  let workers := hw
+  let deadline := tProxy + budget
+  let refs ← (Array.range workers).mapM fun _ =>
+    IO.mkRef (#[] : Array (Nat × Nat × Nat × U2.Tally))
+  let curs ← (Array.range workers).mapM fun _ => IO.mkRef (none : Option (Nat × Nat × Nat))
+  let next ← IO.mkRef 0
+  let tasks ← (refs.zip curs).mapM fun (rf, cur) => IO.asTask (prio := .dedicated) do
+    repeat
+      if (← IO.monoMsNow) ≥ deadline then break
+      let i ← next.modifyGet fun i => (i, i + 1)
+      if i ≥ queue.size then break
+      let (h, j) := queue[i]!
+      let t0 ← IO.monoNanosNow
+      cur.set (some (h, j, t0))
+      let x := U2.u2JobVal fuel k jobs[j]!
+      let t1 ← if x.halt + x.text == 0 then IO.monoNanosNow else IO.monoNanosNow
+      rf.modify (·.push (h, j, t1 - t0, x))
+      cur.set none
+  repeat
+    if ← tasks.allM fun t => (IO.hasFinished t : IO Bool) then break
+    if (← IO.monoMsNow) ≥ deadline + grace then break
+    IO.sleep 100
+  let tSample ← IO.monoMsNow
+  let now ← IO.monoNanosNow
+  let mut res : Array (Nat × Nat × Nat × U2.Tally) := #[]
+  for rf in refs do
+    res := res ++ (← rf.get)
+  -- Runs still going: their elapsed time is a lower bound on their time; their tally is unknown.
+  let mut censored : Array (Nat × Nat × Nat × U2.Tally) := #[]
+  for t in tasks, cur in curs do
+    if !(← IO.hasFinished t) then
+      if let some (h, j, t0) ← cur.get then censored := censored.push (h, j, now - t0, 0)
+  let unfinished := censored.size
+  let cut := res.size + censored.size < queue.size
+  IO.println s!"sampled {res.size} of {queue.size} queued jobs (up to {quota} per stratum) on {workers} threads in {tSample - tProxy} ms; sampling budget {budget / 1000} s{if cut then ", which cut the sample short" else ""}"
+  if unfinished > 0 then
+    IO.println s!"  {unfinished} runs were still going after a grace of {grace / 1000} s: they count at their elapsed time in the CPU time, which is then a lower bound, and not in the gap (biased low where they are)"
+  -- The quantities: full-depth `y` against the proxy `x`, per job.
+  let potD := U2.potD.toFloat
+  let gapOf (t : U2.Tally) : Float := t.data.toFloat + t.undec.toFloat + t.text.toFloat / potD
+  let qs : Array (String × Bool × (Nat → Nat → U2.Tally → Float) × (Nat → Float)) := #[
+    ("time", true, fun _ ns _ => ns.toFloat, fun j => px[j]!.1.toFloat),
+    ("halt", false, fun j _ t => Float.ofInt ((t.halt : Int) - (scale[j]! * px[j]!.2.halt : Nat)),
+      fun _ => 0),
+    ("text", true, fun _ _ t => t.text.toFloat / potD,
+      fun j => (scale[j]! * px[j]!.2.text).toFloat / potD),
+    ("data", true, fun _ _ t => t.data.toFloat, fun j => (scale[j]! * px[j]!.2.data).toFloat),
+    ("undec", true, fun _ _ t => t.undec.toFloat, fun j => (scale[j]! * px[j]!.2.undec).toFloat),
+    ("gap", true, fun _ _ t => gapOf t, fun j => scale[j]!.toFloat * gapOf px[j]!.2)]
+  let est (smp : Array (Nat × Nat × Nat × U2.Tally))
+      (q : String × Bool × (Nat → Nat → U2.Tally → Float) × (Nat → Float)) : Est := Id.run do
+    let (_, ratio, fy, fx) := q
+    let ys := smp.map fun (_, j, ns, t) => fy j ns t
+    let xs := smp.map fun (_, j, _, _) => fx j
+    let fb := if ratio then (if sumF xs > 0 then sumF ys / sumF xs else 0)
+      else if smp.isEmpty then 0 else sumF ys / smp.size.toFloat
+    let mut e : Est := 0
+    for h in [0:strata.size] do
+      let (a, m) := strata[h]!
+      let X := sumF ((order.extract a (a + m)).map fx)
+      let sel := (Array.range smp.size).filter fun i => smp[i]!.1 == h
+      e := e + stratumEst m X (sel.map (ys[·]!)) (sel.map (xs[·]!)) ratio fb
+    return e
+  let es := #[est (res ++ censored) qs[0]!] ++ (qs.extract 1 qs.size).map (est res)
+  let ci (e : Est) (unit : Float) (d : Nat := 1) : String :=
+    let s := 1.96 * e.var.sqrt
+    s!"{fmtF (e.val / unit) d} (95%: {fmtF ((e.val - s) / unit) d} to {fmtF ((e.val + s) / unit) d})"
+  let cpu := es[0]!
+  let cpuS := cpu.val / 1e9
+  let maxJob := (res ++ censored).foldl (fun m (_, _, ns, _) => max m ns) 0
+  let wall := max (cpuS / threads.toFloat) (maxJob.toFloat / 1e9)
+  IO.println s!"estimated CPU time: {if unfinished > 0 then "at least " else ""}{ci cpu 1e9} s, summed over the jobs as timed on {workers} threads"
+  IO.println s!"estimated wall time on {threads} threads: {if unfinished > 0 then "at least " else ""}{fmtF wall 2} s (CPU / threads with perfect balance, or the largest sampled job, {fmtF (maxJob.toFloat / 1e9) 2} s, if longer)"
+  let gap := es[5]!
+  IO.println s!"estimated gap: {ci gap 1 0} / 2^{n}"
+  IO.println s!"  open text {fmtF es[2]!.val 0}, complete programs still reading {fmtF es[3]!.val 0}, undecided after {fuel} steps {fmtF es[4]!.val 0}"
+  let loEst := lo0 + (max (0 : Float) es[1]!.val).round.toUInt64.toNat
+  IO.println s!"lo: at least {lo0} / 2^{n} (exact: the halting mass at {r - shift} text bits, scaled), estimated {loEst} ± {fmtF (1.96 * es[1]!.var.sqrt) 0} (95%)"
+  let bitsAt (gp : Float) : Nat := n - (if gp ≤ 1 then 0 else gp.log2.ceil.toUInt64.toNat)
+  let sg := 1.96 * gap.var.sqrt
+  let b := bitsAt gap.val
+  IO.println s!"estimated bits fixed: about {b} ({b - 3} significant), from n − ⌈log2 gap⌉ (one fewer when a carry crosses the interval); {bitsAt (gap.val + sg)} to {bitsAt (max 1 (gap.val - sg))} over the gap's interval"
+  let hiEst := loEst + gap.val.round.toUInt64.toNat
+  let sb := sharedBits n loEst hiEst
+  IO.println s!"  the estimated interval [lo, lo + gap] shares {sb} leading bits (indicative, since lo is sampled too): 0.{binDigits loEst (2 ^ n) sb}"
+  IO.println "sampled time per job at full depth, by stratum (jobs sorted by proxy cost):"
+  for h in [0:strata.size] do
+    let (a, m) := strata[h]!
+    let pxs := (order.extract a (a + m)).map (px[·]!.1)
+    let ts := (res.filter (·.1 == h)).map (·.2.2.1)
+    let mean := if ts.isEmpty then 0 else ts.foldl (· + ·) 0 / ts.size
+    let ms (x : Nat) := fmtF (x.toFloat / 1e6) 3
+    let cs := (censored.filter (·.1 == h)).map (·.2.2.1)
+    let still := if cs.isEmpty then "" else s!"; {cs.size} still going after {ms (cs.foldl min cs[0]!)} ms or more"
+    IO.println s!"  {h}: {m} jobs, proxy {ms (pxs.foldl min pxs[0]!)}–{ms (pxs.foldl max 0)} ms; sampled {ts.size}, mean {ms mean} ms, max {ms (ts.foldl max 0)} ms{still}"
+  let cert := 2 * wall
+  IO.println s!"a full certificate (u2-chunks, then lake build of the slices, about twice the wall time): about {fmtF cert 0} s on {threads} threads, which {if cert < 180 then "looks like it fits" else "does not fit"} in 3 minutes; u2-bounds (one thread) at most about {fmtF cpuS 0} s (a thread running alone is faster than one of {workers})"
+  IO.println s!"done in {(← IO.monoMsNow) - tStart} ms"
+  (← IO.getStdout).flush
+  if unfinished > 0 then IO.Process.exit 0
+
 def usage : String :=
   "usage: omega (u2-table [maxBits] [fuel] | u2-bounds [depth] [fuel] [cap] [budget] [k] | " ++
   "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel] | " ++
-  "u2-chunks depth k root [slices] [fuel])\n" ++
+  "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads])\n" ++
+  "  `u2-estimate` estimates the time and result of `u2-chunks r k` from sampled runs, within\n" ++
+  "  3 minutes; it is untrusted (timings and sampling, not a proof).\n" ++
   "  `table` and `bounds` are `u2-table` and `u2-bounds`.\n" ++
   "Deprecated machine U: omega u (table [maxBits] [fuel] | bounds [depth] [fuel] [chars] | " ++
   "compare [depth] [fuel] [chars] | chunks depth chars root [slices] [fuel])"
@@ -519,6 +753,7 @@ def main (args : List String) : IO Unit := do
     match (args[3]? : Option String) with
     | some root => u2Chunks (num 1 76) (num 2 0) root (num 4 32) (num 5 1000)
     | none => IO.println "usage: omega u2-chunks depth k root [slices] [fuel]"
+  | some "u2-estimate" => u2Estimate (num 1 76) (num 2 4) (num 3 256) (num 4 0) 1000
   | some "compare" | some "chunks" =>
     IO.println s!"`{args[0]!}` is a command of the deprecated machine U: run `omega u {args[0]!} …`"
   | _ => IO.println usage
