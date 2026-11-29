@@ -48,7 +48,15 @@ theorem u2Pot_sound : PotUpper u2Pot :=
 theorem potLoWith_sound (prm : DBParams) : PotLower (potLoWith slTable prm) :=
   fun _ _ ho => tailOf_ge_potLo ho
 
-theorem u2Dead_sound : u2Dead.Sound := deadFrom_check_sound
+/-- Either of two sound dead checks is sound. -/
+theorem DeadCheck.Sound.or {d₁ d₂ : DeadCheck} (h₁ : d₁.Sound) (h₂ : d₂.Sound) :
+    DeadCheck.Sound fun P pc regs => d₁ P pc regs || d₂ P pc regs := by
+  intro P pc regs h
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · exact h₁ P pc regs h
+  · exact h₂ P pc regs h
+
+theorem u2Dead_sound : u2Dead.Sound := deadFrom_check_sound.or deadFrom_check_sound
 
 /-! ## Chargers -/
 

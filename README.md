@@ -244,7 +244,9 @@ than 4 bits left, complete programs that still read after `r` bits, and runs sti
 `fuel` steps. With `u2BoundsPlainDead` (sound by `omega2_bounds_plain_dead`), a run that reads
 past its data or is still going may also be proved dead: `deadFrom` (`Chaitin/U2/Dead.lean`,
 sound by `deadFrom_sound`) is an abstract interpretation (each register `exact n` or `≥ n`,
-capped at 64) that finds a closed set of abstract configurations without `%`. The kernel can
+capped at 64) that finds a closed set of abstract configurations without `%`; the combined
+explorer below tries again at cap 8 where that fails (`u2Dead`), which closes some reading
+loops whose search runs out of budget at 64. The kernel can
 evaluate both, so their certificates are checked by `decide +kernel`; the potential's table
 below is too slow for the kernel, so the certificates that use it rely on `native_decide`.
 Compiled code runs a hash-set version of the dead check, connected by the `@[csimp]` lemmas

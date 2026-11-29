@@ -31,8 +31,14 @@ structure Job where
 /-- The job with `n` fewer text bits left. -/
 def Job.dropBits (j : Job) (n : Nat) : Job := { j with bits := j.bits - n }
 
-/-- The dead check of the certificates: `deadFrom` with its default cap and budget. -/
-def u2Dead : DeadCheck := fun P pc regs => deadFrom P deadCap deadBudget pc regs
+/-- The second cap of `u2Dead`. A smaller cap merges more values, so a search that runs out of
+budget at `deadCap` can close at it: reading loops that count a register up, for one. -/
+def deadRetryCap : Nat := 8
+
+/-- The dead check of the combined explorer: `deadFrom` with its default cap and budget, and
+where that fails, at `deadRetryCap`. -/
+def u2Dead : DeadCheck := fun P pc regs =>
+  deadFrom P deadCap deadBudget pc regs || deadFrom P deadRetryCap deadBudget pc regs
 
 /-- The frontier below the text prefix at `path` with parser state `s` and `b` bits left, with
 the text check `chk`: the walk of the text that splits the prefixes in `splits`
