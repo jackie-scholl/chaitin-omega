@@ -73,7 +73,7 @@ def spec0 : Spec Unit Bool Nat Unit :=
 /-- With scratch registers from `M = b`, six registers `a`–`f`, so the block starts at label 6:
 seven doublings of `a` and `+a,10` push the digit 2, and `&b,10000 =b,b,b` jumps to label
 `6 + 10 = 16`, the `%`. -/
-def p0 : Program := layout 6 (TM2C.blocks spec0 1 tm0)
+def p0 : Program := layout 6 (TM2ToU2.blocks spec0 1 tm0)
 
 #guard p0.render.toString = "&a,0&b,0&c,0&d,0&e,0&f,0" ++ String.join (List.replicate 7 "+a,a") ++
   "+a,10&b,10000=b,b,b%"
@@ -100,14 +100,14 @@ def spec1 : Spec Unit Bool Nat (Option Bool) :=
   { reg := fun _ => 0, syms := [false, true], sym := fun b => if b then 2 else 1,
     labels := [0, 1], states := [none, some false, some true], base := 0, onHalt := 6 }
 
-def p1 : Program := layout 6 (TM2C.blocks spec1 1 tm1)
+def p1 : Program := layout 6 (TM2ToU2.blocks spec1 1 tm1)
 
-def p2 : Program := layout 6 (TM2C.blocks spec1 1 tm2)
+def p2 : Program := layout 6 (TM2ToU2.blocks spec1 1 tm2)
 
 /- A label-0 block is two pushes of 8 instructions and a jump of 2; a label-1 block is `divmod`
 (15), `&a,d` and a dispatch of 10 (two tests of 2, and three jumps of 2). With the prologue,
 the blocks start at labels 6, 24, 42, 60, 86 and 112, and the `%` is at 138. -/
-#guard (List.range 7).map (addrs 6 (TM2C.blocks spec1 1 tm1)) == [6, 24, 42, 60, 86, 112, 138]
+#guard (List.range 7).map (addrs 6 (TM2ToU2.blocks spec1 1 tm1)) == [6, 24, 42, 60, 86, 112, 138]
 
 #guard p1.body.size == 139 && p1.body[138]? == some .halt
 
@@ -203,8 +203,8 @@ digit, so it also decodes registers that are not an `outVal`: `0`, `3` (no end d
 #guard_msgs in
 #print axioms U2_ait_universal
 
-/-- info: 'Chaitin.U2.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Universal.U2_K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms K_invariance
+#print axioms U2_K_invariance
 
 end Chaitin.U2.Universal.Tests

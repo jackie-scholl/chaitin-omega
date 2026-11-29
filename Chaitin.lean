@@ -29,7 +29,7 @@ import Chaitin.Computability.Search
 import Chaitin.Compile.PartrecTM2
 import Chaitin.Computability.EncIn
 import Chaitin.Computability.Machine
-import Chaitin.U2.Universal.Run
+import Chaitin.U2.Universal.CodeAt
 import Chaitin.U2.Universal.Macros
 import Chaitin.U2.Universal.Layout
 import Chaitin.U2.Universal.TM2Code

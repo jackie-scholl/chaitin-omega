@@ -1,6 +1,6 @@
 import Mathlib.Algebra.Order.BigOperators.Group.List
 import Mathlib.Algebra.Order.Group.Nat
-import Chaitin.U2.Universal.Run
+import Chaitin.U2.Universal.CodeAt
 
 /-!
 # Laying out U2 programs

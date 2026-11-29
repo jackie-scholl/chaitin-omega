@@ -10,7 +10,7 @@ For every partial computable `C : Word →. ℕ` with a prefix-free domain there
 such that U2, on `σ` followed by any data `x`, halts exactly when `C x` is defined, and then
 register `a` holds `outVal (C x)` (`U2_ait_haltsWith`); read with `outDec`, this is
 `Uf (σ.toBits ++ x) = C x` (`U2_ait_universal`). So `K_{U2}(y) ≤ K_C(y) + 4·|σ|`
-(`K_invariance`). The output convention is the one of `Chaitin.Compile.PartrecTM2`: `Uf`
+(`U2_K_invariance`). The output convention is the one of `Chaitin.Compile.PartrecTM2`: `Uf`
 reads register `a` with `outDec`.
 
 The program keeps the prefix `p` read so far in register `e`, as the stack `trList [num p]`,
@@ -43,7 +43,7 @@ search on a proper prefix of a word in the domain never answers `0`, and when it
 namespace Chaitin.U2.Universal
 
 open Turing PartrecToTM2 Chaitin.U2 Chaitin.Compile Chaitin.Compile.TM2C
-  Chaitin.U2.Universal.TM2C
+  Chaitin.U2.Universal.TM2ToU2
 
 /-! ## The program -/
 
@@ -477,7 +477,7 @@ theorem U2_ait_universal (C : Word →. ℕ) (hC : Partrec C)
 
 /-- **Invariance.** For every partial computable `C` with a prefix-free domain, there is a U2
 text `σ` with `K_{U2}(y) ≤ K_C(y) + 4·|σ|` for every `y`. -/
-theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
+theorem U2_K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 4 * σ.length := by
   obtain ⟨σ, hσ⟩ := U2_ait_universal C hC hpf
   exact ⟨σ, fun y => by simpa [U2.length_toBits] using K_le_of_prefix _ hσ y⟩

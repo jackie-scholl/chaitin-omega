@@ -5,7 +5,7 @@ import Chaitin.U2.Universal.TM2
 # Compiled `ToPartrec.Code` machines on U2
 
 The U2 programs for partial computable functions run Mathlib's `PartrecToTM2` machine for a
-`ToPartrec.Code`, compiled by `Chaitin.U2.Universal.TM2C` with the layout `specAt`
+`ToPartrec.Code`, compiled by `Chaitin.U2.Universal.TM2ToU2` with the layout `specAt`
 (`Chaitin.Compile.PartrecTM2`): registers `a b c d` hold the stacks, `a` holds the input
 `enc symΓ (trList [n])` and, when the machine stops, the output `outVal m` (`machine_run`).
 -/
@@ -13,7 +13,7 @@ The U2 programs for partial computable functions run Mathlib's `PartrecToTM2` ma
 namespace Chaitin.U2.Universal
 
 open Turing PartrecToTM2 Chaitin.U2 Chaitin.Compile Chaitin.Compile.TM2C
-  Chaitin.U2.Universal.TM2C
+  Chaitin.U2.Universal.TM2ToU2
 
 /-- Where the machine stops with value `m`, having started at `u`: at piece `onHalt` with
 `outVal m` in `a`, the other stacks empty, and the input and the registers from `e` up to the

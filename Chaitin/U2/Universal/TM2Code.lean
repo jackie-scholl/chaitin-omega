@@ -23,7 +23,7 @@ the labels it jumps to (`length_compile`), so a program can be laid out before t
 known. `Chaitin.U2.Universal.TM2` proves the code correct.
 -/
 
-namespace Chaitin.U2.Universal.TM2C
+namespace Chaitin.U2.Universal.TM2ToU2
 
 open Turing Chaitin.U2 Chaitin.Compile.TM2C
 
@@ -65,7 +65,7 @@ def compile (S : Spec K Γ Λ σ) (M : Nat) (A : Nat → Nat) :
 /-- The blocks of machine `TM`, in the order `Spec.blk` numbers them, as code placed by its
 label. -/
 def blocks (S : Spec K Γ Λ σ) (M : Nat) (TM : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ) :
-    List ((Nat → Nat) → Nat → List Instr) :=
+    List Piece :=
   S.blocksOf fun l v A => compile S M A (TM l) v
 
 /-! ## Lengths -/
@@ -137,16 +137,11 @@ theorem dispatch_ok (S : Spec K Γ Λ σ) {M N : Nat} (hN : M + 3 < N)
     · exact hF _ _ i hi
 
 theorem divmod_ok {M a x N : Nat} (hx : x < N) (hN : M + 4 < N) :
-    ∀ i ∈ divmod M a x, i.ok N = true := by
-  intro i hi
-  simp only [divmod, List.mem_cons, List.mem_nil_iff, or_false] at hi
-  rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl <;> simp [Instr.ok, Arg.ok] <;> omega
+    ∀ i ∈ divmod M a x, i.ok N = true :=
+  List.all_eq_true.1 (by simp [divmod, Instr.ok, Arg.ok]; omega)
 
-theorem jmpTo_ok {M v N : Nat} (hN : M < N) : ∀ i ∈ jmpTo M v, i.ok N = true := by
-  intro i hi
-  simp only [jmpTo, List.mem_cons, List.mem_nil_iff, or_false] at hi
-  rcases hi with rfl | rfl <;> simp [Instr.ok, Arg.ok, hN]
+theorem jmpTo_ok {M v N : Nat} (hN : M < N) : ∀ i ∈ jmpTo M v, i.ok N = true :=
+  List.all_eq_true.1 (by simp [jmpTo, Instr.ok, Arg.ok, hN])
 
 /-- Compiled code uses only registers below `N`, and has no `%`. -/
 theorem compile_ok (S : Spec K Γ Λ σ) {M N : Nat} (A : Nat → Nat) (hreg : ∀ k, S.reg k < N)
@@ -183,4 +178,4 @@ theorem compile_ok (S : Spec K Γ Λ σ) {M N : Nat} (A : Nat → Nat) (hreg : �
   | .goto f, v, p => jmpTo_ok (by omega)
   | .halt, v, p => jmpTo_ok (by omega)
 
-end Chaitin.U2.Universal.TM2C
+end Chaitin.U2.Universal.TM2ToU2

@@ -10,7 +10,7 @@ only assumes `CodeAt` facts. `eval_sim` and `diverges_sim` lift it to whole runs
 `compiled_layout` places the blocks with `layout`.
 -/
 
-namespace Chaitin.U2.Universal.TM2C
+namespace Chaitin.U2.Universal.TM2ToU2
 
 open Turing Chaitin.U2 Chaitin.Compile.TM2C
 
@@ -359,4 +359,4 @@ theorem compiled_layout (hS : S.Valid) (N : Nat) (pre post : List Piece)
   have := codeAt_layout N hl (S.blk l v) hlen
   rwa [hget] at this
 
-end Chaitin.U2.Universal.TM2C
+end Chaitin.U2.Universal.TM2ToU2

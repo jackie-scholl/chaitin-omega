@@ -1,4 +1,4 @@
-import Chaitin.U2.Universal.Run
+import Chaitin.U2.Universal.CodeAt
 
 /-!
 # U2 macros
@@ -16,30 +16,6 @@ some `M`:
 namespace Chaitin.U2.Universal
 
 open Chaitin.U2
-
-/-- Finish a register goal: rewrite `get` of `put`, discharging bounds and inequalities with
-`omega`. -/
-macro (name := regsDisch) "regs_disch" : tactic =>
-  `(tactic| first | omega | (simp only [size_put, regs_adv, Config.adv]; omega))
-
-/-- Simplify register reads and writes (`get` of `put` and `adv`, sizes, `pc` and `input`),
-with the side conditions discharged by `regs_disch`. -/
-macro "regs" : tactic => `(tactic| simp (disch := regs_disch) only [get_put_self, get_put_ne,
-  get_adv, get_mk, size_put, regs_adv, input_put, input_adv, pc_put, pc_adv, val_reg, val_const])
-
-theorem exec_set (P : Program) (r : Nat) (x : Arg) (c : Config) :
-    exec P (.set r x) c = .next (c.put r (c.val x)).adv := rfl
-
-theorem exec_add (P : Program) (r : Nat) (x : Arg) (c : Config) :
-    exec P (.add r x) c = .next (c.put r (c.get r + c.val x)).adv := rfl
-
-theorem exec_eq_jump (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get r = c.val x)
-    (ht : c.get t < P.body.size) : exec P (.eq r x t) c = .next { c with pc := c.get t } := by
-  simp [exec, h, ht]
-
-theorem exec_eq_next (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get r ≠ c.val x) :
-    exec P (.eq r x t) c = .next c.adv := by
-  simp [exec, h]
 
 /-! ## Jumps -/
 
