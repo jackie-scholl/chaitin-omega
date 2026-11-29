@@ -1,9 +1,10 @@
-import Chaitin.U2.Random.MartinLof
+import Chaitin.U2.Omega
 import Chaitin.Computability.KraftChaitin
 
 /-!
 # Fixed bits of Ω_U2
 
+`Ω2bit` is the binary expansion of `Ω_U2` and `Ω2pre n` its first `n` bits.
 `Ω2pre_of_bounds`: if `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` and the first `k` of the `r` bits of `lo`
 and of `hi` agree (`lo / 2^(r-k) = hi / 2^(r-k) = N`), then the first `k` bits of Ω_U2 are the
 `k`-bit numeral of `N`. The upper endpoint is safe: `hi / 2^(r-k) = N` gives
@@ -15,6 +16,20 @@ open scoped ENNReal
 namespace Chaitin.U2
 
 open Chaitin.Random
+
+/-! ## The binary expansion of `Ω_U2` -/
+
+/-- Bit `n` of `Ω_U2` (bit `0` is the coefficient of `1/2`). -/
+noncomputable def Ω2bit (n : ℕ) : Bool := binBit Ω_U2 n
+
+/-- The first `n` bits of `Ω_U2`. -/
+noncomputable def Ω2pre (n : ℕ) : Word := binPre Ω_U2 n
+
+theorem val_Ω2pre_le (n : ℕ) : (val (Ω2pre n) : ℝ≥0∞) ≤ Ω_U2 * 2 ^ n :=
+  val_binPre omega2_lt_one n ▸ binA_le (ne_top_of_lt omega2_lt_one) n
+
+theorem lt_val_Ω2pre (n : ℕ) : Ω_U2 * 2 ^ n < val (Ω2pre n) + 1 :=
+  val_binPre omega2_lt_one n ▸ lt_binA (ne_top_of_lt omega2_lt_one) n
 
 theorem val_inj {u v : List Bool} (hl : u.length = v.length) (hv : val u = val v) : u = v := by
   induction u generalizing v with

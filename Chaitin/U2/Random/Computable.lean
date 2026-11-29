@@ -1,7 +1,7 @@
 import Chaitin.Computability.Random
 import Chaitin.Computability.Primrec
 import Chaitin.U2.Random.ParserPrimrec
-import Chaitin.U2.Universal.AIT
+import Chaitin.U2.Uf
 
 /-!
 # U2 is effective
@@ -12,8 +12,6 @@ function (`Uf_partrec`) and its domain is c.e. (`halts_re`).
 -/
 
 namespace Chaitin.U2
-
-open Chaitin.U2.Universal
 
 /-- Register `a`, if `w` halts at step `s + 1`. -/
 def haltReg (s : ℕ) (w : Word) : Option ℕ :=

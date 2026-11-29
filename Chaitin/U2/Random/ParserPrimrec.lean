@@ -1,5 +1,5 @@
 import Chaitin.U2.Random.MachinePrimrec
-import Chaitin.U2.Universal.Render
+import Chaitin.U2.ParseFacts
 
 /-!
 # U2's `decode` is primitive recursive

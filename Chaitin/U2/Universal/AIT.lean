@@ -1,5 +1,6 @@
 import Chaitin.Computability.Machine
 import Chaitin.Computability.Output
+import Chaitin.U2.Uf
 import Chaitin.U2.Universal.Partrec
 
 /-!
@@ -40,44 +41,6 @@ namespace Chaitin.U2.Universal
 
 open Turing PartrecToTM2 Chaitin.U2 Chaitin.Universal Chaitin.Universal.TM2C
   Chaitin.U2.Universal.TM2C
-
-/-! ## U2 as a partial function -/
-
-/-- `w` halts on U2, and at the `%` that halts it, register `a` holds `y`. -/
-def HaltsWith (w : Word) (y : ℕ) : Prop :=
-  ∃ P d, decode w = some (P, d) ∧
-    ∃ n c, run P n (P.start d) = .next c ∧ U2.step P c = .halt ∧ c.get 0 = y
-
-theorem HaltsWith.unique {w : Word} {y y' : ℕ} (h : HaltsWith w y) (h' : HaltsWith w y') :
-    y = y' := by
-  obtain ⟨P, d, hd, n, c, hn, hs, rfl⟩ := h
-  obtain ⟨P', d', hd', n', c', hn', hs', rfl⟩ := h'
-  rw [hd] at hd'
-  cases hd'
-  rw [halt_config_unique hn hs hn' hs']
-
-theorem HaltsWith.halts {w : Word} {y : ℕ} (h : HaltsWith w y) : Halts w := by
-  obtain ⟨P, d, hd, n, c, hn, hs, -⟩ := h
-  exact ⟨P, d, hd, n + 1, run_succ_halt hn hs⟩
-
-theorem halts_iff_haltsWith {w : Word} : Halts w ↔ ∃ y, HaltsWith w y := by
-  refine ⟨fun ⟨P, d, hd, n, hn⟩ => ?_, fun ⟨_, h⟩ => h.halts⟩
-  obtain ⟨k, c, -, hk, hs⟩ := run_halt_split n _ hn
-  exact ⟨c.get 0, P, d, hd, k, c, hk, hs, rfl⟩
-
-/-- U2's halting behaviour. -/
-def haltSpec : HaltSpec := ⟨Halts, HaltsWith, fun _ => halts_iff_haltsWith, HaltsWith.unique⟩
-
-/-- U2 as a partial function: defined exactly when `w` halts, with value `outDec` of register
-`a` at the halt. -/
-noncomputable def Uf : Word →. ℕ := haltSpec.fn
-
-theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m :=
-  HaltSpec.mem_fn
-
-theorem Uf_eq_of {w : Word} {f : Part ℕ} (h1 : Halts w ↔ f.Dom)
-    (h2 : ∀ m ∈ f, HaltsWith w (outVal m)) : Uf w = f :=
-  HaltSpec.fn_eq_of h1 h2
 
 /-! ## The program -/
 
@@ -223,7 +186,7 @@ theorem call_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n]
     (by rw [z2]; omega) (by rw [g0, h4]) (by rw [g 1 (by omega) (by omega), h1])
     (by rw [g 2 (by omega) (by omega), h2]) (by rw [g 3 (by omega) (by omega), h3])
   have r12 : Reach P u u2 := r1.trans (Reach.of_reach1 r2)
-  refine ⟨fun hnd => r12.not_halts (hd hnd), fun m hm => ?_⟩
+  refine ⟨fun hnd => run_ne_halt_of_next r12.choose_spec (hd hnd), fun m hm => ?_⟩
   obtain ⟨u', r3, ho⟩ := hv m hm
   exact ⟨u', r12.trans r3, ho.pc, ho.get_a, by rw [ho.input]; simp [u2, u1, hin],
     by rw [ho.size, z2], ho.get_b, ho.get_c, ho.get_d,
@@ -310,7 +273,7 @@ theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config
   obtain ⟨hd, hv⟩ := call_run h₂ (compiled₂ c₁ c₂) (codeAt_ait c₁ c₂ 3 (by omega))
     (u := { u1 with pc := A 3 }) rfl hcl
   rw [pre_num] at hd hv
-  refine ⟨fun hnd => r0.not_halts (hd hnd), fun v hv' => ?_⟩
+  refine ⟨fun hnd => run_ne_halt_of_next r0.choose_spec (hd hnd), fun v hv' => ?_⟩
   obtain ⟨u', r1, pc1, g0, hin, -⟩ := hv v hv'
   refine ⟨u', r0.trans r1, ?_, hin, g0⟩
   rw [pc1, length_aitPieces]
@@ -334,8 +297,8 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
   have s2 := step_at hhead (j := 2) rfl (c := u1.adv) (by simp [u1, hpc])
   have hin1 : u1.adv.input = rest := by simp [u1, hin]
   have hin1' : u1.input = rest := by simp [u1, hin]
-  refine ⟨fun hr => r0.not_halts (not_halts_of_step (by simp [s2, exec, hin1', hr])
-    (by simp [s2, exec, hin1', hr])), fun b rest' hr => ?_⟩
+  refine ⟨fun hr => run_ne_halt_of_next r0.choose_spec (run_ne_halt_of_final (n := 1)
+    (by simp [run, s2, exec, hin1', hr]) (.inr rfl)), fun b rest' hr => ?_⟩
   set u2 : Config := { (u1.adv.put 5 b.toNat).adv with input := rest' }
   have s2' : U2.step (aitProg c₁ c₂) u1.adv = .next u2 := by
     rw [s2]; simp [exec, hin1', hr, u2]
@@ -410,7 +373,7 @@ theorem loop_step (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
   · by_cases hd : (s (num p)).Dom
     · obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 hd
       obtain ⟨u1, r1, hu1⟩ := hsv m hm
-      exact r1.not_halts ((test_more (mt (hzero m hm).1 hnd) hu1).1
+      exact run_ne_halt_of_next r1.choose_spec ((test_more (mt (hzero m hm).1 hnd) hu1).1
         (hr.resolve_right (not_not.2 (hdom.1 hd))))
     · exact hsd hd
   · obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 (hdom.2 hw)
@@ -451,11 +414,11 @@ theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
     · by_cases hp : (C p).Dom
       · obtain ⟨v, hv⟩ := Part.dom_iff_mem.1 hp
         obtain ⟨u', r, pc', in', -⟩ := hfin v hv
-        exact r.not_halts
-          (not_halts_of_step (by simp [final_step pc', in']) (by simp [final_step pc', in']))
+        exact run_ne_halt_of_next r.choose_spec (run_ne_halt_of_final (n := 1)
+          (by simp [run, final_step pc', in']) (.inl rfl))
       by_cases hw : ∃ w, (C (p ++ w)).Dom
       · obtain ⟨u2, r2, hu2⟩ := hmore hp hw b rest rfl
-        exact r2.not_halts ((ih' u2 hu2).2 hnd)
+        exact run_ne_halt_of_next r2.choose_spec ((ih' u2 hu2).2 hnd)
       · exact hnh hp (.inr hw)
 
 end Run
@@ -479,7 +442,7 @@ theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word �
     obtain ⟨P, d, hd, k, hk⟩ := hh
     rw [hdec] at hd
     cases hd
-    exact Reach.not_halts ⟨j, hj⟩ (hnd hnd') k hk
+    exact run_ne_halt_of_next hj (hnd hnd') k hk
   · obtain ⟨v, hvx⟩ := Part.dom_iff_mem.1 hd
     exact (hout v hvx).halts
 
