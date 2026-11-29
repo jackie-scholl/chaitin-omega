@@ -120,15 +120,16 @@ One line per module; the module docstrings have the details.
   with the decisions on what the paper leaves open.
 * `Count`: the exact halting counts `countU2` (unproved dead check).
 * `RunFacts`, `ParseFacts`, `FeedFacts`: facts about runs (`Reach`, `halt_config_unique`), the
-  parser (`feedText`, `BState.feedProg`, `feedBit_prog`) and `feed` (`feed_ops`, `feed_map_key`,
+  parser (`feedText`, `foldlM_toBits`, `foldlM_text`, `foldlM_data`, `parse_append_code`) and `feed` (`feed_ops`, `feed_map_key`,
   `feed_key`).
 * `Uf`: U2 as a partial function (`HaltsWith`, `mem_Uf`).
 * `Omega`: `Ω_U2`, `halts_prefixFree`, `omega2_le_half`.
 * `HaltMass`: the halting mass of a configuration (`hmass`, `tailOf_eq_hmass`).
 * `Dead`, `DeadSound`, `DeadFast`: the check for unreachable `%` (`deadFrom`), its soundness
   (`deadFrom_sound`) and its compiled form (`deadFrom_eq_fast`).
-* `Explore`, `Bounds`: the tally of both explorers (`Tally`, in units of `2^{-R} / D`; the plain
-  explorer uses `D = 1`) and what it bounds (`Tally.Bounds`, `omega2_bounds_of_tally`), the
+* `Tally`: the tally of both explorers (`Tally`, in units of `2^{-R} / D`; the plain explorer
+  uses `D = 1`) and its sums and bounds (`Tally.lo`, `Tally.hi`, `Tally.loS_add`).
+* `Explore`, `Bounds`: what a tally bounds (`Tally.Bounds`, `omega2_bounds_of_tally`), the
   plain explorer, the kernel-checked reference (`exploreT`, `u2TallyPlain`, `u2BoundsPlain`,
   `u2BoundsPlainDead`), and its soundness (`exploreT_sound`, `omega2_bounds_plain`,
   `omega2_bounds_plain_dead`).
@@ -314,10 +315,8 @@ the potential rely on `native_decide`. Compiled code (the `omega` commands and `
 runs faster equivalents, connected by proved `@[csimp]` lemmas: `closedFromFast`, the closure
 search of both `deadFrom` and the dead check on unfinished text, does the same search over a hash
 set and skips the second closure check, which always passes when the search succeeds
-(`closedFrom_eq_fast` and `deadFrom_eq_fast` in `Chaitin/U2/DeadFast.lean`), and `exploreDRMemo` keeps, per
-program, the verdicts of the check by configuration, since the runs on different data prefixes
-often stop at the same one (`exploreDR_eq_memo` in `Explore`). The unproved abstract check of
-`countU2` is not used.
+(`closedFrom_eq_fast` and `deadFrom_eq_fast` in `Chaitin/U2/DeadFast.lean`). The unproved
+abstract check of `countU2` is not used.
 
 Open text is bounded by a potential (`Chaitin/U2/Potential.lean`, sound by `tailOf_le_pot` in `Chaitin/U2/PotentialSound.lean`). A
 halting word must finish its text, and the parser accepts few symbols in most states (after an
@@ -365,7 +364,7 @@ checked by `native_decide`:
 
 `Ω2pre_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds `lo/2^r ≤ Ω_U2 ≤ hi/2^r` with
 `lo / 2^(r-k) = hi / 2^(r-k) = N` into `Ω2pre k = numeral k N`, the first `k` bits of Ω_U2
-(`Ω2pre`, from `Chaitin/U2/Random/MartinLof.lean`); `hi / 2^(r-k) = N` gives
+(`Ω2pre`, also in `Digits`); `hi / 2^(r-k) = N` gives
 `hi < (N+1)·2^(r-k)`, so the top endpoint cannot carry into bit `k`. `Examples` applies it to
 the kernel-checked `omega2_bounds_plain_36` (`omega2_pre_20`, 20 bits) and to `omega2_bounds_56`
 (`omega2_pre_38`, 38 bits).
@@ -375,10 +374,10 @@ bound at 85 bits and lower bound at 84, without a proof of non-halting); the 44 
 and our lower bound at depth 56 equals the paper's `Ω^56_{U2}` digit for digit. The open text at
 depth 60, 2764738 at full weight, equals the paper's `N_60`.
 
-**Resumed data runs.** `exploreDR` continues a run from the configuration at which it read past
-its data, with Brent's cycle detection (Brent 1980) in the same state (`brentS`), instead of running it again
-from the start for each longer data prefix. `exploreDR_eq` proves that it gives exactly the
-tally of `exploreD`, so every certificate is unchanged.
+**Resumed data runs.** `exploreData` (`Chaitin/U2/Best.lean`) continues a run from the
+configuration at which it read past its data, with Brent's cycle detection (Brent 1980) in the
+same state (`brentS`), instead of running it again from the start for each longer data prefix.
+`RunAt` (`Chaitin/U2/Bounds.lean`) says that the resumed state is the run on the longer data.
 
 **Dead unfinished text.** At a text prefix cut inside the program, the finished instructions
 start the body of every program that completes it (`done_prefix_body`), and every run starts at
@@ -459,8 +458,8 @@ on what a leaf leaves open, in units of `2^{-R}` for a maximum depth `R`. A text
 bits left and parser state `s` is split into its 16 symbols when `b ≥ 4` and its potential
 `2^b · pot s` is at least `E`, and is otherwise a leaf charged `2^b · pot s` above and
 `2^b · potL s` below. A text child on which the text check holds adds nothing and is not walked.
-Below each complete program, `exploreData` walks the data with `deadFrom` and the resumed runs of
-`exploreDR`, and a leaf charge that keeps a state per program: a `Charger α` builds a state at
+Below each complete program, `exploreData` walks the data with `deadFrom` and resumed runs,
+and a leaf charge that keeps a state per program: a `Charger α` builds a state at
 the first configuration of a complete program whose run has read all its data, and
 `charge P x c` gives the bounds at `c`, if it has them, and the state for the data bits below
 `c`. `chargerTable` builds `dataBound`'s table there once per program, and a new one below a
@@ -729,7 +728,7 @@ Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use
   Engineering, 1949, <https://hdl.handle.net/1721.1/12390>. Kraft's inequality.
 * **Brent 1980.** R. P. Brent, *An Improved Monte Carlo Factorization Algorithm*, BIT 20(2)
   (1980), 176–184, [doi:10.1007/BF01933190](https://doi.org/10.1007/BF01933190). The cycle
-  detection in `brent` (`Chaitin/U2/Explore.lean`).
+  detection in `brentS` (`Chaitin/U2/Explore.lean`).
 * **Mathlib.** The mathlib Community, *The Lean Mathematical Library*, Proceedings of the 9th ACM
   SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020), 367–381,
   [doi:10.1145/3372885.3373824](https://doi.org/10.1145/3372885.3373824);

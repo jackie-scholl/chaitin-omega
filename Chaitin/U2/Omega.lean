@@ -20,6 +20,13 @@ namespace Chaitin.U2
 
 def Config.app (c : Config) (u : List Bool) : Config := { c with input := c.input ++ u }
 
+@[simp] theorem Config.app_get (c : Config) (u : List Bool) (r : Nat) :
+    (c.app u).get r = c.get r := rfl
+
+@[simp] theorem Config.app_val (c : Config) (u : List Bool) (x : Arg) :
+    (c.app u).val x = c.val x := by
+  cases x <;> rfl
+
 /-- The result with `u` appended to the input. A halt becomes `fatal`, since `u` is unread. -/
 def Result.app (u : List Bool) : Result → Result
   | .next c => .next (c.app u)
@@ -42,18 +49,14 @@ theorem step_app (P : Program) (c : Config) (u : List Bool) (h : step P c ≠ .e
     cases i with
     | eq r x t =>
       simp only [exec] at h ⊢
-      have hv : (c.app u).val x = c.val x := by cases x <;> rfl
-      have hg : ∀ r, (c.app u).get r = c.get r := fun _ => rfl
-      rw [hv, hg, hg]
+      rw [Config.app_val, Config.app_get, Config.app_get]
       split_ifs <;> rfl
     | set r x =>
-      simp only [exec]
-      have hv : (c.app u).val x = c.val x := by cases x <;> rfl
-      rw [hv]; rfl
+      simp only [exec, Config.app_val]
+      rfl
     | add r x =>
-      simp only [exec]
-      have hv : (c.app u).val x = c.val x := by cases x <;> rfl
-      rw [hv]; rfl
+      simp only [exec, Config.app_val]
+      rfl
     | read r =>
       simp only [exec] at h ⊢
       cases hin : c.input with
@@ -87,9 +90,6 @@ theorem run_app (P : Program) (u : List Bool) :
     | eof => rw [hs] at h; exact absurd rfl h
 
 /-! ## Reading data after `%` -/
-
-theorem parse_append (w u : Word) : parse (w ++ u) = (parse w).bind (u.foldlM BState.feedBit) := by
-  simp [parse, List.foldlM_append]
 
 theorem decode_append {w : Word} {P : Program} {d : List Bool} (h : decode w = some (P, d))
     (u : Word) : decode (w ++ u) = some (P, d ++ u) := by
