@@ -7,7 +7,8 @@ import Chaitin.U2.Tally
 `exploreT fuel r PState.init` walks the words of U2 up to `r` bits and sums, in a `Tally` in units
 of `2^{-r}` (so `D = 1`), the weight of the halting ones (`Tally.halt`) and of the prefixes it
 leaves open. It walks the program text symbol by symbol through `feed`, and below a complete
-program its data bit by bit. At each data prefix `d` it runs the program on `d` from the start with `brent`:
+program its data bit by bit. At each data prefix `d` it runs the program on `d` from the start
+with `brentS`:
 * `%` with every bit read: the word halts, and it is the only halting word below it;
 * an illegal branch, `%` with data left, or an exact repeat of the configuration: no extension
   of `d` halts, because the run reads nothing past `d`;
@@ -27,7 +28,7 @@ The kernel evaluates `exploreT` for the certificates checked by `decide +kernel`
 
 namespace Chaitin.U2
 
-/-- How a run ends, as far as `brent` follows it. -/
+/-- How a run ends, as far as `brentS` follows it. -/
 inductive Outcome where
   | halt
   | fatal
@@ -39,37 +40,20 @@ inductive Outcome where
   | undecided (c : Config)
   deriving DecidableEq, Repr
 
-/-- Run from `c` for at most `n` steps, with Brent's cycle detection (R. P. Brent, BIT 20
-(1980), 176–184, doi:10.1007/BF01933190): `sp` is the saved
-configuration, compared with each new one; it is replaced after `pow` steps, and `pow`
-doubles. -/
-def brent (P : Program) : Nat → Config → Config → Nat → Nat → Outcome
-  | 0, _, c, _, _ => .undecided c
-  | n + 1, sp, c, pow, lam =>
-    match step P c with
-    | .next c' =>
-      if c' = sp then .loops
-      else if lam + 1 = pow then brent P n c' c' (2 * pow) 0
-      else brent P n sp c' pow (lam + 1)
-    | .halt => .halt
-    | .fatal => .fatal
-    | .eof => .eof c
-
-/-- The run of `P` on the data `d`. -/
-def outcome (P : Program) (fuel : Nat) (d : List Bool) : Outcome :=
-  brent P fuel (P.start d) (P.start d) 1 0
-
-/-- `Outcome`, with the whole state of `brent` at a read past the data, so that the run can
+/-- `Outcome`, with the whole state of `brentS` at a read past the data, so that the run can
 resume there when the data grows. -/
 inductive Stop where
   | halt
   | fatal
-  /-- `brent P n sp c pow lam` is about to read past the data at `c`. -/
+  /-- `brentS P n sp c pow lam` is about to read past the data at `c`. -/
   | eof (n : Nat) (sp c : Config) (pow lam : Nat)
   | loops
   | undecided (c : Config)
 
-/-- `brent`, keeping its state at a read past the data (`brent_eq_toOutcome`). -/
+/-- Run from `c` for at most `n` steps, with Brent's cycle detection (R. P. Brent, BIT 20
+(1980), 176–184, doi:10.1007/BF01933190): `sp` is the saved
+configuration, compared with each new one; it is replaced after `pow` steps, and `pow`
+doubles. -/
 def brentS (P : Program) : Nat → Config → Config → Nat → Nat → Stop
   | 0, _, c, _, _ => .undecided c
   | n + 1, sp, c, pow, lam =>
@@ -81,6 +65,17 @@ def brentS (P : Program) : Nat → Config → Config → Nat → Nat → Stop
     | .halt => .halt
     | .fatal => .fatal
     | .eof => .eof (n + 1) sp c pow lam
+
+def Stop.toOutcome : Stop → Outcome
+  | .halt => .halt
+  | .fatal => .fatal
+  | .eof _ _ c _ _ => .eof c
+  | .loops => .loops
+  | .undecided c => .undecided c
+
+/-- The run of `P` on the data `d`. -/
+def outcome (P : Program) (fuel : Nat) (d : List Bool) : Outcome :=
+  (brentS P fuel (P.start d) (P.start d) 1 0).toOutcome
 
 /-- `c` with the bit `x` appended to its input. -/
 def Config.push (c : Config) (x : Bool) : Config := { c with input := c.input ++ [x] }

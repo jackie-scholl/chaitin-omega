@@ -8,7 +8,7 @@ import Chaitin.U2.DeadSound
 `omega2_bounds_plain fuel r lo hi h` turns `u2BoundsPlain fuel r = (lo, hi)`
 (`Chaitin.U2.Explore`) into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and `omega2_bounds_plain_dead_with`
 does the same with `deadFrom`. The steps:
-* `brent_holds`: each outcome of `brent` is what the run does (`Outcome.Holds`);
+* `brentS_holds`: each outcome of `brentS` is what the run does (`Outcome.Holds`);
 * `tailOf_eq_codes`: at a symbol boundary in program text, the mass below a prefix is the sum
   over the 16 symbols, since no word ends inside a symbol (`not_halts_partial`), and the 4 bits
   of a symbol parse as `feed` reads it (`foldlM_toBits`, `Chaitin.U2.ParseFacts`);
@@ -24,9 +24,9 @@ open scoped ENNReal
 
 namespace Chaitin.U2
 
-/-! ## `brent` -/
+/-! ## `brentS` -/
 
-/-- What an outcome of `brent` says about the run from `c0`. -/
+/-- What an outcome of `brentS` says about the run from `c0`. -/
 def Outcome.Holds (P : Program) (c0 : Config) : Outcome → Prop
   | .halt => ∃ j, run P j c0 = .halt
   | .fatal => ∃ j, run P j c0 = .fatal
@@ -34,14 +34,14 @@ def Outcome.Holds (P : Program) (c0 : Config) : Outcome → Prop
   | .loops => ∃ j c k, run P j c0 = .next c ∧ 0 < k ∧ run P k c = .next c
   | .undecided c => ∃ j, run P j c0 = .next c
 
-theorem brent_holds (P : Program) (c0 : Config) : ∀ n sp c pow lam j i,
-    run P j c0 = .next sp → run P i sp = .next c → (brent P n sp c pow lam).Holds P c0
+theorem brentS_holds (P : Program) (c0 : Config) : ∀ n sp c pow lam j i,
+    run P j c0 = .next sp → run P i sp = .next c → (brentS P n sp c pow lam).toOutcome.Holds P c0
   | 0, _, _, _, _, j, i, hj, hi => ⟨j + i, by rw [run_add, hj]; exact hi⟩
   | n + 1, sp, c, pow, lam, j, i, hj, hi => by
     have h2 : run P (i + 1) sp = run P 1 c := by rw [run_add, hi]
     have h1 : run P (j + (i + 1)) c0 = run P 1 c := by rw [run_add, hj]; exact h2
     have h0 : run P (j + i) c0 = .next c := by rw [run_add, hj]; exact hi
-    simp only [brent]
+    simp only [brentS]
     cases hs : step P c with
     | next c' =>
       have h1' : run P 1 c = .next c' := by simp [run, hs]
@@ -49,40 +49,17 @@ theorem brent_holds (P : Program) (c0 : Config) : ∀ n sp c pow lam j i,
       split_ifs with he hp
       · subst he
         exact ⟨j, c', i + 1, hj, by omega, by rw [h2, h1']⟩
-      · exact brent_holds P c0 n c' c' _ _ (j + (i + 1)) 0 (by rw [h1, h1']) rfl
-      · exact brent_holds P c0 n sp c' _ _ j (i + 1) hj (by rw [h2, h1'])
+      · exact brentS_holds P c0 n c' c' _ _ (j + (i + 1)) 0 (by rw [h1, h1']) rfl
+      · exact brentS_holds P c0 n sp c' _ _ j (i + 1) hj (by rw [h2, h1'])
     | halt => exact ⟨j + (i + 1), by rw [h1]; simp [run, hs]⟩
     | fatal => exact ⟨j + (i + 1), by rw [h1]; simp [run, hs]⟩
     | eof => exact ⟨j + i, h0, hs⟩
 
 theorem outcome_holds (P : Program) (fuel : Nat) (d : List Bool) :
     (outcome P fuel d).Holds P (P.start d) :=
-  brent_holds P _ fuel _ _ 1 0 0 0 rfl rfl
+  brentS_holds P _ fuel _ _ 1 0 0 0 rfl rfl
 
 /-! ## Resuming at a read past the data -/
-
-def Stop.toOutcome : Stop → Outcome
-  | .halt => .halt
-  | .fatal => .fatal
-  | .eof _ _ c _ _ => .eof c
-  | .loops => .loops
-  | .undecided c => .undecided c
-
-theorem brent_eq_toOutcome (P : Program) : ∀ n sp c pow lam,
-    brent P n sp c pow lam = (brentS P n sp c pow lam).toOutcome
-  | 0, _, _, _, _ => rfl
-  | n + 1, sp, c, pow, lam => by
-    simp only [brent, brentS]
-    cases step P c with
-    | next c' =>
-      simp only
-      split_ifs
-      · rfl
-      · exact brent_eq_toOutcome P n _ _ _ _
-      · exact brent_eq_toOutcome P n _ _ _ _
-    | halt => rfl
-    | fatal => rfl
-    | eof => rfl
 
 theorem Config.app_inj {c c' : Config} {u : List Bool} : c.app u = c'.app u ↔ c = c' := by
   constructor
@@ -95,11 +72,11 @@ theorem Config.app_inj {c c' : Config} {u : List Bool} : c.app u = c'.app u ↔ 
   · rintro rfl
     rfl
 
-/-- Where `brentS` stops at a read past the data, `brent` on longer data goes on from the same
+/-- Where `brentS` stops at a read past the data, on longer data it goes on from the same
 state. -/
-theorem brent_app_of_eof (P : Program) : ∀ {n sp c pow lam m sp' c' pow' lam'},
+theorem brentS_app_of_eof (P : Program) : ∀ {n sp c pow lam m sp' c' pow' lam'},
     brentS P n sp c pow lam = .eof m sp' c' pow' lam' → ∀ u,
-      brent P n (sp.app u) (c.app u) pow lam = brent P m (sp'.app u) (c'.app u) pow' lam'
+      brentS P n (sp.app u) (c.app u) pow lam = brentS P m (sp'.app u) (c'.app u) pow' lam'
   | 0, _, _, _, _, _, _, _, _, _, h, _ => by cases h
   | n + 1, sp, c, pow, lam, m, sp', c', pow', lam', h, u => by
     simp only [brentS] at h
@@ -108,9 +85,9 @@ theorem brent_app_of_eof (P : Program) : ∀ {n sp c pow lam m sp' c' pow' lam'}
       rw [hs] at h
       have hs' : step P (c.app u) = .next (c''.app u) := by
         rw [step_app P c u (by simp [hs]), hs]; rfl
-      simp only [brent, hs', Config.app_inj]
+      simp only [brentS, hs', Config.app_inj]
       simp only at h
-      split_ifs at h ⊢ <;> first | cases h | exact brent_app_of_eof P h u
+      split_ifs at h ⊢ <;> first | cases h | exact brentS_app_of_eof P h u
     | halt => rw [hs] at h; cases h
     | fatal => rw [hs] at h; cases h
     | eof => rw [hs] at h; cases h; rfl
@@ -119,12 +96,12 @@ theorem Config.push_app (c : Config) (x : Bool) (u : List Bool) :
     (c.push x).app u = c.app (x :: u) := by
   simp [Config.push, Config.app]
 
-/-- The state `(n, sp, c, pow, lam)` of `brent` is the run of `P` on the data `d`, for every
+/-- The state `(n, sp, c, pow, lam)` of `brentS` is the run of `P` on the data `d`, for every
 extension of `d`. -/
 def RunAt (P : Program) (fuel : Nat) (d : List Bool) (n : Nat) (sp c : Config) (pow lam : Nat) :
     Prop :=
-  ∀ u, brent P fuel (P.start (d ++ u)) (P.start (d ++ u)) 1 0 =
-    brent P n (sp.app u) (c.app u) pow lam
+  ∀ u, brentS P fuel (P.start (d ++ u)) (P.start (d ++ u)) 1 0 =
+    brentS P n (sp.app u) (c.app u) pow lam
 
 theorem RunAt.start (P : Program) (fuel : Nat) (d : List Bool) :
     RunAt P fuel d fuel (P.start d) (P.start d) 1 0 :=
@@ -135,7 +112,7 @@ theorem RunAt.outcome {P : Program} {fuel : Nat} {d : List Bool} {n : Nat} {sp c
     U2.outcome P fuel d = (brentS P n sp c pow lam).toOutcome := by
   have := h []
   simp only [List.append_nil] at this
-  rw [U2.outcome, this, brent_eq_toOutcome]
+  rw [U2.outcome, this]
   cases sp; cases c; simp [Config.app]
 
 /-- At a read past the data, the run on each longer data resumes from the state of `brentS`. -/
@@ -144,7 +121,7 @@ theorem RunAt.push {P : Program} {fuel : Nat} {d : List Bool} {n : Nat} {sp c : 
     {pow' lam' : Nat} (hb : brentS P n sp c pow lam = .eof m sp' c' pow' lam') (x : Bool) :
     RunAt P fuel (d ++ [x]) m (sp'.push x) (c'.push x) pow' lam' := fun u => by
   rw [List.append_assoc, List.singleton_append, h, Config.push_app, Config.push_app]
-  exact brent_app_of_eof P hb (x :: u)
+  exact brentS_app_of_eof P hb (x :: u)
 
 /-! ## Data prefixes -/
 

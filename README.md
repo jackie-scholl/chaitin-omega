@@ -716,7 +716,7 @@ Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use
   Engineering, 1949, <https://hdl.handle.net/1721.1/12390>. Kraft's inequality.
 * **Brent 1980.** R. P. Brent, *An Improved Monte Carlo Factorization Algorithm*, BIT 20(2)
   (1980), 176–184, [doi:10.1007/BF01933190](https://doi.org/10.1007/BF01933190). The cycle
-  detection in `brent` (`Chaitin/U2/Explore.lean`).
+  detection in `brentS` (`Chaitin/U2/Explore.lean`).
 * **Mathlib.** The mathlib Community, *The Lean Mathematical Library*, Proceedings of the 9th ACM
   SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020), 367–381,
   [doi:10.1145/3372885.3373824](https://doi.org/10.1145/3372885.3373824);
