@@ -6,9 +6,8 @@ import Chaitin.U2.LowPot
 # Soundness of the lower bound on unfinished U2 text
 
 * `PState.ofIdx_kidx`: the key with index `i` is `PState.ofIdx i`.
-* `feed_map_key`: on a well-formed state (`PState.WF`, true of every parsed state by
-  `parse_wf`), `feed` accepts the same symbols as on its key, with the same keys afterwards. So
-  `slNext` at a state is `slNext` at its key (`slNext_key`).
+* `slNext_key`: by `feed_map_key` (`Chaitin.U2.FeedFacts`), `slNext` at a well-formed state is
+  `slNext` at its key.
 * `hmass_straight_one`: from a configuration followed only by instructions without `=` up to a
   final `%`, every run halts (mass `1`); `hmass_straight`: the program `B R %`, `R` without `=`,
   halts with at least the mass of `B %`.
@@ -91,220 +90,6 @@ theorem PState.ofIdx_kidx {s : PState} {i : Nat} (h : s.kidx = some i) :
       rw [hk]
   · cases h
 
-/-! ## Well-formed parser states and `feed` on keys -/
-
-/-- The first operand of an instruction is a register: no constant is in progress in the first
-slot, and a finished first operand is a register. -/
-def PState.WF (s : PState) : Prop :=
-  ∀ op args tok, s.mode = .ops op args tok →
-    (args = [] → ∀ n z, tok ≠ .num n z) ∧ ∀ a ∈ args.head?, ∃ r, a = .reg r
-
-theorem start_wf {s t : PState} {c : Code} (h : s.start c = some t) : t.WF := by
-  unfold PState.start at h
-  split at h
-  · cases h; intro op args tok hm; cases hm
-  · cases ho : opOf c <;> simp [ho] at h
-    subst h
-    intro op' args tok hm
-    simp only [Mode.ops.injEq] at hm
-    obtain ⟨-, rfl, rfl⟩ := hm
-    simp
-
-theorem close_start_wf {s s1 t : PState} {c : Code} (h1 : s.close = some s1)
-    (h : s1.start c = some t) : t.WF := start_wf h
-
-theorem slots_zero (op : Op) : (op.slots[0]?).getD false = false := by cases op <;> rfl
-
-theorem feed_wf {s t : PState} {c : Code} (hs : s.WF) (h : feed s c = some t) : t.WF := by
-  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
-  · unfold feed at h; rw [hm] at h; exact start_wf h
-  · have hw := hs op args tok hm
-    unfold feed at h
-    rw [hm] at h
-    simp only at h
-    split at h
-    · split at h
-      · split at h
-        · cases h
-          intro op' args' tok' hm'
-          simp only [Mode.ops.injEq] at hm'
-          obtain ⟨rfl, rfl, rfl⟩ := hm'
-          exact ⟨(fun _ _ _ h => by cases h), hw.2⟩
-        · cases h
-      · cases h
-    split at h
-    · split at h
-      · cases h
-      · next hc =>
-        have hne : args ≠ [] := by
-          rintro rfl
-          simp [slots_zero] at hc
-        split at h
-        · cases h
-          intro op' args' tok' hm'
-          simp only [Mode.ops.injEq] at hm'
-          obtain ⟨rfl, rfl, rfl⟩ := hm'
-          exact ⟨fun h => absurd h hne, hw.2⟩
-        · split at h
-          · cases h
-          · cases h
-            intro op' args' tok' hm'
-            simp only [Mode.ops.injEq] at hm'
-            obtain ⟨rfl, rfl, rfl⟩ := hm'
-            exact ⟨fun h => absurd h hne, hw.2⟩
-        · cases h
-    split at h
-    · split at h
-      · next a n hf =>
-        split at h
-        · cases h
-          intro op' args' tok' hm'
-          simp only [Mode.ops.injEq] at hm'
-          obtain ⟨rfl, rfl, rfl⟩ := hm'
-          refine ⟨(fun _ _ _ h => by cases h), fun x hx => ?_⟩
-          cases args with
-          | nil =>
-            simp only [List.nil_append, List.head?_cons, Option.mem_def,
-              Option.some.injEq] at hx
-            subst hx
-            cases tok with
-            | none => simp [finishTok] at hf
-            | name v =>
-              simp only [finishTok, Option.some.injEq, Prod.mk.injEq] at hf
-              exact ⟨_, hf.1.symm⟩
-            | num k z => exact absurd rfl (hw.1 rfl k z)
-          | cons a l => exact hw.2 x (by simpa using hx)
-        · cases h
-      · cases h
-    · cases hcl : s.close with
-      | none => simp [hcl] at h
-      | some s1 =>
-        simp only [hcl, Option.bind_eq_bind, Option.bind_some] at h
-        exact start_wf h
-  · simp [feed, hm] at h
-
-theorem feedBit_wf {x y : BState} {b : Bool} (hx : x.ps.WF) (h : x.feedBit b = some y) :
-    y.ps.WF := by
-  unfold BState.feedBit at h
-  split at h
-  · next bits hm =>
-    cases h
-    intro op args tok hm'
-    simp at hm'
-  · dsimp only at h
-    split at h
-    · split at h
-      · cases h; exact hx
-      · cases h
-    · split at h
-      · simp only [Option.map_eq_some_iff] at h
-        obtain ⟨t, hf, rfl⟩ := h
-        exact feed_wf hx hf
-      · cases h
-
-theorem foldlM_feedBit_wf : ∀ (u : Word) (x y : BState), x.ps.WF →
-    u.foldlM BState.feedBit x = some y → y.ps.WF
-  | [], x, y, hx, h => by cases h; exact hx
-  | b :: u, x, y, hx, h => by
-    simp only [List.foldlM_cons] at h
-    cases hb : x.feedBit b with
-    | none => simp [hb] at h
-    | some x' =>
-      simp only [hb, Option.bind_eq_bind, Option.bind_some] at h
-      exact foldlM_feedBit_wf u x' y (feedBit_wf hx hb) h
-
-theorem parse_wf {p : Word} {x : BState} (hp : parse p = some x) : x.ps.WF :=
-  foldlM_feedBit_wf p _ _ (fun _ _ _ h => by cases h) hp
-
-/-- On a well-formed state, an instruction builds iff it builds on the key. -/
-theorem build_isSome_key {op : Op} {args : List Arg} {a a' : Arg}
-    (hw : ∀ x ∈ args.head?, ∃ r, x = .reg r)
-    (ha : (∃ r, a = .reg r ∧ a' = .reg r) ∨ (∃ k m, a = .const k ∧ a' = .const m)) :
-    (op.build (args ++ [a])).isSome = (op.build (List.replicate args.length (.reg 0) ++ [a'])).isSome := by
-  rcases ha with ⟨r, rfl, rfl⟩ | ⟨k, m, rfl, rfl⟩ <;>
-  rcases args with _ | ⟨a1, _ | ⟨a2, _ | ⟨a3, rest⟩⟩⟩ <;>
-    (try obtain ⟨r1, rfl⟩ := hw a1 rfl) <;>
-    cases op <;> (try cases a2) <;> simp [Op.build, List.replicate_succ]
-
-theorem finishTok_kind (n : Nat) (tok : Tok) :
-    (finishTok n tok = none ∧ finishTok n tok.key = none) ∨
-    ∃ a a' m, finishTok n tok = some (a, m) ∧ finishTok n tok.key = some (a', m) ∧
-      ((∃ r, a = .reg r ∧ a' = .reg r) ∨ (∃ k m, a = .const k ∧ a' = .const m)) := by
-  cases tok with
-  | none => exact .inl ⟨rfl, rfl⟩
-  | name v => exact .inr ⟨_, _, _, rfl, rfl, .inl ⟨_, rfl, rfl⟩⟩
-  | num k z => exact .inr ⟨_, _, _, rfl, rfl, .inr ⟨_, _, rfl, rfl⟩⟩
-
-theorem close_map_key {s : PState} {op : Op} {args : List Arg} {tok : Tok}
-    (hm : s.mode = .ops op args tok) (hw : ∀ x ∈ args.head?, ∃ r, x = .reg r) :
-    s.close.map PState.nregs = s.key.close.map PState.nregs := by
-  unfold PState.close
-  have hk : s.key.mode = .ops op (List.replicate args.length (.reg 0)) tok.key := by
-    simp [PState.key, hm, Mode.key]
-  rw [hm, hk]
-  have hnr : s.key.nregs = s.nregs := rfl
-  simp only [hnr]
-  rcases finishTok_kind s.nregs tok with ⟨h1, h2⟩ | ⟨a, a', m, h1, h2, ha⟩
-  · simp [h1, h2]
-  · simp only [h1, h2, Option.bind_eq_bind, Option.bind_some]
-    have := build_isSome_key (op := op) hw ha
-    cases hb : op.build (args ++ [a]) <;> cases hb' : op.build (List.replicate args.length (.reg 0) ++ [a']) <;>
-      simp_all
-
-/-- **`feed` on keys**: on a well-formed state, `feed` accepts what it accepts on the key, with
-the same keys afterwards. -/
-theorem feed_map_key {s : PState} (hs : s.WF) (c : Code) :
-    (feed s c).map PState.key = (feed s.key c).map PState.key := by
-  have hnr : s.key.nregs = s.nregs := rfl
-  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
-  · have hk : s.key.mode = .idle := by simp [PState.key, hm, Mode.key]
-    unfold feed
-    rw [hm, hk]
-    exact start_key hnr.symm c
-  · have hw := hs op args tok hm
-    have hk : s.key.mode = .ops op (List.replicate args.length (.reg 0)) tok.key := by
-      simp [PState.key, hm, Mode.key]
-    unfold feed
-    rw [hm, hk]
-    simp only [List.length_replicate, hnr]
-    by_cases hl : c.val < 8
-    · simp only [hl, ↓reduceIte]
-      cases tok <;> simp only [Tok.key] <;> (try split) <;> simp [PState.key, Mode.key, Tok.key]
-    simp only [hl, ↓reduceIte]
-    by_cases hd : c.val = 14 ∨ c.val = 15
-    · simp only [hd, ↓reduceIte]
-      split
-      · rfl
-      · cases tok with
-        | name v => rfl
-        | none => simp [PState.key, Mode.key, Tok.key]
-        | num k z => cases z <;> simp [PState.key, Mode.key, Tok.key]
-    simp only [hd, ↓reduceIte]
-    by_cases hc : c.val = 9
-    · simp only [hc, ↓reduceIte]
-      rcases finishTok_kind s.nregs tok with ⟨h1, h2⟩ | ⟨a, a', m, h1, h2, -⟩
-      · simp [h1, h2]
-      · simp only [h1, h2]
-        split <;> simp [PState.key, Mode.key, Tok.key]
-    · simp only [hc, ↓reduceIte]
-      have hcl := close_map_key hm hw.2
-      cases h1 : s.close with
-      | none =>
-        rw [h1] at hcl
-        cases h2 : s.key.close with
-        | none => simp
-        | some t => rw [h2] at hcl; cases hcl
-      | some s1 =>
-        rw [h1] at hcl
-        cases h2 : s.key.close with
-        | none => rw [h2] at hcl; cases hcl
-        | some t1 =>
-          rw [h2] at hcl
-          simp only [Option.map_some, Option.some.injEq] at hcl
-          simp only [Option.bind_eq_bind, Option.bind_some]
-          exact start_key hcl c
-  · simp [feed, hm, PState.key, Mode.key]
-
 /-! ## `slNext` on keys -/
 
 theorem slAt_key (F : Array Nat) (s : PState) : slAt F s.key = slAt F s := by
@@ -355,58 +140,29 @@ theorem feed_straight {s t : PState} {c : Code} (h : feed s c = some t)
   rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
   · unfold feed at h; rw [hm] at h; exact hst h
   · have hop : op ≠ .eq := fun he => hne args tok (he ▸ hm)
-    have same : ∀ v : PState, v.done = s.done → (∀ bits, v.mode ≠ .data bits) →
-        (∃ R, v.done = R ++ s.done ∧ ∀ i ∈ R, i.isEq = false) ∧ ∀ bits, v.mode = .data bits → bits = [] :=
-      fun v hv hd => ⟨⟨[], by simp [hv], by simp⟩, fun bits hb => absurd hb (hd bits)⟩
-    unfold feed at h
-    rw [hm] at h
-    simp only at h
-    split at h
-    · split at h
-      · split at h
-        · cases h; exact same _ rfl (by simp)
-        · cases h
-      · cases h
-    split at h
-    · split at h
-      · cases h
-      · split at h
-        · cases h; exact same _ rfl (by simp)
-        · split at h
-          · cases h
-          · cases h; exact same _ rfl (by simp)
-        · cases h
-    split at h
-    · split at h
-      · split at h
-        · cases h; exact same _ rfl (by simp)
-        · cases h
-      · cases h
-    · cases hcl : s.close with
-      | none => simp [hcl] at h
-      | some s1 =>
-        simp only [hcl, Option.bind_eq_bind, Option.bind_some] at h
-        obtain ⟨⟨R, hR, hRe⟩, hb⟩ := hst h
-        refine ⟨?_, hb⟩
-        unfold PState.close at hcl
-        rw [hm] at hcl
-        simp only at hcl
-        cases hf : finishTok s.nregs tok with
-        | none => simp [hf] at hcl
-        | some x =>
-          obtain ⟨a, n⟩ := x
-          simp only [hf, Option.bind_eq_bind, Option.bind_some] at hcl
-          cases hb' : op.build (args ++ [a]) with
-          | none => simp [hb'] at hcl
-          | some i =>
-            simp only [hb', Option.bind_some, Option.some.injEq] at hcl
-            subst hcl
-            have hi : i.isEq = false := build_not_eq hop hb'
-            refine ⟨R ++ [i], by rw [hR]; simp, fun j hj => ?_⟩
-            simp only [List.mem_append, List.mem_singleton] at hj
-            rcases hj with hj | rfl
-            · exact hRe j hj
-            · exact hi
+    rcases feed_ops hm h with ⟨s1, hcl, h⟩ | ⟨hd, hk⟩
+    · obtain ⟨⟨R, hR, hRe⟩, hb⟩ := hst h
+      refine ⟨?_, hb⟩
+      unfold PState.close at hcl
+      rw [hm] at hcl
+      simp only at hcl
+      cases hf : finishTok s.nregs tok with
+      | none => simp [hf] at hcl
+      | some x =>
+        obtain ⟨a, n⟩ := x
+        simp only [hf, Option.bind_eq_bind, Option.bind_some] at hcl
+        cases hb' : op.build (args ++ [a]) with
+        | none => simp [hb'] at hcl
+        | some i =>
+          simp only [hb', Option.bind_some, Option.some.injEq] at hcl
+          subst hcl
+          have hi : i.isEq = false := build_not_eq hop hb'
+          refine ⟨R ++ [i], by rw [hR]; simp, fun j hj => ?_⟩
+          simp only [List.mem_append, List.mem_singleton] at hj
+          rcases hj with hj | rfl
+          · exact hRe j hj
+          · exact hi
+    · exact ⟨⟨[], by simp [hd], by simp⟩, fun bits hb => absurd hb (feed_ops_mode hk bits)⟩
   · simp [feed, hm] at h
 
 /-! ## Straight-line code halts -/
@@ -735,35 +491,9 @@ theorem feed_data {s t : PState} {c : Code} (h : feed s c = some t) {bits : List
       subst hv; simp at hvb
   rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits'
   · unfold feed at h; rw [hm] at h; exact hst h hb
-  · unfold feed at h
-    rw [hm] at h
-    simp only at h
-    split at h
-    · split at h
-      · split at h
-        · cases h; simp at hb
-        · cases h
-      · cases h
-    split at h
-    · split at h
-      · cases h
-      · split at h
-        · cases h; simp at hb
-        · split at h
-          · cases h
-          · cases h; simp at hb
-        · cases h
-    split at h
-    · split at h
-      · split at h
-        · cases h; simp at hb
-        · cases h
-      · cases h
-    · cases hcl : s.close with
-      | none => simp [hcl] at h
-      | some s1 =>
-        simp only [hcl, Option.bind_eq_bind, Option.bind_some] at h
-        exact hst h hb
+  · rcases feed_ops hm h with ⟨s1, -, h⟩ | ⟨-, hk⟩
+    · exact hst h hb
+    · exact absurd hb (feed_ops_mode hk bits)
   · simp [feed, hm] at h
 
 theorem slStep_getD {F : Array Nat} {i : Nat} (h : i < keyCount) :
