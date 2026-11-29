@@ -39,7 +39,7 @@ def parsed (name : String) (args : List String) : Option (List String) :=
 #guard numsOf "a12 b3,4" == [12, 3, 4]
 #guard numsOf "" == []
 
-def mode : ChunkMode ATally := u2BestMode "Chaitin.U2.ChunksTest" 1000 32 32 0 3
+def mode : ChunkMode Tally := u2BestMode "Chaitin.U2.ChunksTest" 1000 32 32 0 3
 
 #guard parseJobs mode (jobsFile mode [[], [3, 12]] #[(0, 5), (5, 7)]) ==
   some ([[], [3, 12]], #[(0, 5), (5, 7)])
@@ -48,7 +48,7 @@ def mode : ChunkMode ATally := u2BestMode "Chaitin.U2.ChunksTest" 1000 32 32 0 3
 #guard parseJobs (u2BestMode "Chaitin.U2.ChunksTest" 1000 32 32 0 4)
   (jobsFile mode [[]] #[(0, 1)]) == none
 
-def big : ATally := ⟨2 ^ 100, 2 ^ 90, 2 ^ 110, 2 ^ 120, 2 ^ 121, 12345678, 87654321⟩
+def big : Tally := ⟨2 ^ 100, 2 ^ 90, 2 ^ 110, 2 ^ 120, 2 ^ 121, 12345678, 87654321⟩
 
 #guard mode.read (sliceFile mode "C000" 0 3 10 20 big) == some (10, 20, big)
 #guard (u2BestMode "Chaitin.U2.ChunksTest" 999 32 32 0 3).read
@@ -70,7 +70,7 @@ run_cmd do
   let some (splits, cuts) := parseJobs mode (← rd (mode.dir / "Jobs.lean"))
     | throwError "cannot read the frontier of {mode.full}"
   let names := sliceNames cuts.size
-  let mut vals : Array ATally := #[]
+  let mut vals : Array Tally := #[]
   for i in [0:cuts.size] do
     let some (a, n, v) := mode.read (← rd (mode.dir / s!"{names[i]!}.lean"))
       | throwError "cannot read slice {i} of {mode.full}"
@@ -85,8 +85,8 @@ run_cmd do
 /-- The call that `omega u2-run 40` prints, with its bounds. -/
 theorem omega2_bounds_run_40 :
     (68998885614 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
-  omega2_bounds_jobsBest
-    (t := u2JobsFromBest 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (runSplits 40 300) 0) rfl
+  omega2_bounds_jobs
+    (t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (runSplits 40 300) 0) rfl
     (by native_decide) (by native_decide)
 
 end Chaitin.U2.CliTests

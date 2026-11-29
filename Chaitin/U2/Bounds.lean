@@ -6,8 +6,8 @@ import Chaitin.U2.DeadSound
 /-!
 # Soundness of the U2 explorer
 
-`omega2_bounds fuel r lo hi h` turns `u2Bounds fuel r = (lo, hi)` (`Chaitin.U2.Explore`) into
-`lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and `omega2_bounds_dead_with` does the same with `deadFrom`. The
+`omega2_bounds_plain fuel r lo hi h` turns `u2BoundsPlain fuel r = (lo, hi)` (`Chaitin.U2.Explore`) into
+`lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and `omega2_bounds_plain_dead_with` does the same with `deadFrom`. The
 steps:
 * `brent_holds`: each outcome of `brent` is what the run does (`Outcome.Holds`);
 * `tailOf_eq_codes`: at a symbol boundary in program text, the mass below a prefix is the sum
@@ -359,26 +359,26 @@ theorem weight_eq (p : Word) (b : Nat) : weight p = 2 ^ b * 2⁻¹ ^ (p.length +
   rw [weight, pow_add, mul_left_comm, pow_mul_inv_pow, mul_one]
 
 /-- The bounds a tally gives on the mass below `p`, in units of `2^{-r}`. -/
-def Tally.Bounds (t : Tally) (p : Word) (r : Nat) : Prop :=
+def PlainTally.Bounds (t : PlainTally) (p : Word) (r : Nat) : Prop :=
   (t.halt : ℝ≥0∞) * 2⁻¹ ^ r ≤ tailOf Halts p ∧ tailOf Halts p ≤ (t.hi : ℝ≥0∞) * 2⁻¹ ^ r
 
-theorem Tally.add_halt (a b : Tally) : (a + b).halt = a.halt + b.halt := rfl
+theorem PlainTally.add_halt (a b : PlainTally) : (a + b).halt = a.halt + b.halt := rfl
 
-theorem Tally.add_hi (a b : Tally) : (a + b).hi = a.hi + b.hi := by
+theorem PlainTally.add_hi (a b : PlainTally) : (a + b).hi = a.hi + b.hi := by
   show a.halt + b.halt + (a.text + b.text) + (a.data + b.data) + (a.undec + b.undec) =
     a.halt + a.text + a.data + a.undec + (b.halt + b.text + b.data + b.undec)
   omega
 
-theorem bounds_open (p : Word) (b : Nat) (t : Tally) (h0 : t.halt = 0) (hb : 2 ^ b ≤ t.hi) :
+theorem plainBounds_open (p : Word) (b : Nat) (t : PlainTally) (h0 : t.halt = 0) (hb : 2 ^ b ≤ t.hi) :
     t.Bounds p (p.length + b) := by
   refine ⟨by simp [h0], (tailOf_le_weight halts_prefixFree p).trans ?_⟩
   rw [weight_eq p b]
   gcongr
   exact_mod_cast hb
 
-theorem bounds_dead {p : Word} (h : ∀ u, ¬ Halts (p ++ u)) (r : Nat) : (0 : Tally).Bounds p r := by
-  rw [Tally.Bounds, tailOf_of_dead h]
-  exact ⟨by simp [show (0 : Tally).halt = 0 from rfl], by simp⟩
+theorem plainBounds_dead {p : Word} (h : ∀ u, ¬ Halts (p ++ u)) (r : Nat) : (0 : PlainTally).Bounds p r := by
+  rw [PlainTally.Bounds, tailOf_of_dead h]
+  exact ⟨by simp [show (0 : PlainTally).halt = 0 from rfl], by simp⟩
 
 /-- `dead` accepts only configurations from which no run halts, on any input. -/
 def DeadCheck.Sound (dead : DeadCheck) : Prop :=
@@ -396,29 +396,29 @@ theorem exploreD_sound {dead : DeadCheck} (hdead : dead.Sound) (P : Program) (fu
     cases ho : outcome P fuel d with
     | halt =>
       simp only
-      rw [Tally.Bounds, tailOf_of_mem halts_prefixFree (halts_of_outcome_halt hd ho),
+      rw [PlainTally.Bounds, tailOf_of_mem halts_prefixFree (halts_of_outcome_halt hd ho),
         weight_eq p b]
-      simp [Tally.hi]
-    | fatal => exact bounds_dead (dead_of_outcome_fatal hd ho) _
-    | loops => exact bounds_dead (dead_of_outcome_loops hd ho) _
+      simp [PlainTally.hi]
+    | fatal => exact plainBounds_dead (dead_of_outcome_fatal hd ho) _
+    | loops => exact plainBounds_dead (dead_of_outcome_loops hd ho) _
     | undecided c =>
       simp only
       split
-      · next hc => exact bounds_dead (dead_of_outcome_undecided hd ho (hdead _ _ _ hc)) _
-      · exact bounds_open p b _ rfl (by simp [Tally.hi])
+      · next hc => exact plainBounds_dead (dead_of_outcome_undecided hd ho (hdead _ _ _ hc)) _
+      · exact plainBounds_open p b _ rfl (by simp [PlainTally.hi])
     | eof c =>
       simp only
       split
-      · next hc => exact bounds_dead (dead_of_outcome_eof hd ho (hdead _ _ _ hc)) _
+      · next hc => exact plainBounds_dead (dead_of_outcome_eof hd ho (hdead _ _ _ hc)) _
       match b with
-      | 0 => exact bounds_open p 0 _ rfl (by simp [Tally.hi])
+      | 0 => exact plainBounds_open p 0 _ rfl (by simp [PlainTally.hi])
       | b + 1 =>
         have h0 := exploreD_sound hdead P fuel b (d ++ [false]) (p ++ [false]) (decode_append hd _)
         have h1 := exploreD_sound hdead P fuel b (d ++ [true]) (p ++ [true]) (decode_append hd _)
         simp only [List.length_append, List.length_singleton,
           show p.length + 1 + b = p.length + (b + 1) by omega] at h0 h1
-        rw [Tally.Bounds, tailOf_eq, ite_eq_right (not_halts_of_outcome_eof hd ho), zero_add,
-          Tally.add_halt, Tally.add_hi]
+        rw [PlainTally.Bounds, tailOf_eq, ite_eq_right (not_halts_of_outcome_eof hd ho), zero_add,
+          PlainTally.add_halt, PlainTally.add_hi]
         push_cast
         rw [add_mul, add_mul]
         exact ⟨add_le_add h0.1 h1.1, add_le_add h0.2 h1.2⟩
@@ -451,7 +451,7 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) :
         | some s' =>
           match s'.finish with
           | some (P, d) => exploreD dead P fuel b d
-          | none => exploreT dead fuel b s' : Tally).Bounds (p ++ c.toBits)
+          | none => exploreT dead fuel b s' : PlainTally).Bounds (p ++ c.toBits)
             (p.length + (b + 4)) := by
       intro c
       have hpc := parse_append_code hp hm c
@@ -459,7 +459,7 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) :
       cases hf : feed s c with
       | none =>
         rw [hf] at hpc
-        exact bounds_dead (not_halts_of_parse_none hpc) _
+        exact plainBounds_dead (not_halts_of_parse_none hpc) _
       | some s' =>
         rw [hf] at hpc
         simp only
@@ -474,15 +474,15 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) :
           rw [hl]
           exact exploreT_sound hdead fuel b s' _ (by simpa using hpc)
             (PState.finish_eq_none_iff.mp hfin)
-    rw [Tally.Bounds, tailOf_eq_codes hp hm, cast_foldr_add Tally.halt rfl Tally.add_halt,
-      cast_foldr_add Tally.hi rfl Tally.add_hi]
+    rw [PlainTally.Bounds, tailOf_eq_codes hp hm, cast_foldr_add PlainTally.halt rfl PlainTally.add_halt,
+      cast_foldr_add PlainTally.hi rfl PlainTally.add_hi]
     simp only [← List.sum_map_mul_right]
     exact ⟨List.sum_le_sum fun c _ => (hc c).1, List.sum_le_sum fun c _ => (hc c).2⟩
   | 0, s, p, _, _ | 1, s, p, _, _ | 2, s, p, _, _ | 3, s, p, _, _ => by
     simp only [exploreT]
-    exact bounds_open p _ _ rfl (by simp [Tally.hi])
+    exact plainBounds_open p _ _ rfl (by simp [PlainTally.hi])
 
-theorem omega2_bounds_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) :
+theorem omega2_bounds_plain_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) :
     let t := exploreT dead fuel r PState.init
     (t.halt : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi : ℝ≥0∞) / 2 ^ r := by
   have hs := exploreT_sound hdead fuel r PState.init [] rfl (by intro bits h; cases h)
@@ -491,11 +491,11 @@ theorem omega2_bounds_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) 
   exact hs
 
 /-- Plain bounds on `Ω_U2` from the explorer: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
-theorem omega2_bounds (fuel r lo hi : Nat) (h : u2Bounds fuel r = (lo, hi)) :
+theorem omega2_bounds_plain (fuel r lo hi : Nat) (h : u2BoundsPlain fuel r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ r := by
-  simp only [u2Bounds, u2Tally, Prod.mk.injEq] at h
+  simp only [u2BoundsPlain, u2TallyPlain, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_of DeadCheck.sound_false fuel r
+  exact omega2_bounds_plain_of DeadCheck.sound_false fuel r
 
 theorem deadFrom_check_sound {T budget : Nat} : DeadCheck.Sound fun P pc regs =>
     deadFrom P T budget pc regs :=
@@ -503,17 +503,17 @@ theorem deadFrom_check_sound {T budget : Nat} : DeadCheck.Sound fun P pc regs =>
 
 /-- Bounds on `Ω_U2` from the explorer with the check for unreachable `%` (`deadFrom`), capped
 at `T` and searching for at most `budget` steps: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
-theorem omega2_bounds_dead_with (T budget fuel r lo hi : Nat)
-    (h : u2BoundsDeadWith T budget fuel r = (lo, hi)) :
+theorem omega2_bounds_plain_dead_with (T budget fuel r lo hi : Nat)
+    (h : u2BoundsPlainDeadWith T budget fuel r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ r := by
-  simp only [u2BoundsDeadWith, u2TallyDeadWith, Prod.mk.injEq] at h
+  simp only [u2BoundsPlainDeadWith, u2TallyPlainDeadWith, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_of deadFrom_check_sound fuel r
+  exact omega2_bounds_plain_of deadFrom_check_sound fuel r
 
 /-- Bounds on `Ω_U2` from the explorer with the check for unreachable `%` (`deadFrom`):
 `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
-theorem omega2_bounds_dead (fuel r lo hi : Nat) (h : u2BoundsDead fuel r = (lo, hi)) :
+theorem omega2_bounds_plain_dead (fuel r lo hi : Nat) (h : u2BoundsPlainDead fuel r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ r :=
-  omega2_bounds_dead_with deadCap deadBudget fuel r lo hi h
+  omega2_bounds_plain_dead_with deadCap deadBudget fuel r lo hi h
 
 end Chaitin.U2

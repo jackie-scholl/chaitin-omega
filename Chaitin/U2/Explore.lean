@@ -5,22 +5,22 @@ import Std.Data.HashMap.Lemmas
 # Plain bounds on Ω_U2
 
 `exploreT fuel r PState.init` walks the words of U2 up to `r` bits and sums, in units of
-`2^{-r}`, the weight of the halting ones (`Tally.halt`) and of the prefixes it leaves open. It
+`2^{-r}`, the weight of the halting ones (`PlainTally.halt`) and of the prefixes it leaves open. It
 walks the program text symbol by symbol through `feed`, and below a complete program its data
 bit by bit. At each data prefix `d` it runs the program on `d` from the start with `brent`:
 * `%` with every bit read: the word halts, and it is the only halting word below it;
 * an illegal branch, `%` with data left, or an exact repeat of the configuration: no extension
   of `d` halts, because the run reads nothing past `d`;
 * a read past `d` (`eof`): the walk goes on to `d0` and `d1`;
-* still running after `fuel` steps: the prefix is open (`Tally.undec`).
+* still running after `fuel` steps: the prefix is open (`PlainTally.undec`).
 
 At a read past `d` and at a run still going, a check `dead` may show that the run never reaches
 `%` from its current configuration, whatever data follows; the prefix then adds nothing.
-`u2Tally` uses no check, and `u2TallyDead` uses `deadFrom` (`Chaitin.U2.Dead`).
+`u2TallyPlain` uses no check, and `u2TallyPlainDead` uses `deadFrom` (`Chaitin.U2.Dead`).
 
 An open prefix of `k` bits adds its full weight `2^{r-k}` to the upper bound: text prefixes
-with fewer than 4 bits left (`Tally.text`), and data prefixes of `r` bits whose run still
-wants to read (`Tally.data`). The soundness proof is `Chaitin.U2.omega2_bounds`.
+with fewer than 4 bits left (`PlainTally.text`), and data prefixes of `r` bits whose run still
+wants to read (`PlainTally.data`). The soundness proof is `Chaitin.U2.omega2_bounds_plain`.
 
 The kernel evaluates `exploreT` for the certificates checked by `decide +kernel`.
 -/
@@ -86,7 +86,7 @@ def brentS (P : Program) : Nat → Config → Config → Nat → Nat → Stop
 def Config.push (c : Config) (x : Bool) : Config := { c with input := c.input ++ [x] }
 
 /-- Weights in units of `2^{-r}`: of halting words, and of the open prefixes of each kind. -/
-structure Tally where
+structure PlainTally where
   halt : Nat
   /-- Program text with fewer than 4 bits left. -/
   text : Nat
@@ -96,19 +96,19 @@ structure Tally where
   undec : Nat
   deriving DecidableEq, Repr
 
-instance : Add Tally := ⟨fun a b => ⟨a.halt + b.halt, a.text + b.text, a.data + b.data,
+instance : Add PlainTally := ⟨fun a b => ⟨a.halt + b.halt, a.text + b.text, a.data + b.data,
   a.undec + b.undec⟩⟩
 
-instance : Zero Tally := ⟨⟨0, 0, 0, 0⟩⟩
+instance : Zero PlainTally := ⟨⟨0, 0, 0, 0⟩⟩
 
 /-- The upper bound. -/
-def Tally.hi (t : Tally) : Nat := t.halt + t.text + t.data + t.undec
+def PlainTally.hi (t : PlainTally) : Nat := t.halt + t.text + t.data + t.undec
 
 /-- A check that no run of the program from `(pc, regs)` halts, for any data. -/
 abbrev DeadCheck := Program → Nat → Array Nat → Bool
 
 /-- The data prefixes `d` of a complete program `P`, with `b` more bits allowed. -/
-def exploreD (dead : DeadCheck) (P : Program) (fuel : Nat) : Nat → List Bool → Tally
+def exploreD (dead : DeadCheck) (P : Program) (fuel : Nat) : Nat → List Bool → PlainTally
   | b, d =>
     match outcome P fuel d with
     | .halt => ⟨2 ^ b, 0, 0, 0⟩
@@ -124,7 +124,7 @@ def exploreD (dead : DeadCheck) (P : Program) (fuel : Nat) : Nat → List Bool �
 from the start on the longer data: `brentS P n sp c pow lam` is the run on the current data
 prefix, and `b` more bits are allowed. It gives the same tally (`exploreDR_eq`). -/
 def exploreDR (dead : DeadCheck) (P : Program) :
-    Nat → Nat → Config → Config → Nat → Nat → Tally
+    Nat → Nat → Config → Config → Nat → Nat → PlainTally
   | b, n, sp, c, pow, lam =>
     match brentS P n sp c pow lam with
     | .halt => ⟨2 ^ b, 0, 0, 0⟩
@@ -152,7 +152,7 @@ def DeadCache.check (dead : DeadCheck) (P : Program) (m : DeadCache) (pc : Nat)
 /-- `exploreDR`, threading a cache of the verdicts of `dead`: the runs of one program on
 different data prefixes often read past the data at the same configuration. -/
 def exploreDRC (dead : DeadCheck) (P : Program) :
-    Nat → Nat → Config → Config → Nat → Nat → DeadCache → Tally × DeadCache
+    Nat → Nat → Config → Config → Nat → Nat → DeadCache → PlainTally × DeadCache
   | b, n, sp, c, pow, lam, m =>
     match brentS P n sp c pow lam with
     | .halt => (⟨2 ^ b, 0, 0, 0⟩, m)
@@ -232,7 +232,7 @@ theorem exploreDRC_spec {dead : DeadCheck} {P : Program} : ∀ b n sp c pow lam 
 
 /-- `exploreDR` by `exploreDRC`, from an empty cache. -/
 def exploreDRMemo (dead : DeadCheck) (P : Program) (b n : Nat) (sp c : Config) (pow lam : Nat) :
-    Tally :=
+    PlainTally :=
   (exploreDRC dead P b n sp c pow lam ∅).1
 
 /-- Compiled code runs `exploreDRMemo` for `exploreDR`. -/
@@ -242,11 +242,11 @@ def exploreDRMemo (dead : DeadCheck) (P : Program) (b n : Nat) (sp c : Config) (
   simp at h
 
 /-- `exploreD dead P fuel b d`, by `exploreDR`. -/
-def exploreDS (dead : DeadCheck) (P : Program) (fuel b : Nat) (d : List Bool) : Tally :=
+def exploreDS (dead : DeadCheck) (P : Program) (fuel b : Nat) (d : List Bool) : PlainTally :=
   exploreDR dead P b fuel (P.start d) (P.start d) 1 0
 
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` more bits allowed. -/
-def exploreT (dead : DeadCheck) (fuel : Nat) : Nat → PState → Tally
+def exploreT (dead : DeadCheck) (fuel : Nat) : Nat → PState → PlainTally
   | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>
       (match feed s c with
         | none => 0
@@ -257,26 +257,26 @@ def exploreT (dead : DeadCheck) (fuel : Nat) : Nat → PState → Tally
   | b, _ => ⟨0, 2 ^ b, 0, 0⟩
 
 /-- The tally of every word of at most `r` bits, with no check for unreachable `%`. -/
-def u2Tally (fuel r : Nat) : Tally := exploreT (fun _ _ _ => false) fuel r PState.init
+def u2TallyPlain (fuel r : Nat) : PlainTally := exploreT (fun _ _ _ => false) fuel r PState.init
 
 /-- The tally of every word of at most `r` bits, with `deadFrom` capped at `T` and searching
 for at most `budget` steps. -/
-def u2TallyDeadWith (T budget fuel r : Nat) : Tally :=
+def u2TallyPlainDeadWith (T budget fuel r : Nat) : PlainTally :=
   exploreT (fun P pc regs => deadFrom P T budget pc regs) fuel r PState.init
 
-def u2TallyDead (fuel r : Nat) : Tally := u2TallyDeadWith deadCap deadBudget fuel r
+def u2TallyPlainDead (fuel r : Nat) : PlainTally := u2TallyPlainDeadWith deadCap deadBudget fuel r
 
-/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_dead_with`). -/
-def u2BoundsDeadWith (T budget fuel r : Nat) : Nat × Nat :=
-  let t := u2TallyDeadWith T budget fuel r
+/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_plain_dead_with`). -/
+def u2BoundsPlainDeadWith (T budget fuel r : Nat) : Nat × Nat :=
+  let t := u2TallyPlainDeadWith T budget fuel r
   (t.halt, t.hi)
 
-/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds`). -/
-def u2Bounds (fuel r : Nat) : Nat × Nat :=
-  let t := u2Tally fuel r
+/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_plain`). -/
+def u2BoundsPlain (fuel r : Nat) : Nat × Nat :=
+  let t := u2TallyPlain fuel r
   (t.halt, t.hi)
 
-/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_dead`). -/
-def u2BoundsDead (fuel r : Nat) : Nat × Nat := u2BoundsDeadWith deadCap deadBudget fuel r
+/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_plain_dead`). -/
+def u2BoundsPlainDead (fuel r : Nat) : Nat × Nat := u2BoundsPlainDeadWith deadCap deadBudget fuel r
 
 end Chaitin.U2

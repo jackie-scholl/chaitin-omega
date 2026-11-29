@@ -17,18 +17,18 @@ open Chaitin.U2
 theorem B32T32D0.length : (u2Jobs B32T32D0.splits 32).length = 460 := by native_decide
 
 theorem B32T32D0.total :
-    u2JobsFromBest 1000 B32T32D0.E B32T32D0.Ed 32 B32T32D0.splits 0 =
+    u2JobsFrom 1000 B32T32D0.E B32T32D0.Ed 32 B32T32D0.splits 0 =
       ⟨268469428, 0, 128118639624, 4541788463890388, 4541670217482240, 550, 110⟩ := by
-  have e3 : u2JobsFromBest 1000 B32T32D0.E B32T32D0.Ed 32 B32T32D0.splits 460 = 0 :=
-    u2JobsFromBest_of_length (Nat.le_of_eq B32T32D0.length)
-  have e2 := u2JobsFromBest_step B32T32D0.C002.chunk e3
-  have e1 := u2JobsFromBest_step B32T32D0.C001.chunk e2
-  have e0 := u2JobsFromBest_step B32T32D0.C000.chunk e1
+  have e3 : u2JobsFrom 1000 B32T32D0.E B32T32D0.Ed 32 B32T32D0.splits 460 = 0 :=
+    u2JobsFrom_of_length (Nat.le_of_eq B32T32D0.length)
+  have e2 := u2JobsFrom_step B32T32D0.C002.chunk e3
+  have e1 := u2JobsFrom_step B32T32D0.C001.chunk e2
+  have e0 := u2JobsFrom_step B32T32D0.C000.chunk e1
   exact e0.trans rfl
 
 theorem omega2_bounds_B32T32D0 :
     (269526895 : ℝ≥0∞) / 2 ^ 32 ≤ Ω_U2 ∧ Ω_U2 ≤ 269526898 / 2 ^ 32 :=
-  omega2_bounds_jobsBest B32T32D0.total rfl rfl
+  omega2_bounds_jobs B32T32D0.total rfl rfl
 
 open Lean in
 run_cmd do

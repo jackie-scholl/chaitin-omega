@@ -8,7 +8,7 @@ namespace Chaitin.U2.ChunksTest.B32T32D0.C001
 open Chaitin.U2
 
 theorem chunk :
-    u2ChunkSumBest 1000 E Ed 32 splits 172 144 =
+    u2ChunkSum 1000 E Ed 32 splits 172 144 =
       ⟨16970, 0, 42974981084, 814058713550, 773094113280, 195, 35⟩ := by
   native_decide
 

@@ -12,7 +12,7 @@ import Chaitin.U2.StraightLine
   without `=`; with `hmass_straight` (`Chaitin.U2.StraightLine`) the completions halt with at
   least the mass of `B %`.
 * `qOf_sound`, `slSound_iter`, `tailOf_ge_potLo`: the lower bound, used by the combined
-  explorer (`Chaitin.U2.omega2_bounds_best`).
+  explorer (`Chaitin.U2.omega2_bounds`).
 -/
 
 open scoped ENNReal

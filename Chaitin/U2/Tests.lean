@@ -235,8 +235,8 @@ def countMass (r : Nat) : Nat :=
   ((countU2 r 10000).halts.toList.zipIdx.map fun (n, k) => n * 2 ^ (r - k)).sum
 
 #guard (countU2 36 10000).unknown.all (· == 0)
-#guard (u2Tally 1000 36).halt == countMass 36
-#guard (u2TallyDead 1000 36).halt == countMass 36
+#guard (u2TallyPlain 1000 36).halt == countMass 36
+#guard (u2TallyPlainDead 1000 36).halt == countMass 36
 
 /-! ## The potential bound on open text, derived by hand
 
@@ -350,10 +350,10 @@ bounds. One data node each. -/
   ⟨1, 0, 0, 0, 0, 0, 1⟩
 
 /- The combined explorer only tightens: at 28 bits it keeps every halting word of
-`u2BoundsDead`, and bounds the runs still reading and the open text. -/
+`u2BoundsPlainDead`, and bounds the runs still reading and the open text. -/
 #guard
-  let (lo, hi) := u2BoundsBest 1000 28 0 0
-  let (lo', hi') := u2BoundsDead 1000 28
+  let (lo, hi) := u2Bounds 1000 28 0 0
+  let (lo', hi') := u2BoundsPlainDead 1000 28
   lo' ≤ lo && hi ≤ hi'
 
 /-! ## Jobs, derived by hand
@@ -365,10 +365,10 @@ Splitting nothing leaves the root as the only job. -/
 
 #guard (u2Jobs [[]] 8).map (fun j => (j.1, j.2.1)) ==
   [([8], 4), ([10], 4), ([11], 4), ([12], 4), ([13], 4)]
-#guard u2ChunkSumBest 1000 0 0 8 [[]] 4 1 == ⟨16, 0, 0, 0, 0, 0, 1⟩
+#guard u2ChunkSum 1000 0 0 8 [[]] 4 1 == ⟨16, 0, 0, 0, 0, 0, 1⟩
 #guard (u2Jobs [] 8).map (fun j => (j.1, j.2.1)) == [([], 8)]
-#guard u2JobsFromBest 1000 0 0 20 [[], [12], [12, 0]] 0 ==
-  u2ChunkSumBest 1000 0 0 20 [[], [12], [12, 0]] 0 3 + u2JobsFromBest 1000 0 0 20 [[], [12], [12, 0]] 3
+#guard u2JobsFrom 1000 0 0 20 [[], [12], [12, 0]] 0 ==
+  u2ChunkSum 1000 0 0 20 [[], [12], [12, 0]] 0 3 + u2JobsFrom 1000 0 0 20 [[], [12], [12, 0]] 3
 
 /-! ## Frozen regression values: 30–52 bits
 

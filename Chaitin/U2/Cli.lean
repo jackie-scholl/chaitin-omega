@@ -12,12 +12,12 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
   (`Chaitin.U2.countU2`) next to Table 2 of Calude & Dinneen (2007), and the binary digits of the
   partial sums `Ω^k_{U2}`.
 * `u2-best R [t] [td] [fuel]` (or `u2-bounds`, `bounds`) prints the bounds of the combined
-  explorer (`Chaitin.U2.u2TallyBest`, `omega2_bounds_best`) with depth at most `R`: a text prefix
+  explorer (`Chaitin.U2.u2Tally`, `omega2_bounds`) with depth at most `R`: a text prefix
   stops when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
-* `u2-run R [t] [td] [fuel] [target]` runs the proved bounds function `u2JobsFromBest` with its
-  jobs evaluated in parallel (`omega2_bounds_jobsBest`, `u2RunValue_eq`).
+* `u2-run R [t] [td] [fuel] [target]` runs the proved bounds function `u2JobsFrom` with its
+  jobs evaluated in parallel (`omega2_bounds_jobs`, `u2RunValue_eq`).
 * `u2-chunks-best R t td root [slices] [fuel] [module]` writes a chunked certificate for the job
-  value `u2JobValBest` (`Chaitin.U2.ChunkGen`), and `u2-estimate-best R [t] [td] [samples]
+  value `u2JobVal` (`Chaitin.U2.ChunkGen`), and `u2-estimate-best R [t] [td] [samples]
   [threads] [fuel]` estimates its cost and result from sampled runs (untrusted).
 * `u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`, untrusted) measure
   how much of the open text charge is real halting mass.
@@ -27,7 +27,7 @@ namespace Chaitin.U2.Cli
 
 open Chaitin.Cli Chaitin.U2.ChunkGen
 
-deriving instance Inhabited for Tally
+deriving instance Inhabited for PlainTally
 
 instance : Inhabited PState := ⟨PState.init⟩
 
@@ -62,7 +62,7 @@ def u2Table (maxLen fuel : Nat) : IO Unit := do
 /-! ### `u2-best` and `u2-run` -/
 
 /-- The bounds of a combined tally in units of `2^{-R}`, its gap, nodes and precision. -/
-def printTally (R fuel : Nat) (x : ATally) (ms : Nat) : IO Unit := do
+def printTally (R fuel : Nat) (x : Tally) (ms : Nat) : IO Unit := do
   let lo := x.lo potD
   let hi := x.hi potD
   IO.println s!"{lo} / 2^{R} ≤ Ω_U2 ≤ {hi} / 2^{R}   ({ms} ms)"
@@ -72,20 +72,20 @@ def printTally (R fuel : Nat) (x : ATally) (ms : Nat) : IO Unit := do
   IO.println (sharedLine R lo hi)
 
 def u2BestCmd (R t td fuel : Nat) : IO Unit := do
-  let (x, ms) ← timed (·.halt == 0) fun _ => u2TallyBest fuel R (u2Thresh R t) (u2Thresh R td)
+  let (x, ms) ← timed (·.halt == 0) fun _ => u2Tally fuel R (u2Thresh R t) (u2Thresh R td)
   printTally R fuel x ms
 
-/-- What `u2-run` computes: the value of every job, in parallel, summed as `u2JobsFromBest`
+/-- What `u2-run` computes: the value of every job, in parallel, summed as `u2JobsFrom`
 sums them. -/
-def u2RunValue (fuel E Ed R : Nat) (splits : List (List Nat)) : ATally :=
-  sumTA (parMap (u2JobValBest fuel E Ed) (u2Jobs splits R))
+def u2RunValue (fuel E Ed R : Nat) (splits : List (List Nat)) : Tally :=
+  Tally.sum (parMap (u2JobVal fuel E Ed) (u2Jobs splits R))
 
 theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
-    u2RunValue fuel E Ed R splits = u2JobsFromBest fuel E Ed R splits 0 := by
-  simp [u2RunValue, parMap_eq, u2JobsFromBest]
+    u2RunValue fuel E Ed R splits = u2JobsFrom fuel E Ed R splits 0 := by
+  simp [u2RunValue, parMap_eq, u2JobsFrom]
 
-/-- The proved program, run: `u2JobsFromBest fuel E Ed R splits 0` (by `u2RunValue_eq`) with the
-jobs evaluated in parallel. `omega2_bounds_jobsBest` proves that its `lo` and `hi` bound
+/-- The proved program, run: `u2JobsFrom fuel E Ed R splits 0` (by `u2RunValue_eq`) with the
+jobs evaluated in parallel. `omega2_bounds_jobs` proves that its `lo` and `hi` bound
 `Ω_U2`. -/
 def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
   let splits := runSplits R target
@@ -94,7 +94,7 @@ def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
   let (x, ms) ← timed (·.halt == 0) fun _ =>
     u2RunValue fuel (u2Thresh R t) (u2Thresh R td) R splits
   printTally R fuel x ms
-  IO.println s!"  by omega2_bounds_jobsBest (in Chaitin.U2) on u2JobsFromBest {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (runSplits {R} {target}) 0, with Lean {Lean.versionString}"
+  IO.println s!"  by omega2_bounds_jobs (in Chaitin.U2) on u2JobsFrom {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (runSplits {R} {target}) 0, with Lean {Lean.versionString}"
 
 /-! ### The frontier of `u2-chunks-best` and `u2-estimate-best` -/
 
@@ -256,7 +256,7 @@ bits, stratify the jobs by that time, run a random sample (seeded) from every st
 depth within a time budget, and scale the sampled times and tallies up to all jobs. Every phase
 stops starting runs at its deadline, and the command stops waiting for runs within 3 minutes:
 it exits with 1 when a run was still going at the end. Untrusted: nothing here is a proof. -/
-def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fuel : Nat) :
+def u2EstimateWith (label : String) (jv : Job → PlainTally) (r n samples threads fuel : Nat) :
     IO UInt32 := do
   let hw := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
   let threads := if threads == 0 then hw else threads
@@ -266,8 +266,8 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   let workers := hw
   IO.println s!"{label}: an untrusted estimate from sampled runs, not a proof"
   let stragglers ← IO.mkRef false
-  let force (x : Tally) := x.halt + x.text == 0
-  let measure (todo : Array Job) : IO (Option (Array (Nat × Tally))) := do
+  let force (x : PlainTally) := x.halt + x.text == 0
+  let measure (todo : Array Job) : IO (Option (Array (Nat × PlainTally))) := do
     let (out, going) ← pool workers (todo.map fun (p, b, s) => (p, b - shift, s)) jv force
       (tStart + 40000) (tStart + 60000)
     unless going.isEmpty do stragglers.set true
@@ -306,11 +306,11 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   let (out, going) ← pool workers queue (fun (_, j) => jv jobs[j]!) force deadline hard
   let tSample ← IO.monoMsNow
   let now ← IO.monoNanosNow
-  let mut res : Array (Nat × Nat × Nat × Tally) := #[]
+  let mut res : Array (Nat × Nat × Nat × PlainTally) := #[]
   for (h, j) in queue, o in out do
     if let some (ns, x) := o then res := res.push (h, j, ns, x)
   -- Runs still going: their elapsed time is a lower bound on their time; their tally is unknown.
-  let censored : Array (Nat × Nat × Nat × Tally) := going.map fun (i, t0) =>
+  let censored : Array (Nat × Nat × Nat × PlainTally) := going.map fun (i, t0) =>
     let (h, j) := queue[i]!
     (h, j, now - t0, 0)
   let unfinished := censored.size
@@ -320,8 +320,8 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
     IO.println s!"  {unfinished} runs were still going at {(hard - tProxy) / 1000} s: they count at their elapsed time in the CPU time, which is then a lower bound, and not in the gap (biased low where they are)"
   -- The quantities: full-depth `y` against the proxy `x`, per job.
   let potD := potD.toFloat
-  let gapOf (t : Tally) : Float := t.data.toFloat + t.undec.toFloat + t.text.toFloat / potD
-  let qs : Array (String × Bool × (Nat → Nat → Tally → Float) × (Nat → Float)) := #[
+  let gapOf (t : PlainTally) : Float := t.data.toFloat + t.undec.toFloat + t.text.toFloat / potD
+  let qs : Array (String × Bool × (Nat → Nat → PlainTally → Float) × (Nat → Float)) := #[
     ("time", true, fun _ ns _ => ns.toFloat, fun j => px[j]!.1.toFloat),
     ("halt", false, fun j _ t => Float.ofInt ((t.halt : Int) - (scale[j]! * px[j]!.2.halt : Nat)),
       fun _ => 0),
@@ -330,8 +330,8 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
     ("data", true, fun _ _ t => t.data.toFloat, fun j => (scale[j]! * px[j]!.2.data).toFloat),
     ("undec", true, fun _ _ t => t.undec.toFloat, fun j => (scale[j]! * px[j]!.2.undec).toFloat),
     ("gap", true, fun _ _ t => gapOf t, fun j => scale[j]!.toFloat * gapOf px[j]!.2)]
-  let est (smp : Array (Nat × Nat × Nat × Tally))
-      (q : String × Bool × (Nat → Nat → Tally → Float) × (Nat → Float)) : Est := Id.run do
+  let est (smp : Array (Nat × Nat × Nat × PlainTally))
+      (q : String × Bool × (Nat → Nat → PlainTally → Float) × (Nat → Float)) : Est := Id.run do
     let (_, ratio, fy, fx) := q
     let ys := smp.map fun (_, j, ns, t) => fy j ns t
     let xs := smp.map fun (_, j, _, _) => fx j
@@ -387,14 +387,14 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   if ← stragglers.get then IO.Process.exit 0
   return 0
 
-/-- The combined job value as a `Tally` for the estimate: the lower charges (data leaves and
+/-- The combined job value as a `PlainTally` for the estimate: the lower charges (data leaves and
 open text) go to the lower bound, and the width of all charges to the open text. -/
-def bestAsTally (x : ATally) : Tally :=
+def tallyAsPlain (x : Tally) : PlainTally :=
   ⟨x.halt + x.dlo / potD, x.text + x.dhi - x.dlo, 0, x.undec⟩
 
 def u2EstimateBest (R t td samples threads fuel : Nat) : IO UInt32 :=
   u2EstimateWith s!"u2-estimate-best R {R} t {t} td {td} fuel {fuel}"
-    (fun j => bestAsTally (u2JobValBest fuel (u2Thresh R t) (u2Thresh R td) j)) R R samples
+    (fun j => tallyAsPlain (u2JobVal fuel (u2Thresh R t) (u2Thresh R td) j)) R R samples
     threads fuel
 
 /-! ### The command table -/
@@ -415,7 +415,7 @@ def commands : List Command := [
     run := fun a => ok (u2BestCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3)) },
   { names := ["u2-run"]
     params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000", opt "target" "300"]
-    help := "the proved bounds function u2JobsFromBest, at least `target` jobs in parallel"
+    help := "the proved bounds function u2JobsFrom, at least `target` jobs in parallel"
     run := fun a => ok (u2RunCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4)) },
   { names := ["u2-chunks-best"]
     params := [req "R", req "t", req "td", req "root" .str, opt "slices" "32", opt "fuel" "1000",

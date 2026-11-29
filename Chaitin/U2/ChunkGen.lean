@@ -8,8 +8,8 @@ checked by Lean when they are built.
 
 A certificate `<pkg>.<base>` has a jobs module `<pkg>.<base>.Jobs` (the frontier `splits` and
 the thresholds), one module per slice `<pkg>.<base>.C<i>` (the value of a range of jobs, by
-`native_decide`), and a root module `<pkg>.<base>` that adds them up with `u2JobsFromBest_step`
-and `u2JobsFromBest_of_length` into a bound on `Ω_U2` by `omega2_bounds_jobsBest`.
+`native_decide`), and a root module `<pkg>.<base>` that adds them up with `u2JobsFrom_step`
+and `u2JobsFrom_of_length` into a bound on `Ω_U2` by `omega2_bounds_jobs`.
 -/
 
 namespace Chaitin.U2.ChunkGen
@@ -54,12 +54,12 @@ def numsOf (l : String) : List Nat :=
 
 def showPath (p : List Nat) : String := "[" ++ ", ".intercalate (p.map toString) ++ "]"
 
-def showATally (t : ATally) : List String :=
+def showTally (t : Tally) : List String :=
   [t.halt, t.undec, t.text, t.dlo, t.dhi, t.tnodes, t.dnodes].map toString
 
 /-- A tally as `⟨…⟩`, the first line starting with `first`, wrapped below it. -/
-def wrapATally (first : String) (t : ATally) (tail : String) : String :=
-  wrapList (first ++ "⟨") (String.ofList (List.replicate (first.length + 1) ' ')) (showATally t)
+def wrapTally (first : String) (t : Tally) (tail : String) : String :=
+  wrapList (first ++ "⟨") (String.ofList (List.replicate (first.length + 1) ' ')) (showTally t)
     (100 - tail.length - 1) ++ "⟩" ++ tail
 
 /-- The text after `pre` in `s` up to `post`. -/
@@ -143,21 +143,21 @@ def stopsText (t td : Nat) : String :=
 
 /-- The combined job value with the thresholds of `u2-best R t td`, the certificate under the
 module prefix `pkg`. -/
-def u2BestMode (pkg : String) (fuel R t td slices : Nat) : ChunkMode ATally :=
+def u2BestMode (pkg : String) (fuel R t td slices : Nat) : ChunkMode Tally :=
   let base := s!"B{R}T{t}D{td}"
   let full := s!"{pkg}.{base}"
   { pkg, base,
     header := s!"-- u2-chunks-best R {R} t {t} td {td} slices {slices} fuel {fuel}",
     cmd := s!"u2-chunks-best {R} {t} {td}", imp := "Chaitin.U2.Best", n := R,
-    val := u2JobValBest fuel (u2Thresh R t) (u2Thresh R td),
+    val := u2JobVal fuel (u2Thresh R t) (u2Thresh R td),
     cost := fun x => x.tnodes + x.dnodes
     defs := s!"def E : Nat := Chaitin.U2.u2Thresh {R} {t}\n\ndef Ed : Nat := Chaitin.U2.u2Thresh {R} {td}\n"
     stmt := fun a n v =>
-      s!"theorem chunk :\n    u2ChunkSumBest {fuel} E Ed {R} splits {a} {n} =\n" ++
-      wrapATally "      " v " := by" ++ "\n  native_decide"
+      s!"theorem chunk :\n    u2ChunkSum {fuel} E Ed {R} splits {a} {n} =\n" ++
+      wrapTally "      " v " := by" ++ "\n  native_decide"
     read := fun text => do
       let s ← between text "theorem chunk :" ":= by"
-      let s ← s.trimAscii.toString.dropPrefix? "u2ChunkSumBest"
+      let s ← s.trimAscii.toString.dropPrefix? "u2ChunkSum"
       match numsOf s.toString with
       | [f, r, a, n, h, u, x, dl, dh, tn, dn] =>
         if f == fuel && r == R then some (a, n, ⟨h, u, x, dl, dh, tn, dn⟩) else none
@@ -166,21 +166,21 @@ def u2BestMode (pkg : String) (fuel R t td slices : Nat) : ChunkMode ATally :=
       let total := vals.foldr (· + ·) 0
       let imports := String.join (names.toList.map fun c => s!"import {full}.{c}\n")
       let m := names.size
-      let fn := s!"u2JobsFromBest {fuel} {base}.E {base}.Ed {R} {base}.splits"
+      let fn := s!"u2JobsFrom {fuel} {base}.E {base}.Ed {R} {base}.splits"
       s!"import Chaitin.U2.BestSound\n{imports}\n" ++
       doc (s!"The certificate for Ω_U2 from the combined explorer with depth at most {R}, " ++
         s!"{stopsText t td}, from {m} slices of the {njobs} jobs of `{base}.splits`, written by " ++
         s!"`omega u2-chunks-best {R} {t} {td}`. Build it with `lake build {full}`.") ++
       s!"\n\nopen scoped ENNReal\n\nnamespace {pkg}\n\nopen Chaitin.U2\n\n" ++
       s!"theorem {base}.length : (u2Jobs {base}.splits {R}).length = {njobs} := by native_decide\n\n" ++
-      s!"theorem {base}.total :\n    {fn} 0 =\n" ++ wrapATally "      " total " := by" ++ "\n" ++
+      s!"theorem {base}.total :\n    {fn} 0 =\n" ++ wrapTally "      " total " := by" ++ "\n" ++
       s!"  have e{m} : {fn} {(cuts.back?.map fun (a, n) => a + n).getD 0} = 0 :=\n" ++
-      s!"    u2JobsFromBest_of_length (Nat.le_of_eq {base}.length)\n" ++
-      s!"{chunkHaves base "u2JobsFromBest_step" names}  exact e0.trans rfl\n\n" ++
+      s!"    u2JobsFrom_of_length (Nat.le_of_eq {base}.length)\n" ++
+      s!"{chunkHaves base "u2JobsFrom_step" names}  exact e0.trans rfl\n\n" ++
       s!"theorem omega2_bounds_{base} :\n" ++
       wrap "    " "      " [s!"({total.lo potD} : ℝ≥0∞) / 2 ^ {R} ≤ Ω_U2 ∧",
         s!"Ω_U2 ≤ {total.hi potD} / 2 ^ {R} :="] ++
-      s!"\n  omega2_bounds_jobsBest {base}.total rfl rfl\n\n" ++
+      s!"\n  omega2_bounds_jobs {base}.total rfl rfl\n\n" ++
       axiomCheck full s!"omega2_bounds_{base}" (m + 1) ++
       s!"end {pkg}\n"
     summary := fun x =>
