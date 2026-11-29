@@ -18,10 +18,12 @@ namespace Chaitin
 
 variable (x : ℝ≥0∞)
 
-/-- `⌊2ⁿ x⌋`. -/
+/-- `⌊2ⁿ x⌋` (`0` at `x = ⊤`). It is the value of the first `n` bits of the binary expansion
+of `x` only when `x < 1` (`bitsVal_binPre`). -/
 noncomputable def binFloor (n : ℕ) : ℕ := ⌊x.toReal * 2 ^ n⌋₊
 
-/-- Bit `n` of `x` (bit `0` is the coefficient of `1/2`). -/
+/-- Bit `n` of `x` (bit `0` is the coefficient of `1/2`). This is the binary expansion of `x`
+only when `x < 1`; for `x ≥ 1` the bits are junk values. -/
 noncomputable def binBit (n : ℕ) : Bool := decide (binFloor x (n + 1) % 2 = 1)
 
 /-- The first `n` bits of `x`. -/

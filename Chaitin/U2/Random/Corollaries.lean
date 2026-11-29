@@ -44,9 +44,7 @@ theorem bitsValue_Ω2bit : bitsValue Ω2bit = Ω_U2 := bitsValue_binBit omega2_l
 
 /-- **`Ω2bit` is the only binary expansion of `Ω_U2`.** -/
 theorem eq_Ω2bit_of_bitsValue {b : ℕ → Bool} (h : bitsValue b = Ω_U2) : b = Ω2bit :=
-  by
-    have := Uf_isOptimal.eq_binBit_of_bitsValue (h.trans haltingProb_Uf.symm)
-    rw [haltingProb_Uf] at this
-    exact this
+  (Uf_isOptimal.eq_binBit_of_bitsValue (h.trans haltingProb_Uf.symm)).trans
+    (congrArg binBit haltingProb_Uf)
 
 end Chaitin.U2

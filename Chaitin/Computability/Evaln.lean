@@ -10,7 +10,7 @@ in `(s, a)`, so it enumerates the graph of `f`. For a c.e. predicate `p`, `enumA
 that this enumeration lists `a` within `s` steps.
 
 `rfindB b a` is the first `n` with `b a n = true`, partial computable when `b` is computable
-(`rfindB_partrec`).
+(`rfindB_partrec`), so `∃ x, b a x = true` is c.e. (`REPred.of_exists_computable`).
 -/
 
 namespace Chaitin
