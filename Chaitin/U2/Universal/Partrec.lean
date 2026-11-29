@@ -52,7 +52,7 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
     · simpa [PartrecToTM2.init, target] using hpc
     · intro k
       refine ⟨by have := hreg k; omega, ?_⟩
-      cases k <;> simp [PartrecToTM2.init, K'.elim, S, specAt, regK, enc, h0, h1, h2, h3]
+      cases k <;> simp [PartrecToTM2.init, K'.elim, S, specAt, stacksΓ, regK, enc, h0, h1, h2, h3]
     · exact ⟨rfl, rfl, fun _ _ _ => rfl⟩
   have hev := PartrecToTM2.tr_eval c [n]
   rw [hc] at hev
@@ -68,6 +68,6 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
     refine ⟨u', hr, ⟨by simpa [PartrecToTM2.halt, target, S, specAt] using hpc',
       (hT .main).2.trans ?_, (hT .rev).2.trans ?_, (hT .aux).2.trans ?_, (hT .stack).2.trans ?_,
       hF.input, hF.size, fun r hr4 hrM => hF.get r hrM fun k => ((hreg4 k).trans_le hr4).ne⟩⟩
-    all_goals simp [PartrecToTM2.halt, specAt, outVal, enc]
+    all_goals simp [PartrecToTM2.halt, specAt, stacksΓ, outVal, enc]
 
 end Chaitin.U2.Universal
