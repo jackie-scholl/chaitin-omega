@@ -10,6 +10,14 @@ limit, they stop and report it instead of retrying with a longer one. The only r
 run is a specific bound the owner asked for; everything else must be fast. To learn what a deep
 run would cost, estimate it, don't run it: before any deep run, run
 `omega u2-estimate-best R t td` (itself well under 3 minutes) and show the owner the estimate.
+The cap is on total waiting, not per command: never re-run the same build or computation to push
+it through in 180 s pieces. Re-running a build after changing code is fine.
+
+**Optimizations must pay off.** Keep one only if it pays off on the measured metric: precision
+gained against the time ratio, where one more depth step gives about +0.8 precision for 1.5–2×
+the time. To judge it at a depth too deep to run, add its variant to `variants` in
+`Chaitin/U2/Compare.lean` and run `omega u2-compare R default <variant>` at that depth; don't
+guess.
 
 The project's machine is U2 (`Chaitin/U2/`), with the machine-independent theory in
 `Chaitin/Computability/` and the machine-independent compiler pieces (TM2 stacks, the

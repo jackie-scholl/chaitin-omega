@@ -123,9 +123,10 @@ One line per module; the module docstrings have the details.
 * `Examples`, `BestExamples`: certificates.
 * `Tests`, `CoreTests`: tests by hand derivation and frozen values; `CoreTests` checks that the
   core (`ChaitinCore`) does not import Mathlib.
-* `Cli`, `ChunkGen`, `HeadroomCli`, `CliTests`: the `omega` commands, the certificate text of
-  `u2-chunks-best`, the untrusted measurements of `u2-headroom` and `u2-hfrac`, and their tests,
-  with the small certificate `ChunksTest/B32T32D0`.
+* `Cli`, `ChunkGen`, `HeadroomCli`, `Compare`, `CliTests`: the `omega` commands, the certificate
+  text of `u2-chunks-best`, the untrusted measurements of `u2-headroom` and `u2-hfrac`, the
+  configurations and estimates of `u2-compare`, and their tests, with the small certificate
+  `ChunksTest/B32T32D0`.
 
 `Chaitin/U2/Universal/`, universality of U2 (namespace `Chaitin.U2.Universal`):
 
@@ -154,7 +155,8 @@ One line per module; the module docstrings have the details.
 `U2Omega44Dead`, the kernel-checked plain bounds at depth 44 without and with the check for
 unreachable `%`. The ones at depths 56 to 68 are at the tag `archive/deep-56-68`.
 
-`Main.lean` runs the commands of `Chaitin/U2/Cli.lean`, from its table `commands`;
+`Main.lean` runs the commands of `Chaitin/U2/Cli.lean`, from its table `commands`, and
+`u2-compare` (`Chaitin/U2/Compare.lean`);
 `Chaitin/Cli.lean` has the argument parser, `parMap` and a worker pool with a deadline.
 
 ## Building
@@ -184,6 +186,7 @@ lake exe omega u2-best 40           # the combined explorer: every bound at once
 lake exe omega u2-run 40            # the proved bounds function at depth 40, jobs in parallel
 lake exe omega u2-headroom 40 16    # how much of the open text charge is real mass (untrusted)
 lake exe omega u2-estimate-best 72  # estimated cost and gap at depth 72; stops within 3 minutes
+lake exe omega u2-compare 76 default nolow  # one optimization against the default on a sample at depth 76
 ```
 
 Deep commands: estimate them with `u2-estimate-best R t td` first.
@@ -516,6 +519,28 @@ time, and the output then marks the times as lower bounds. Every phase stops sta
 its deadline and the command stops within 3 minutes, with exit status 1 when sampled runs were
 still going. It is untrusted: timings and
 sampling, not a proof.
+
+**Comparing configurations.** `lake exe omega u2-compare R A B [samples] [seed] [budget] [full]
+[threads]` tests an optimization at a depth too deep to run in full. It runs one seeded random
+sample of the jobs at depth `R` under two configurations of the job value and estimates, with 95%
+intervals, the total gap under each, the precision difference `B − A`, the CPU-time ratio `B / A`
+and the difference of `lo`. Both configurations run on the same jobs, so the differences and
+ratios come from paired values per job, which cancels most of the sampling noise. The frontier is
+refined as for `u2-estimate-best`, with each job measured under both configurations with fewer
+text bits (by nodes visited, so that it does not depend on the load); the jobs are stratified by
+their shares of those nodes and of the two gaps, so that the few jobs that carry much of either
+form small strata that the sample takes whole. Sampling stops when `budget` seconds (default 120,
+at most 140) have passed, and the output says when that cut the sample short. With `full = 1`
+(depth at most 62) it then runs every job under both and checks the intervals against the exact
+totals. A configuration is a comma-separated list of names (`default`, the certificates' job
+value; `nolow`, no lower bound on open text; `notext`, no text check; `nodata`, no `dataBound`,
+so a read past the data counts its full weight; `nodead`, no dead check) and knobs `key=value`
+(`t`, `td`, `fuel`, `dcap` and `dbudget` of the dead check, `tcap` and `tbudget` of the text
+check, `dbcap`, `dbbudget`, `dblo` and `dbhi` of `dataBound`), applied in order to the default,
+e.g. `notext,tcap=4`. A new variant is one line in `variants` in `Chaitin/U2/Compare.lean`. The
+times are per run on `threads` threads (default all), and parallel runs in one process slow each
+other down by factors that differ between configurations, so the ratio on all threads can differ
+from the one-thread ratio (`threads = 1`). Untrusted: sampling, not a proof.
 
 **Earlier explorers.** Before the combined explorer took all of their features as parameters,
 each bound had its own explorer, removed since and kept at the tag `archive/explorers-v1`: the

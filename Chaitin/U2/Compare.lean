@@ -126,18 +126,15 @@ def precCI (R : Nat) (g s : Float) : String :=
   let p (x : Float) := if x ≤ 0 then "∞" else fmtS (R.toFloat - x.log2) 2
   s!"{p g} (95%: {p (g + 1.96 * s)} to {p (g - 1.96 * s)})"
 
-/-- The stratified ratio estimate of the total of `ys` over all jobs, from the sampled jobs
-`smp` (stratum, job) with the values `ys`, and the auxiliary `fx` known for every job. -/
-def stratEst (strata : Array (Nat × Nat)) (order : Array Nat) (fx : Nat → Float)
-    (smp : Array (Nat × Nat)) (ys : Array Float) : Est := Id.run do
-  let xs := smp.map fun (_, j) => fx j
-  let fb := if sumF xs > 0 then sumF ys / sumF xs else 0
+/-- The stratified estimate of the total of `ys` over all jobs, from the sampled jobs `smp`
+(stratum, job) with the values `ys`: the sum over the strata of the size times the sample mean. -/
+def stratEst (strata : Array (Nat × Nat)) (smp : Array (Nat × Nat)) (ys : Array Float) : Est :=
+  Id.run do
+  let fb := if smp.isEmpty then 0 else sumF ys / smp.size.toFloat
   let mut e : Est := 0
   for h in [0:strata.size] do
-    let (a, m) := strata[h]!
-    let X := sumF ((order.extract a (a + m)).map fx)
     let sel := (Array.range smp.size).filter fun i => smp[i]!.1 == h
-    e := e + stratumEst m X (sel.map (ys[·]!)) (sel.map (xs[·]!)) true fb
+    e := e + stratumEst strata[h]!.2 0 (sel.map (ys[·]!)) (sel.map fun _ => 0) false fb
   return e
 
 /-- The ratio of the totals of `yb` and `ya` and its standard error (linearized: the variance of
@@ -159,6 +156,26 @@ def precGainCI (ρ s : Float) : String :=
 def covers (est s exact : Float) : String :=
   if (est - exact).abs ≤ 1.96 * s then "covered" else "NOT covered"
 
+/-- How many jobs to sample from strata of the sizes `sizes`, about `samples` in all: equal numbers,
+except that a stratum smaller than its share is taken whole and its rest goes to the others;
+at least 2 from each. -/
+def allocate (sizes : Array Nat) (samples : Nat) : Array Nat := Id.run do
+  let mut alloc := sizes.map fun _ => 0
+  let mut left := samples
+  let mut rest := Array.range sizes.size
+  for _ in [0:sizes.size + 1] do
+    if rest.isEmpty then break
+    let q := left / rest.size
+    let small := rest.filter (sizes[·]! ≤ q)
+    if small.isEmpty then
+      for h in rest do alloc := alloc.set! h (min sizes[h]! (max 2 q))
+      break
+    for h in small do
+      alloc := alloc.set! h sizes[h]!
+      left := left - sizes[h]!
+    rest := rest.filter (sizes[·]! > q)
+  return alloc
+
 /-! ### The command -/
 
 /-- Run `A` and `B` on one sample of the jobs at depth `R`; see the module docstring. -/
@@ -172,40 +189,55 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   let budget := 1000 * min 140 (max 10 budgetS)
   let workers := if threads == 0 then max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
     else threads
-  let shift := if R ≤ 76 then min 8 R else R - 68
+  -- The proxy runs both configurations, so it stops at depth 64, below `u2-estimate-best`'s 68.
+  let shift := if R ≤ 72 then min 8 R else R - 64
   let tStart ← IO.monoMsNow
   IO.println s!"u2-compare depth {R}, seed {seed}: an untrusted estimate from sampled runs, not a proof"
   IO.println s!"  A = {sa}: {ca.show}"
   IO.println s!"  B = {sb}: {cb.show}"
   (← IO.getStdout).flush
-  -- The frontier and the strata of `u2-estimate-best`, measured under `A` at depth `R − shift`
-  -- by the nodes visited (not the time), so that they do not depend on the load.
+  -- The frontier of `u2-estimate-best`, measured under `A` and `B` at depth `R − shift` by the
+  -- nodes visited (not the time), so that it does not depend on the load.
   let stragglers ← IO.mkRef false
   let force (x : Tally) := x.halt + x.text == 0
-  let measure (todo : Array Job) : IO (Option (Array (Nat × Tally))) := do
-    let (out, going) ← pool workers (todo.map fun (p, b, s) => (p, b - shift, s))
-      (ca.val (R - shift)) force (tStart + budget / 4) (tStart + budget / 3)
+  let measure (todo : Array Job) : IO (Option (Array (Nat × Tally × Tally))) := do
+    let items := todo.flatMap fun (p, b, s) => #[((p, b - shift, s), false), ((p, b - shift, s), true)]
+    let (out, going) ← pool workers items (fun (j, w) => (if w then cb else ca).val (R - shift) j)
+      force (tStart + budget / 4) (tStart + budget / 3)
     unless going.isEmpty do stragglers.set true
-    return (out.mapM id).map (·.map fun (_, x) => (x.tnodes + x.dnodes, x))
+    let some xs := out.mapM id | return none
+    return some ((Array.range todo.size).map fun i =>
+      let a := xs[2 * i]!.2
+      let b := xs[2 * i + 1]!.2
+      (a.tnodes + a.dnodes + b.tnodes + b.dnodes, a, b))
   let more (round : Nat) : IO Bool := do
     return round < 8 && (← IO.monoMsNow) - tStart ≤ budget / 4
   let some (splits, jobs, px) ← refineFrontier R 64 measure more (fun _ _ _ => pure ())
     | IO.eprintln s!"the first proxy round at depth {R - shift} did not finish within {budget / 3000} s: depth {R} is too deep to compare"
       IO.Process.exit 1
   let tProxy ← IO.monoMsNow
-  IO.println s!"frontier: {jobs.size} jobs ({splits.length} split prefixes), measured under A at depth {R - shift} in {tProxy - tStart} ms"
+  IO.println s!"frontier: {jobs.size} jobs ({splits.length} split prefixes), measured under A and B at depth {R - shift} in {tProxy - tStart} ms"
+  -- Strata of similar total weight, where a job weighs its shares of the proxy's nodes and of
+  -- the proxy's gaps under `A` and under `B`: the few jobs that carry much of either are in small
+  -- strata, which the sample takes whole.
   let scale := jobs.map fun (_, b, _) => (2 ^ (min b shift) : Nat).toFloat
-  let pxNodes (j : Nat) : Float := px[j]!.1.toFloat
-  let pxGap (j : Nat) : Float := scale[j]! * gapF px[j]!.2
-  let order := (Array.range jobs.size).qsort fun a b => px[a]!.1 < px[b]!.1
-  let strata := (cutSlices (order.map (px[·]!.1)) 8).filter (·.2 > 0)
-  let quota := (samples + strata.size - 1) / max strata.size 1
+  let share (f : Nat → Float) : Nat → Float :=
+    let t := sumF ((Array.range jobs.size).map f)
+    fun j => if t > 0 then f j / t else 0
+  let sN := share fun j => px[j]!.1.toFloat
+  let sA := share fun j => scale[j]! * gapF px[j]!.2.1
+  let sB := share fun j => scale[j]! * gapF px[j]!.2.2
+  let wt := (Array.range jobs.size).map fun j => (1e12 * (sN j + sA j + sB j)).round.toUInt64.toNat
+  let order := (Array.range jobs.size).qsort fun a b => wt[a]! < wt[b]!
+  let strata := (cutSlices (order.map (wt[·]!)) 8).filter (·.2 > 0)
+  let alloc := allocate (strata.map (·.2)) samples
+  let quota := alloc.foldl max 0
   let mut g := mkStdGen seed
   let mut picks : Array (Array Nat) := #[]
   for (a, m) in strata do
     let (p, g') := shuffle (order.extract a (a + m)) g
     g := g'
-    picks := picks.push (p.extract 0 quota)
+    picks := picks.push (p.extract 0 alloc[picks.size]!)
   -- One job per stratum in turn, each under `A` then `B`, so that a cut keeps the pairs.
   let mut queue : Array (Nat × Nat × Bool) := #[]
   for i in [0:quota] do
@@ -239,12 +271,12 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
       vA := vA.push xa
       vB := vB.push xb
   let cut := tSmp.size < queue.size / 2
-  IO.println s!"sampled {vSmp.size} of {queue.size / 2} queued jobs under both (up to {quota} in each of {strata.size} strata), seed {seed}, on {workers} threads in {tSample - tProxy} ms{if cut then s!"; the {budget / 1000} s budget cut the sample short" else ""}"
+  IO.println s!"sampled {vSmp.size} of {queue.size / 2} queued jobs under both (in {strata.size} strata, {(alloc.zip strata).filter (fun (n, _, m) => n ≥ m) |>.size} of them whole), seed {seed}, on {workers} threads in {tSample - tProxy} ms{if cut then s!"; the {budget / 1000} s budget cut the sample short" else ""}"
   unless going.isEmpty do
     let nA := going.filter (fun (i, _) => i % 2 == 0) |>.size
     IO.println s!"  {going.size} runs were still going at the end ({nA} under A, {going.size - nA} under B): they count at their elapsed time, a lower bound, in the CPU times, and their jobs are left out of the other estimates"
-  let estT := stratEst strata order pxNodes tSmp
-  let estV := stratEst strata order pxGap vSmp
+  let estT := stratEst strata tSmp
+  let estV := stratEst strata vSmp
   let gA := vA.map gapF
   let gB := vB.map gapF
   let eA := estV gA
@@ -265,6 +297,8 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
     IO.println s!"            B − A {precGainCI ρ s} (gap ratio B / A {fmtCI ρ s 4})"
   | none => IO.println "            B − A: no gap under A"
   IO.println s!"CPU time:   A {fmtCI (cpuA.val / 1e9) (cpuA.var.sqrt / 1e9) 1} s, B {fmtCI (cpuB.val / 1e9) (cpuB.var.sqrt / 1e9) 1} s, summed over the jobs as timed on {workers} threads"
+  if workers > 1 then
+    IO.println s!"            (parallel runs in one process slow each other down, by different factors for different configurations; threads = 1 gives the one-thread ratio)"
   match rT with
   | some (ρ, s) => IO.println s!"            ratio B / A {fmtCI ρ s 3}"
   | none => IO.println "            ratio B / A: no time under A"

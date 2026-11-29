@@ -96,6 +96,10 @@ def cfg (s : String) : Option Compare.Config := (parseConfig s).toOption
 #guard (cfg "nolo").isNone
 #guard (cfg "dcap=x").isNone
 #guard (cfg "dcap=1=2").isNone
+#guard allocate #[100, 100, 100, 100] 40 == #[10, 10, 10, 10]
+#guard allocate #[1, 3, 100, 100] 40 == #[1, 3, 18, 18]
+#guard allocate #[1, 2, 3] 40 == #[1, 2, 3]
+#guard allocate #[50, 50, 50] 3 == #[2, 2, 2]
 
 -- `default` is the job value of the certificates.
 example : (u2Jobs (runSplits 36 100) 36).map (({} : Compare.Config).val 36) =
