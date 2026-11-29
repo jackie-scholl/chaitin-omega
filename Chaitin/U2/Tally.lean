@@ -45,8 +45,8 @@ def Tally.ofHalt (w : Nat) : Tally := ⟨w, 0, 0, 0, 0, 0, 0⟩
 /-- Runs of weight `w` still going. -/
 def Tally.ofUndec (w : Nat) : Tally := ⟨0, w, 0, 0, 0, 0, 0⟩
 
-/-- Open text charged `hi` from above and `lo` from below. -/
-def Tally.ofText (hi lo : Nat) : Tally := ⟨0, 0, hi, lo, 0, 0, 0⟩
+/-- Open text charged `lo` from below and `hi` from above. -/
+def Tally.ofText (lo hi : Nat) : Tally := ⟨0, 0, hi, lo, 0, 0, 0⟩
 
 /-- A data leaf charged `lo` from below and `hi` from above. -/
 def Tally.ofData (lo hi : Nat) : Tally := ⟨0, 0, 0, lo, hi, 0, 0⟩
@@ -56,14 +56,6 @@ def Tally.tnode : Tally := ⟨0, 0, 0, 0, 0, 1, 0⟩
 
 /-- One data node. -/
 def Tally.dnode : Tally := ⟨0, 0, 0, 0, 0, 0, 1⟩
-
-/-! ## Bounds -/
-
-/-- The lower bound, in units of `2^{-R}`, rounding the data leaves down. -/
-def Tally.lo (D : Nat) (t : Tally) : Nat := t.halt + t.dlo / D
-
-/-- The upper bound, in units of `2^{-R}`, rounding the open text and the data leaves up. -/
-def Tally.hi (D : Nat) (t : Tally) : Nat := t.halt + t.undec + (t.text + t.dhi + D - 1) / D
 
 theorem Tally.add_assoc (a b c : Tally) : a + b + c = a + (b + c) := by
   show Tally.mk _ _ _ _ _ _ _ = Tally.mk _ _ _ _ _ _ _
@@ -116,6 +108,37 @@ theorem Tally.hiS_zero (D : Nat) : (0 : Tally).hiS D = 0 := by
   change D * (0 + 0) + 0 + 0 = 0
   simp
 
+/-! ### The bounds of the leaves and nodes -/
+
+@[simp] theorem Tally.loS_ofHalt (D w : Nat) : (Tally.ofHalt w).loS D = D * w := rfl
+
+@[simp] theorem Tally.hiS_ofHalt (D w : Nat) : (Tally.ofHalt w).hiS D = D * w := rfl
+
+@[simp] theorem Tally.loS_ofUndec (D w : Nat) : (Tally.ofUndec w).loS D = 0 := rfl
+
+@[simp] theorem Tally.hiS_ofUndec (D w : Nat) : (Tally.ofUndec w).hiS D = D * w :=
+  congrArg (D * · + 0 + 0) (Nat.zero_add w)
+
+@[simp] theorem Tally.loS_ofText (D lo hi : Nat) : (Tally.ofText lo hi).loS D = lo :=
+  Nat.zero_add lo
+
+@[simp] theorem Tally.hiS_ofText (D lo hi : Nat) : (Tally.ofText lo hi).hiS D = hi :=
+  Nat.zero_add hi
+
+@[simp] theorem Tally.loS_ofData (D lo hi : Nat) : (Tally.ofData lo hi).loS D = lo :=
+  Nat.zero_add lo
+
+@[simp] theorem Tally.hiS_ofData (D lo hi : Nat) : (Tally.ofData lo hi).hiS D = hi :=
+  Nat.zero_add hi
+
+@[simp] theorem Tally.loS_tnode (D : Nat) : Tally.tnode.loS D = 0 := rfl
+
+@[simp] theorem Tally.hiS_tnode (D : Nat) : Tally.tnode.hiS D = 0 := rfl
+
+@[simp] theorem Tally.loS_dnode (D : Nat) : Tally.dnode.loS D = 0 := rfl
+
+@[simp] theorem Tally.hiS_dnode (D : Nat) : Tally.dnode.hiS D = 0 := rfl
+
 /-! ## Weights -/
 
 /-- What the certificates state of a `Tally`: its weights, without the node counts. -/
@@ -144,10 +167,18 @@ theorem Tally.weights_add (a b : Tally) : (a + b).weights = a.weights + b.weight
 
 theorem Tally.weights_zero : (0 : Tally).weights = 0 := rfl
 
-/-- `Tally.lo` of the weights. -/
+/-! ## Bounds -/
+
+/-- The lower bound, in units of `2^{-R}`, rounding the data leaves down. -/
 def Weights.lo (D : Nat) (t : Weights) : Nat := t.halt + t.dlo / D
 
-/-- `Tally.hi` of the weights. -/
+/-- The upper bound, in units of `2^{-R}`, rounding the open text and the data leaves up. -/
 def Weights.hi (D : Nat) (t : Weights) : Nat := t.halt + t.undec + (t.text + t.dhi + D - 1) / D
+
+/-- `Weights.lo` of the weights. -/
+def Tally.lo (D : Nat) (t : Tally) : Nat := t.weights.lo D
+
+/-- `Weights.hi` of the weights. -/
+def Tally.hi (D : Nat) (t : Tally) : Nat := t.weights.hi D
 
 end Chaitin.U2

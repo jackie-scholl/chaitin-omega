@@ -54,7 +54,7 @@ with it, and their subtrees are not walked: 5 text nodes (the root and the 4 chi
 1. -/
 
 #guard exploreText noDead (fun _ => false) potD Charger.none 100 (fun _ => 1) (fun _ => 0) 0 0 4
-  (stateOf "=a,a,a") == { Tally.ofText 4 0 with tnodes := 5, dnodes := 1 }
+  (stateOf "=a,a,a") == { Tally.ofText 0 4 with tnodes := 5, dnodes := 1 }
 #guard exploreText noDead textCheck potD Charger.none 100 (fun _ => 1) (fun _ => 0) 0 0 4
   (stateOf "=a,a,a") == Tally.tnode + .dnode
 

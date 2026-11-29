@@ -117,8 +117,7 @@ theorem exploreData_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D
     cases hb : brentS P n sp c pow lam with
     | halt =>
       rw [hb] at ho
-      exact bounds_halts (halts_of_outcome_halt hd ho) b
-        (by simp [Tally.loS, Tally.ofHalt, mul_comm]) (by simp [Tally.hiS, Tally.ofHalt, mul_comm])
+      exact bounds_halts (halts_of_outcome_halt hd ho) b (by simp) (by simp)
     | fatal =>
       rw [hb] at ho
       exact bounds_dead (dead_of_outcome_fatal hd ho) rfl _
@@ -130,8 +129,7 @@ theorem exploreData_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D
       have hh := outcome_holds P fuel d
       rw [ho] at hh
       obtain ⟨j, hj⟩ := hh
-      have full := bounds_open (D := D) (t := .ofUndec (2 ^ b)) p b rfl
-        (by simp [Tally.hiS, Tally.ofUndec, mul_comm])
+      have full := bounds_open (D := D) (t := .ofUndec (2 ^ b)) p b rfl (by simp [mul_comm])
       simp only
       split
       · next h => exact bounds_dead (dead_of_outcome_undecided hd ho (hdead _ _ _ h)) rfl _
@@ -142,8 +140,7 @@ theorem exploreData_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D
         · next q hq =>
           obtain ⟨lo, hi⟩ := q
           obtain ⟨h1, h2⟩ := ((hch.2 P _ c' (hst c')).2 d j lo hi hj hin' hq)
-          exact bounds_charge hd hj hin' h1 h2 b (by simp [Tally.loS, Tally.ofData])
-            (by simp [Tally.hiS, Tally.ofData])
+          exact bounds_charge hd hj hin' h1 h2 b (by simp) (by simp)
         · exact full
       · exact full
     | eof m sp' c' pow' lam' =>
@@ -168,8 +165,7 @@ theorem exploreData_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D
       generalize r.2.getD (0, D) = q at hq ⊢
       match b with
       | 0 =>
-        exact bounds_charge hd hj hin hq.1 hq.2 0 (by simp [Tally.loS, Tally.ofData])
-          (by simp [Tally.hiS, Tally.ofData])
+        exact bounds_charge hd hj hin hq.1 hq.2 0 (by simp) (by simp)
       | b + 1 =>
         simp only
         split
@@ -182,8 +178,7 @@ theorem exploreData_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D
             simpa [show p.length + 1 + b = p.length + (b + 1) by omega] using this
           refine Tally.Bounds.add (hx' false) (hx' true) ?_
           rw [tailOf_eq, ite_eq_right (not_halts_of_outcome_eof hd ho), zero_add]
-        · exact bounds_charge hd hj hin hq.1 hq.2 (b + 1) (by simp [Tally.loS, Tally.ofData])
-            (by simp [Tally.hiS, Tally.ofData])
+        · exact bounds_charge hd hj hin hq.1 hq.2 (b + 1) (by simp) (by simp)
 
 theorem exploreDataS_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D : Nat}
     {ch : Charger α} (hch : ch.Sound D) (Ed : Nat) (P : Program) (fuel b : Nat) (d : List Bool)
@@ -199,11 +194,10 @@ theorem exploreDataS_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {
 theorem bounds_textL {D : Nat} {pot potL : PState → Nat} (hpot : PotUpper D pot)
     (hlo : PotLower D potL) {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
     (hm : ∀ bits, s.mode ≠ .data bits) (b : Nat) :
-    (Tally.tnode + .ofText (2 ^ b * pot s) (2 ^ b * potL s)).Bounds D p (p.length + b) :=
+    (Tally.tnode + .ofText (2 ^ b * potL s) (2 ^ b * pot s)).Bounds D p (p.length + b) :=
   Tally.Bounds.node rfl rfl <| bounds_leaf (lo := potL s) (hi := pot s)
     (by rw [mul_comm (potL s : ℝ≥0∞)]; exact hlo p s hp hm)
-    (by rw [mul_comm (pot s : ℝ≥0∞)]; exact hpot p s hp hm) (by simp [Tally.loS, Tally.ofText])
-    (by simp [Tally.hiS, Tally.ofText])
+    (by rw [mul_comm (pot s : ℝ≥0∞)]; exact hpot p s hp hm) (by simp) (by simp)
 
 /-- The combined walk with a state carried down: sound when the state keeps an invariant under
 which its lower potential is `potL'`. -/

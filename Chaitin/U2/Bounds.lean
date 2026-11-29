@@ -278,7 +278,6 @@ theorem le_tailOf_mul_of_codes {S : Word → Prop} {p : Word} {K v : ℝ≥0∞}
     _ = _ := (weight_mul_sum_codes p f).symm
     _ ≤ _ := List.sum_le_sum fun c _ => hc c
 
-
 /-! ## Data prefixes in the explorer -/
 
 theorem weight_eq (p : Word) (b : Nat) : weight p = 2 ^ b * 2⁻¹ ^ (p.length + b) := by
@@ -343,10 +342,10 @@ theorem bounds_leaf {D : Nat} {t : Tally} {p : Word} {b : Nat} {lo hi : ℝ≥0�
 
 /-- A halting word: its weight from below and from above. -/
 theorem bounds_halts {D : Nat} {t : Tally} {p : Word} (h : Halts p) (b : Nat)
-    (hl : t.loS D ≤ 2 ^ b * D) (hh : 2 ^ b * D ≤ t.hiS D) : t.Bounds D p (p.length + b) := by
+    (hl : t.loS D ≤ D * 2 ^ b) (hh : D * 2 ^ b ≤ t.hiS D) : t.Bounds D p (p.length + b) := by
   have ht := tailOf_of_mem halts_prefixFree h
   exact bounds_leaf (lo := D) (hi := D) (by rw [ht, mul_comm]) (by rw [ht, mul_comm])
-    (by exact_mod_cast hl) (by exact_mod_cast hh)
+    (by rw [mul_comm]; exact_mod_cast hl) (by rw [mul_comm]; exact_mod_cast hh)
 
 /-- An open leaf: nothing from below, its full weight from above. -/
 theorem bounds_open {D : Nat} {t : Tally} (p : Word) (b : Nat) (ht : t.loS D = 0)
@@ -444,13 +443,13 @@ theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
   have hDt : (D : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
   have hlo : D * t.lo D ≤ t.loS D := by
     have := Nat.div_mul_le_self t.dlo D
-    simp only [Tally.lo, Tally.loS, Nat.mul_add]
+    simp only [Tally.lo, Weights.lo, Tally.weights, Tally.loS, Nat.mul_add]
     rw [Nat.mul_comm D (t.dlo / D)]
     omega
   have hhi : t.hiS D ≤ D * t.hi D := by
     have h1 := Nat.div_add_mod (t.text + t.dhi + D - 1) D
     have h2 := Nat.mod_lt (t.text + t.dhi + D - 1) hD
-    simp only [Tally.hi, Tally.hiS, Nat.mul_add]
+    simp only [Tally.hi, Weights.hi, Tally.weights, Tally.hiS, Nat.mul_add]
     omega
   constructor
   · refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
@@ -480,21 +479,20 @@ theorem exploreD_sound {dead : DeadCheck} (hdead : dead.Sound) (P : Program) (fu
     unfold exploreD
     cases ho : outcome P fuel d with
     | halt =>
-      exact bounds_halts (halts_of_outcome_halt hd ho) b (by simp [Tally.loS, Tally.ofHalt])
-        (by simp [Tally.hiS, Tally.ofHalt])
+      exact bounds_halts (halts_of_outcome_halt hd ho) b (by simp) (by simp)
     | fatal => exact bounds_dead (dead_of_outcome_fatal hd ho) rfl _
     | loops => exact bounds_dead (dead_of_outcome_loops hd ho) rfl _
     | undecided c =>
       simp only
       split
       · next hc => exact bounds_dead (dead_of_outcome_undecided hd ho (hdead _ _ _ hc)) rfl _
-      · exact bounds_open p b rfl (by simp [Tally.hiS, Tally.ofUndec])
+      · exact bounds_open p b rfl (by simp)
     | eof c =>
       simp only
       split
       · next hc => exact bounds_dead (dead_of_outcome_eof hd ho (hdead _ _ _ hc)) rfl _
       match b with
-      | 0 => exact bounds_open p 0 rfl (by simp [Tally.hiS, Tally.ofData])
+      | 0 => exact bounds_open p 0 rfl (by simp)
       | b + 1 =>
         have h0 := exploreD_sound hdead P fuel b (d ++ [false]) (p ++ [false]) (decode_append hd _)
         have h1 := exploreD_sound hdead P fuel b (d ++ [true]) (p ++ [true]) (decode_append hd _)
@@ -509,7 +507,7 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) (b :
     (exploreT dead fuel b s).Bounds 1 p (p.length + b) :=
   walkText_bounds id rfl (fun _ _ => rfl) ⟨rfl, rfl⟩ (fun _ _ _ h => (Bool.false_ne_true h).elim)
     (fun _ _ => True) (fun _ _ _ _ _ _ => trivial)
-    (fun b _ _ p _ _ _ => bounds_open p b rfl (by simp [Tally.hiS, Tally.ofText]))
+    (fun b _ _ p _ _ _ => bounds_open p b rfl (by simp))
     (fun b _ _ _ P d _ _ _ hd => exploreD_sound hdead P fuel b d _ hd) b () s p trivial hp hm
 
 theorem omega2_bounds_plain_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) :

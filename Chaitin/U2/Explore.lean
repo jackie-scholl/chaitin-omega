@@ -123,7 +123,7 @@ is walked with the state `next x c s'`. Every other node is `leaf n x s`. -/
 
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` more bits allowed. -/
 def exploreT (dead : DeadCheck) (fuel : Nat) (b : Nat) (s : PState) : Tally :=
-  walkText 0 (· + ·) 0 (fun _ => false) (fun _ _ _ => true) (fun b _ _ => .ofText (2 ^ b) 0)
+  walkText 0 (· + ·) 0 (fun _ => false) (fun _ _ _ => true) (fun b _ _ => .ofText 0 (2 ^ b))
     (fun b _ _ _ P d => exploreD dead P fuel b d) (fun _ _ _ => ()) b () s
 
 /-- The tally of every word of at most `r` bits, with no check for unreachable `%`. -/

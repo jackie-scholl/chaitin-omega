@@ -107,7 +107,7 @@ def exploreTextWith {α β : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat
     (fuel : Nat) (pot : PState → Nat) (potL : β → PState → Nat) (next : β → PState → β)
     (E Ed : Nat) (b : Nat) (x : β) (s : PState) : Tally :=
   walkText 0 (· + ·) .tnode chk (fun n _ s => decide (E ≤ 2 ^ n * pot s))
-    (fun n x s => .tnode + .ofText (2 ^ n * pot s) (2 ^ n * potL x s))
+    (fun n x s => .tnode + .ofText (2 ^ n * potL x s) (2 ^ n * pot s))
     (fun b _ _ _ P d => exploreDataS dead D ch Ed P fuel b d) (fun x _ s' => next x s') b x s
 
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` bits left, the text
