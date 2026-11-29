@@ -78,7 +78,7 @@ section Compare
 
 open Chaitin.U2.Compare
 
-def cfg (s : String) : Option Compare.Config := (parseConfig s).toOption
+def cfg (s : String) : Option Compare.Variant := (parseVariant s).toOption
 
 #guard (cfg "default").isSome
 #guard ((cfg "nolow").map (·.low)) == some false
@@ -94,17 +94,17 @@ def cfg (s : String) : Option Compare.Config := (parseConfig s).toOption
 #guard allocate #[50, 50, 50] 3 == #[2, 2, 2]
 
 -- `default` is the job value of the certificates.
-example : (u2Jobs (runSplits 36 100) 36).map (({} : Compare.Config).val 36) =
+example : (u2Jobs (runSplits 36 100) 36).map (({} : Compare.Variant).val 36) =
     (u2Jobs (runSplits 36 100) 36).map (u2JobVal 1000 (u2Thresh 36 36) (u2Thresh 36 0)) := by
   native_decide
 
-example : (u2Jobs (runSplits 40 300) 40).map (({} : Compare.Config).val 40) =
+example : (u2Jobs (runSplits 40 300) 40).map (({} : Compare.Variant).val 40) =
     (u2Jobs (runSplits 40 300) 40).map (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0)) := by
   native_decide
 
 -- The knobs `t`, `td` and `fuel` reach the job value as its arguments.
 example : (u2Jobs (runSplits 36 100) 36).map
-      (({ t := some 30, td := 34, fuel := 500 } : Compare.Config).val 36) =
+      (({ t := some 30, td := 34, fuel := 500 } : Compare.Variant).val 36) =
     (u2Jobs (runSplits 36 100) 36).map (u2JobVal 500 (u2Thresh 36 30) (u2Thresh 36 34)) := by
   native_decide
 end Compare

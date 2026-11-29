@@ -312,8 +312,8 @@ its bound:
   the text right there (`hmass_straight`), so the open text is charged from below too (`potLo`).
   What it misses is the text inside an unfinished `=` and the completions through `=`.
 
-`omega2_bounds_with` gives bounds for any `Kit`: a sound dead check, text check, leaf charger,
-upper and lower potential; `omega2_bounds` is the default `u2Bounds fuel R E Ed`, and `omega2_bounds_jobs` the
+`omega2_bounds_with` gives bounds for any `Kit`: explorer `Parts` (a dead check, text check, leaf
+charger, upper and lower potential) with their soundness; `omega2_bounds` is the default `u2Bounds fuel R E Ed`, and `omega2_bounds_jobs` the
 same for its job values `u2JobVal` over any frontier of the text tree. The thresholds stop text
 whose open mass is below `2^{-t}` and data below `2^{-td}` (`E = u2Thresh R t`,
 `Ed = u2Thresh R td`; `omega u2-best R [t] [td] [fuel]`). The data bounds are nearly exact, so

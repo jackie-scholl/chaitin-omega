@@ -26,8 +26,8 @@ namespace Chaitin.U2.Compare
 
 open Chaitin.Cli Chaitin.U2.Cli Chaitin.U2.Estimate
 
-/-- The knobs of a job value. `t = none` stands for `R`. -/
-structure Config where
+/-- A variant of the job value: its knobs. `t = none` stands for `R`. -/
+structure Variant where
   /-- Open text stops below `2^-t`. -/
   t : Option Nat := none
   /-- Data stops below `2^-td`. -/
@@ -66,7 +66,7 @@ structure Config where
   width : Bool := false
 
 /-- The named configurations: name, what it changes, and the change. -/
-def variants : List (String × String × (Config → Config)) := [
+def variants : List (String × String × (Variant → Variant)) := [
   ("default", "the job value of the certificates, u2JobVal", id),
   ("nolow", "no lower bound on open text (potL = 0)", fun c => { c with low := false }),
   ("notext", "no text check", fun c => { c with text := false }),
@@ -83,7 +83,7 @@ def variants : List (String × String × (Config → Config)) := [
     fun c => { c with rel := true })]
 
 /-- The knobs `key=value`. -/
-def knobs : List (String × String × (Config → Nat → Config)) := [
+def knobs : List (String × String × (Variant → Nat → Variant)) := [
   ("t", "open text stops below 2^-t", fun c v => { c with t := some v }),
   ("td", "data stops below 2^-td", fun c v => { c with td := v }),
   ("fuel", "steps before a run counts as undecided", fun c v => { c with fuel := v }),
@@ -98,9 +98,9 @@ def knobs : List (String × String × (Config → Nat → Config)) := [
   ("dblo", "dataBound: sweeps for lo", fun c v => { c with db.loRounds := v }),
   ("dbhi", "dataBound: sweeps for hi", fun c v => { c with db.hiRounds := v })]
 
-/-- The configuration named by `s`: its variants and knobs applied in order to the default. -/
-def parseConfig (s : String) : Except String Config := do
-  let mut c : Config := {}
+/-- The variant named by `s`: its named variants and knobs applied in order to the default. -/
+def parseVariant (s : String) : Except String Variant := do
+  let mut c : Variant := {}
   for item in s.splitOn "," do
     match item.splitOn "=" with
     | [name] =>
@@ -115,29 +115,33 @@ def parseConfig (s : String) : Except String Config := do
   return c
 
 /-- The settings of `c`, in one line. -/
-def Config.show (c : Config) : String :=
+def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
   s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} budget {c.dbudget}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {c.share}, expansion by {if c.width then "width" else "pot"}"
 
 /-- The dead check of `c`: `deadFrom` at the cap `dcap`, and where it fails at `dcap2` too. -/
-def Config.deadCheck (c : Config) : DeadCheck :=
+def Variant.deadCheck (c : Variant) : DeadCheck :=
   if c.dead then fun P pc regs =>
     deadFrom P c.dcap c.dbudget pc regs || (c.dcap2 > 0 && deadFrom P c.dcap2 c.dbudget pc regs) ||
       (c.rel && aDead P c.dbudget pc regs)
   else fun _ _ _ => false
 
-/-- The job value of `c` with the charger `ch`, as `jobValQ` (or with the lower potential 0). -/
-def valWith {α : Type} (c : Config) (ch : Charger α) (E Ed : Nat) (j : Job) : Tally :=
-  let dead := c.deadCheck
-  let chk : TextCheck := if c.text then textCheckWith c.tcap c.tbudget else fun _ => false
-  match j.2.2.finish with
-  | some (P, d) => exploreDataS dead potD ch Ed P c.fuel j.2.1 d
-  | none =>
-    if chk j.2.2 then 0
-    else if c.low then
-      exploreTextQ dead chk potD ch c.fuel u2Pot slTable c.db E Ed j.2.1
-        (j.2.2.done, qOf c.db j.2.2.done) j.2.2
-    else exploreText dead chk potD ch c.fuel u2Pot (fun _ => 0) E Ed j.2.1 j.2.2
+/-- The text check of `c`. -/
+def Variant.textCheck (c : Variant) : TextCheck :=
+  if c.text then textCheckWith c.tcap c.tbudget else fun _ => false
+
+/-- The parts of the explorer under `c` with the charger `ch`. -/
+def Variant.parts {α : Type} (c : Variant) (ch : Charger α) : Parts α :=
+  ⟨c.deadCheck, c.textCheck, ch, u2Pot, if c.low then potLoWith slTable c.db else fun _ => 0⟩
+
+/-- The job value of `c` with the charger `ch`: `jobValQ`, or with the lower potential 0. -/
+def valWith {α : Type} (c : Variant) (ch : Charger α) (E Ed : Nat) (j : Job) : Tally :=
+  let K := c.parts ch
+  if c.low then jobValQ K slTable c.db c.fuel E Ed j
+  else
+    match j.2.2.finish with
+    | some (P, d) => exploreDataS K.dead potD K.ch Ed P c.fuel j.2.1 d
+    | none => if K.chk j.2.2 then 0 else exploreText K c.fuel E Ed j.2.1 j.2.2
 
 /-- What the children of a text node that finish the same instruction share: the finished code
 `B` and its registers, whether the text check holds, `qOf B`, and the program `Q = B%` with its
@@ -157,7 +161,7 @@ structure Memo where
 /-- The `Memo` of the child `s'` (just after an instruction was finished). With `share ≥ 2`,
 `qOf` is computed from the full table `mkTable` instead of `dataLo` (the same lower end), and the
 table is kept for the `%` sibling. -/
-def mkMemo (c : Config) (chk : TextCheck) (s' : PState) : Memo :=
+def mkMemo (c : Variant) (chk : TextCheck) (s' : PState) : Memo :=
   let B := s'.done
   if chk s' then ⟨B, s'.nregs, true, 0, none⟩
   else if c.share ≥ 2 && c.fuel == qFuel then
@@ -175,9 +179,9 @@ def mkMemo (c : Config) (chk : TextCheck) (s' : PState) : Memo :=
   else ⟨B, s'.nregs, false, qOf c.db B, none⟩
 
 /-- `exploreTextQ` with the charger `chargerTable c.db` and the sharing `c.share` and expansion
-by width `c.width` of `Config` (untrusted: the same bounds as `exploreTextQ` without `width`, by
+by width `c.width` of `Variant` (untrusted: the same bounds as `exploreTextQ` without `width`, by
 the argument of `Memo`, checked on samples by `u2-compare`). -/
-partial def walkShare (c : Config) (dead : DeadCheck) (chk : TextCheck) (E Ed : Nat) :
+partial def walkShare (c : Variant) (dead : DeadCheck) (chk : TextCheck) (E Ed : Nat) :
     Nat → List Instr × Nat → PState → Tally
   | b + 4, qc, s =>
     let pot := u2Pot s
@@ -212,18 +216,18 @@ partial def walkShare (c : Config) (dead : DeadCheck) (chk : TextCheck) (E Ed : 
     .tnode + .ofText (2 ^ b * (if c.low then potLoQ slTable s qc.2 else 0)) (2 ^ b * u2Pot s)
 
 /-- The value of the job `j` at depth `R` under `c`. -/
-def Config.val (c : Config) (R : Nat) (j : Job) : Tally :=
+def Variant.val (c : Variant) (R : Nat) (j : Job) : Tally :=
   let E := u2Thresh R (c.t.getD R)
   let Ed := u2Thresh R c.td
   if c.data && (c.share > 0 || c.width) then
     let dead := c.deadCheck
-    let chk : TextCheck := if c.text then textCheckWith c.tcap c.tbudget else fun _ => false
+    let chk := c.textCheck
     match j.2.2.finish with
     | some (P, d) => exploreDataS dead potD (chargerTable c.db) Ed P c.fuel j.2.1 d
     | none =>
       if chk j.2.2 then 0
       else walkShare c dead chk E Ed j.2.1 (j.2.2.done, qOf c.db j.2.2.done) j.2.2
-  else if c.data then valWith c (chargerTable c.db) E Ed j else valWith c Charger.none E Ed j
+  else if c.data then valWith c (chargerTable c.db) E Ed j else valWith c Charger.full E Ed j
 
 /-! ### Estimates -/
 
@@ -304,7 +308,7 @@ def allocate (sizes : Array Nat) (samples : Nat) : Array Nat := Id.run do
 /-- Run `A` and `B` on one sample of the jobs at depth `R`; see the module docstring. -/
 def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat) :
     IO UInt32 := do
-  let (ca, cb) ← match parseConfig sa, parseConfig sb with
+  let (ca, cb) ← match parseVariant sa, parseVariant sb with
     | .ok a, .ok b => pure (a, b)
     | .error e, _ | _, .error e =>
       IO.eprintln s!"u2-compare: {e}; configurations: {", ".intercalate (variants.map (·.1))}; knobs: {", ".intercalate (knobs.map (·.1))}"

@@ -134,48 +134,28 @@ theorem TextCheck.Sound.potUpper {chk : TextCheck} (hchk : chk.Sound) {pot : PSt
 
 /-! ## Kits -/
 
-/-- **The parts of the combined explorer**, with their soundness: a dead check, a text check, a
-charger and the two potentials, in units of `1 / potD` (the units of `dataBound`, `potLo` and
-`PotTable`). -/
-structure Kit (α : Type) where
-  /-- The check that no run from a configuration halts. -/
-  dead : DeadCheck
-  /-- The check that no word below open text halts. -/
-  chk : TextCheck
-  /-- The charge at a read past the data. -/
-  ch : Charger α
-  /-- The potential: an upper bound below open text. -/
-  pot : PState → Nat
-  /-- The lower potential: a lower bound below open text. -/
-  potL : PState → Nat
+/-- **The parts of the combined explorer** (`Parts`) with their soundness, in units of `1 / potD`
+(the units of `dataBound`, `potLo` and `PotTable`). -/
+structure Kit (α : Type) extends Parts α where
   dead_ok : dead.Sound
   chk_ok : chk.Sound
   ch_ok : ch.Sound
   pot_ok : PotUpper pot
   potL_ok : PotLower potL
 
-/-- The default kit: `deadFrom`, `textCheck`, `dataBound` with one table per program, `u2Pot`,
-`potLo`. -/
+/-- The default kit: `u2Parts` (`deadFrom`, `textCheck`, `dataBound` with one table per program,
+`u2Pot`, `potLo`). -/
 def u2Kit : Kit BTable where
-  dead := u2Dead
-  chk := textCheck
-  ch := u2Charger
-  pot := u2Pot
-  potL := potLoWith slTable dbDefault
+  toParts := u2Parts
   dead_ok := u2Dead_sound
   chk_ok := textCheck_sound
   ch_ok := u2Charger_sound
-  pot_ok := u2Pot_sound
+  -- By `rw` rather than by unification, which evaluates the table of `u2Pot`.
+  pot_ok := by rw [show u2Parts.pot = u2Pot by simp only [u2Parts]]; exact u2Pot_sound
   potL_ok := potLoWith_sound dbDefault
 
-/-! Its parts, by `simp` rather than by `rfl`: `rfl` at `u2Kit.pot = u2Pot` evaluates the table
-of `u2Pot`. -/
-
-theorem u2Kit_dead : u2Kit.dead = u2Dead := by simp only [u2Kit]
-theorem u2Kit_chk : u2Kit.chk = textCheck := by simp only [u2Kit]
-theorem u2Kit_ch : u2Kit.ch = u2Charger := by simp only [u2Kit]
-theorem u2Kit_pot : u2Kit.pot = u2Pot := by simp only [u2Kit]
-theorem u2Kit_potL : u2Kit.potL = potLoWith slTable dbDefault := by simp only [u2Kit]
+theorem u2Kit_parts : u2Kit.toParts = u2Parts := rfl
+theorem u2Kit_potL : u2Kit.potL = potLoWith slTable dbDefault := rfl
 
 /-! ## Data nodes -/
 
@@ -287,7 +267,7 @@ theorem exploreTextWith_sound {α β : Type} (K : Kit α) (fuel : Nat) {potL : �
     (hnext : ∀ x s c s', Inv x s → feed s c = some s' → Inv (next x s') s')
     (hL : ∀ x s, Inv x s → potL x s = K.potL s) (E Ed : Nat) (b : Nat) (x : β) (s : PState)
     (p : Word) (hx : Inv x s) (ho : OpenText p s) :
-    (exploreTextWith K.dead K.chk potD K.ch fuel K.pot potL next E Ed b x s).Bounds potD p
+    (exploreTextWith K.toParts fuel potL next E Ed b x s).Bounds potD p
       (p.length + b) :=
   walkText_bounds id rfl (fun _ _ => rfl) ⟨rfl, rfl⟩ K.chk_ok Inv hnext
     (fun b x s p hx ho => by rw [id, hL x s hx]; exact bounds_textL K.pot_ok K.potL_ok ho b)
@@ -295,7 +275,7 @@ theorem exploreTextWith_sound {α β : Type} (K : Kit α) (fuel : Nat) {potL : �
 
 theorem exploreText_sound {α : Type} (K : Kit α) (fuel E Ed b : Nat) (s : PState) (p : Word)
     (ho : OpenText p s) :
-    (exploreText K.dead K.chk potD K.ch fuel K.pot K.potL E Ed b s).Bounds potD p
+    (exploreText K.toParts fuel E Ed b s).Bounds potD p
       (p.length + b) :=
   exploreTextWith_sound K fuel (fun _ _ => True) (fun _ _ _ _ _ _ => trivial) (fun _ _ _ => rfl)
     E Ed b () s p trivial ho
@@ -305,7 +285,7 @@ theorem exploreText_sound {α : Type} (K : Kit α) (fuel E Ed b : Nat) (s : PSta
 theorem exploreTextQ_sound {α : Type} (K : Kit α) {F : Array Nat} {prm : DBParams}
     (hF : K.potL = potLoWith F prm) (fuel E Ed b : Nat) (qc : List Instr × Nat) (s : PState)
     (p : Word) (hq : qc = (s.done, qOf prm s.done)) (ho : OpenText p s) :
-    (exploreTextQ K.dead K.chk potD K.ch fuel K.pot F prm E Ed b qc s).Bounds potD p
+    (exploreTextQ K.toParts fuel F prm E Ed b qc s).Bounds potD p
       (p.length + b) := by
   refine exploreTextWith_sound K fuel (fun qc s => qc = (s.done, qOf prm s.done))
     (fun qc s _ s' hq _ => ?_) (fun qc s hq => by subst hq; rw [hF]; rfl) E Ed b qc s p hq ho
@@ -323,7 +303,7 @@ theorem exploreTextQ_sound {α : Type} (K : Kit α) {F : Array Nat} {prm : DBPar
 text check, a sound charger, a potential that bounds the mass below open text from above and a
 lower potential that bounds it from below. -/
 theorem omega2_bounds_with {α : Type} (K : Kit α) (fuel R E Ed : Nat) :
-    let t := u2TallyWith K.dead K.chk K.ch K.pot K.potL fuel R E Ed
+    let t := u2TallyWith K.toParts fuel R E Ed
     (t.lo potD : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi potD : ℝ≥0∞) / 2 ^ R :=
   omega2_bounds_of_root (by simp [potD]) (exploreText_sound K fuel E Ed R PState.init []
     OpenText.init)
@@ -336,7 +316,7 @@ theorem omega2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo,
   simp only [u2Bounds, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   have hs := exploreTextQ_sound u2Kit u2Kit_potL fuel E Ed R _ PState.init [] rfl OpenText.init
-  rw [u2Kit_dead, u2Kit_chk, u2Kit_ch, u2Kit_pot] at hs
+  rw [u2Kit_parts] at hs
   exact omega2_bounds_of_root (by simp [potD]) hs
 
 /-! ## Jobs -/
@@ -345,7 +325,7 @@ theorem omega2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo,
 theorem jobValQ_sound {α : Type} (K : Kit α) {F : Array Nat} {prm : DBParams}
     (hF : K.potL = potLoWith F prm) (fuel E Ed : Nat) (path : List Nat) (b : Nat) (s : PState)
     (p : Word) (hp : parse p = some ⟨s, 0, 0⟩) :
-    (jobValQ K.dead K.chk K.ch K.pot F prm fuel E Ed (path, b, s)).Bounds potD p
+    (jobValQ K.toParts F prm fuel E Ed (path, b, s)).Bounds potD p
       (p.length + b) := by
   unfold jobValQ
   split
@@ -381,7 +361,7 @@ theorem omega2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : W
     (hhi : t.hi potD = hi) :
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
   have hj := jobValQ_sound u2Kit u2Kit_potL fuel E Ed
-  rw [u2Kit_dead, u2Kit_chk, u2Kit_ch, u2Kit_pot] at hj
+  rw [u2Kit_parts] at hj
   have hs := frontier_bounds textCheck_sound hj splits R [] PState.init [] OpenText.init
   rw [u2JobsFrom, List.drop_zero] at h
   subst h hlo hhi

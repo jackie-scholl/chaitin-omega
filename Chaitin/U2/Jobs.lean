@@ -13,18 +13,13 @@ splits give the bounds of the unsplit explorer wherever it expands the split pre
 values the jobs (`Chaitin.U2.u2JobVal`), and the chunked certificates (`omega u2-chunks-best`)
 prove one slice of them per module by `u2_slice%` (`Chaitin.U2.SliceCmd`).
 
-Also here: the potential `u2Pot` and the dead check `u2Dead` of the certificates.
+Also here: the dead check `u2Dead` of the certificates.
 -/
 
 namespace Chaitin.U2
 
 /-- A job: the path of symbols, the text bits left, and the parser state. -/
 abbrev Job := List Nat × Nat × PState
-
-/-- The potential of the certificates. -/
-def u2Pot : PState → Nat :=
-  let tb := mkPotTable potRounds
-  tb.potIf tb.ok
 
 /-- The dead check of the certificates: `deadFrom` with its default cap and budget. -/
 def u2Dead : DeadCheck := fun P pc regs => deadFrom P deadCap deadBudget pc regs

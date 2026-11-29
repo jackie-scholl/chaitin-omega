@@ -281,7 +281,7 @@ def sLeaf (env : Env) (n : Nat) (qc : List Instr × Nat) (s : PState) : SM Unit 
     bump cLeafSeq
     if seq % env.msample == 0 then
       bump 35
-      let t := exploreTextQ u2Dead textCheck potD u2Charger env.fuel u2Pot slTable dbDefault 0 0
+      let t := exploreTextQ u2Parts env.fuel slTable dbDefault 0 0
         (n + env.extra) qc s
       let mlo := potD * t.halt + t.dlo
       let mhi := potD * (t.halt + t.undec) + t.text + t.dhi
@@ -489,7 +489,7 @@ def studyTime (R : Nat) (cfg : String) (every seed target : Nat) : IO UInt32 := 
   let every := max 1 every
   let jobs := pick R target every seed
   let val ← if cfg == "jobval" then pure (u2JobVal 1000 (u2Thresh R R) (u2Thresh R 0))
-    else match Compare.parseConfig cfg with
+    else match Compare.parseVariant cfg with
       | .ok c => pure (c.val R)
       | .error e => IO.eprintln e; return 2
   let t0 ← IO.monoMsNow

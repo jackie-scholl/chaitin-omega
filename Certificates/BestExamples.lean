@@ -30,7 +30,7 @@ example : u2Bounds 1000 48 (2 ^ 34) (2 ^ 28) = (17663714719924, 17663714720475) 
 /-! The cached default gives the bounds of `exploreText` with `potLo`. -/
 
 example : u2Tally 1000 36 (2 ^ 30) (2 ^ 28) =
-    u2TallyWith u2Dead textCheck u2Charger u2Pot potLo 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
+    u2TallyWith u2Parts 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
 
 example : u2Bounds 1000 36 0 0 = (4312430349, 4312430353) := by native_decide
 

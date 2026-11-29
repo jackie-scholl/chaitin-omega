@@ -125,8 +125,7 @@ partial def walk (e : HEnv) : Nat → PState → IO Unit
         | none => walk e b s'
   | b, s => do
     let charge := 2 ^ (b + e.extra) * e.pot s
-    let t := exploreText e.dead (fun _ => false) potD u2Charger 1000 e.pot (fun _ => 0) 0 0
-      (b + e.extra) s
+    let t := exploreText ⟨e.dead, fun _ => false, u2Charger, e.pot, fun _ => 0⟩ 1000 0 0 (b + e.extra) s
     let Q := progQ s
     let q := (dataBound Q dbDefault 0 (Array.replicate Q.nregs 0)).1
     let flo := 2 ^ (b + e.extra) * (q * fAt e.F s / potD)

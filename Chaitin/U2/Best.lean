@@ -21,16 +21,18 @@ well. A data node is expanded only when its interval is wider than one unit
 (`lo + 1 < hi`), since rounding down in a loop leaves `lo` one below `hi` for good.
 
 An open text leaf `s` with `b` bits left is charged `2^b · pot s` from above and
-`2^b · potL s` from below, both in units of `1 / D`; the lower charge goes to `dlo`, with the
+`2^b · potL s` from below, both in units of `1 / potD`; the lower charge goes to `dlo`, with the
 lower charges of the data leaves. The potential `pot` is `u2Pot` by default, and the lower
 potential `potL` is `potLo` of `Chaitin.U2.LowPot`, whose `qOf` depends only on the finished code
 `s.done`: `exploreTextQ` keeps it down the tree. Both are `exploreTextWith`, the walk of the
 text (`walkText`) with a state carried down.
 Soundness: `Chaitin.U2.omega2_bounds_with`, `Chaitin.U2.omega2_bounds`.
 
-The default instance is `u2Tally` (`deadFrom`, `textCheck`, `dataBound` with `dbDefault`,
-`u2Pot`, `potLo`), and `u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of
-`Chaitin.U2.Jobs` with it, for chunked certificates.
+The explorers take their parts bundled (`Parts`: dead check, text check, charger and the two
+potentials; `Chaitin.U2.Kit` adds their soundness). The default parts are `u2Parts` (`deadFrom`,
+`textCheck`, `dataBound` with `dbDefault`, `u2Pot`, `potLo`), the default tally `u2Tally`, and
+`u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of `Chaitin.U2.Jobs` with them, for chunked
+certificates.
 -/
 
 namespace Chaitin.U2
@@ -47,7 +49,7 @@ structure Charger (α : Type) where
   charge : Program → α → Config → α × Option (Nat × Nat)
 
 /-- No charge: the full weight at every read past the data. -/
-def Charger.none : Charger Unit := ⟨fun _ _ => (), fun _ _ _ => ((), Option.none)⟩
+def Charger.full : Charger Unit := ⟨fun _ _ => (), fun _ _ _ => ((), none)⟩
 
 /-- `dataBound` with one table per program: the table built at the first read past the data,
 and a new one (for the nodes below) where a configuration is not in it. -/
@@ -56,7 +58,7 @@ def chargerTable (prm : DBParams) : Charger BTable where
   charge P tb c :=
     match tb.findC c.pc c.regs with
     | some q => (tb, some q)
-    | Option.none =>
+    | none =>
       let tb' := mkTable P prm c.pc c.regs
       (tb', tb'.findC c.pc c.regs)
 
@@ -64,7 +66,7 @@ def chargerTable (prm : DBParams) : Charger BTable where
 def Charger.state {α : Type} (ch : Charger α) (P : Program) (x : Option α) (c : Config) : α :=
   match x with
   | some x => x
-  | Option.none => ch.build P c
+  | none => ch.build P c
 
 /-- A data node, from the state of `brentS` on the current data, with `b` bits left and the
 charger `ch` (state `x` so far, `none` before the first read past the data), in units of
@@ -81,7 +83,7 @@ def exploreData {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed :
       else if c.input.isEmpty then
         match (ch.charge P (ch.state P x c) c).2 with
         | some q => .ofData (2 ^ b * q.1) (2 ^ b * q.2)
-        | Option.none => .ofUndec (2 ^ b)
+        | none => .ofUndec (2 ^ b)
       else .ofUndec (2 ^ b)
     | .eof m sp c pow lam =>
       if dead P c.pc c.regs then 0
@@ -99,45 +101,68 @@ def exploreData {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed :
 /-- A complete program with the data `d` and `b` bits left. -/
 def exploreDataS {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat) (P : Program)
     (fuel b : Nat) (d : List Bool) : Tally :=
-  exploreData dead D ch Ed P Option.none b fuel (P.start d) (P.start d) 1 0
+  exploreData dead D ch Ed P none b fuel (P.start d) (P.start d) 1 0
 
-/-- The combined walk of the text (`walkText`) with the state `x : β` carried down by `next`: the
-text check `chk`, the charger `ch`, the potential `pot` and the lower potential `potL x s`. -/
-def exploreTextWith {α β : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
-    (fuel : Nat) (pot : PState → Nat) (potL : β → PState → Nat) (next : β → PState → β)
-    (E Ed : Nat) (b : Nat) (x : β) (s : PState) : Tally :=
-  walkText 0 (· + ·) .tnode chk (fun n _ s => decide (E ≤ 2 ^ n * pot s))
-    (fun n x s => .tnode + .ofText (2 ^ n * potL x s) (2 ^ n * pot s))
-    (fun b _ _ _ P d => exploreDataS dead D ch Ed P fuel b d) (fun x _ s' => next x s') b x s
+/-- The parts of the combined explorer: a dead check, a text check, a charger and the two
+potentials, in units of `1 / potD`. `Chaitin.U2.Kit` adds their soundness. -/
+structure Parts (α : Type) where
+  /-- The check that no run from a configuration halts. -/
+  dead : DeadCheck
+  /-- The check that no word below open text halts. -/
+  chk : TextCheck
+  /-- The charge at a read past the data. -/
+  ch : Charger α
+  /-- The potential: an upper bound below open text. -/
+  pot : PState → Nat
+  /-- The lower potential: a lower bound below open text. -/
+  potL : PState → Nat
 
-/-- The texts below the parser state `s`, at a symbol boundary, with `b` bits left, the text
-check `chk`, the charger `ch`, the potential `pot` and the lower potential `potL`. -/
-def exploreText {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
-    (fuel : Nat) (pot potL : PState → Nat) (E Ed : Nat) (b : Nat) (s : PState) : Tally :=
-  exploreTextWith dead chk D ch fuel pot (fun _ => potL) (fun _ _ => ()) E Ed b () s
+/-- The combined walk of the text (`walkText`) with the parts `K`, except that the lower potential
+is `potL x s`, with the state `x : β` carried down by `next`. -/
+def exploreTextWith {α β : Type} (K : Parts α) (fuel : Nat) (potL : β → PState → Nat)
+    (next : β → PState → β) (E Ed : Nat) (b : Nat) (x : β) (s : PState) : Tally :=
+  walkText 0 (· + ·) .tnode K.chk (fun n _ s => decide (E ≤ 2 ^ n * K.pot s))
+    (fun n x s => .tnode + .ofText (2 ^ n * potL x s) (2 ^ n * K.pot s))
+    (fun b _ _ _ P d => exploreDataS K.dead potD K.ch Ed P fuel b d) (fun x _ s' => next x s') b x s
 
-/-- `exploreText` with `potLoWith F prm`, keeping `qOf` of the nearest ancestor's finished code
-(`qc`, `Chaitin.U2.exploreTextQ_sound`). -/
-def exploreTextQ {α : Type} (dead : DeadCheck) (chk : TextCheck) (D : Nat) (ch : Charger α)
-    (fuel : Nat) (pot : PState → Nat) (F : Array Nat) (prm : DBParams) (E Ed : Nat) (b : Nat)
-    (qc : List Instr × Nat) (s : PState) : Tally :=
-  exploreTextWith dead chk D ch fuel pot (fun qc s => potLoQ F s qc.2)
-    (fun qc s' => qCache prm qc s'.done) E Ed b qc s
+/-- The texts below the parser state `s`, at a symbol boundary, with `b` bits left and the parts
+`K`. -/
+def exploreText {α : Type} (K : Parts α) (fuel : Nat) (E Ed : Nat) (b : Nat) (s : PState) :
+    Tally :=
+  exploreTextWith K fuel (fun _ => K.potL) (fun _ _ => ()) E Ed b () s
 
-/-- The combined tally of `Ω_U2` with depth at most `R`, for any dead check, text check, charger,
-potential and lower potential, in units of `1 / potD`. -/
-def u2TallyWith {α : Type} (dead : DeadCheck) (chk : TextCheck) (ch : Charger α)
-    (pot potL : PState → Nat) (fuel R E Ed : Nat) : Tally :=
-  exploreText dead chk potD ch fuel pot potL E Ed R PState.init
+/-- `exploreText` with the lower potential `potLoWith F prm` in place of `K.potL`, keeping `qOf`
+of the nearest ancestor's finished code (`qc`, `Chaitin.U2.exploreTextQ_sound`). -/
+def exploreTextQ {α : Type} (K : Parts α) (fuel : Nat) (F : Array Nat) (prm : DBParams)
+    (E Ed : Nat) (b : Nat) (qc : List Instr × Nat) (s : PState) : Tally :=
+  exploreTextWith K fuel (fun qc s => potLoQ F s qc.2) (fun qc s' => qCache prm qc s'.done)
+    E Ed b qc s
+
+/-- The combined tally of `Ω_U2` with depth at most `R`, for any parts, in units of
+`1 / potD`. -/
+def u2TallyWith {α : Type} (K : Parts α) (fuel R E Ed : Nat) : Tally :=
+  exploreText K fuel E Ed R PState.init
 
 /-- The default charger: `dataBound` with `dbDefault`, one table per program. -/
 def u2Charger : Charger BTable := chargerTable dbDefault
 
-/-- The default tally: `u2TallyWith u2Dead textCheck u2Charger u2Pot potLo`, with `qOf` cached
+/-- The potential of the certificates. -/
+def u2Pot : PState → Nat :=
+  let tb := mkPotTable potRounds
+  tb.potIf tb.ok
+
+/-- The default parts: `u2Dead`, `textCheck`, `u2Charger`, `u2Pot`, `potLo`. -/
+def u2Parts : Parts BTable where
+  dead := u2Dead
+  chk := textCheck
+  ch := u2Charger
+  pot := u2Pot
+  potL := potLo
+
+/-- The default tally: `u2TallyWith u2Parts`, with `qOf` cached
 (`Chaitin.U2.exploreTextQ_sound`). -/
 def u2Tally (fuel R E Ed : Nat) : Tally :=
-  exploreTextQ u2Dead textCheck potD u2Charger fuel u2Pot slTable dbDefault E Ed R
-    ([], qOf dbDefault []) PState.init
+  exploreTextQ u2Parts fuel slTable dbDefault E Ed R ([], qOf dbDefault []) PState.init
 
 /-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.omega2_bounds`). -/
 def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
@@ -148,18 +173,17 @@ def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
 
 /-- The combined tally below a job of `Chaitin.U2.Jobs`, whose bits left now count to `R`, with
 the lower potential `potLoWith F prm` and `qOf` cached (`Chaitin.U2.jobValQ_sound`). -/
-def jobValQ {α : Type} (dead : DeadCheck) (chk : TextCheck) (ch : Charger α) (pot : PState → Nat)
-    (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat) (j : Job) : Tally :=
+def jobValQ {α : Type} (K : Parts α) (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat)
+    (j : Job) : Tally :=
   match j.2.2.finish with
-  | some (P, d) => exploreDataS dead potD ch Ed P fuel j.2.1 d
-  | Option.none =>
-    if chk j.2.2 then 0
-    else exploreTextQ dead chk potD ch fuel pot F prm E Ed j.2.1
-      (j.2.2.done, qOf prm j.2.2.done) j.2.2
+  | some (P, d) => exploreDataS K.dead potD K.ch Ed P fuel j.2.1 d
+  | none =>
+    if K.chk j.2.2 then 0
+    else exploreTextQ K fuel F prm E Ed j.2.1 (j.2.2.done, qOf prm j.2.2.done) j.2.2
 
 /-- The tally of a job with the default instance of the combined explorer. -/
 def u2JobVal (fuel E Ed : Nat) (j : Job) : Tally :=
-  jobValQ u2Dead textCheck u2Charger u2Pot slTable dbDefault fuel E Ed j
+  jobValQ u2Parts slTable dbDefault fuel E Ed j
 
 /-- The weights of the jobs `a` to `a + n - 1`: what a slice certificate states. -/
 def u2ChunkSum (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : Weights :=
