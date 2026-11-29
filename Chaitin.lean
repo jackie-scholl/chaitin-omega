@@ -25,6 +25,7 @@ import Chaitin.Computability.Words
 import Chaitin.Computability.Complexity
 import Chaitin.Computability.Evaln
 import Chaitin.Compile.TM2
+import Chaitin.Compile.Sim
 import Chaitin.Computability.Search
 import Chaitin.Compile.PartrecTM2
 import Chaitin.Computability.EncIn

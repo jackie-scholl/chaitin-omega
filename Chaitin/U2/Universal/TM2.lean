@@ -1,3 +1,4 @@
+import Chaitin.Compile.Sim
 import Chaitin.U2.Universal.TM2Code
 
 /-!
@@ -175,11 +176,10 @@ def Rel (S : Spec K Γ Λ σ) (M : Nat) (A : Nat → Nat) (bg : Config)
     (a : TM2.Cfg (fun _ : K => Γ) Λ σ) (c : Config) : Prop :=
   (∀ l, a.l = some l → l ∈ S.labels) ∧ Out S M A bg a c
 
-/-- The hypotheses about the machine and the program: the labels are closed under the
-machine's jumps, every block is in place, and every block label is a label of the program. -/
+/-- The hypotheses about the program: every block is in place, and every block label is a label
+of the program. -/
 structure Compiled (S : Spec K Γ Λ σ) (M : Nat) (TM : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ)
     (P : Program) (A : Nat → Nat) : Prop where
-  supports : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (TM l)
   code : ∀ l ∈ S.labels, ∀ v, CodeAt P (A (S.blk l v)) (compile S M A (TM l) v (A (S.blk l v)))
   blk_lt : ∀ l v, A (S.blk l v) < P.body.size
   halt_lt : A S.onHalt < P.body.size
@@ -252,7 +252,8 @@ variable [DecidableEq K] {S : Spec K Γ Λ σ} {M : Nat} {TM : Λ → TM2.Stmt (
 
 /-- One TM2 step is at least one step of U2. -/
 theorem step_sim (hS : S.Valid) (hM : ∀ k, S.reg k < M) (hsz : M + 4 < bg.regs.size)
-    (hC : Compiled S M TM P A) {a b : TM2.Cfg (fun _ : K => Γ) Λ σ} {c : Config}
+    (hC : Compiled S M TM P A) (hsupp : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (TM l))
+    {a b : TM2.Cfg (fun _ : K => Γ) Λ σ} {c : Config}
     (hr : Rel S M A bg a c) (hab : TM2.step TM a = some b) :
     ∃ c', Reach1 P c c' ∧ Rel S M A bg b c' := by
   obtain ⟨lo, v, T⟩ := a
@@ -260,59 +261,48 @@ theorem step_sim (hS : S.Valid) (hM : ∀ k, S.reg k < M) (hsz : M + 4 < bg.regs
   | none => simp [TM2.step] at hab
   | some l =>
     have hl : l ∈ S.labels := hr.1 l rfl
-    have hsupp := @TM2.step_supports _ _ _ _ ⟨l⟩ _ TM S.labels.toFinset
-      ⟨by simpa using hl, fun l hl => hC.supports l (by simpa using hl)⟩ _ _ hab
+    have hs := @TM2.step_supports _ _ _ _ ⟨l⟩ _ TM S.labels.toFinset
+      ⟨by simpa using hl, fun l hl => hsupp l (by simpa using hl)⟩ _ _ hab
       (Finset.some_mem_insertNone.2 (by simpa using hl))
     simp only [TM2.step, Option.some.injEq] at hab
     subst hab
     obtain ⟨hpc, hT, hF⟩ := hr.2
     obtain ⟨c', h1, h2⟩ := stmt_sim hS hM hsz hC.blk_lt hC.halt_lt (TM l) v T c _
       (hC.code l hl v) hpc hT hF
-    exact ⟨c', h1, fun l' hl' => by simpa [hl'] using hsupp, h2⟩
-
-theorem reaches_sim (hS : S.Valid) (hM : ∀ k, S.reg k < M) (hsz : M + 4 < bg.regs.size)
-    (hC : Compiled S M TM P A) {a b : TM2.Cfg (fun _ : K => Γ) Λ σ}
-    (hab : StateTransition.Reaches (TM2.step TM) a b) {c : Config} (hr : Rel S M A bg a c) :
-    ∃ c', Reach P c c' ∧ Rel S M A bg b c' := by
-  induction hab with
-  | refl => exact ⟨c, Reach.refl P c, hr⟩
-  | tail _ hbc ih =>
-    obtain ⟨c1, h1, r1⟩ := ih
-    obtain ⟨c2, h2, r2⟩ := step_sim hS hM hsz hC r1 hbc
-    exact ⟨c2, h1.trans (Reach.of_reach1 h2), r2⟩
+    exact ⟨c', h1, fun l' hl' => by simpa [hl'] using hs, h2⟩
 
 /-- When the machine halts, U2 reaches the `onHalt` code with the final stacks. -/
 theorem eval_sim (hS : S.Valid) (hM : ∀ k, S.reg k < M) (hsz : M + 4 < bg.regs.size)
-    (hC : Compiled S M TM P A) {a b : TM2.Cfg (fun _ : K => Γ) Λ σ}
-    (hab : b ∈ StateTransition.eval (TM2.step TM) a) {c : Config} (hr : Rel S M A bg a c) :
-    ∃ c', Reach P c c' ∧ Rel S M A bg b c' :=
-  reaches_sim hS hM hsz hC (StateTransition.mem_eval.1 hab).1 hr
+    (hC : Compiled S M TM P A) (hsupp : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (TM l))
+    {a b : TM2.Cfg (fun _ : K => Γ) Λ σ} (hab : b ∈ StateTransition.eval (TM2.step TM) a)
+    {c : Config} (hr : Rel S M A bg a c) : ∃ c', Reach P c c' ∧ Rel S M A bg b c' :=
+  Compile.eval_sim (Reach.refl P) (fun h1 h2 => h1.trans (Reach.of_reach1 h2))
+    (step_sim hS hM hsz hC hsupp) hab hr
 
-/-- When the machine runs forever, U2 never halts. -/
-theorem diverges_sim (hS : S.Valid) (hM : ∀ k, S.reg k < M) (hsz : M + 4 < bg.regs.size)
-    (hC : Compiled S M TM P A) {a : TM2.Cfg (fun _ : K => Γ) Λ σ}
-    (ha : ¬ (StateTransition.eval (TM2.step TM) a).Dom) {c : Config} (hr : Rel S M A bg a c) :
-    ∀ n, run P n c ≠ .halt := by
-  have key : ∀ n, ∃ b c', StateTransition.Reaches (TM2.step TM) a b ∧ Rel S M A bg b c' ∧
-      ∃ m, n ≤ m ∧ run P m c = .next c' := by
+/-- A run with infinitely many steps never halts. -/
+theorem run_ne_halt_of_chain {g : ℕ → Config} (h : ∀ n, Reach1 P (g n) (g (n + 1))) (n : ℕ) :
+    run P n (g 0) ≠ .halt := by
+  have key : ∀ n, ∃ m, n ≤ m ∧ run P m (g 0) = .next (g n) := by
     intro n
     induction n with
-    | zero => exact ⟨a, c, Relation.ReflTransGen.refl, hr, 0, le_rfl, rfl⟩
+    | zero => exact ⟨0, le_rfl, rfl⟩
     | succ n ih =>
-      obtain ⟨b, c1, hb, r1, m, hm, hrun⟩ := ih
-      cases hs : TM2.step TM b with
-      | none =>
-        exact absurd (Part.dom_iff_mem.2 ⟨b, StateTransition.mem_eval.2 ⟨hb, hs⟩⟩) ha
-      | some b' =>
-        obtain ⟨c2, ⟨k, hk⟩, r2⟩ := step_sim hS hM hsz hC r1 hs
-        refine ⟨b', c2, hb.tail hs, r2, m + (k + 1), by omega, ?_⟩
-        rw [run_add, hrun]
-        exact hk
-  intro n hn
-  obtain ⟨_, c', _, _, m, hm, hrun⟩ := key n
+      obtain ⟨m, hm, hrun⟩ := ih
+      obtain ⟨k, hk⟩ := h n
+      exact ⟨m + (k + 1), by omega, by rw [run_add, hrun]; exact hk⟩
+  intro hn
+  obtain ⟨m, hm, hrun⟩ := key n
   have := run_stopped (by simp) hn hm
   rw [hrun] at this
   cases this
+
+/-- When the machine runs forever, U2 never halts. -/
+theorem diverges_sim (hS : S.Valid) (hM : ∀ k, S.reg k < M) (hsz : M + 4 < bg.regs.size)
+    (hC : Compiled S M TM P A) (hsupp : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (TM l))
+    {a : TM2.Cfg (fun _ : K => Γ) Λ σ} (ha : ¬ (StateTransition.eval (TM2.step TM) a).Dom)
+    {c : Config} (hr : Rel S M A bg a c) : ∀ n, run P n c ≠ .halt := by
+  obtain ⟨g, rfl, hg⟩ := Compile.diverges_sim (step_sim hS hM hsz hC hsupp) ha hr
+  exact run_ne_halt_of_chain hg
 
 /-! ## Blocks in a laid-out program -/
 
@@ -337,11 +327,10 @@ omit [DecidableEq K] in
 /-- The blocks laid out as pieces `S.base, S.base + 1, …` of a program. -/
 theorem compiled_layout (hS : S.Valid) (N : Nat) (pre post : List Piece)
     (hbase : pre.length = S.base)
-    (hsupp : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (TM l))
     (hl : LenOK (pre ++ blocks S M TM ++ post)) :
     Compiled S M TM (layout N (pre ++ blocks S M TM ++ post))
       (addrs N (pre ++ blocks S M TM ++ post)) := by
-  refine ⟨hsupp, fun l hl' v => ?_, fun _ _ => addrs_lt N hl _, addrs_lt N hl _⟩
+  refine ⟨fun l hl' v => ?_, fun _ _ => addrs_lt N hl _, addrs_lt N hl _⟩
   have hv := hS.states_complete v
   obtain ⟨hlt, hle⟩ := S.blk_lt hl' hv
   set fs := pre ++ blocks S M TM ++ post

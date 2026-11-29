@@ -176,7 +176,7 @@ theorem compiled₁ :
     Compiled (spec₁ c₁) regM tr (aitProg c₁ c₂) (addrs aitRegs (aitPieces c₁ c₂)) := by
   have h := compiled_layout (S := spec₁ c₁) (M := regM) (TM := tr) (specAt_valid c₁ _ _)
     aitRegs (aitHead c₁ c₂) (blocks (spec₂ c₁ c₂) regM tr ++ [aitOut]) rfl
-    (supports_specAt c₁ _ _) (by simpa [aitPieces] using lenOK_ait c₁ c₂)
+    (by simpa [aitPieces] using lenOK_ait c₁ c₂)
   simpa [aitProg, aitPieces] using h
 
 theorem compiled₂ :
@@ -184,7 +184,7 @@ theorem compiled₂ :
   have h := compiled_layout (S := spec₂ c₁ c₂) (M := regM) (TM := tr) (specAt_valid c₂ _ _)
     aitRegs (aitHead c₁ c₂ ++ blocks (spec₁ c₁) regM tr) [aitOut]
     (by simp only [List.length_append, blocks, length_blocksOf_specAt, spec₁]; rfl)
-    (supports_specAt c₂ _ _) (by simpa [aitPieces] using lenOK_ait c₁ c₂)
+    (by simpa [aitPieces] using lenOK_ait c₁ c₂)
   simpa [aitProg, aitPieces] using h
 
 theorem codeAt_ait (i : ℕ) (hi : i < pBlocks) :

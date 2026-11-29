@@ -58,11 +58,12 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
   refine ⟨fun hnd => ?_, fun m hm => ?_⟩
   · have hnd' : ¬ (StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n])).Dom := by
       rw [hev]; exact hnd
-    exact diverges_sim (specAt_valid c _ _) hreg hsz hC hnd' hrel
+    exact diverges_sim (specAt_valid c _ _) hreg hsz hC (supports_specAt c _ _) hnd' hrel
   · have hmem : PartrecToTM2.halt [m] ∈
         StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n]) := by
       rw [hev]; exact Part.mem_map _ (Part.mem_map _ hm)
-    obtain ⟨u', hr, _, hpc', hT, hF⟩ := eval_sim (specAt_valid c _ _) hreg hsz hC hmem hrel
+    obtain ⟨u', hr, _, hpc', hT, hF⟩ :=
+      eval_sim (specAt_valid c _ _) hreg hsz hC (supports_specAt c _ _) hmem hrel
     refine ⟨u', hr, ⟨by simpa [PartrecToTM2.halt, target, S, specAt] using hpc',
       (hT .main).2.trans ?_, (hT .rev).2.trans ?_, (hT .aux).2.trans ?_, (hT .stack).2.trans ?_,
       hF.input, hF.size, fun r hr4 hrM => hF.get r hrM fun k => ((hreg4 k).trans_le hr4).ne⟩⟩
