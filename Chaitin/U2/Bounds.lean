@@ -287,19 +287,44 @@ private theorem weight_eq (p : Word) (b : Nat) : weight p = 2 ^ b * 2⁻¹ ^ (p.
 
 /-! ## Bounds from a tally -/
 
-/-- An additive `g` turns a sum of the explorers into a sum in `ℝ≥0∞`. -/
-theorem cast_foldr_add {α M : Type} [Add M] [Zero M] (g : M → Nat) (h0 : g 0 = 0)
-    (hadd : ∀ a b, g (a + b) = g a + g b) (l : List α) (f : α → M) :
-    ((g (l.foldr (init := 0) fun c acc => f c + acc) : Nat) : ℝ≥0∞) =
-      (l.map fun c => (g (f c) : ℝ≥0∞)).sum := by
+instance : AddCommMonoid Tally where
+  add := (· + ·)
+  zero := 0
+  add_assoc := Tally.add_assoc
+  zero_add := Tally.zero_add
+  add_zero := Tally.add_zero
+  add_comm := Tally.add_comm
+  nsmul := nsmulRec
+
+/-- `Tally.loS D` as an additive map. -/
+def Tally.loSHom (D : Nat) : Tally →+ ℕ where
+  toFun := Tally.loS D
+  map_zero' := Tally.loS_zero D
+  map_add' := Tally.loS_add D
+
+/-- `Tally.hiS D` as an additive map. -/
+def Tally.hiSHom (D : Nat) : Tally →+ ℕ where
+  toFun := Tally.hiS D
+  map_zero' := Tally.hiS_zero D
+  map_add' := Tally.hiS_add D
+
+theorem Tally.loS_sum (D : Nat) (l : List Tally) : l.sum.loS D = (l.map (Tally.loS D)).sum :=
+  map_list_sum (Tally.loSHom D) l
+
+theorem Tally.hiS_sum (D : Nat) (l : List Tally) : l.sum.hiS D = (l.map (Tally.hiS D)).sum :=
+  map_list_sum (Tally.hiSHom D) l
+
+/-- The sums of the explorers, a `foldr` in the code, are list sums. -/
+theorem foldr_add_eq_sum {α M : Type} [AddMonoid M] (l : List α) (f : α → M) (z : M) :
+    l.foldr (fun c acc => f c + acc) z = (l.map f).sum + z := by
   induction l with
-  | nil => simp [h0]
-  | cons c l ih => simp [hadd, ih]
+  | nil => simp
+  | cons c l ih => simp [ih, add_assoc]
 
 theorem cast_foldr {α : Type} (l : List α) (f : α → Nat) :
     (((l.foldr (init := 0) fun c acc => f c + acc) : Nat) : ℝ≥0∞) =
-      (l.map fun c => (f c : ℝ≥0∞)).sum :=
-  cast_foldr_add id rfl (fun _ _ => rfl) l f
+      (l.map fun c => (f c : ℝ≥0∞)).sum := by
+  simp [foldr_add_eq_sum, Nat.cast_list_sum, Function.comp_def]
 
 /-- The bounds a tally gives on the mass below `p`, in units of `2^{-n} / D`. -/
 def Tally.Bounds (D : Nat) (t : Tally) (p : Word) (n : Nat) : Prop :=
@@ -391,32 +416,17 @@ theorem bounds_data_split {c : Config} (ho : outcome P fuel d = .eof c) {D n : N
 
 end DataLeaves
 
-theorem foldr_add_init {α : Type} (l : List α) (X : α → Tally) (z : Tally) :
-    l.foldr (init := z) (fun c acc => X c + acc) =
-      l.foldr (init := 0) (fun c acc => X c + acc) + z := by
-  induction l with
-  | nil => exact (Tally.zero_add z).symm
-  | cons c l ih => rw [List.foldr_cons, List.foldr_cons, ih, Tally.add_assoc]
-
 /-- The mass below a text prefix at a symbol boundary splits over its 16 symbols, summed from a
 tally `z` of no weight. -/
 theorem bounds_codes {D : Nat} {p : Word} {s : PState} (ho : OpenText p s) {n : Nat} {z : Tally}
     (hzl : z.loS D = 0) (hzh : z.hiS D = 0) (X : Code → Tally)
     (hX : ∀ c, (X c).Bounds D (p ++ c.toBits) n) :
     ((List.finRange 16).foldr (init := z) fun c acc => X c + acc).Bounds D p n := by
-  rw [foldr_add_init, Tally.Bounds, Tally.loS_add, Tally.hiS_add, hzl, hzh, Nat.add_zero,
-    Nat.add_zero, tailOf_eq_codes ho, cast_foldr_add (Tally.loS D) (Tally.loS_zero D)
-    (Tally.loS_add D), cast_foldr_add (Tally.hiS D) (Tally.hiS_zero D) (Tally.hiS_add D)]
-  simp only [← List.sum_map_mul_right]
+  rw [foldr_add_eq_sum, Tally.Bounds, Tally.loS_add, Tally.hiS_add, hzl, hzh, Nat.add_zero,
+    Nat.add_zero, tailOf_eq_codes ho, Tally.loS_sum, Tally.hiS_sum]
+  push_cast
+  simp only [List.map_map, Function.comp_def, ← List.sum_map_mul_right]
   exact ⟨List.sum_le_sum fun c _ => (hX c).1, List.sum_le_sum fun c _ => (hX c).2⟩
-
-theorem foldr_hom {α M : Type} (v : M → Tally) (add : M → M → M)
-    (hadd : ∀ a b, v (add a b) = v a + v b) (l : List α) (F : α → M) (z : M) :
-    v (l.foldr (init := z) fun c acc => add (F c) acc) =
-      l.foldr (init := v z) fun c acc => v (F c) + acc := by
-  induction l with
-  | nil => rfl
-  | cons c l ih => rw [List.foldr_cons, List.foldr_cons, hadd, ih]
 
 /-- **The walk of the text bounds the mass below its root**, valued by an additive `v` in
 tallies: if `skip` holds only where no word halts below (a potential of `0` that also prunes,
@@ -439,7 +449,7 @@ theorem walkText_bounds {β M : Type} {zero : M} {add : M → M → M} {node : M
   | b + 4, x, s, p, hx, ho => by
     rw [walkText]
     split
-    · rw [foldr_hom v add hadd]
+    · rw [← List.foldr_hom v fun _ _ => (hadd _ _).symm]
       refine bounds_codes ho hnode.1 hnode.2 _ fun c => ?_
       have hpc := ho.parse_code c
       rw [length_append_code p c b]
