@@ -86,6 +86,10 @@ example : ¬ Halts u2!"=a,a,0%" := not_halts_of_failsWithin (n := 0) (by decide)
 /-- `%` is code 13, `1101`. -/
 example : u2!"%" = [true, true, false, true] := by decide
 
+/- A character outside the alphabet is rejected when `u2!` elaborates. -/
+/-- error: u2!: 'x' is not a U2 symbol -/
+#guard_msgs in example : Word := u2!"!x%"
+
 example : decode (u2!"!a%" ++ [true]) = some (⟨#[.read 0, .halt], 1⟩, [true]) := by decide
 
 example : decode u2!"=a,10,b%" = some (⟨#[.eq 0 (.const 2) 1, .halt], 2⟩, []) := by decide
