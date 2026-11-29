@@ -1,0 +1,24 @@
+name: Update Lean
+
+# Weekly, and on demand: bumps Mathlib and the toolchain (`lake update`), builds, and opens a pull
+# request when the update builds, or an issue when it does not. The pull request has no reviewers
+# or assignees. Opening it needs "Allow GitHub Actions to create and approve pull requests" in the
+# repository's Actions settings.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  update_lean:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oliver-butterley/lean-update@v1-alpha
+        with:
+          on_update_succeeds: pr
+          on_update_fails: issue

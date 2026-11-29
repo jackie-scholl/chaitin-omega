@@ -9,7 +9,8 @@ Every word of at most `r` bits. The plain certificates at depths 20 to 36, check
 are in `Chaitin.U2.KernelExamples`. `omega2_bounds_28` and the certificates from 44 bits on use
 the combined explorer with both thresholds `0`, so that every word of at most `R` bits is walked
 (`omega2_bounds`), and
-`native_decide`; the deeper certificates are in `Chaitin/Deep/` and `Chaitin/U2/Chunks/`. Ω_U2
+`native_decide`; the deeper certificates are in `Chaitin/Deep/`, and `omega u2-chunks-best` writes
+chunked ones (`Chaitin/U2/ChunksTest/` holds a small one). Ω_U2
 starts with 3 zeros (`%` alone has 4 bits), so the significant bits are the fixed bits after them.
 -/
 
