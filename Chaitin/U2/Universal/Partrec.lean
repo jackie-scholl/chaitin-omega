@@ -65,7 +65,7 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
     obtain ⟨u', hr, _, hpc', hT, hF⟩ := eval_sim (specAt_valid c _ _) hreg hsz hC hmem hrel
     refine ⟨u', hr, ⟨by simpa [PartrecToTM2.halt, target, S, specAt] using hpc',
       (hT .main).2.trans ?_, (hT .rev).2.trans ?_, (hT .aux).2.trans ?_, (hT .stack).2.trans ?_,
-      hF.1, hF.2.1, fun r hr4 hrM => hF.2.2 r hrM fun k => ((hreg4 k).trans_le hr4).ne⟩⟩
+      hF.input, hF.size, fun r hr4 hrM => hF.get r hrM fun k => ((hreg4 k).trans_le hr4).ne⟩⟩
     all_goals simp [PartrecToTM2.halt, specAt, outVal, enc]
 
 end Chaitin.U2.Universal

@@ -1,4 +1,5 @@
 import Mathlib.Tactic.Ring
+import Mathlib.Data.Nat.Digits.Defs
 import Mathlib.Computability.TuringMachine.StackTuringMachine
 
 /-!
@@ -26,6 +27,13 @@ variable {K Γ Λ σ : Type*}
 def enc (sym : Γ → Nat) : List Γ → Nat
   | [] => 0
   | γ :: l => sym γ + 128 * enc sym l
+
+/-- `enc` reads the digits of the symbols in base 128, top first. -/
+theorem enc_eq_ofDigits (sym : Γ → Nat) (l : List Γ) :
+    enc sym l = Nat.ofDigits 128 (l.map sym) := by
+  induction l with
+  | nil => rfl
+  | cons γ l ih => simp [enc, Nat.ofDigits_cons, ih]
 
 /-- The lowest digit of a stack: `0` when it is empty. -/
 def topCode (sym : Γ → Nat) : Option Γ → Nat

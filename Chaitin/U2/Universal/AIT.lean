@@ -347,9 +347,13 @@ theorem aitOut_run {P : Program} {A : ℕ → ℕ} {p : ℕ} (h : CodeAt P p (ai
 
 /-- Registers `b c d` are empty, `e` holds `trList [num p]` for the prefix `p` read so far, and
 `rest` is still to read. -/
-def Clean (u : Config) (p rest : Word) : Prop :=
-  u.input = rest ∧ u.regs.size = aitRegs ∧ u.get 1 = 0 ∧ u.get 2 = 0 ∧ u.get 3 = 0 ∧
-    u.get regE = enc symΓ (trList [num p])
+structure Clean (u : Config) (p rest : Word) : Prop where
+  input : u.input = rest
+  size : u.regs.size = aitRegs
+  get_b : u.get 1 = 0
+  get_c : u.get 2 = 0
+  get_d : u.get 3 = 0
+  get_e : u.get regE = enc symΓ (trList [num p])
 
 /-- At the loop (piece 1). -/
 def AtLoop (A : ℕ → ℕ) (u : Config) (p rest : Word) : Prop := u.pc = A pLoop ∧ Clean u p rest
@@ -452,7 +456,7 @@ theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config
   set A := addrs aitRegs (aitPieces c₁ c₂)
   set u1 := (u.put regM (Config.val u (.const (A pFound)))).adv
   have g1 : u1.get regM = A pFound := by
-    simp only [u1, get_adv, val_const]; exact get_put_self (by rw [hu.2.1]; omega)
+    simp only [u1, get_adv, val_const]; exact get_put_self (by rw [hu.size]; omega)
   have hj : exec (aitProg c₁ c₂) (.eq 0 (.const 2) regM) u1 = .next { u1 with pc := A pFound } := by
     rw [← g1]
     exact exec_eq_jump _ (x := .const 2) (by simp only [u1]; regs; rw [h0, outVal_zero])
