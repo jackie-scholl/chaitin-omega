@@ -27,6 +27,10 @@ theorem coverMeasure_le (S : List Bool → Prop) :
     · simp [h, h.1]
     · simp [h]
 
+end Chaitin.Random
+
+namespace Chaitin
+
 /-- A predicate `∃ x, b a x = true` with `b` computable is c.e. -/
 theorem REPred.of_exists_computable {α β : Type*} [Primcodable α] [Primcodable β]
     {b : α → β → Bool} (hb : Computable₂ b) : REPred fun a => ∃ x, b a x = true := by
@@ -45,7 +49,7 @@ theorem REPred.of_exists_computable {α β : Type*} [Primcodable α] [Primcodabl
       (by simp [b', Encodable.encodek, hx])
     exact Part.dom_iff_mem.2 ⟨k, hk⟩
 
-end Chaitin.Random
+end Chaitin
 
 namespace Chaitin.AIT
 

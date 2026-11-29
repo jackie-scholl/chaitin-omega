@@ -114,7 +114,7 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms IsOptimal.binFloor_lt
 
-/-- info: 'Chaitin.Random.bitsValue_binBit'
+/-- info: 'Chaitin.bitsValue_binBit'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms bitsValue_binBit

@@ -20,9 +20,7 @@ import Chaitin.Computability.LevinSchnorr
 
 open scoped ENNReal
 
-namespace Chaitin.Random
-
-open Chaitin
+namespace Chaitin
 
 theorem prefixOf_computable {x : ℕ → Bool} (hx : Computable x) : Computable (prefixOf x) := by
   have h : prefixOf x = fun n => Nat.rec ([] : List Bool) (fun k L => L ++ [x k]) n := by
@@ -35,6 +33,10 @@ theorem prefixOf_computable {x : ℕ → Bool} (hx : Computable x) : Computable 
     (Computable.list_append.comp (Computable.snd.comp Computable.snd)
       (Computable.list_cons.comp (hx.comp (Computable.fst.comp Computable.snd))
         (Computable.const []))).to₂
+
+end Chaitin
+
+namespace Chaitin.Random
 
 /-- **A Martin-Löf random sequence is not computable.** -/
 theorem MLRandom.not_computable {x : ℕ → Bool} (hx : MLRandom x) : ¬ Computable x := by
@@ -67,6 +69,10 @@ private theorem binBit_computable_of_rat {x : ℝ≥0∞} {q : ℚ} (hq : (q : �
     funext fun n => by simp [binBit, hA]
   rw [this]
   exact (by primrec : Primrec fun n => decide ((q.num.toNat * 2 ^ (n + 1) / q.den) % 2 = 1)).to_comp
+
+end Chaitin.Random
+
+namespace Chaitin
 
 /-! ## Binary expansions -/
 
@@ -150,7 +156,7 @@ theorem eq_binBit_of_bitsValue {x : ℝ≥0∞} (hx : x < 1)
   funext m
   exact prefixOf_inj.1 (hpre (m + 1)) m (Nat.lt_succ_self m)
 
-end Chaitin.Random
+end Chaitin
 
 /-! ## The halting probability of an optimal machine -/
 
@@ -199,6 +205,6 @@ theorem IsOptimal.binFloor_lt (hM : IsOptimal M) (n : ℕ) :
 /-- **The binary expansion of the halting probability of an optimal machine is unique.** -/
 theorem IsOptimal.eq_binBit_of_bitsValue (hM : IsOptimal M) {b : ℕ → Bool}
     (h : bitsValue b = haltingProb M) : b = binBit (haltingProb M) :=
-  Random.eq_binBit_of_bitsValue hM.omega_lt_one hM.binFloor_lt h
+  Chaitin.eq_binBit_of_bitsValue hM.omega_lt_one hM.binFloor_lt h
 
 end Chaitin.AIT
