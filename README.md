@@ -6,8 +6,9 @@ see [References](#references)), who got 40 bits of it from all programs of up to
 
 * **Certified bits of `Ω_U2`.** `Chaitin.U2.Chunks.omega2_bounds_D72K4` (text of up to 72
   bits, data to 76, checked by `native_decide` in 16 slices) fixes the first 48 bits of `Ω_U2`
-  (45 significant): `0.000100000001000010100111011100001111101001011011`. They agree with all
-  40 bits the paper claims.
+  (45 significant): `0.000100000001000010100111011100001111101001011011`, stated as
+  `omega2_pre_48 : Ω2pre 48 = numeral 48 0b0001…1011`. They agree with all 40 bits the paper
+  claims.
 * **U2 is universal**, both as a Turing machine (`U2_turing_universal`) and as a prefix-free
   machine (`U2_ait_universal`, with `K_invariance`), so `Ω_U2` is a Chaitin Ω.
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
@@ -28,11 +29,11 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 | file | contents |
 |---|---|
 | `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U`: `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet and `tailOf` (`Kraft`); `outDec` and the prefix complexity `K` (`Output`); stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal` with `outDec_outVal` (`PartrecTM2`); prefixes as numbers and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn` and `onEncIn` (`EncIn`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`), and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
-| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), and the certificates `Examples` |
+| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), the first bits of Ω_U2 from a certificate `Digits` (`Ω2pre_of_bounds`), and the certificates `Examples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 bits and the kernel-checked 44-bit one (`U2Omega56` to `U2Omega68`, `U2Omega44`) |
-| `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the headline certificate, chunked, at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks` |
+| `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the headline certificate, chunked, at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks`; the root module also states the 48 bits it fixes (`omega2_pre_48`, added by hand) |
 | `Chaitin/U.lean`, `Chaitin/U/**` | the deprecated machine `U` (namespace `Chaitin.U`); see [its layout](#layout-of-u) |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2 and (under `omega u`) for `U` |
 
@@ -183,7 +184,13 @@ undecided run up to 56 bits. The potential cuts the open text by a factor of 75 
 66 at 68 bits, and leaves every lower bound unchanged.
 
 `omega2_bounds_D72K4` fixes 48 bits (45 significant),
-`0.000100000001000010100111011100001111101001011011`.
+`0.000100000001000010100111011100001111101001011011` (`omega2_pre_48`).
+`Ω2pre_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds `lo/2^r ≤ Ω_U2 ≤ hi/2^r` with
+`lo / 2^(r-k) = hi / 2^(r-k) = N` into `Ω2pre k = numeral k N`, the first `k` bits of Ω_U2
+(`Ω2pre`, from `Chaitin/U2/Random/MartinLof.lean`); `hi / 2^(r-k) = N` gives
+`hi < (N+1)·2^(r-k)`, so the top endpoint cannot carry into bit `k`. `Examples` applies it to
+the kernel-checked `omega2_bounds_36` (`omega2_pre_20`, 20 bits) and to `omega2_bounds_52_k4`
+(`omega2_pre_38`, 38 bits).
 The paper claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper
 bound at 85 bits and lower bound at 84, without a proof of non-halting); our 48 bits agree with
 all 40,

@@ -3,7 +3,9 @@ import Chaitin.U2.Bounds
 /-!
 # The 56-bit certificate for Ω_U2
 
-In the non-default target `ChaitinDeep`, with the check for unreachable `%`. It fixes no more bits than 52: most of the gap is unfinished program text.
+In the non-default target `ChaitinDeep`, with the check for unreachable `%` but not the
+potential, so open text counts at full weight and makes up most of the gap. It fixes fewer bits
+than `omega2_bounds_52` (36 bits, with the potential).
 -/
 
 open scoped ENNReal

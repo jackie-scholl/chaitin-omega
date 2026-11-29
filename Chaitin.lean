@@ -34,3 +34,4 @@ import Chaitin.U2.Random.MachinePrimrec
 import Chaitin.U2.Random.ParserPrimrec
 import Chaitin.U2.Random.Computable
 import Chaitin.U2.Random.MartinLof
+import Chaitin.U2.Digits

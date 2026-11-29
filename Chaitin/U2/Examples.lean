@@ -1,5 +1,6 @@
 import Chaitin.U2.PotentialSound
 import Chaitin.U2.JobsSound
+import Chaitin.U2.Digits
 
 /-!
 # Certified bounds on Ω_U2
@@ -59,6 +60,18 @@ theorem omega2_bounds_52_k4 :
       Ω_U2 ≤ 4521910968415346 / 2 ^ (52 + 4) :=
   omega2_bounds_potK 1000 52 4 4521910968344537 4521910968415346 (by native_decide)
 
+/-! The fixed bits as theorems about `Ω2pre`, the first bits of Ω_U2 (`Ω2pre_of_bounds`). -/
+
+open Chaitin.Random in
+/-- The 20 bits fixed by `omega2_bounds_36`, a kernel-checked certificate. -/
+theorem omega2_pre_20 : Ω2pre 20 = numeral 20 0b00010000000100001010 :=
+  Ω2pre_of_bounds (by decide) omega2_bounds_36 (by decide) (by decide)
+
+open Chaitin.Random in
+/-- The 38 bits fixed by `omega2_bounds_52_k4`. -/
+theorem omega2_pre_38 : Ω2pre 38 = numeral 38 0b00010000000100001010011101110000111110 :=
+  Ω2pre_of_bounds (by decide) omega2_bounds_52_k4 (by decide) (by decide)
+
 /-! The axioms: the soundness theorems use only the standard ones, the kernel-checked
 certificates add none, and each `native_decide` certificate adds the one its call introduces. -/
 
@@ -109,6 +122,16 @@ info: 'Chaitin.U2.omega2_bounds_52_k4' depends on axioms: [propext,
  omega2_bounds_52_k4._native.native_decide.ax_1_1]
 -/
 #guard_msgs in #print axioms omega2_bounds_52_k4
+
+/--
+info: 'Chaitin.U2.Ω2pre_of_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Ω2pre_of_bounds
+
+/--
+info: 'Chaitin.U2.omega2_pre_20' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega2_pre_20
 
 /--
 info: 'Chaitin.U2.omega2_bounds_36' depends on axioms: [propext, Classical.choice, Quot.sound]
