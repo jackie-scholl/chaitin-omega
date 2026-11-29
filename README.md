@@ -61,7 +61,7 @@ below give precision first and fixed bits second.
 | `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`), its soundness `DeadSound` (`deadFrom_sound`) and its compiled form `DeadFast` (`deadFrom_eq_fast`), the plain explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`exploreT_sound`, `omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `frontier`, and the certificates' `u2Pot` and `u2Dead`), the first bits of Ω_U2 from a certificate `Digits` (`Ω2pre_of_bounds`), the dead check on unfinished text `TextDead` (`textDead`, `textCheck`), its soundness `TextDeadSound` (`done_prefix_body`, `textDead_sound`, `textCheck_sound`) and `TextDeadTests`, the bounds on the halting mass in data mode `DataBound` (`dataBound`, `BTable`) and their soundness `DataBoundSound` (`hmass`, `tailOf_eq_hmass`, `dataBound_sound`), the combined explorer's tally `Adaptive` (`ATally`, `LeafCharge`, `sumTA`) and the bounds it gives `AdaptiveSound` (`haltMass`, `LeafCharge.Sound`, `ATally.BoundsA`, `omega2_bounds_of_boundsA`, `u2Pot_sound`), the lower bound on open text `LowPot` (`slTable`, `qOf`, `potLo`, `qCache`) and its soundness `LowPotSound` (`feed_map_key`, `hmass_straight`, `tailOf_ge_potLo`) and `LowPotTests`, the combined explorer `Best` (`exploreTB`, `exploreTBC`, `exploreDBt`, `Charger`, `chargerTable`, `u2BoundsBest`, `u2JobValBest`, `u2JobsFromBest`) and its soundness `BestSound` (`haltMass_eq_hmass`, `chargeData_sound`, `chargerTable_sound`, `exploreTBC_eq`, `omega2_bounds_best`, `omega2_bounds_jobsBest`), and the certificates `Examples` and `BestExamples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
-| `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: depths 56 to 68 with the check for unreachable `%` (`U2Omega56` to `U2Omega68`), and the kernel-checked ones at depth 44, without the check and with it (`U2Omega44`, `U2Omega44Dead`) |
+| `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: the kernel-checked ones at depth 44, without the check for unreachable `%` and with it (`U2Omega44`, `U2Omega44Dead`); the ones at depths 56 to 68 with the check (`U2Omega56` to `U2Omega68`) are at the tag `archive/deep-56-68` |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2; helpers in `Chaitin/Cli.lean`; the untrusted measurements of `u2-headroom` and `u2-hfrac` in `Chaitin/U2/HeadroomCli.lean`; `u2-run`, the proved bounds function run in parallel (`u2RunCmd`) |
 
 ## Building
@@ -78,7 +78,7 @@ The Lean libraries (see `lakefile.toml`):
 ```
 lake build                    # U2, Computability and Compile, with their tests
 lake exe omega u2-run 72         # the proved bounds function at depth 72, jobs in parallel
-lake build ChaitinDeep        # U2 certificates at depths 44 and 56 to 68
+lake build ChaitinDeep        # the kernel-checked U2 certificates at depth 44
 lake exe omega u2-table 61    # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-best 68 68 0   # the combined explorer: every bound at once, depth ≤ 68
 lake exe omega u2-headroom 48 16 # how much of the open text charge is real mass (untrusted)
@@ -189,10 +189,10 @@ significant bits are the fixed bits after them. The gap is in units of `2^{-r}`.
 | 44 | none | `1103982166984/2^44` | `1103982199914/2^44` | 32930 | 28102 | 4820 | 8 | 28.99 | 28 | 25 | kernel, in `ChaitinDeep` |
 | 28 | `deadFrom` | `16845386/2^28` | `16845813/2^28` | 427 | 386 | 41 | 0 | 19.26 | 19 | 16 | kernel |
 | 44 | `deadFrom` | `1103982166984/2^44` | `1103982197781/2^44` | 30797 | 28102 | 2695 | 0 | 29.09 | 29 | 26 | kernel, in `ChaitinDeep` |
-| 56 | `deadFrom` | `4521910968356973/2^56` | `4521910969422345/2^56` | 1065372 | 1033405 | 31967 | 0 | 35.98 | 31 | 28 | `native_decide`, in `ChaitinDeep` |
-| 60 | `deadFrom` | `72350575494225995/2^60` | `72350575497274291/2^60` | 3048296 | 2764738 | 283554 | 4 | 38.46 | 37 | 34 | `native_decide`, in `ChaitinDeep` |
-| 64 | `deadFrom` | `1157609207911756409/2^64` | `1157609207923700372/2^64` | 11943963 | 11199912 | 743983 | 68 | 40.49 | 39 | 36 | `native_decide`, in `ChaitinDeep` |
-| 68 | `deadFrom` | `18521747326599182355/2^68` | `18521747326633518565/2^68` | 34336210 | 30497784 | 3837310 | 1116 | 42.97 | 42 | 39 | `native_decide`, in `ChaitinDeep` |
+| 56 | `deadFrom` | `4521910968356973/2^56` | `4521910969422345/2^56` | 1065372 | 1033405 | 31967 | 0 | 35.98 | 31 | 28 | `native_decide`, at the tag `archive/deep-56-68` |
+| 60 | `deadFrom` | `72350575494225995/2^60` | `72350575497274291/2^60` | 3048296 | 2764738 | 283554 | 4 | 38.46 | 37 | 34 | `native_decide`, at the tag `archive/deep-56-68` |
+| 64 | `deadFrom` | `1157609207911756409/2^64` | `1157609207923700372/2^64` | 11943963 | 11199912 | 743983 | 68 | 40.49 | 39 | 36 | `native_decide`, at the tag `archive/deep-56-68` |
+| 68 | `deadFrom` | `18521747326599182355/2^68` | `18521747326633518565/2^68` | 34336210 | 30497784 | 3837310 | 1116 | 42.97 | 42 | 39 | `native_decide`, at the tag `archive/deep-56-68` |
 
 The combined explorer with both thresholds `0` walks every word of at most `R` bits with every
 bound (see **The combined explorer** below). Its certificates in `Examples` and `BestExamples`,
