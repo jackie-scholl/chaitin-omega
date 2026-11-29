@@ -61,6 +61,53 @@ open Chaitin.Random in
 theorem omega2_pre_38 : Ω2pre 38 = numeral 38 0b00010000000100001010011101110000111110 :=
   Ω2pre_of_bounds (by decide) omega2_bounds_56 (by decide) (by decide)
 
+/-! Table 2 of Calude & Dinneen (2007) on `Halts` itself: the halting words of 20, 24 and 28 bits
+that `haltingWordsU2` lists (`Chaitin/U2/Tests.lean`), 8, 4 and 10 of them, as the table counts,
+halt. -/
+
+/-- Whether the run of the program of `w` halts within `n` steps. -/
+def haltsIn (n : Nat) (w : Word) : Bool :=
+  match decode w with
+  | some (P, d) => run P n (P.start d) == .halt
+  | none => false
+
+theorem halts_of_haltsIn {n : Nat} {w : Word} (h : haltsIn n w = true) : Halts w := by
+  unfold haltsIn at h
+  split at h
+  · next P d hd => exact ⟨P, d, hd, n, by simpa using h⟩
+  · cases h
+
+theorem halts_of_words {L : List Word} {k n : Nat}
+    (h : L.Nodup ∧ ∀ w ∈ L, w.length = k ∧ haltsIn n w = true) :
+    L.Nodup ∧ ∀ w ∈ L, w.length = k ∧ Halts w :=
+  ⟨h.1, fun w hw => ⟨(h.2 w hw).1, halts_of_haltsIn (h.2 w hw).2⟩⟩
+
+/-- The 8 halting words of 20 bits. -/
+theorem halts_table2_20 :
+    let L := [u2!"+a,a%", u2!"+a,b%", u2!"+a,0%", u2!"+a,1%", u2!"&a,a%", u2!"&a,b%",
+      u2!"&a,0%", u2!"&a,1%"]
+    L.Nodup ∧ ∀ w ∈ L, w.length = 20 ∧ Halts w :=
+  halts_of_words (n := 100) (by decide +kernel)
+
+/-- The 4 halting words of 24 bits. -/
+theorem halts_table2_24 :
+    let L := [u2!"+a,10%", u2!"+a,11%", u2!"&a,10%", u2!"&a,11%"]
+    L.Nodup ∧ ∀ w ∈ L, w.length = 24 ∧ Halts w :=
+  halts_of_words (n := 100) (by decide +kernel)
+
+/-- The 10 halting words of 28 bits. -/
+theorem halts_table2_28 :
+    let L := [u2!"+a,100%", u2!"+a,101%", u2!"+a,110%", u2!"+a,111%", u2!"=a,1,a%",
+      u2!"=a,1,b%", u2!"&a,100%", u2!"&a,101%", u2!"&a,110%", u2!"&a,111%"]
+    L.Nodup ∧ ∀ w ∈ L, w.length = 28 ∧ Halts w :=
+  halts_of_words (n := 100) (by decide +kernel)
+
+/--
+info: 'Chaitin.U2.halts_table2_28' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms halts_table2_28
+
 /-! The axioms: the soundness theorems use only the standard ones, the kernel-checked
 certificates add none, and each `native_decide` certificate adds the one its call introduces. -/
 
