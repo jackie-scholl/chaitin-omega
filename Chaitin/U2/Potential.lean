@@ -86,8 +86,9 @@ def allKeys : List PState := (List.range 9).flatMap fun n => allModes.map (⟨[]
 
 /-! ## Tables -/
 
-/-- The table's denominator. -/
-def potD : Nat := 2 ^ 32
+/-- The table's denominator. Not inlined, since compiled code builds a literal of `2^32` or more
+from its decimal string at every use. -/
+@[noinline] def potD : Nat := 2 ^ 32
 
 /-- `T[i]`: the bound for key `i` at a symbol boundary, in units of `1 / potD`. -/
 structure PotTable where
