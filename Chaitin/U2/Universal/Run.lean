@@ -4,8 +4,9 @@ import Chaitin.U2.Universal.Render
 /-!
 # Code at a label
 
-`CodeAt P p is`: the instructions `is` sit at label `p` of `P`. With the run facts of
-`Chaitin.U2.RunFacts`, the macros and the TM2 compiler are proved correct with these.
+`CodeAt P p is`: the instructions `is` sit at label `p` of `P`, and a step at one of them runs
+it (`step_at`, `Reach.at`). The macros and the TM2 compiler are proved correct with these and
+the run facts of `Chaitin.U2.RunFacts`.
 -/
 
 namespace Chaitin.U2.Universal
