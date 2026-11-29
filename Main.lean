@@ -33,6 +33,10 @@ The machine U2:
 * `lake exe omega u2-adaptive R t td [fuel]` prints the bounds of the adaptive explorer
   (`Chaitin.U2.u2TallyA`, `omega2_bounds_adaptive`) with depth at most `R`: a text prefix stops
   when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
+* `lake exe omega u2-best R t td [fuel]` is `u2-adaptive` with the dead check on unfinished text
+  and `dataBound` with one table per program (`Chaitin.U2.u2TallyBest`, `omega2_bounds_best`).
+  `u2-chunks-best R t td root [slices] [fuel]` and `u2-estimate-best R t td [samples] [threads]`
+  are `u2-chunks` and `u2-estimate` for its job value (`u2JobValBest`).
 
 The commands for the deprecated machine `U` are in `Chaitin.U.Cli`, under the prefix `u`.
 -/

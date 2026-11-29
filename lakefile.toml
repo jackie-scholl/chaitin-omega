@@ -75,6 +75,7 @@ globs = ["Chaitin.U.Chunks.+"]
 
 # U2's chunked certificates written by `omega u2-chunks` (see `Chaitin/U2/Jobs.lean`), one
 # directory per depth and data margin. Not built by default: `lake build Chaitin.U2.Chunks.D<d>K<k>`.
+# `omega u2-chunks-best` writes `Chaitin.U2.Chunks.B<R>T<t>D<td>` there too.
 [[lean_lib]]
 name = "ChaitinChunks"
 globs = ["Chaitin.U2.Chunks.+"]
