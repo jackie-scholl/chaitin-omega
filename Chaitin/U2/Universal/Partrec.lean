@@ -50,8 +50,7 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
       subst hl
       exact init_mem_labels c base onHalt
     · simpa [PartrecToTM2.init, target] using hpc
-    · intro k
-      refine ⟨by have := hreg k; omega, ?_⟩
+    · refine ⟨fun k => by have := hreg k; omega, fun k => ?_⟩
       cases k <;> simp [PartrecToTM2.init, K'.elim, S, specAt, stacksΓ, regK, enc, h0, h1, h2, h3]
     · exact ⟨rfl, rfl, fun _ _ _ => rfl⟩
   have hev := PartrecToTM2.tr_eval c [n]
@@ -66,7 +65,8 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
     obtain ⟨u', hr, _, hpc', hT, hF⟩ :=
       eval_sim (specAt_valid c _ _) hreg hsz hC (supports_specAt c _ _) hmem hrel
     refine ⟨u', hr, ⟨by simpa [PartrecToTM2.halt, target, S, specAt] using hpc',
-      (hT .main).2.trans ?_, (hT .rev).2.trans ?_, (hT .aux).2.trans ?_, (hT .stack).2.trans ?_,
+      (hT.get .main).trans ?_, (hT.get .rev).trans ?_, (hT.get .aux).trans ?_,
+      (hT.get .stack).trans ?_,
       hF.input, hF.size, fun r hr4 hrM => hF.get r hrM fun k => ((hreg4 k).trans_le hr4).ne⟩⟩
     all_goals simp [PartrecToTM2.halt, specAt, stacksΓ, outVal, enc]
 

@@ -257,14 +257,11 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
     intro c hpc hsz h0
     obtain ⟨c1, r1, ho⟩ := divmod_run hd (by omega) (by omega) hpc (by omega)
     have hD : c1.get (regM + 3) = 2 := by rw [ho.digit, h0]; rfl
-    have hz := ho.size
-    refine ⟨_, (Reach.of_reach1 r1).trans <|
-      Reach.at h (j := 15) rfl (by simp [ho.pc]) (exec_set _ _ _ _) <|
-      Reach.at h (j := 16) rfl (by simp [ho.pc])
-        (exec_eq_jump _ (by regs; exact hD) (by regs; exact hex)) (Reach.refl _ _),
-      by regs, by simp [ho.input], by simp [hz, hsz], ?_⟩
+    have hz := ho.agree.size
+    refine ⟨_, (Reach.of_reach1 r1).trans (Reach.of_reach1 (jmpIf_yes (h.slice 15 rfl) ho.pc
+      (by omega) (by regs; exact hD) hex)), rfl, ho.agree.input, by simp [hz, hsz], ?_⟩
     simp only [get_mk]; regs
-    rw [ho.kept regE (by simp [Kept])]
+    rw [ho.get_lt (by omega)]
     simp [ofBits]
   | cons b l ih =>
     intro c hpc hsz h0
@@ -275,55 +272,44 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
     have hQ : c1.get (regM + 2) = bitDigits l := by
       rw [ho.quot, h0, bitDigits, List.foldr_cons, ← bitDigits]
       cases b <;> simp [Nat.add_mul_div_left]
-    have hE := ho.kept regE (by simp [Kept])
-    have hF := ho.kept regF (by simp [Kept])
-    have hz := ho.size
-    have hne2 : c1.get (regM + 3) ≠ 2 := by rw [hD]; cases b <;> simp
-    set c2 := (c1.put regM (c1.val (.const exit))).adv.adv
-    have r2 : Reach P c1 c2 :=
-      Reach.at h (j := 15) rfl (by simp [ho.pc]) (exec_set _ _ _ _) <|
-      Reach.at h (j := 16) rfl (by simp [ho.pc]) (exec_eq_next _ (by regs; exact hne2))
-        (Reach.refl _ _)
+    have hE : c1.get regE = c.get regE := ho.get_lt (by omega)
+    have hF : c1.get regF = c.get regF := ho.get_lt (by omega)
+    have hz := ho.agree.size
+    have r2 := jmpIf_no (h.slice 15 rfl) ho.pc (by regs; rw [hD]; cases b <;> simp)
+    set c2 : Config := { c1.put regM exit with pc := q + 15 + 2 }
     -- at `q + 17`, `M := q + 20`, then the test of the digit `3`; both ways reach `q + 20` with
     -- `e` increased by `f` exactly when the digit is `4`
-    obtain ⟨c3, r3, p3, i3, z3, e3, k3⟩ : ∃ c3, Reach P c2 c3 ∧ c3.pc = q + 20 ∧
-        c3.input = c.input ∧ c3.regs.size = aitRegs ∧
+    obtain ⟨c3, r3, p3, e3, a3⟩ : ∃ c3, Reach P c2 c3 ∧ c3.pc = q + 20 ∧
         c3.get regE = c.get regE + (if b then c.get regF else 0) ∧
-        ∀ r, r ≠ regE → r ≠ regM → c3.get r = c1.get r := by
-      set c2' := (c2.put regM (c2.val (.const (q + 20)))).adv
-      have g6 : c2'.get regM = q + 20 := by simp only [c2', c2]; regs
-      have g9 : c2'.get (regM + 3) = if b then 4 else 3 := by simp only [c2', c2]; regs; exact hD
+        Agree c1 c3 fun r => r = regE ∨ r = regM := by
+      have g9 : (c2.put regM (q + 20)).get (regM + 3) = if b then 4 else 3 := by
+        simp only [c2]; regs; exact hD
       cases b with
       | false =>
-        have hjmp := exec_eq_jump P (r := regM + 3) (x := .const 3) (t := regM) (c := c2')
-          (by rw [g9]; rfl) (by rw [g6]; omega)
-        rw [g6] at hjmp
-        refine ⟨_, Reach.at h (j := 17) rfl (by simp [c2, ho.pc]) (exec_set _ _ _ _) <|
-          Reach.at h (j := 18) rfl (by simp [c2, ho.pc]) hjmp (Reach.refl _ _),
-          rfl, by simp [c2', c2, ho.input], by simp [c2', c2, hz, hsz], ?_, fun r h4 h6 => ?_⟩
-        · simp only [get_mk, c2', c2]; regs; simp [hE]
-        · simp only [get_mk, c2', c2]; regs
+        refine ⟨_, Reach.of_reach1 (jmpIf_yes (h.slice 17 rfl) rfl (by simp [c2]; omega)
+          (by rw [g9]; rfl) (by omega)), rfl, ?_, ⟨rfl, by simp [c2], fun r hr => ?_⟩⟩
+        · simp only [get_mk, c2]; regs; simp [hE]
+        · simp only [get_mk, c2]; regs
       | true =>
-        refine ⟨_, Reach.at h (j := 17) rfl (by simp [c2, ho.pc]) (exec_set _ _ _ _) <|
-          Reach.at h (j := 18) rfl (by simp [c2, ho.pc])
-            (exec_eq_next _ (by rw [g9]; simp)) <|
-          Reach.at h (j := 19) rfl (by simp [c2, ho.pc]) (exec_add _ _ _ _)
-            (Reach.refl _ _), by simp [c2, ho.pc], by simp [c2, ho.input],
-          by simp [c2, hz, hsz], ?_, fun r h4 h6 => ?_⟩
+        have r := jmpIf_no (h.slice 17 rfl) (c := c2) rfl (by rw [g9]; simp)
+        refine ⟨_, (Reach.of_reach1 r).trans
+          (straight_run (is := [.add regE (.reg regF)]) (h.slice 19 rfl) rfl rfl), by simp, ?_,
+          ⟨by simp [c2], by simp [c2], fun r hr => ?_⟩⟩
         · simp only [c2]; regs; simp [hE, hF]
         · simp only [c2]; regs
     set c4 := execStraight [.add regF (.reg regF), .set 0 (.reg (regM + 2))] c3
-    have r4 : Reach P c3 c4 := straight_run (codeAt_right h.left (by simp)) rfl p3
+    have r4 : Reach P c3 c4 := straight_run (h.slice 20 rfl) rfl p3
+    have z3 : c3.regs.size = aitRegs := by rw [a3.size, hz, hsz]
     have r5 := jmpTo_run hj (c := c4) (by simp [c4, p3]) (by simp [c4, z3]) (by omega)
     obtain ⟨c', r6, p6, i6, z6, e6⟩ := ih { c4.put regM q with pc := q } rfl
       (by simp [c4, z3])
-      (by simp only [get_mk, c4]; regs; rw [k3 (regM + 2) (by omega) (by omega), hQ])
-    refine ⟨c', (Reach.of_reach1 r1).trans (r2.trans (r3.trans (r4.trans
+      (by simp only [get_mk, c4]; regs; rw [a3.get (regM + 2) (by omega), hQ])
+    refine ⟨c', (Reach.of_reach1 r1).trans (Reach.of_reach1 r2 |>.trans (r3.trans (r4.trans
       ((Reach.of_reach1 r5).trans r6)))), p6,
-      by rw [i6]; simp [c4, i3], z6, ?_⟩
+      by rw [i6]; simp [c4, a3.input, ho.agree.input], z6, ?_⟩
     rw [e6]
     simp only [get_mk, c4]; regs
-    rw [e3, k3 regF (by omega) (by omega), hF]
+    rw [e3, a3.get regF (by omega), hF]
     cases b <;> simp only [ofBits, List.foldr_cons, Bool.toNat_true, Bool.toNat_false,
       Bool.false_eq_true, ↓reduceIte] <;> ring
 

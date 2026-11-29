@@ -22,8 +22,9 @@ variable [DecidableEq Λ] [DecidableEq σ]
 /-! ## Stacks in registers -/
 
 /-- The stacks `T` are in their registers. -/
-def StkOK (S : Spec K Γ Λ σ) (c : Config) (T : K → List Γ) : Prop :=
-  ∀ k, S.reg k < c.regs.size ∧ c.get (S.reg k) = enc S.sym (T k)
+structure StkOK (S : Spec K Γ Λ σ) (c : Config) (T : K → List Γ) : Prop where
+  lt : ∀ k, S.reg k < c.regs.size
+  get : ∀ k, c.get (S.reg k) = enc S.sym (T k)
 
 /-- `c` agrees with `bg` on the input and on every register below `M` that holds no stack. -/
 structure Frame (S : Spec K Γ Λ σ) (M : Nat) (bg c : Config) : Prop where
@@ -34,26 +35,29 @@ structure Frame (S : Spec K Γ Λ σ) (M : Nat) (bg c : Config) : Prop where
 omit [DecidableEq Λ] [DecidableEq σ] in
 /-- `c'` agrees with `c` below `M`. -/
 theorem stk_frame_same {S : Spec K Γ Λ σ} {M : Nat} (hM : ∀ k, S.reg k < M) {bg c c' : Config}
-    {T : K → List Γ} (hT : StkOK S c T) (hF : Frame S M bg c) (hsz : c'.regs.size = c.regs.size)
-    (hin : c'.input = c.input) (hr : ∀ r, r < M → c'.get r = c.get r) :
+    {T : K → List Γ} (hT : StkOK S c T) (hF : Frame S M bg c) (hA : Agree c c' (M ≤ ·)) :
     StkOK S c' T ∧ Frame S M bg c' :=
-  ⟨fun k => ⟨hsz ▸ (hT k).1, (hr _ (hM k)).trans (hT k).2⟩,
-    hin.trans hF.input, hsz.trans hF.size, fun r hr' hk => (hr r hr').trans (hF.get r hr' hk)⟩
+  ⟨⟨fun k => hA.size ▸ hT.lt k, fun k => (hA.get _ (Nat.not_le.2 (hM k))).trans (hT.get k)⟩,
+    hA.input.trans hF.input, hA.size.trans hF.size,
+    fun r hr' hk => (hA.get r (Nat.not_le.2 hr')).trans (hF.get r hr' hk)⟩
 
 omit [DecidableEq Λ] [DecidableEq σ] in
 /-- `c'` agrees with `c` below `M`, except that stack `k` is now `l`. -/
 theorem stk_frame_update [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid) {M : Nat}
     (hM : ∀ k, S.reg k < M) {bg c c' : Config} {T : K → List Γ} (hT : StkOK S c T)
-    (hF : Frame S M bg c) (k : K) (l : List Γ) (hsz : c'.regs.size = c.regs.size)
-    (hin : c'.input = c.input) (hk : c'.get (S.reg k) = enc S.sym l)
-    (hr : ∀ r, r < M → r ≠ S.reg k → c'.get r = c.get r) :
+    (hF : Frame S M bg c) (k : K) (l : List Γ) (hA : Agree c c' fun r => M ≤ r ∨ r = S.reg k)
+    (hk : c'.get (S.reg k) = enc S.sym l) :
     StkOK S c' (Function.update T k l) ∧ Frame S M bg c' := by
-  refine ⟨fun k' => ⟨hsz ▸ (hT k').1, ?_⟩, hin.trans hF.input, hsz.trans hF.size,
-    fun r hr' hk' => (hr r hr' (hk' k).symm).trans (hF.get r hr' hk')⟩
-  by_cases e : k' = k
-  · subst e; simpa using hk
-  · rw [Function.update_of_ne e, hr _ (hM k') (fun h => e (hS.reg_inj h))]
-    exact (hT k').2
+  refine ⟨⟨fun k' => hA.size ▸ hT.lt k', fun k' => ?_⟩, hA.input.trans hF.input,
+    hA.size.trans hF.size, fun r hr' hk' => (hA.get r ?_).trans (hF.get r hr' hk')⟩
+  · by_cases e : k' = k
+    · subst e; simpa using hk
+    · have := hM k'
+      rw [Function.update_of_ne e, hA.get _ (by rintro (h | h) <;> [omega; exact e (hS.reg_inj h)])]
+      exact hT.get k'
+  · rintro (h | h)
+    · omega
+    · exact hk' k h.symm
 
 /-! ## Dispatch -/
 
@@ -64,11 +68,10 @@ theorem dispatch_spec {S : Spec K Γ Λ σ} (hS : S.Valid) {P : Program} {M : Na
     {F : Option Γ → Nat → List Instr} (hF : ∀ o p, F o p ≠ []) (o : Option Γ) :
     ∀ (gs : List Γ) (p : Nat) (c : Config), CodeAt P p (dispatch S M F gs p) → c.pc = p →
       M + 3 < c.regs.size → c.get (M + 3) = topCode S.sym o → (∀ γ, o = some γ → γ ∈ gs) →
-      ∃ c', Reach P c c' ∧ CodeAt P c'.pc (F o c'.pc) ∧ c'.input = c.input ∧
-        c'.regs.size = c.regs.size ∧ ∀ r, r ≠ M → c'.get r = c.get r
+      ∃ c', Reach P c c' ∧ CodeAt P c'.pc (F o c'.pc) ∧ Agree c c' (· = M)
   | [], p, c, h, hc, _, _, hmem => by
     cases o with
-    | none => exact ⟨c, Reach.refl P c, by rw [hc]; exact h, rfl, rfl, fun _ _ => rfl⟩
+    | none => exact ⟨c, Reach.refl P c, by rw [hc]; exact h, Agree.refl _ _⟩
     | some γ => simpa using hmem γ rfl
   | γ :: gs, p, c, h, hc, hsz, ho, hmem => by
     simp only [dispatch] at h
@@ -79,32 +82,19 @@ theorem dispatch_spec {S : Spec K Γ Λ σ} (hS : S.Valid) {P : Program} {M : Na
     have hFγ : CodeAt P t (F (some γ) t) := codeAt_right h (by simp [t]; omega)
     have ht : t < P.body.size := by
       have := hFγ.lt_size (j := 0) (List.length_pos_iff.2 (hF _ _)); omega
-    set c1 := (c.put M (Config.val c (.const t))).adv
-    have r1 : Reach P c c1 := Reach.at h2 (j := 0) rfl (by simp [hc]) (exec_set _ _ _ _)
-      (Reach.refl _ _)
-    have g1 : c1.get (M + 3) = c.get (M + 3) := by simp only [c1]; regs
+    have g : (c.put M t).get (M + 3) = c.get (M + 3) := get_put_ne (by omega)
     by_cases hoγ : o = some γ
     · subst hoγ
-      have hM1 : c1.get M = t := by simp only [c1]; regs
-      have hj : exec P (.eq (M + 3) (.const (S.sym γ)) M) c1 = .next { c1 with pc := t } := by
-        rw [← hM1]
-        exact exec_eq_jump P (x := .const (S.sym γ)) (by rw [g1, ho]; rfl) (by rw [hM1]; exact ht)
-      refine ⟨{ c1 with pc := t }, r1.trans (Reach.at h2 (j := 1) rfl (by simp [c1, hc]) hj
-        (Reach.refl _ _)), hFγ, by simp [c1], by simp [c1], fun r hr => ?_⟩
-      simp only [get_mk, c1]; regs
-    · have hne : c1.get (M + 3) ≠ Config.val c1 (.const (S.sym γ)) := by
-        rw [g1, ho]; exact topCode_ne hS hoγ
-      have r2 : Reach P c1 c1.adv := Reach.at h2 (j := 1) rfl (by simp [c1, hc])
-        (exec_eq_next _ hne) (Reach.refl _ _)
-      obtain ⟨c', r3, hc', i3, z3, k3⟩ := dispatch_spec hS hF o gs (p + 2) c1.adv hd
-        (by simp [c1, hc]) (by simp [c1, hsz]) (by rw [get_adv, g1, ho])
+      exact ⟨_, Reach.of_reach1 (jmpIf_yes h2 hc (by omega) (by rw [g, ho]; rfl) ht), hFγ,
+        agree_put (W := (· = M)) c t rfl t⟩
+    · obtain ⟨c', r3, hc', k3⟩ := dispatch_spec hS hF o gs (p + 2)
+        { c.put M t with pc := p + 2 } hd rfl (by simp; omega) (by rw [get_mk, g, ho])
         (fun γ' hγ' => by
           rcases List.mem_cons.1 (hmem γ' hγ') with rfl | h'
           · exact absurd hγ' hoγ
           · exact h')
-      refine ⟨c', r1.trans (r2.trans r3), hc', by rw [i3]; simp [c1], by rw [z3]; simp [c1],
-        fun r hr => ?_⟩
-      rw [k3 r hr]; simp only [get_adv, c1]; regs
+      exact ⟨c', (Reach.of_reach1 (jmpIf_no h2 hc (by rw [g, ho]; exact topCode_ne hS hoγ))).trans
+        r3, hc', (agree_put (W := (· = M)) c t rfl _).trans k3⟩
 
 omit [DecidableEq Λ] [DecidableEq σ] in
 /-- `divmod` on stack `k` at label `p`, then `&R,Q` when `pop`, then a dispatch on the digit: the
@@ -125,38 +115,33 @@ theorem divmod_dispatch_run [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid)
   have hlt : q < P.body.size := by
     have := hd.lt_size (j := 0) (List.length_pos_iff.2 (dispatch_ne_nil S M hF _ _)); omega
   obtain ⟨c1, r1, ho1⟩ := divmod_run h.left.left (by omega) hr hc (by omega)
-  have hkept : ∀ r, r < M → c1.get r = c.get r := fun r hr' =>
-    ho1.kept r ⟨by omega, by omega, by omega, by omega⟩
+  have a1 : Agree c c1 fun r => M ≤ r ∨ r = S.reg k :=
+    ⟨ho1.agree.input, ho1.agree.size, fun r hr' => ho1.get_lt (by omega)⟩
   have hdig : c1.get (M + 3) = topCode S.sym (T k).head? := by
-    rw [ho1.digit, (hT k).2, enc_mod hS.sym_lt]
-  obtain ⟨c2, r2, p2, z2, i2, d2, g2, k2⟩ : ∃ c2, Reach P c1 c2 ∧
-      c2.pc = q ∧ c2.regs.size = c.regs.size ∧
-      c2.input = c.input ∧ c2.get (M + 3) = topCode S.sym (T k).head? ∧
+    rw [ho1.digit, hT.get k, enc_mod hS.sym_lt]
+  obtain ⟨c2, r2, p2, d2, g2, a2⟩ : ∃ c2, Reach P c1 c2 ∧ c2.pc = q ∧
+      c2.get (M + 3) = topCode S.sym (T k).head? ∧
       c2.get (S.reg k) = enc S.sym (if pop then (T k).tail else T k) ∧
-      ∀ r, r < M → r ≠ S.reg k → c2.get r = c.get r := by
+      Agree c c2 fun r => M ≤ r ∨ r = S.reg k := by
     cases pop with
     | false =>
-      exact ⟨c1, Reach.refl _ _, by simp [q, ho1.pc], ho1.size, ho1.input, hdig,
-        by simp [hkept _ hr, (hT k).2], fun r hr' _ => hkept r hr'⟩
+      exact ⟨c1, Reach.refl _ _, by simp [q, ho1.pc], hdig, by simp [ho1.get_lt hr, hT.get k], a1⟩
     | true =>
       set c2 := (c1.put (S.reg k) (Config.val c1 (.reg (M + 2)))).adv
       have r2 : Reach P c1 c2 := Reach.at (codeAt_right h.left rfl) (j := 0) rfl
         (by simp [ho1.pc]) (exec_set _ _ _ _) (Reach.refl _ _)
-      refine ⟨c2, r2, by simp [q, c2, ho1.pc], by simp [c2, ho1.size], by simp [c2, ho1.input],
-        ?_, ?_, fun r hrM hrk => ?_⟩
+      refine ⟨c2, r2, by simp [q, c2, ho1.pc], ?_, ?_, a1.trans (agree_put c1 _ (.inr rfl) _)⟩
       · simp only [c2, get_adv]
         rw [get_put_ne (by omega)]
         exact hdig
       · change c2.get (S.reg k) = enc S.sym (T k).tail
         simp only [c2, get_adv, val_reg]
-        rw [get_put_self (by rw [ho1.size]; omega), ho1.quot, (hT k).2, enc_div hS.sym_lt]
-      · simp only [c2]; regs
-        exact hkept r hrM
-  obtain ⟨c3, r3, hc3, i3, z3, k3⟩ := dispatch_spec hS hF (T k).head? S.syms _ c2 hd p2
-    (by rw [z2]; omega) d2 (fun γ _ => hS.syms_complete γ)
+        rw [get_put_self (by rw [ho1.agree.size]; omega), ho1.quot, hT.get k, enc_div hS.sym_lt]
+  obtain ⟨c3, r3, hc3, a3⟩ := dispatch_spec hS hF (T k).head? S.syms _ c2 hd p2
+    (by rw [a2.size]; omega) d2 (fun γ _ => hS.syms_complete γ)
   obtain ⟨hT3, hF3⟩ := stk_frame_update hS hM hT hFr k (if pop then (T k).tail else T k)
-    (by rw [z3, z2]) (by rw [i3, i2]) (by rw [k3 _ (by omega), g2])
-    (fun r hrM hrk => by rw [k3 r (by omega), k2 r hrM hrk])
+    (a2.trans ⟨a3.input, a3.size, fun r hr' => a3.get r (by omega)⟩)
+    (by rw [a3.get _ (by omega), g2])
   exact ⟨c3, r1.trans (r2.trans r3), hc3, hT3, hF3⟩
 
 /-! ## Simulation -/
@@ -199,15 +184,16 @@ theorem stmt_sim [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid) {M : Nat}
     have r2 : Reach P c c2 := straight_run h.left (by simp [pushCode, dbl7, Instr.straight]) hc
     have hd : ∀ r, (execStraight (dbl7 (S.reg k)) c).get r =
         if r = S.reg k then c.get (S.reg k) * 2 ^ 7 else c.get r :=
-      get_execStraight_dbl (c := c) 7 (hT k).1
-    have hk := (hT k).1
+      get_execStraight_dbl (c := c) 7 (hT.lt k)
+    have hk := hT.lt k
     have g2 : c2.get (S.reg k) = enc S.sym (f v :: T k) := by
       simp only [c2, pushCode]; regs
       simp only [hd, ↓reduceIte]
-      rw [(hT k).2, ← enc_cons hS.sym_lt, Nat.mod_eq_of_lt (hS.sym_lt _)]
+      rw [hT.get k, ← enc_cons hS.sym_lt, Nat.mod_eq_of_lt (hS.sym_lt _)]
       rfl
-    obtain ⟨hT2, hF2⟩ := stk_frame_update hS hM hT hF k (f v :: T k) (by simp [c2])
-      (by simp [c2]) g2 (fun r _ hr => by simp only [c2, pushCode]; regs; simp [hd, hr])
+    obtain ⟨hT2, hF2⟩ := stk_frame_update hS hM hT hF k (f v :: T k)
+      ⟨by simp [c2], by simp [c2], fun r hr => by
+        simp only [not_or] at hr; simp only [c2, pushCode]; regs; simp [hd, hr.2]⟩ g2
     obtain ⟨c', r3, ho⟩ := stmt_sim hS hM hsz hA hH q v _ c2 _ (codeAt_right h rfl)
       (by simp [c2, hc]) hT2 hF2
     exact ⟨c', r2.trans1 r3, by simpa using ho⟩
@@ -236,15 +222,13 @@ theorem stmt_sim [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid) {M : Nat}
     simp only [compile] at h
     have hc0 : c.regs.size = bg.regs.size := hF.size
     refine ⟨_, jmpTo_run h hc (by omega) (hA _ _), ?_⟩
-    obtain ⟨hT', hF'⟩ := stk_frame_same (c' := { c.put M (A (S.blk (f v) v)) with
-      pc := A (S.blk (f v) v) }) hM hT hF (by simp) rfl (fun r hr => by simp only [get_mk]; regs)
+    obtain ⟨hT', hF'⟩ := stk_frame_same hM hT hF (agree_put c _ (Nat.le_refl M) _)
     exact ⟨by simp [target], hT', hF'⟩
   | .halt, v, T, c, p, h, hc, hT, hF => by
     simp only [compile] at h
     have hc0 : c.regs.size = bg.regs.size := hF.size
     refine ⟨_, jmpTo_run h hc (by omega) hH, ?_⟩
-    obtain ⟨hT', hF'⟩ := stk_frame_same (c' := { c.put M (A S.onHalt) with pc := A S.onHalt })
-      hM hT hF (by simp) rfl (fun r hr => by simp only [get_mk]; regs)
+    obtain ⟨hT', hF'⟩ := stk_frame_same hM hT hF (agree_put c _ (Nat.le_refl M) _)
     exact ⟨by simp [target], hT', hF'⟩
 
 variable [DecidableEq K] {S : Spec K Γ Λ σ} {M : Nat} {TM : Λ → TM2.Stmt (fun _ : K => Γ) Λ σ}
