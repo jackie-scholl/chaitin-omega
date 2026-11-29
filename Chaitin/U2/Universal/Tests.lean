@@ -1,11 +1,11 @@
 import Chaitin.U2.Universal.Turing
-import Chaitin.Universal.Tests
 
 /-!
 # Tests for the universality of U2
 
 * the printer: rendered texts against hand-written strings, which `decode` must read back;
-* the simulation of `U`: small `U` programs and their U2 simulations, run side by side;
+* the TM2 compiler: small hand-written TM2 machines, compiled, laid out and run;
+* the loop of `U2_ait_universal` with stub machines;
 * the axioms of the headline theorems.
 -/
 
@@ -52,70 +52,143 @@ example : (⟨#[.halt, .halt], 0⟩ : Program).WF = false := by decide
 #guard_msgs in
 #print axioms decode_render
 
-/-! ## The simulation of `U` -/
+/-! ## The TM2 compiler -/
 
 /-- Register `a` when the run halts within `n` steps. -/
-def haltA (P : Chaitin.Program) : Nat → Chaitin.Config → Option Nat
-  | 0, _ => none
-  | n + 1, c =>
-    match Chaitin.step P c with
-    | .halt => some (c.get 0)
-    | .next c' => haltA P n c'
-    | _ => none
-
-/-- Register `a` when the run halts within `n` steps. -/
-def haltA2 (P : Program) : Nat → Config → Option Nat
+def haltA (P : Program) : Nat → Config → Option Nat
   | 0, _ => none
   | n + 1, c =>
     match U2.step P c with
     | .halt => some (c.get 0)
-    | .next c' => haltA2 P n c'
+    | .next c' => haltA P n c'
     | _ => none
 
-/-- Read a bit into `a`. If it is `1`, call label 6 with the return label in `b`: `@b` returns
-to label 3, where `=b,b,7` goes to the `%`. If it is `0`, set `a := 9`. -/
-def u1 : Chaitin.Program :=
-  ⟨#[0, 0], #[.read 0, .neq 0 (.const 1) 4, .jump 1 6, .eq 1 (.reg 1) 7, .set 0 (.const 9),
-    .goto 7, .goback 1, .halt]⟩
+open Turing Chaitin.Universal.TM2C
 
-example : u1.WF = true := by decide
+/-- One label, which pushes `true` and halts. -/
+def tm0 : Nat → TM2.Stmt (fun _ : Unit => Bool) Nat Unit := fun _ =>
+  .push () (fun _ => true) .halt
 
-#guard haltA u1 100 (u1.start [true]) == some 1
-#guard haltA u1 100 (u1.start [false]) == some 9
+/-- The stack is register `a`, with `false` and `true` the digits 1 and 2. One block (piece 0),
+so the final `%` is piece 1. -/
+def spec0 : Spec Unit Bool Nat Unit :=
+  { reg := fun _ => 0, syms := [false, true], sym := fun b => if b then 2 else 1,
+    labels := [0], states := [()], base := 0, onHalt := 1 }
 
-#guard (sim u1).WF
-#guard haltA2 (sim u1) 10000 ((sim u1).start [true]) == some 1
-#guard haltA2 (sim u1) 10000 ((sim u1).start [false]) == some 9
+/-- With scratch registers from `M = b`, six registers `a`–`f`, so the block starts at label 6:
+seven doublings of `a` and `+a,10` push the digit 2, and `&b,10000 =b,b,b` jumps to label
+`6 + 10 = 16`, the `%`. -/
+def p0 : Program := layout 6 (TM2C.blocks spec0 1 tm0)
 
-/- Reading past the data, and data left at the `%`, both stop the run without a halt. -/
-#guard haltsWithin 10000 ((sim u1).render.toBits ++ [true])
-#guard !haltsWithin 10000 (sim u1).render.toBits
-#guard !haltsWithin 10000 ((sim u1).render.toBits ++ [true, true])
+#guard p0.render.toString = "&a,0&b,0&c,0&d,0&e,0&f,0" ++ String.join (List.replicate 7 "+a,a") ++
+  "+a,10&b,10000=b,b,b%"
 
-/-- Digits: `(a,1` makes `a = 1`; `(b,a` moves the lowest digit of `a` to `b`, so `a = 0` and
-`b = 1`; `(b,5` makes `b = 133` and `)b` makes it `1` again. Then `=a,0,7` and `#b,a,9` jump
-over the loops at labels 6 and 8, and `&a,b` leaves `a = 1`. -/
-def u2 : Chaitin.Program :=
-  ⟨#[0, 0], #[.dump, .left 0 (.const 1), .left 1 (.reg 0), .left 1 (.const 5), .right 1,
-    .eq 0 (.const 0) 7, .goto 6, .neq 1 (.reg 0) 9, .goto 8, .set 0 (.reg 1), .halt]⟩
+example : p0.WF = true := by decide
 
-example : u2.WF = true := by decide
+/- Seventeen steps: the prologue (6), the doublings and the push (8), the jump (2) and the `%`;
+`a` is then `0 · 128 + 2`. -/
+#guard haltA p0 17 (p0.start []) == some 2 && haltA p0 16 (p0.start []) == none
 
-#guard haltA u2 100 (u2.start []) == some 1
-#guard (sim u2).WF
-#guard haltA2 (sim u2) 100000 ((sim u2).start []) == some 1
+/-- One stack of booleans. Label 0 pushes `true` then `false` and goes to label 1, which pops
+until the stack is empty and then halts. The local state remembers the last pop. -/
+def tm1 : Nat → TM2.Stmt (fun _ : Unit => Bool) Nat (Option Bool)
+  | 0 => .push () (fun _ => true) (.push () (fun _ => false) (.goto fun _ => 1))
+  | _ => .pop () (fun _ o => o) (.branch (fun v => v.isSome) (.goto fun _ => 1) .halt)
 
-/- The outer loop of `U_ait_universal` with stub machines (`Chaitin.Universal.Tests`): it halts
-on empty data, and not with data left. -/
-#guard haltsWithin 1000000 (sim (Chaitin.Universal.Asm.program 6 Chaitin.Universal.Tests.aitStub)).render.toBits
-#guard !haltsWithin 1000000
-  ((sim (Chaitin.Universal.Asm.program 6 Chaitin.Universal.Tests.aitStub)).render.toBits ++ [true])
+/-- Label 1 pops once and halts. -/
+def tm2 : Nat → TM2.Stmt (fun _ : Unit => Bool) Nat (Option Bool)
+  | 0 => .push () (fun _ => true) (.push () (fun _ => false) (.goto fun _ => 1))
+  | _ => .pop () (fun _ o => o) .halt
+
+/-- Six blocks (two labels, three states), so the final `%` is piece 6. -/
+def spec1 : Spec Unit Bool Nat (Option Bool) :=
+  { reg := fun _ => 0, syms := [false, true], sym := fun b => if b then 2 else 1,
+    labels := [0, 1], states := [none, some false, some true], base := 0, onHalt := 6 }
+
+def p1 : Program := layout 6 (TM2C.blocks spec1 1 tm1)
+
+def p2 : Program := layout 6 (TM2C.blocks spec1 1 tm2)
+
+/- A label-0 block is two pushes of 8 instructions and a jump of 2; a label-1 block is `divmod`
+(15), `&a,d` and a dispatch of 10 (two tests of 2, and three jumps of 2). With the prologue,
+the blocks start at labels 6, 24, 42, 60, 86 and 112, and the `%` is at 138. -/
+#guard (List.range 7).map (addrs 6 (TM2C.blocks spec1 1 tm1)) == [6, 24, 42, 60, 86, 112, 138]
+
+#guard p1.body.size == 139 && p1.body[138]? == some .halt
+
+example : p1.WF = true := by decide
+
+/- The stack `[false, true]` is `1 + 2 · 128`. Block `(0, none)` builds it and jumps to block
+`(1, none)` at label 60. -/
+#guard (p1.body.toList.drop 6).take 18 ==
+  List.replicate 7 (.add 0 (.reg 0)) ++ [.add 0 (.const 2)] ++
+    List.replicate 7 (.add 0 (.reg 0)) ++ [.add 0 (.const 1), .set 1 (.const 60), .eq 1 (.reg 1) 1]
+
+/- The dispatch of block `(1, none)`, at label `60 + 16`: digit `1` (`false`) goes to label
+`76 + 8`, digit `2` (`true`) to `78 + 4`, and digit `0` (empty) falls through to the jump to
+the `%`. Then the jumps for `true` (to block `(1, some true)` at 112) and `false` (to block
+`(1, some false)` at 86). -/
+#guard (p1.body.toList.drop 76).take 10 ==
+  [.set 1 (.const 84), .eq 4 (.const 1) 1, .set 1 (.const 82), .eq 4 (.const 2) 1,
+   .set 1 (.const 138), .eq 1 (.reg 1) 1, .set 1 (.const 112), .eq 1 (.reg 1) 1,
+   .set 1 (.const 86), .eq 1 (.reg 1) 1]
+
+/- `tm1` pops both symbols and halts with the stack empty; `tm2` pops `false` and halts with
+the stack `[true]`, the number `2`. -/
+#guard haltA p1 100000 (p1.start []) == some 0 && haltA p2 100000 (p2.start []) == some 2
+
+/-! ## The loop with stub machines -/
+
+/-- The loop's pieces with one-piece stubs for the two machines: the "search" (piece 4) sets
+`a := 2` (the answer `0`) and goes to the test, and the "output machine" (piece 5) goes
+straight to the final `%` (piece 6). -/
+def aitStub : List Piece :=
+  [aitStart, aitCall 4, aitTest, aitCall 5, fun A _ => [.set 0 (.const 2)] ++ jmpTo 6 (A 2),
+    fun A _ => jmpTo 6 (A 6)]
+
+/- Eleven registers `a`–`h`, `aa`, `ab`, `ac`, with `M = g`. The pieces have lengths 3, 3, 25,
+3, 3 and 2, so they start at labels 11, 14, 17, 42, 45 and 48, and the `%` is at 50:
+`260 = 100000100₂`, `14 = 1110₂`, `45 = 101101₂`, `42 = 101010₂`, `17 + 15 = 100000₂`,
+`48 = 110000₂`, `17 = 10001₂` and `50 = 110010₂`. -/
+#guard (layout 11 aitStub).render.toString =
+  "&a,0&b,0&c,0&d,0&e,0&f,0&g,0&h,0&aa,0&ab,0&ac,0" ++
+  "&e,100000100&g,1110=g,g,g" ++
+  "&a,e&g,101101=g,g,g" ++
+  "&g,101010=a,10,g!f&g,100000=f,1,g" ++ String.join (List.replicate 7 "+e,e") ++
+    "+e,11&g,1110=g,g,g" ++ String.join (List.replicate 7 "+e,e") ++ "+e,100&g,1110=g,g,g" ++
+  "&a,e&g,110000=g,g,g" ++
+  "&a,10&g,10001=g,g,g" ++
+  "&g,110010=g,g,g%"
+
+#guard (layout 11 aitStub).WF
+
+/- On empty data the stub halts in 28 steps: the prologue (11), the start (3), the call (3),
+the stub search (3), the test (2), the call (3), the stub output machine (2) and the `%`. With
+data left it fails at the `%`. -/
+#guard haltsWithin 28 (layout 11 aitStub).render.toBits &&
+  !haltsWithin 27 (layout 11 aitStub).render.toBits
+
+#guard !haltsWithin 1000 ((layout 11 aitStub).render.toBits ++ [true]) &&
+  failsWithin 28 ((layout 11 aitStub).render.toBits ++ [true])
+
+/-- A stub search that always answers "read more" (`a := 3`): the run reads all the data, one
+bit per round, and then fails reading past it. -/
+def aitMore : List Piece :=
+  [aitStart, aitCall 4, aitTest, aitCall 5, fun A _ => [.set 0 (.const 3)] ++ jmpTo 6 (A 2),
+    fun A _ => jmpTo 6 (A 6)]
+
+#guard (layout 11 aitMore).WF
+
+#guard failsWithin 1000 ((layout 11 aitMore).render.toBits ++ [true, false]) &&
+  !haltsWithin 1000 ((layout 11 aitMore).render.toBits ++ [true, false])
+
+/-- The prefix `e` after reading `1` then `0`: the stack `trList [num [true, false]]`. Each
+round pushes the bit on `e` with seven doublings and `+e,4` or `+e,3`. -/
+example : 260 * 128 * 128 + 4 * 128 + 3 =
+    enc Chaitin.Universal.symΓ (PartrecToTM2.trList [Chaitin.Universal.num [true, false]]) := by
+  decide
 
 /-! ## Axioms -/
-
-/-- info: 'Chaitin.U2.Universal.sim_halts_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms sim_halts_iff
 
 /-- info: 'Chaitin.U2.Universal.U2_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

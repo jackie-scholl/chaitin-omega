@@ -4,7 +4,7 @@ import Chaitin.U2.Machine
 /-!
 # `Primcodable` structure on the types of U2
 
-As for `U` (`Chaitin.Random.Primcodable`): each type gets its `Primcodable` instance from an
+As for `U`: each type gets its `Primcodable` instance from an
 equivalence with sums and products of `ℕ`, lists and finite types, and each type with data gets
 a non-dependent eliminator `T.elim` with a lemma `Primrec.T_elim`. The lemmas live in
 `Chaitin.U2.Primrec`, so that inside `Chaitin.U2` the name `Primrec.config_get` means the one

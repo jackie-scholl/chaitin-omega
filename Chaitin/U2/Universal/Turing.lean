@@ -1,10 +1,10 @@
 import Chaitin.U2.Universal.AIT
-import Chaitin.Universal.Turing
+import Chaitin.Computability.EncIn
 
 /-!
 # U2 is Turing universal
 
-The data for input `n` is `encIn n`, as for `U` (`Chaitin.Universal.Turing`). A partial
+The data for input `n` is `encIn n` (`Chaitin.Computability.EncIn`). A partial
 computable `g : ℕ →. ℕ` read from `encIn n` has a prefix-free domain, so `U2_ait_universal`
 gives a U2 text for it.
 -/

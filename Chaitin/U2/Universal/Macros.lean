@@ -3,9 +3,9 @@ import Chaitin.U2.Universal.Run
 /-!
 # U2 macros
 
-U2 has no unconditional jump, no jump to a constant label and no division. The simulation of
-`U` (`Chaitin.U2.Universal.Sim`) builds them from `=`, `&` and `+`, with scratch registers
-above some `M`:
+U2 has no unconditional jump, no jump to a constant label and no division. The TM2 compiler
+(`Chaitin.U2.Universal.TM2`) builds them from `=`, `&` and `+`, with scratch registers above
+some `M`:
 
 * `jmpTo M v`: `&T,v =T,T,T`, a jump to label `v`, with `T = M`;
 * `divmod M a x`, placed at label `a`: `Q := x / 128` and `D := x % 128`, with `Q = M + 2`,

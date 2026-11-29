@@ -6,7 +6,7 @@ import Chaitin.U2.Universal.AIT
 /-!
 # U2 is effective
 
-As for `U` (`Chaitin.Random.Computable`): `haltReg s w` is register `a` when `w` halts at step
+As for `U`: `haltReg s w` is register `a` when `w` halts at step
 `s + 1`, and `none` otherwise. It is primitive recursive (from `decode_primrec` and
 `run_primrec`), so U2 is a partial computable function (`Uf_partrec`) and its domain is c.e.
 (`halts_re`).

@@ -3,7 +3,7 @@ import Chaitin.U2.Random.MachinePrimrec
 /-!
 # U2's `decode` is primitive recursive
 
-As for `U` (`Chaitin.Random.ParserPrimrec`): each parser function is rewritten with eliminators
+As for `U`: each parser function is rewritten with eliminators
 (`build_eq`, `close_eq`, `feed_eq`, …) and shown primitive recursive. Functions of a symbol
 (`Code = Fin 16`) or an opcode are primitive recursive because their domain is finite.
 -/

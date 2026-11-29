@@ -4,8 +4,8 @@ import Chaitin.U2.Universal.Render
 # Runs of U2 programs
 
 Register lemmas, `Reach` (some number of steps) and `Reach1` (at least one), runs that never
-halt, and `CodeAt P p is`: the instructions `is` sit at label `p` of `P`. The macros of
-`Chaitin.U2.Universal.Sim` are proved correct with these.
+halt, and `CodeAt P p is`: the instructions `is` sit at label `p` of `P`. The macros and the
+TM2 compiler are proved correct with these.
 -/
 
 namespace Chaitin.U2.Universal

@@ -24,6 +24,9 @@ def plen (f : Piece) : Nat := (f (fun _ => 0) 0).length
 /-- The length of every piece is independent of the labels. -/
 def LenOK (fs : List Piece) : Prop := ∀ f ∈ fs, ∀ A p, (f A p).length = plen f
 
+theorem LenOK.append {fs gs : List Piece} (hf : LenOK fs) (hg : LenOK gs) : LenOK (fs ++ gs) :=
+  fun f h => (List.mem_append.1 h).elim (hf f) (hg f)
+
 /-- The label of piece `i` when the pieces start at `base`. -/
 def addrs (base : Nat) (fs : List Piece) (i : Nat) : Nat := base + ((fs.take i).map plen).sum
 

@@ -150,7 +150,7 @@ weight of the minimal elements of `S`, whose cylinders are disjoint and cover th
 no measure theory on Cantor space is needed. The complexity of a word is the complexity of its
 Mathlib code `encode`, since `Uf` outputs naturals.
 
-**Milestone 3: Chaitin's bound** (`Random/Chaitin.lean`, for any `UniversalMachine M`, of
+**Milestone 3: Chaitin's bound** (`Computability/ChaitinBound.lean`, for any `UniversalMachine M`, of
 which `U` is one). `chaitinM` runs `M` on `x`; when
 `M x = encode p` with `n = |p|` and `A = val p`, it waits for a stage `s ≥ n` at which the
 halting words with code `< s` that halt within `s` steps of a code for `M` (`found s`) have
@@ -177,7 +177,7 @@ machines: no "blocking-read" (self-delimiting) characterization is needed, becau
 search below turns any prefix-free partial computable function into a machine that reads its
 input on demand. `K` takes values in `ℕ∞`, with `⊤` for outputs that have no program.
 
-**Milestone 2: the construction** (`Search.lean`, `AIT.lean`). A prefix `p` is the number
+**Milestone 2: the construction** (`Computability/Search.lean`, `Universal/AIT.lean`). A prefix `p` is the number
 `num p`, the binary digits `1` then `p`, so appending a bit is `N ↦ 2N + b`, which is a push of
 `bit0`/`bit1` on the stack `trList [N]`; `pre` reads `p` back (`pre_num`, `pre_computable`).
 `exists_domSearch` gives a partial computable `s` with `DomSearch C s`:
@@ -204,7 +204,7 @@ and never halts when `C (p ++ rest)` is undefined. Prefix-freeness is used twice
 never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the final `%` fail.
 
 **Milestone 3: from `chaitin` to `MLRandom Ωbit`** (Schnorr's direction of Levin–Schnorr,
-`KraftChaitin.lean`, `MartinLof.lean`). Given a test covering `Ω`:
+`Computability/KraftChaitin.lean`, `Computability/MartinLof.lean`). Given a test covering `Ω`:
 1. *Disjoint generators.* `WB T j τ`: some prefix of `τ` is enumerated into `V j` within `|τ|`
    steps (by `evaln` on a code for the test), and no proper prefix of `τ` has that property.
    It is decidable and prefix-free, its weight is at most `coverMeasure (V j)`
@@ -225,23 +225,37 @@ never answers `0`, and when it answers `0` on `p`, an unread `rest` makes the fi
 |---|---|---|
 | `Chaitin/Universal/Render.lean` | `Instr.render`, `Program.render`, `Program.WF` (decidable), `decode_render`, `length_toBits` | yes |
 | `Chaitin/Universal/Asm.lean` | symbolic labels `Lbl`, `AInstr`, `Frag`, `++ₗ`, `offset`, `assemble`, `program`, `addr`, the layout lemma `codeAt_assemble`, the step lemma `step_frag`, `Config` simp lemmas, `Reach`/`Reach1`, `program_WF` | yes |
-| `Chaitin/Universal/TM2.lean` | `Spec` (registers, `sym`, labels, states, `base`, `onHalt`), `Spec.Valid`, `enc`, `Spec.compile`, `Spec.dispatch`, `Spec.blocks`, `StkOK`/`Frame`/`Rel`, `stmt_sim`, `step_sim`/`eval_sim`/`diverges_sim`, `compiled_program`, `blocks_ok` | yes |
-| `Chaitin/Universal/Uf.lean` | `HaltsWith`, `outDec`, `Uf`, `mem_Uf`, `K` | yes |
-| `Chaitin/Universal/Partrec.lean` | `outVal`, the layout `specAt` for a `ToPartrec.Code`, `specAt`-placed machines (`machine_run`), `outVal_mod`, `trList_push`, `outDec_outVal`, `Uf_eq_of` | yes |
-| `Chaitin/Universal/Search.lean` | `num`, `pre`, `bits_reverse_pre`, `pre_computable`, `search` over `evaln`, `exists_domSearch` | yes |
+| `Chaitin/Universal/TM2.lean` | `Spec.compile`, `Spec.dispatch`, `Spec.blocks`, `StkOK`/`Frame`/`Rel`, `stmt_sim`, `step_sim`/`eval_sim`/`diverges_sim`, `compiled_program`, `blocks_ok` | yes |
+| `Chaitin/Universal/Uf.lean` | `HaltsWith`, `Uf`, `mem_Uf` | yes |
+| `Chaitin/Universal/Partrec.lean` | `specAt`-placed machines on `U` (`machine_run`), `Uf_eq_of` | yes |
 | `Chaitin/Universal/AIT.lean` | the loop program `aitProg`, `from_loop`, `U_ait_universal`, `U_ait_computes`, `K_invariance` | yes |
-| `Chaitin/Universal/Turing.lean` | `encIn`, `onEncIn`, `U_turing_universal`, `U_computes` | yes |
+| `Chaitin/Universal/Turing.lean` | `U_turing_universal`, `U_computes` | yes |
 | `Chaitin/Universal/Tests.lean` | `decide`/`#guard` checks: render/decode round trips, tiny assembled programs and a compiled TM2 machine run, the loop with stub machines, `#print axioms` | yes (`ChaitinTests`) |
-| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, `binBit`, `binPre`, `Ωbit`, `Ωpre`, `val`, `coverMeasure`, `MLTest`, `MLRandom`, `ΩOf`, `UniversalMachine` | yes |
-| `Chaitin/Random/Chaitin.lean` | for a `UniversalMachine`: its bounded run `out`, the machine `chaitinM`, `exists_stage`, `chaitin` | yes |
-| `Chaitin/Random/Primcodable.lean` | `Primcodable` instances and eliminators for instructions, programs, configurations, results; `Primrec.finite_cases` | yes |
+| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, `Ωbit`, `Ωpre` | yes |
+| `Chaitin/Random/Chaitin.lean` | `chaitin` for `U` | yes |
+| `Chaitin/Random/Primcodable.lean` | `Primcodable` instances and eliminators for instructions, programs, configurations, results | yes |
 | `Chaitin/Random/MachinePrimrec.lean` | `exec`, `step`, `run` primitive recursive | yes |
 | `Chaitin/Random/ParserPrimrec.lean` | `Op.build`, `feed`, `feedBit`, `parse`, `buildProgram`, `decode` primitive recursive | yes |
-| `Chaitin/Random/Computable.lean` | `haltReg`, `haltReg_primrec`, `Uf_partrec`, `halts_re` | yes |
-| `Chaitin/Random/KraftChaitin.lean` | numerals, codewords `cw`, `cw_prefix`, the machine `kcM`, `kraft_chaitin` | yes |
-| `Chaitin/Random/MartinLof.lean` | enumerating a test, `WB`, `weight_WB_le`, the requests `mlReq`, `omega_mlRandom` | yes |
+| `Chaitin/Random/Computable.lean` | `haltReg`, `haltReg_primrec`, `Uf_partrec`, `halts_re`, `U_universal` | yes |
+| `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | `kraft_chaitin`, `mlRandom_of_K` and `omega_mlRandom` for `U` | yes |
 
-These import `Chaitin.ParseFacts` (for `decode_eq_decodeLazy`) and Mathlib. The core (`Syntax`,
+The machine-independent pieces, used by `U` and by U2, are in `Chaitin/Computability/`:
+
+| module | contents |
+|---|---|
+| `Kraft.lean` | `weight`, `PrefixFree`, `kraft_list`, `kraft`, `tailOf` and its bounds |
+| `Output.lean` | `outDec`, `K` |
+| `TM2.lean` | `enc`, `topCode`, `Spec`, `Spec.Valid`, `Spec.blk`, `Spec.blocksOf` |
+| `PartrecTM2.lean` | `symΓ`, `regK`, `outVal`, `outVal_mod`, `trList_push`, `specAt`, `specAt_valid`, `outDec_outVal`, `enc_num`, `nblk`, `supports_specAt` |
+| `Search.lean` | `num`, `pre`, `bits_reverse_pre`, `pre_computable`, `search` over `evaln`, `exists_domSearch` |
+| `EncIn.lean` | `encIn`, `pairs`, `onEncIn`, `onEncIn_partrec`, `onEncIn_prefixFree` |
+| `Primrec.lean` | `Primcodable` arrays, `sum_elim₂`, `Primrec.finite_cases`, `foldlM_option`, `outDec_primrec` |
+| `Random.lean` | `val`, `prefixOf`, `binBit`, `binPre`, `coverMeasure`, `MLTest`, `MLRandom`, `ΩOf`, `UniversalMachine` |
+| `ChaitinBound.lean` | for a `UniversalMachine`: its bounded run `out`, the machine `chaitinM`, `exists_stage`, `UniversalMachine.chaitin` |
+| `KraftChaitin.lean` | numerals, codewords `cw`, `cw_prefix`, the machine `kcM`, `UniversalMachine.kraft_chaitin` |
+| `MartinLof.lean` | enumerating a test, `WB`, `weight_WB_le`, the requests `mlReq`, `UniversalMachine.mlRandom_of_K` |
+
+The `U` modules import `Chaitin.ParseFacts` (for `decode_eq_decodeLazy`) and Mathlib. The core (`Syntax`,
 `Machine`, `Decide`) is not changed.
 
 ## The assembler

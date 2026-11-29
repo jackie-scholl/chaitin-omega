@@ -6,7 +6,7 @@ import Chaitin.U2.Machine
 
 `Ω_U2 = ∑_{w halts} 2^{-|w|}` over the words of U2, where a text of `k` symbols with `m` data
 bits is a word of `4k + m` bits. The domain of U2 is prefix-free (`halts_prefixFree`), so the
-generic facts about `tailOf` in `Chaitin.Omega` apply: `Ω_U2 ≤ 1`, and the mass below a prefix
+generic facts about `tailOf` in `Chaitin.Computability.Kraft` apply: `Ω_U2 ≤ 1`, and the mass below a prefix
 is at most its weight.
 -/
 

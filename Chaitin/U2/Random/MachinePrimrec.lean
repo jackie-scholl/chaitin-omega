@@ -3,7 +3,7 @@ import Chaitin.U2.Random.Primcodable
 /-!
 # U2's `step` and `run` are primitive recursive
 
-As for `U` (`Chaitin.Random.MachinePrimrec`): `execS` is `exec` written with eliminators
+As for `U`: `execS` is `exec` written with eliminators
 (`exec_eq`), and `run` is an iteration of one step on `Result` (`run_eq_iterate`).
 -/
 

@@ -44,7 +44,7 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Explore.lean` | the per-character explorer `exploreC` (`charTable`, `sumChars`, `addPair`), `tailBounds`, the fused explorer `exploreF` (`mkFused`, `Fused.leaves`), the parallel explorer (`frontier`, `sumPar`, `tailBoundsBasePar`), and the chunk sums `baseJobs`, `chunkSum`, `jobsFrom` with `jobsFrom_step` |
 | `Chaitin/Run.lean` | facts about `run`: appending input (`Config.app`, `step_app`, `run_app`, `run_app_not_halt`), `run_add`, `run_stopped`, `Diverges`, `diverges_of_period`, `never_halts_of_reach`, `never_halts_of_step`, `never_halts_of_inv`, register simp lemmas (`Config.get_put_self`, …) |
 | `Chaitin/ParseFacts.lean` | parser lemmas: `parse_append`, early rejection `decode_eq_decodeLazy`, `not_halts_of_prog`, data after `%` (`foldlM_feedBit_data`, `decode_app`, `decode_extend`), `BState.WF` and `parse_wf`, reading a character's 7 bits (`parse_char`, `not_halts_inside`), `feed_badLetter` |
-| `Chaitin/Omega.lean` | `Ω`, `tail p`, Kraft's inequality over a finite alphabet, prefix-freeness of the domain `halts_prefixFree`, `tail_le_weight`, `tail_eq` |
+| `Chaitin/Omega.lean` | `Ω`, `tail p`, prefix-freeness of the domain `halts_prefixFree`, `tail_le_weight`, `tail_eq` |
 | `Chaitin/Classifier.lean` | `Dead`, `Verdict.Holds`, `Classifier`, `Classifier.override`, soundness of `runCycle` and `classify`, `Classifier.cycle`, `Classifier.withFuel`, the hand-proof lemma `not_halts_of_closed` |
 | `Chaitin/Tail.lean` | `feed_norm` and its converse `feed_isSome_of_norm` (with the invariant `PState.ArgsFit`), `pot_step`, the cutoff sum `tailN`, and the potential bound `tail_le_pot` |
 | `Chaitin/Fused.lean` | `charsFor_eq`, `exploreF_eq` (the fused explorer equals `exploreC` on parsed states, through `leaves_eq`), `tailBoundsBasePar_eq`, `tailBounds_of_jobsFrom` |
@@ -55,22 +55,22 @@ prefix, `eof`/`fatal`, and exact data consumption.
 | `Chaitin/Tests.lean` | hand-checked tests of the semantics, run by `lake build` |
 | `Chaitin/Deep/*` | in the non-default target `ChaitinDeep`, one module each: the 51-, 52- and 63-bit certificates (`omega_bounds_51`, `omega_bounds_52`, `omega_bounds_63`), the 49-bit halting counts, the check of the chunked 56-bit demo, and for U2 the certificates at 56 to 68 and 76 bits and the kernel-checked 44-bit one (`U2Omega56` to `U2Omega68`, `U2Omega76`, `U2Omega44`) |
 | `Chaitin/Chunks/D56.lean`, `Chaitin/Chunks/D56/*` | the chunked 56-bit demo written by `omega chunks`, in the non-default target `ChaitinChunks` |
+| `Chaitin/Computability/*.lean` | machine-independent pieces, shared by `U` and U2: `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet and `tailOf` (`Kraft`); `outDec` and the prefix complexity `K` (`Output`); stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal` with `outDec_outVal` (`PartrecTM2`); prefixes as numbers and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn` and `onEncIn` (`EncIn`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`), and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
 | `Chaitin/Universal/Render.lean` | `Program.render`, `Program.WF`, and the round trip `decode_render` |
 | `Chaitin/Universal/Asm.lean` | `Chaitin.Universal.Asm`: fragments with symbolic labels, `assemble`, the layout lemma `codeAt_assemble`, `step_frag`, `Reach`, `program_WF` |
 | `Chaitin/Universal/TM2.lean` | `Chaitin.Universal.TM2C`: a compiler from Mathlib's TM2 machines to `U`, with its simulation proof (`eval_sim`, `diverges_sim`) |
-| `Chaitin/Universal/Uf.lean` | `HaltsWith`, the output decoder `outDec`, `U` as a partial function `Uf`, `mem_Uf`, the prefix complexity `K` |
-| `Chaitin/Universal/Partrec.lean` | the layout `specAt` for a `ToPartrec.Code`, `machine_run`, the output encoding `outVal` with `outDec_outVal`, `Uf_eq_of` |
-| `Chaitin/Universal/Search.lean` | prefixes as numbers (`num`, `pre`, `bits_reverse_pre`) and the dovetailed domain search `exists_domSearch` |
+| `Chaitin/Universal/Uf.lean` | `HaltsWith`, `U` as a partial function `Uf`, `mem_Uf` |
+| `Chaitin/Universal/Partrec.lean` | compiled `ToPartrec.Code` machines on `U` (`machine_run`), `Uf_eq_of` |
 | `Chaitin/Universal/AIT.lean` | the read-on-demand loop `aitProg`, `U_ait_universal`, `U_ait_computes`, `K_invariance` |
-| `Chaitin/Universal/Turing.lean` | the input reader `encIn`, `onEncIn`, `U_turing_universal`, `U_computes` |
+| `Chaitin/Universal/Turing.lean` | `U_turing_universal`, `U_computes` |
 | `Chaitin/Universal/Tests.lean` | tests of the printer, the assembler, the compiler, the reader and the loop |
-| `Chaitin/Random/Defs.lean` | `0 < Ω < 1`, words as numerals (`val`, `prefixOf`), binary expansions `binBit`/`binPre` and `Ωbit`/`Ωpre`, Martin-Löf tests and randomness, `ΩOf` and `UniversalMachine` |
+| `Chaitin/Random/Defs.lean` | `0 < Ω < 1` and the binary expansion `Ωbit`/`Ωpre` of `Ω` |
 | `Chaitin/Random/Primcodable.lean`, `MachinePrimrec.lean`, `ParserPrimrec.lean` | `decode`, `step` and `run` are primitive recursive |
 | `Chaitin/Random/Computable.lean` | `haltReg` is primitive recursive, `U` is partial computable, its domain is c.e., and `U` is a `UniversalMachine` (`U_universal`) |
-| `Chaitin/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` |
-| `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin with one bit of slack, and `Ω` is Martin-Löf random |
+| `Chaitin/Random/Chaitin.lean` | `K(Ω↾n) ≥ n − c` for `U` |
+| `Chaitin/Random/KraftChaitin.lean`, `MartinLof.lean` | Kraft–Chaitin for `U`, and `Ω` is Martin-Löf random |
 | `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`), and the certificates `Examples` |
-| `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), the simulation `sim` of `U` (`Sim`), `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
+| `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds |
 
@@ -432,7 +432,7 @@ Results:
 
 `Ω_U2 = ∑_{w halts} 2^{-|w|}` (`Chaitin/U2/Omega.lean`), with `|w| = 4·|text| + |data|`. The
 domain of U2 is prefix-free (`halts_prefixFree`), so `Ω_U2 ≤ 1` and the generic `tailOf` facts
-of `Chaitin/Omega.lean` apply. The explorer walks the text symbol by symbol and the data bit by
+of `Chaitin/Computability/Kraft.lean` apply. The explorer walks the text symbol by symbol and the data bit by
 bit, and runs each data prefix from the start for at most `fuel` steps. A run that halts, ends in
 `fatal` (illegal branch, unread data) or repeats a configuration exactly settles its prefix, and
 so does a text the parser rejects. Every other prefix adds its full weight to the upper bound:
@@ -515,15 +515,20 @@ the search budget (2000 to 20000) at 60 bits.
   domain has a U2 text `σ` with `Uf (σ.toBits ++ x) = C x` for all `x`, so `K_invariance`
   gives `K Uf y ≤ K C y + 4·|σ|`.
 
-The proof does not compile anything to U2 directly: `sim P` is a U2 program that runs any
-well-formed `U` program `P` step by step (`sim_halts_iff`, `sim_halts_with`), and is applied
-to the program behind `U_ait_universal` (`U_ait_program`). The registers of `P` are registers of
-U2, and each instruction of `P` becomes a block of 64 U2 instructions. A jump loads its target
-label into a scratch register first (`&t,L=t,t,t`). `U`'s comparisons and pops work on the
-lowest base-128 digit, which U2 computes with `divmod`, a loop that counts up to the value
-using only equality tests; a push is seven doublings `+R,R` and an addition. A prologue
-`&a,0&b,0…` names the registers in shortlex order, and `decode_render` proves that the parser
-reads the printed program back.
+The proof compiles straight to U2 and does not use `U` (no U2 module imports a `U` module).
+It follows `U`'s proof, on the shared pieces of `Chaitin/Computability`: Mathlib's
+`PartrecToTM2` machine is compiled to U2 (`Chaitin.U2.Universal.TM2C`, `stmt_sim`,
+`eval_sim`, `diverges_sim`), and a read-on-demand loop over `!f` runs the compiled domain
+search on the prefix read so far, reading one more bit until the search answers that the
+prefix is in the domain, and then runs the compiled machine (`aitProg_spec`). Each TM2 stack
+lives in a register as a base-128 numeral, top symbol lowest. A push is seven doublings `+R,R`
+and an addition; a pop or a peek runs `divmod`, a loop that counts up to the value using only
+equality tests, and then dispatches on the digit with a chain of `&t,L=D,s,t`. A jump loads its
+target label into a scratch register first (`&t,L=t,t,t`). Code is placed at absolute labels
+(`Layout`): a label counts instructions, so the length of a piece does not depend on the labels
+it jumps to, and a program is laid out before its labels are known. A prologue `&a,0&b,0…`
+names the registers in shortlex order, and `decode_render` proves that the parser reads the
+printed program back.
 
 ### Ω_U2 is Martin-Löf random
 
