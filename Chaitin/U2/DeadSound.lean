@@ -1,4 +1,5 @@
 import Chaitin.U2.Dead
+import Std.Data.TreeMap.Lemmas
 
 /-!
 # Soundness of `deadFrom`
@@ -6,7 +7,8 @@ import Chaitin.U2.Dead
 `deadFrom_sound`: if `deadFrom P T budget pc regs` holds, no run of `P` from `(pc, regs)` halts,
 whatever its input. The steps: `dsucc_sound` (the abstract step covers the concrete one, for an
 abstract configuration that describes the concrete one, `DConf.Rel`), and the set that
-`deadFrom` checks is closed under `dsucc` and contains the start.
+`closedFrom` checks is closed under the step and contains the start (`closedFrom_never_halts`,
+also used for the dead check on unfinished text).
 -/
 
 namespace Chaitin.U2
@@ -220,33 +222,50 @@ theorem DConf.ofConcrete_rel (T pc : Nat) (regs : Array Nat) (input : List Bool)
   | none => simp [DVal.Rel]
   | some v => exact DVal.norm_rel (a := .exact v) T rfl
 
-/-- `deadFrom` proves that no run from `(pc, regs)` halts, whatever the input. -/
-theorem deadFrom_sound {P : Program} {T budget pc : Nat} {regs : Array Nat}
-    (h : deadFrom P T budget pc regs = true) (input : List Bool) (m : Nat) :
-    run P m ⟨pc, regs, input⟩ ≠ .halt := by
-  unfold deadFrom at h
-  dsimp only at h
+/-! ## Closed sets -/
+
+theorem closedFrom_sound {succ : DConf → Option (List DConf)} {budget : Nat} {a0 : DConf}
+    (h : closedFrom succ budget a0 = true) :
+    ∃ H : DSet, H.has a0 = true ∧
+      ∀ a, H.has a = true → ∃ L, succ a = some L ∧ ∀ b ∈ L, H.has b = true := by
+  unfold closedFrom at h
   split at h
   · simp at h
   · next H _ =>
     simp only [Bool.and_eq_true] at h
     obtain ⟨h0, hcl⟩ := h
-    have inv : ∀ c, (∃ a, H.has a = true ∧ a.Rel c) →
-        step P c ≠ .halt ∧ ∀ c', step P c = .next c' →
-          ∃ a, H.has a = true ∧ a.Rel c' := by
-      rintro c ⟨a, ha, hac⟩
-      unfold dClosed at hcl
-      have hm : (a.key, a) ∈ H.toList :=
-        Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr (by simpa [DSet.has] using ha)
-      have hx := List.all_eq_true.mp hcl _ hm
-      dsimp only at hx
-      split at hx
-      · simp at hx
-      · next L hL =>
-        obtain ⟨h1, h2⟩ := dsucc_sound hac hL
-        refine ⟨h1, fun c' hc' => ?_⟩
-        obtain ⟨a', ha', hr⟩ := h2 c' hc'
-        exact ⟨a', List.all_eq_true.mp hx a' ha', hr⟩
-    exact run_ne_halt_of_inv _ inv ⟨_, h0, DConf.ofConcrete_rel T pc regs input⟩ m
+    refine ⟨H, h0, fun a ha => ?_⟩
+    unfold wClosed at hcl
+    have hm : (a.key, a) ∈ H.toList :=
+      Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr (by simpa [DSet.has] using ha)
+    have hx := List.all_eq_true.mp hcl _ hm
+    dsimp only at hx
+    split at hx
+    · simp at hx
+    · next L hL => exact ⟨L, hL, fun b hb => List.all_eq_true.mp hx b hb⟩
+
+/-- A closed set under an abstract step that covers the concrete one (through `R`) proves that
+no run from a configuration that `a0` covers halts. -/
+theorem closedFrom_never_halts {P : Program} {succ : DConf → Option (List DConf)}
+    {R : DConf → Config → Prop}
+    (hR : ∀ a L c, succ a = some L → R a c →
+      step P c ≠ .halt ∧ ∀ c', step P c = .next c' → ∃ a' ∈ L, R a' c')
+    {budget : Nat} {a0 : DConf} (h : closedFrom succ budget a0 = true) {c0 : Config}
+    (h0 : R a0 c0) (m : Nat) : run P m c0 ≠ .halt := by
+  obtain ⟨H, hH0, hcl⟩ := closedFrom_sound h
+  refine run_ne_halt_of_inv (fun c => ∃ a, H.has a = true ∧ R a c) ?_ ⟨a0, hH0, h0⟩ m
+  rintro c ⟨a, ha, hac⟩
+  obtain ⟨L, hL, hLH⟩ := hcl a ha
+  obtain ⟨h1, h2⟩ := hR a L c hL hac
+  refine ⟨h1, fun c' hc' => ?_⟩
+  obtain ⟨a', ha', hr⟩ := h2 c' hc'
+  exact ⟨a', hLH a' ha', hr⟩
+
+/-- `deadFrom` proves that no run from `(pc, regs)` halts, whatever the input. -/
+theorem deadFrom_sound {P : Program} {T budget pc : Nat} {regs : Array Nat}
+    (h : deadFrom P T budget pc regs = true) (input : List Bool) (m : Nat) :
+    run P m ⟨pc, regs, input⟩ ≠ .halt :=
+  closedFrom_never_halts (fun _ _ _ hL hac => dsucc_sound hac hL) h
+    (DConf.ofConcrete_rel T pc regs input) m
 
 end Chaitin.U2

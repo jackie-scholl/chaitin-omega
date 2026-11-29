@@ -17,10 +17,11 @@ covers the concrete one for every data bit:
   `ge n` against `exact n` to `ge (n+1)`;
 * `%` might halt, so `dsucc` gives `none` there.
 
-A worklist (`dSearch`) collects the configurations reachable from the start, in a tree map
-keyed by `DConf.key`, so that the kernel can evaluate it (a hash set's hash is opaque to the
-kernel). The proof does not rely on the search: `deadFrom` checks that the set it returns
-contains the start and is closed under `dsucc`.
+`deadFrom` is `closedFrom` at `dsucc`: a worklist (`wSearch`) collects the configurations
+reachable from the start, in a tree map keyed by `DConf.key`, so that the kernel can evaluate it
+(a hash set's hash is opaque to the kernel). The proof does not rely on the search: `closedFrom`
+checks that the set it returns contains the start and is closed under the step. The dead check
+on unfinished text (`Chaitin.U2.TextDead`) is `closedFrom` at another step.
 -/
 
 namespace Chaitin.U2
@@ -131,26 +132,36 @@ def dsucc (P : Program) (T : Nat) (a : DConf) : Option (List DConf) :=
         [a1.adv]
     some (eqs ++ neqs)
 
-/-- Worklist search from `stack`; `seen` holds every configuration found so far. `none` if
-it meets a configuration that might halt, or runs out of `n` steps. -/
-def dSearch (P : Program) (T : Nat) : Nat → List DConf → DSet → Option DSet
+/-! ## Closure under an abstract step -/
+
+/-- Worklist search under the abstract step `succ` from `stack`; `seen` holds every
+configuration found so far. `none` if `succ` fails somewhere, or the search runs out of `n`
+steps. -/
+def wSearch (succ : DConf → Option (List DConf)) : Nat → List DConf → DSet → Option DSet
   | 0, _, _ => none
   | _ + 1, [], seen => some seen
   | n + 1, a :: stack, seen =>
-    match dsucc P T a with
+    match succ a with
     | none => none
-    | some succ =>
-      let (stack, seen) := succ.foldl (init := (stack, seen)) fun (st, sn) b =>
+    | some next =>
+      let (stack, seen) := next.foldl (init := (stack, seen)) fun (st, sn) b =>
         let k := b.key
         if sn.contains k then (st, sn) else (b :: st, sn.insert k b)
-      dSearch P T n stack seen
+      wSearch succ n stack seen
 
 /-- Every configuration of `H` has successors, all in `H`. -/
-def dClosed (P : Program) (T : Nat) (H : DSet) : Bool :=
+def wClosed (succ : DConf → Option (List DConf)) (H : DSet) : Bool :=
   H.toList.all fun (_, a) =>
-    match dsucc P T a with
+    match succ a with
     | none => false
     | some L => L.all H.has
+
+/-- A set that contains `a0` and is closed under `succ` was found within `budget` steps
+(`Chaitin.U2.closedFrom_sound`; compiled code runs `Chaitin.U2.closedFromFast`). -/
+def closedFrom (succ : DConf → Option (List DConf)) (budget : Nat) (a0 : DConf) : Bool :=
+  match wSearch succ budget [a0] ((∅ : DSet).insert a0.key a0) with
+  | none => false
+  | some H => H.has a0 && wClosed succ H
 
 def DConf.ofConcrete (T pc : Nat) (regs : Array Nat) : DConf :=
   ⟨pc, regs.map fun v => (DVal.exact v).norm T⟩
@@ -162,9 +173,6 @@ def deadBudget : Nat := 2000
 
 /-- No run from `(pc, regs)` halts, for any data (`Chaitin.U2.deadFrom_sound`). -/
 def deadFrom (P : Program) (T budget pc : Nat) (regs : Array Nat) : Bool :=
-  let a0 := DConf.ofConcrete T pc regs
-  match dSearch P T budget [a0] ((∅ : DSet).insert a0.key a0) with
-  | none => false
-  | some H => H.has a0 && dClosed P T H
+  closedFrom (dsucc P T) budget (DConf.ofConcrete T pc regs)
 
 end Chaitin.U2

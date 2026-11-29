@@ -18,9 +18,8 @@ happens on a parser's finished code. The abstract start has `s.nregs` registers;
 later instructions introduce start at `0` too and the finished code never touches them, so the
 proof pads the abstract configuration with `exact 0` up to the final register count.
 
-`textDead T budget s` runs the worklist search of `Chaitin.U2.Dead` with `tsucc` and checks the
-closure; `Chaitin.U2.textDead_sound` proves it. The result depends only on the finished code,
-which changes only when an instruction is finished, that is when `feed` enters `ops op [] none`
+`textDead T budget s` is `closedFrom` (`Chaitin.U2.Dead`) at `tsucc`; `Chaitin.U2.textDead_sound`
+proves it. The result depends only on the finished code, which changes only when an instruction is finished, that is when `feed` enters `ops op [] none`
 or `data` (`PState.atBoundary`). An explorer that checks every child therefore loses nothing by
 checking only there (`textCheck`).
 
@@ -83,34 +82,6 @@ def tsucc (B : Array Instr) (T : Nat) (a : DConf) : Option (List DConf) :=
             | .const _ => a1
           [a1.adv]
       eqs.map (· ++ neqs)
-
-/-! ## Closure under a step -/
-
-/-- `dSearch` for any abstract step. -/
-def wSearch (succ : DConf → Option (List DConf)) : Nat → List DConf → DSet → Option DSet
-  | 0, _, _ => none
-  | _ + 1, [], seen => some seen
-  | n + 1, a :: stack, seen =>
-    match succ a with
-    | none => none
-    | some next =>
-      let (stack, seen) := next.foldl (init := (stack, seen)) fun (st, sn) b =>
-        let k := b.key
-        if sn.contains k then (st, sn) else (b :: st, sn.insert k b)
-      wSearch succ n stack seen
-
-/-- Every configuration of `H` has successors, all in `H`. -/
-def wClosed (succ : DConf → Option (List DConf)) (H : DSet) : Bool :=
-  H.toList.all fun (_, a) =>
-    match succ a with
-    | none => false
-    | some L => L.all H.has
-
-/-- A set that contains `a0` and is closed under `succ` was found within `budget` steps. -/
-def closedFrom (succ : DConf → Option (List DConf)) (budget : Nat) (a0 : DConf) : Bool :=
-  match wSearch succ budget [a0] ((∅ : DSet).insert a0.key a0) with
-  | none => false
-  | some H => H.has a0 && wClosed succ H
 
 /-! ## The check -/
 

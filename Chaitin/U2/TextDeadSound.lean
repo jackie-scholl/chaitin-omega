@@ -288,41 +288,18 @@ theorem tsucc_dsucc {B : Array Instr} {P : Program} (hB : B.toList <+: P.body.to
 
 /-! ## The check -/
 
-theorem closedFrom_sound {succ : DConf → Option (List DConf)} {budget : Nat} {a0 : DConf}
-    (h : closedFrom succ budget a0 = true) :
-    ∃ H : DSet, H.has a0 = true ∧
-      ∀ a, H.has a = true → ∃ L, succ a = some L ∧ ∀ b ∈ L, H.has b = true := by
-  unfold closedFrom at h
-  split at h
-  · simp at h
-  · next H _ =>
-    simp only [Bool.and_eq_true] at h
-    obtain ⟨h0, hcl⟩ := h
-    refine ⟨H, h0, fun a ha => ?_⟩
-    unfold wClosed at hcl
-    have hm : (a.key, a) ∈ H.toList :=
-      Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr (by simpa [DSet.has] using ha)
-    have hx := List.all_eq_true.mp hcl _ hm
-    dsimp only at hx
-    split at hx
-    · simp at hx
-    · next L hL => exact ⟨L, hL, fun b hb => List.all_eq_true.mp hx b hb⟩
-
 /-- No program whose body starts with `B` and that has at least `n` registers halts, on any
 data, if `textDeadBody B n T budget` holds. -/
 theorem textDeadBody_sound {B : Array Instr} {n T budget : Nat}
     (h : textDeadBody B n T budget = true) {P : Program} (hB : B.toList <+: P.body.toList)
     (hn : n ≤ P.nregs) (d : List Bool) (m : Nat) : run P m (P.start d) ≠ .halt := by
-  obtain ⟨H, h0, hcl⟩ := closedFrom_sound h
-  refine run_ne_halt_of_inv (fun c => ∃ a, H.has a = true ∧ (a.pad P.nregs).Rel c)
-    ?_ ⟨_, h0, ?_⟩ m
-  · rintro c ⟨a, ha, hac⟩
-    obtain ⟨L, hL, hLH⟩ := hcl a ha
+  refine closedFrom_never_halts (R := fun a c => (a.pad P.nregs).Rel c) ?_ h ?_ m
+  · intro a L c hL hac
     obtain ⟨h1, h2⟩ := dsucc_sound hac (tsucc_dsucc hB hL)
     refine ⟨h1, fun c' hc' => ?_⟩
     obtain ⟨a', ha', hr⟩ := h2 c' hc'
     obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha'
-    exact ⟨b, hLH b hb, hr⟩
+    exact ⟨b, hb, hr⟩
   · refine ⟨rfl, by simp [DConf.pad, textStart, Program.start]; omega, fun r => ?_⟩
     rw [DConf.pad_get]
     simp only [DConf.get, textStart, Config.get, Program.start, Array.getD_eq_getD_getElem?,
