@@ -101,9 +101,9 @@ theorem frontier_feedPath (chk : TextCheck) (splits : List (List Nat)) :
     by_cases h4 : 4 ≤ b
     · exact .inl ⟨b - 4, by omega⟩
     · exact .inr (by omega)
-  · rw [frontier, walkText] at h
+  · rw [frontier] at h
     split at h
-    · rw [foldr_append_eq_flatMap, List.mem_flatMap] at h
+    · simp only [List.mem_flatMap] at h
       obtain ⟨c, -, hc⟩ := h
       have hcv : (⟨c.val % 16, Nat.mod_lt _ (by decide)⟩ : Code) = c :=
         Fin.ext (Nat.mod_eq_of_lt c.isLt)
@@ -121,7 +121,7 @@ theorem frontier_feedPath (chk : TextCheck) (splits : List (List Nat)) :
     · exact base (List.mem_singleton.mp h)
   · have : frontier chk splits path b s = [(path, b, s)] := by
       match b, hb with
-      | 0, _ | 1, _ | 2, _ | 3, _ => simp [frontier, walkText]
+      | 0, _ | 1, _ | 2, _ | 3, _ => simp [frontier]
     rw [this] at h
     exact base (List.mem_singleton.mp h)
 

@@ -317,7 +317,7 @@ theorem frontier_bounds {D : Nat} {chk : TextCheck} (hchk : chk.Sound) {f : Job 
     (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
     ((frontier chk splits path b s).map f).sum.Bounds D p (p.length + b) := by
   have h1 : ∀ j, ([j].map f).sum = f j + 0 := fun _ => rfl
-  rw [frontier]
+  rw [frontier_eq_walkText]
   refine walkText_bounds (β := List Nat) (M := List Job) (fun l => (l.map f).sum) rfl
     (fun a b => by simp only [List.map_append, List.sum_append])
     ⟨Tally.loS_zero D, Tally.hiS_zero D⟩
