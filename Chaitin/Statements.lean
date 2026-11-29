@@ -627,17 +627,17 @@ info: 'Chaitin.U2.omega2_bounds_56' depends on axioms: [propext,
 
 /--
 info: def Chaitin.binBit : ℝ≥0∞ → ℕ → Bool :=
-fun x n ↦ decide (binA x (n + 1) % 2 = 1)
+fun x n ↦ decide (binFloor x (n + 1) % 2 = 1)
 -/
 #guard_msgs in
 #print binBit
 
 /--
-info: def Chaitin.binA : ℝ≥0∞ → ℕ → ℕ :=
+info: def Chaitin.binFloor : ℝ≥0∞ → ℕ → ℕ :=
 fun x n ↦ ⌊x.toReal * 2 ^ n⌋₊
 -/
 #guard_msgs in
-#print binA
+#print binFloor
 
 /-- The first 38 bits of `Ω_U2`, bit `n` being `⌊2^{n+1} Ω_U2⌋ mod 2`. -/
 example : (List.range 38).map (fun n => decide (⌊Ω_U2.toReal * 2 ^ (n + 1)⌋₊ % 2 = 1)) =

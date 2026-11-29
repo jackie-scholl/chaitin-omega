@@ -11,20 +11,20 @@ such that U2, on `σ` followed by any data `x`, halts exactly when `C x` is defi
 register `a` holds `C x` (`U2_ait_haltsWith`), that is, `Uf (σ.toBits ++ x) = C x`
 (`U2_ait_universal`). So `K_{U2}(y) ≤ K_C(y) + 4·|σ|` (`U2_K_invariance`).
 
-The program keeps the prefix `p` read so far in register `e`, as the stack `trList [num p]`,
-and loops:
+The program keeps the prefix `p` read so far in register `e`, as the stack
+`trList [prefixNum p]`, and loops:
 
-1. copy `e` to `a` and run the compiled domain search on `num p` (`exists_domSearch`); it stops
-   at the test piece, with `outVal m` in `a`;
+1. copy `e` to `a` and run the compiled domain search on `prefixNum p` (`exists_domSearch`); it
+   stops at the test piece, with `outVal m` in `a`;
 2. if `m = 0` (that is, `a = 2`), `p` is in the domain of `C`: copy `e` to `a` and run the
-   compiled machine for `C ∘ pre` on `num p`, which stops at `aitOut` with `outVal v` in `a`;
-   `aitOut` turns it into `v` and falls through to the final `%`;
-3. otherwise read one bit `b` into `f` with `!f`, push it on `e` (giving `num (p ++ [b])`) and
-   loop.
+   compiled machine for `C ∘ prefixOfNum` on `prefixNum p`, which stops at `aitOut` with
+   `outVal v` in `a`; `aitOut` turns it into `v` and falls through to the final `%`;
+3. otherwise read one bit `b` into `f` with `!f`, push it on `e` (giving `prefixNum (p ++ [b])`)
+   and loop.
 
 | piece | code | role |
 |---|---|---|
-| 0 | `&e,260`, jump to piece 1 | `e := trList [num []]` |
+| 0 | `&e,260`, jump to piece 1 | `e := trList [prefixNum []]` |
 | 1 | `&a,e`, jump to the search | loop head |
 | 2 | `&M,⟨5⟩ =a,2,M !f &M,⟨4⟩ =f,1,M`, falling through to piece 3 | test |
 | 3 | seven doublings of `e`, `+e,3`, jump to piece 1 | push the bit `0` on `e` |
@@ -78,7 +78,7 @@ local macro "pFound" : term => `((5 : ℕ))
 /-- Piece 6: the first block of the search. -/
 local macro "pBlocks" : term => `((6 : ℕ))
 
-/-- Piece 0: `e := trList [num []]`, then the loop. -/
+/-- Piece 0: `e := trList [prefixNum []]`, then the loop. -/
 def aitStart : Piece := fun A _ => [.set regE (.const 260)] ++ jmpTo regM (A pLoop)
 
 /-- Copy `e` to `a` and jump to piece `k`, the first block of a machine. -/
@@ -327,15 +327,15 @@ theorem aitOut_run {P : Program} {A : ℕ → ℕ} {p : ℕ} (h : CodeAt P p (ai
 
 /-! ## Runs of the program -/
 
-/-- Registers `b c d` are empty, `e` holds `trList [num p]` for the prefix `p` read so far, and
-`rest` is still to read. -/
+/-- Registers `b c d` are empty, `e` holds `trList [prefixNum p]` for the prefix `p` read so far,
+and `rest` is still to read. -/
 structure Clean (u : Config) (p rest : Word) : Prop where
   input : u.input = rest
   size : u.regs.size = aitRegs
   get_b : u.get 1 = 0
   get_c : u.get 2 = 0
   get_d : u.get 3 = 0
-  get_e : u.get regE = enc symΓ (trList [num p])
+  get_e : u.get regE = enc symΓ (trList [prefixNum p])
 
 /-- `Clean` survives changes to `a` and to the registers from `f` on. -/
 theorem Clean.of_agree {u u' : Config} {p rest : Word} (hu : Clean u p rest)
@@ -351,15 +351,16 @@ def AtLoop (A : ℕ → ℕ) (u : Config) (p rest : Word) : Prop := u.pc = A pLo
 def AtTest (A : ℕ → ℕ) (u : Config) (p rest : Word) (m : ℕ) : Prop :=
   u.pc = A pTest ∧ u.get 0 = outVal m ∧ Clean u p rest
 
-/-- Copy `e` to `a` and run the machine for `g` on `num p`: it never halts when `g (num p)` is
-undefined, and otherwise stops at piece `onHalt` with `outVal` of its value in `a`. -/
+/-- Copy `e` to `a` and run the machine for `g` on `prefixNum p`: it never halts when
+`g (prefixNum p)` is undefined, and otherwise stops at piece `onHalt` with `outVal` of its value
+in `a`. -/
 theorem call_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n] = pure <$> g n)
     {base onHalt : ℕ} {P : Program} {A : ℕ → ℕ} (hC : Compiled (specAt c base onHalt) regM tr P A)
     {q : ℕ} (hcode : CodeAt P q
       (aitCall ((specAt c base onHalt).blk (trNormal c Cont'.halt) none) A q))
     {u : Config} {p rest : Word} (hpc : u.pc = q) (hu : Clean u p rest) :
-    (¬ (g (num p)).Dom → ∀ n, run P n u ≠ .halt) ∧
-    ∀ m ∈ g (num p), ∃ u', Reach P u u' ∧ u'.pc = A onHalt ∧ u'.get 0 = outVal m ∧
+    (¬ (g (prefixNum p)).Dom → ∀ n, run P n u ≠ .halt) ∧
+    ∀ m ∈ g (prefixNum p), ∃ u', Reach P u u' ∧ u'.pc = A onHalt ∧ u'.get 0 = outVal m ∧
       Clean u' p rest := by
   set k := (specAt c base onHalt).blk (trNormal c Cont'.halt) none
   set u1 := execStraight [.set 0 (.reg regE)] u
@@ -370,7 +371,7 @@ theorem call_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n]
   have hu2 : Clean u2 p rest := hu.of_agree ⟨by simp [u2, u1], by simp [u2, u1], fun r hr => by
     simp only [u2, u1, get_mk]; regs⟩
   have g0 : u2.get 0 = u.get regE := by have := hu.size; simp only [u2, u1, get_mk]; regs
-  obtain ⟨hd, hv⟩ := machine_run hc (M := regM) (by omega) hC (u := u2) (n := num p) rfl
+  obtain ⟨hd, hv⟩ := machine_run hc (M := regM) (by omega) hC (u := u2) (n := prefixNum p) rfl
     (by rw [hu2.size]; omega) (by rw [g0, hu.get_e]) hu2.get_b hu2.get_c hu2.get_d
   have r12 : Reach P u u2 := r1.trans (Reach.of_reach1 r2)
   refine ⟨fun hnd => run_ne_halt_of_next r12.choose_spec (hd hnd), fun m hm => ?_⟩
@@ -413,21 +414,21 @@ theorem ait_start (x : Word) :
   · exact g0 1
   · exact g0 2
   · exact g0 3
-  · rw [enc_num_nil]
+  · rw [enc_prefixNum_nil]
 
 variable {s : ℕ →. ℕ} {C : Word →. ℕ}
 
-/-- The search on `p`: it never halts when `s (num p)` is undefined, and otherwise reaches the
+/-- The search on `p`: it never halts when `s (prefixNum p)` is undefined, and otherwise reaches the
 test with its result. -/
 theorem loop_search (h₁ : ∀ n, c₁.eval [n] = pure <$> s n) {u : Config} {p rest : Word}
     (hu : AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u p rest) :
-    (¬ (s (num p)).Dom → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
-    ∀ m ∈ s (num p), ∃ u', Reach (aitProg c₁ c₂) u u' ∧
+    (¬ (s (prefixNum p)).Dom → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
+    ∀ m ∈ s (prefixNum p), ∃ u', Reach (aitProg c₁ c₂) u u' ∧
       AtTest (addrs aitRegs (aitPieces c₁ c₂)) u' p rest m :=
   call_run h₁ (compiled₁ c₁ c₂) (codeAt_ait c₁ c₂ pLoop (by omega)) hu.1 hu.2
 
-/-- The search returned `0`: run the machine for `C ∘ pre` on `num p`. -/
-theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config} {p rest : Word}
+/-- The search returned `0`: run the machine for `C ∘ prefixOfNum` on `prefixNum p`. -/
+theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (prefixOfNum n)) {u : Config} {p rest : Word}
     (hu : AtTest (addrs aitRegs (aitPieces c₁ c₂)) u p rest 0) :
     (¬ (C p).Dom → ∀ n, run (aitProg c₁ c₂) n u ≠ .halt) ∧
     ∀ v ∈ C p, ∃ u', Reach (aitProg c₁ c₂) u u' ∧
@@ -441,7 +442,7 @@ theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config
   obtain ⟨hd, hv⟩ := call_run h₂ (compiled₂ c₁ c₂) (codeAt_ait c₁ c₂ pFound (by omega))
     (u := { u.put regM (A pFound) with pc := A pFound }) rfl
     (hu.of_agree (agree_put u _ (by omega) _))
-  rw [pre_num] at hd hv
+  rw [prefixOfNum_prefixNum] at hd hv
   refine ⟨fun hnd => run_ne_halt_of_next (Reach.of_reach1 r0).choose_spec (hd hnd),
     fun v hv' => ?_⟩
   obtain ⟨u', r1, pc1, g0, hcl⟩ := hv v hv'
@@ -493,7 +494,7 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
   · rw [gr 2 (by omega) (by omega) (by omega), hu.get_c]
   · rw [gr 3 (by omega) (by omega) (by omega), hu.get_d]
   · rw [g4]; simp only [get_mk, u2, u1]; regs
-    rw [hu.get_e, enc_num, Nat.mod_eq_of_lt (symΓ_lt _)]
+    rw [hu.get_e, enc_prefixNum, Nat.mod_eq_of_lt (symΓ_lt _)]
 
 /-- The final `%`: it halts exactly when all the data has been read. -/
 theorem final_step {u : Config}
@@ -505,7 +506,7 @@ theorem final_step {u : Config}
 the final `%` with its value in `a`. If not, U2 never halts when no extension of `p` is in the
 domain or no data is left, and otherwise it reads one more bit and loops. -/
 theorem loop_step (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
-    (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) (hs : DomSearch C s) {u : Config}
+    (h₂ : ∀ n, c₂.eval [n] = pure <$> C (prefixOfNum n)) (hs : DomSearch C s) {u : Config}
     {p rest : Word} (hu : AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u p rest) :
     (∀ v ∈ C p, ∃ u', Reach (aitProg c₁ c₂) u u' ∧
       u'.pc = addrs aitRegs (aitPieces c₁ c₂) (aitPieces c₁ c₂).length ∧ u'.input = rest ∧
@@ -516,9 +517,9 @@ theorem loop_step (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
       ∃ u', Reach (aitProg c₁ c₂) u u' ∧
         AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u' (p ++ [b]) rest') := by
   obtain ⟨hsd, hsv⟩ := loop_search (c₂ := c₂) h₁ hu
-  have hdom : (s (num p)).Dom ↔ ∃ w, (C (p ++ w)).Dom := by rw [hs.dom, pre_num]
-  have hzero : ∀ m ∈ s (num p), (m = 0 ↔ (C p).Dom) := by
-    intro m hm; rw [hs.zero _ m hm, pre_num]
+  have hdom : (s (prefixNum p)).Dom ↔ ∃ w, (C (p ++ w)).Dom := by rw [hs.dom, prefixOfNum_prefixNum]
+  have hzero : ∀ m ∈ s (prefixNum p), (m = 0 ↔ (C p).Dom) := by
+    intro m hm; rw [hs.zero _ m hm, prefixOfNum_prefixNum]
   refine ⟨fun v hv => ?_, fun hnd hr => ?_, fun hnd hw b rest' hr => ?_⟩
   · have hd := Part.dom_iff_mem.2 ⟨v, hv⟩
     obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 (hdom.2 ⟨[], by simpa using hd⟩)
@@ -526,7 +527,7 @@ theorem loop_step (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
     rw [(hzero m hm).2 hd] at hu1
     obtain ⟨u2, r2, h⟩ := (test_zero h₂ hu1).2 v hv
     exact ⟨u2, r1.trans r2, h⟩
-  · by_cases hd : (s (num p)).Dom
+  · by_cases hd : (s (prefixNum p)).Dom
     · obtain ⟨m, hm⟩ := Part.dom_iff_mem.1 hd
       obtain ⟨u1, r1, hu1⟩ := hsv m hm
       exact run_ne_halt_of_next r1.choose_spec ((test_more (mt (hzero m hm).1 hnd) hu1).1
@@ -540,7 +541,7 @@ theorem loop_step (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
 /-- From the loop, having read `p` with `rest` to come: if `C (p ++ rest)` is defined, U2
 reads exactly `rest` and halts with its value in `a`; if not, U2 never halts. -/
 theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
-    (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) (hpf : PrefixFree fun x => (C x).Dom)
+    (h₂ : ∀ n, c₂.eval [n] = pure <$> C (prefixOfNum n)) (hpf : PrefixFree fun x => (C x).Dom)
     (hs : DomSearch C s) :
     ∀ rest p u, AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u p rest →
       (∀ v ∈ C (p ++ rest), ∃ u', Reach (aitProg c₁ c₂) u u' ∧
@@ -581,7 +582,7 @@ end Run
 
 /-- The program for search code `c₁` and output code `c₂`, on data `x`. -/
 theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word →. ℕ}
-    (h₁ : ∀ n, c₁.eval [n] = pure <$> s n) (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n))
+    (h₁ : ∀ n, c₁.eval [n] = pure <$> s n) (h₂ : ∀ n, c₂.eval [n] = pure <$> C (prefixOfNum n))
     (hpf : PrefixFree fun x => (C x).Dom) (hs : DomSearch C s) (x : Word) :
     (Halts ((aitProg c₁ c₂).render.toBits ++ x) ↔ (C x).Dom) ∧
       ∀ v ∈ C x, HaltsWith ((aitProg c₁ c₂).render.toBits ++ x) v := by
@@ -612,7 +613,7 @@ theorem U2_ait_haltsWith (C : Word →. ℕ) (hC : Partrec C)
     ∃ σ : Text, ∀ x : Word,
       (Halts (σ.toBits ++ x) ↔ (C x).Dom) ∧ ∀ m ∈ C x, HaltsWith (σ.toBits ++ x) m := by
   obtain ⟨s, hsp, hs⟩ := exists_domSearch hC hpf
-  have hg : Partrec fun N => C (pre N) := hC.comp pre_computable
+  have hg : Partrec fun N => C (prefixOfNum N) := hC.comp prefixOfNum_computable
   obtain ⟨c₁, hc₁⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.part_iff₁.2 hsp)
   obtain ⟨c₂, hc₂⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.part_iff₁.2 hg)
   exact ⟨(aitProg c₁ c₂).render, aitProg_spec (fun n => hc₁ ⟨[n], rfl⟩)

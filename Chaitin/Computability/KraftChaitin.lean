@@ -148,9 +148,9 @@ private theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
     rw [pow_succ, ← mul_assoc, inv_pow, inv_mul_cancel₀ (pow_ne_zero _ two_ne_zero), one_mul]]
   linarith
 
-private theorem val_codeword {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req i = some (d, y)) :
-    val (codeword req i) = codeVal req i := by
-  rw [codeword, val_numeral, reqLen_of_eq_some req hi]
+private theorem bitsVal_codeword {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1)
+    (hi : req i = some (d, y)) : bitsVal (codeword req i) = codeVal req i := by
+  rw [codeword, bitsVal_numeral, reqLen_of_eq_some req hi]
   refine Nat.mod_eq_of_lt ?_
   have h1 := codeVal_succ_le req hi
   have h2 := hS (i + 1)
@@ -193,8 +193,8 @@ private theorem codeword_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi 
   have hdj := reqLen_of_eq_some req hj
   have hlen := congrArg List.length h
   rw [List.length_append, length_codeword, length_codeword, hdi, hdj] at hlen
-  obtain ⟨hlo, hhi⟩ := val_append_mem (codeword req i) v
-  rw [h, val_codeword req hS hi, val_codeword req hS hj] at hlo hhi
+  obtain ⟨hlo, hhi⟩ := bitsVal_append_mem (codeword req i) v
+  rw [h, bitsVal_codeword req hS hi, bitsVal_codeword req hS hj] at hlo hhi
   rcases Nat.lt_or_gt_of_ne hne with hl | hl
   · have := codeVal_succ_mul_le req hi hdj hl hlen
     have : (codeVal req j : ℝ) < (codeVal req i + 1) * 2 ^ v.length := by exact_mod_cast hhi

@@ -46,7 +46,7 @@ theorem toBits_append (t t' : Text) : (t ++ t').toBits = t.toBits ++ t'.toBits :
   List.flatMap_append
 
 theorem toBits_numText (e : ℕ) :
-    (numText e).toBits = pairs (dup (encIn e)) ++ [false, false, false] := by
+    (numText e).toBits = pairCode (dup (encIn e)) ++ [false, false, false] := by
   have h : ∀ L : List Bool, Text.toBits (L.map bitCode) = (dup L).flatMap fun b => [true, b] := by
     intro L
     induction L with
@@ -54,7 +54,7 @@ theorem toBits_numText (e : ℕ) :
     | cons b L ih =>
       simp only [List.map_cons, Text.toBits, List.flatMap_cons, dup, List.flatMap_append] at ih ⊢
       rw [ih]; cases b <;> rfl
-  rw [numText, toBits_append, h, pairs, List.append_assoc]; rfl
+  rw [numText, toBits_append, h, pairCode, List.append_assoc]; rfl
 
 theorem bitCode_primrec : Primrec bitCode := Primrec.dom_bool _
 
@@ -74,9 +74,9 @@ def codeWord (e n : ℕ) : Word := (numText e).toBits ++ encIn n
 theorem codeWord_append_eq {e n e' n' : ℕ} {v : Word} (h : codeWord e n ++ v = codeWord e' n') :
     e = e' ∧ n = n' ∧ v = [] := by
   simp only [codeWord, toBits_numText, List.append_assoc] at h
-  obtain ⟨he, h⟩ := pairs_append_inj h
+  obtain ⟨he, h⟩ := pairCode_append_inj h
   simp only [List.cons_append, List.nil_append, List.cons.injEq, true_and] at h
-  obtain ⟨hn, hv⟩ := pairs_append_inj (L := (Nat.bits n).reverse) (L' := (Nat.bits n').reverse)
+  obtain ⟨hn, hv⟩ := pairCode_append_inj (L := (Nat.bits n).reverse) (L' := (Nat.bits n').reverse)
     (u' := []) (by simpa [encIn] using h)
   exact ⟨encIn_injective (dup_injective he),
     encIn_injective (by simp only [encIn, hn]), hv⟩

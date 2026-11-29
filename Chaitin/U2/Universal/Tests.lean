@@ -176,10 +176,10 @@ def aitMore : List Piece :=
 #guard failsWithin 1000 ((layout 11 aitMore).render.toBits ++ [true, false]) &&
   !haltsWithin 1000 ((layout 11 aitMore).render.toBits ++ [true, false])
 
-/-- The prefix `e` after reading `1` then `0`: the stack `trList [num [true, false]]`. Each
-round pushes the bit on `e` with seven doublings and `+e,4` or `+e,3`. -/
+/-- The prefix `e` after reading `1` then `0`: the stack `trList [prefixNum [true, false]]`.
+Each round pushes the bit on `e` with seven doublings and `+e,4` or `+e,3`. -/
 example : 260 * 128 * 128 + 4 * 128 + 3 =
-    enc Chaitin.Compile.symΓ (PartrecToTM2.trList [Chaitin.num [true, false]]) := by
+    enc Chaitin.Compile.symΓ (PartrecToTM2.trList [Chaitin.prefixNum [true, false]]) := by
   decide
 
 /-! ## Reading the output -/

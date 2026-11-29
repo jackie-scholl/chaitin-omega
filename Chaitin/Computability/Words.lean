@@ -6,11 +6,12 @@ import Chaitin.Computability.Primrec
 /-!
 # Words and numbers
 
-* `val w`: the word `w` as a binary numeral, most significant bit first (`val_eq_ofDigits`).
-  The dyadic interval of `u` contains that of `u ++ v` (`val_append_mem`).
-* `num p = 2^|p| + val p`: the binary digits `1`, then `p`, so that appending a bit `b` is
-  `N ↦ 2N + b`. `pre` reads `p` back (`pre_num`).
-* `numeral l t`: the `l`-bit numeral of `t` (`val_numeral`).
+* `bitsVal w`: the word `w` as a binary numeral, most significant bit first
+  (`bitsVal_eq_ofDigits`). The dyadic interval of `u` contains that of `u ++ v`
+  (`bitsVal_append_mem`).
+* `prefixNum p = 2^|p| + bitsVal p`: the binary digits `1`, then `p`, so that appending a bit
+  `b` is `N ↦ 2N + b`. `prefixOfNum` reads `p` back (`prefixOfNum_prefixNum`).
+* `numeral l t`: the `l`-bit numeral of `t` (`bitsVal_numeral`).
 * `prefixOf x n`: the first `n` bits of a sequence.
 -/
 
@@ -19,30 +20,33 @@ namespace Chaitin
 /-! ## Words as numbers -/
 
 /-- A word as a binary numeral, most significant bit first. -/
-def val (w : List Bool) : ℕ := w.foldl (fun a b => 2 * a + b.toNat) 0
+def bitsVal (w : List Bool) : ℕ := w.foldl (fun a b => 2 * a + b.toNat) 0
 
-theorem foldl_val (w : List Bool) (a : ℕ) :
-    w.foldl (fun a b => 2 * a + b.toNat) a = a * 2 ^ w.length + val w := by
+theorem foldl_bitsVal (w : List Bool) (a : ℕ) :
+    w.foldl (fun a b => 2 * a + b.toNat) a = a * 2 ^ w.length + bitsVal w := by
   induction w generalizing a with
-  | nil => simp [val]
+  | nil => simp [bitsVal]
   | cons b w ih =>
-    simp only [List.foldl_cons, val, List.length_cons]
+    simp only [List.foldl_cons, bitsVal, List.length_cons]
     rw [ih, ih (2 * 0 + b.toNat)]
     ring
 
-theorem val_append (u v : List Bool) : val (u ++ v) = val u * 2 ^ v.length + val v := by
-  rw [val, List.foldl_append, foldl_val]; rfl
+theorem bitsVal_append (u v : List Bool) :
+    bitsVal (u ++ v) = bitsVal u * 2 ^ v.length + bitsVal v := by
+  rw [bitsVal, List.foldl_append, foldl_bitsVal]; rfl
 
-@[simp] theorem val_append_singleton (w : List Bool) (b : Bool) :
-    val (w ++ [b]) = 2 * val w + b.toNat := by
-  rw [val_append, List.length_singleton, pow_one, mul_comm]; simp [val]
+@[simp] theorem bitsVal_append_singleton (w : List Bool) (b : Bool) :
+    bitsVal (w ++ [b]) = 2 * bitsVal w + b.toNat := by
+  rw [bitsVal_append, List.length_singleton, pow_one, mul_comm]; simp [bitsVal]
 
-theorem val_cons (b : Bool) (w : List Bool) : val (b :: w) = b.toNat * 2 ^ w.length + val w := by
-  rw [← List.singleton_append, val_append]; simp [val]
+theorem bitsVal_cons (b : Bool) (w : List Bool) :
+    bitsVal (b :: w) = b.toNat * 2 ^ w.length + bitsVal w := by
+  rw [← List.singleton_append, bitsVal_append]; simp [bitsVal]
 
-/-- `val w` is `w` read as base-2 digits. -/
-theorem val_eq_ofDigits (w : List Bool) : val w = Nat.ofDigits 2 (w.reverse.map Bool.toNat) := by
-  rw [val, List.foldl_eq_foldr_reverse]
+/-- `bitsVal w` is `w` read as base-2 digits. -/
+theorem bitsVal_eq_ofDigits (w : List Bool) :
+    bitsVal w = Nat.ofDigits 2 (w.reverse.map Bool.toNat) := by
+  rw [bitsVal, List.foldl_eq_foldr_reverse]
   induction w.reverse with
   | nil => rfl
   | cons b l ih => rw [List.foldr_cons, ih, List.map_cons, Nat.ofDigits_cons, add_comm]
@@ -52,59 +56,67 @@ private theorem digits_lt_two (w : List Bool) : ∀ x ∈ w.reverse.map Bool.toN
   rintro _ ⟨b, -, rfl⟩
   exact Bool.toNat_lt b
 
-theorem val_lt (w : List Bool) : val w < 2 ^ w.length := by
-  simpa [val_eq_ofDigits] using Nat.ofDigits_lt_base_pow_length Nat.one_lt_two (digits_lt_two w)
+theorem bitsVal_lt (w : List Bool) : bitsVal w < 2 ^ w.length := by
+  simpa [bitsVal_eq_ofDigits] using
+    Nat.ofDigits_lt_base_pow_length Nat.one_lt_two (digits_lt_two w)
 
 /-- The dyadic interval of `u` contains that of `u ++ v`. -/
-theorem val_append_mem (u v : List Bool) :
-    val u * 2 ^ v.length ≤ val (u ++ v) ∧ val (u ++ v) < (val u + 1) * 2 ^ v.length := by
-  rw [val_append, add_one_mul]
-  exact ⟨Nat.le_add_right _ _, Nat.add_lt_add_left (val_lt v) _⟩
+theorem bitsVal_append_mem (u v : List Bool) :
+    bitsVal u * 2 ^ v.length ≤ bitsVal (u ++ v) ∧
+      bitsVal (u ++ v) < (bitsVal u + 1) * 2 ^ v.length := by
+  rw [bitsVal_append, add_one_mul]
+  exact ⟨Nat.le_add_right _ _, Nat.add_lt_add_left (bitsVal_lt v) _⟩
 
-theorem val_inj {u v : List Bool} (hl : u.length = v.length) (hv : val u = val v) : u = v := by
-  rw [val_eq_ofDigits, val_eq_ofDigits] at hv
+theorem bitsVal_inj {u v : List Bool} (hl : u.length = v.length) (hv : bitsVal u = bitsVal v) :
+    u = v := by
+  rw [bitsVal_eq_ofDigits, bitsVal_eq_ofDigits] at hv
   have hinj : Function.Injective Bool.toNat := fun a b h => by cases a <;> cases b <;> simp_all
   exact List.reverse_injective <| List.map_injective_iff.2 hinj <|
     Nat.ofDigits_inj_of_len_eq Nat.one_lt_two (by simp [hl]) (digits_lt_two u) (digits_lt_two v) hv
 
 @[fun_prop]
-theorem val_primrec : Primrec val := by
-  unfold val; primrec
+theorem bitsVal_primrec : Primrec bitsVal := by
+  unfold bitsVal; primrec
 
 /-- The prefix `p` as a number: the binary digits `1`, then `p`. -/
-def num (p : List Bool) : ℕ := p.foldl (fun n b => 2 * n + b.toNat) 1
+def prefixNum (p : List Bool) : ℕ := p.foldl (fun n b => 2 * n + b.toNat) 1
 
-theorem num_eq (p : List Bool) : num p = 2 ^ p.length + val p := by
-  rw [num, foldl_val, one_mul]
+theorem prefixNum_eq (p : List Bool) : prefixNum p = 2 ^ p.length + bitsVal p := by
+  rw [prefixNum, foldl_bitsVal, one_mul]
 
 /-- The prefix that a number encodes: its binary digits after the leading `1`. -/
-def pre (N : ℕ) : List Bool :=
-  if N ≤ 1 then [] else pre N.div2 ++ [N.bodd]
+def prefixOfNum (N : ℕ) : List Bool :=
+  if N ≤ 1 then [] else prefixOfNum N.div2 ++ [N.bodd]
 decreasing_by rw [Nat.div2_val]; omega
 
-theorem num_append (p : List Bool) (b : Bool) : num (p ++ [b]) = 2 * num p + b.toNat := by
-  rw [num_eq, num_eq, val_append_singleton, List.length_append, List.length_singleton, pow_succ]
+theorem prefixNum_append (p : List Bool) (b : Bool) :
+    prefixNum (p ++ [b]) = 2 * prefixNum p + b.toNat := by
+  rw [prefixNum_eq, prefixNum_eq, bitsVal_append_singleton, List.length_append,
+    List.length_singleton, pow_succ]
   ring
 
-theorem one_le_num (p : List Bool) : 1 ≤ num p := by
-  rw [num_eq]; exact le_add_right Nat.one_le_two_pow
+theorem one_le_prefixNum (p : List Bool) : 1 ≤ prefixNum p := by
+  rw [prefixNum_eq]; exact le_add_right Nat.one_le_two_pow
 
-theorem pre_bit (N : ℕ) (b : Bool) (hN : 1 ≤ N) : pre (2 * N + b.toNat) = pre N ++ [b] := by
+theorem prefixOfNum_bit (N : ℕ) (b : Bool) (hN : 1 ≤ N) :
+    prefixOfNum (2 * N + b.toNat) = prefixOfNum N ++ [b] := by
   have h1 : ¬ 2 * N + b.toNat ≤ 1 := by
     cases b <;> simp only [Bool.toNat_false, Bool.toNat_true] <;> omega
-  rw [pre]
+  rw [prefixOfNum]
   simp only [h1, ↓reduceIte]
   cases b
   · simp [Nat.div2_val, Nat.bodd_mul]
   · simp only [Bool.toNat_true, Nat.div2_val, Nat.bodd_add, Nat.bodd_mul]
     congr 2; omega
 
-@[simp] theorem pre_num (p : List Bool) : pre (num p) = p := by
+@[simp] theorem prefixOfNum_prefixNum (p : List Bool) : prefixOfNum (prefixNum p) = p := by
   induction p using List.reverseRecOn with
-  | nil => simp [num, pre]
-  | append_singleton p b ih => rw [num_append, pre_bit _ _ (one_le_num p), ih]
+  | nil => simp [prefixNum, prefixOfNum]
+  | append_singleton p b ih =>
+    rw [prefixNum_append, prefixOfNum_bit _ _ (one_le_prefixNum p), ih]
 
-theorem bits_reverse_pre : ∀ N, 1 ≤ N → (Nat.bits N).reverse = true :: pre N := by
+theorem bits_reverse_prefixOfNum :
+    ∀ N, 1 ≤ N → (Nat.bits N).reverse = true :: prefixOfNum N := by
   intro N
   induction N using Nat.strong_induction_on with
   | _ N ih =>
@@ -114,27 +126,27 @@ theorem bits_reverse_pre : ∀ N, 1 ≤ N → (Nat.bits N).reverse = true :: pre
       have hb : N.bits = N.bodd :: N.div2.bits := by
         conv_lhs => rw [← Nat.bit_bodd_div2 N]
         exact Nat.bits_append_bit _ _ (by omega)
-      rw [pre, hb, List.reverse_cons, ih _ (by rw [Nat.div2_val]; omega) hd]
+      rw [prefixOfNum, hb, List.reverse_cons, ih _ (by rw [Nat.div2_val]; omega) hd]
       simp [show ¬ N ≤ 1 by omega]
     · obtain rfl : N = 1 := by omega
-      simp [pre]
+      simp [prefixOfNum]
 
 @[fun_prop]
-theorem pre_primrec : Primrec pre := by
+theorem prefixOfNum_primrec : Primrec prefixOfNum := by
   let g : Unit → List (List Bool) → Option (List Bool) := fun _ l =>
     some (if l.length ≤ 1 then [] else (l[l.length.div2]?.getD []) ++ [l.length.bodd])
   have hg : Primrec₂ g := by
     simp only [g]; primrec
-  have h := Primrec.nat_strong_rec (fun (_ : Unit) N => pre N) hg (fun _ n => by
+  have h := Primrec.nat_strong_rec (fun (_ : Unit) N => prefixOfNum N) hg (fun _ n => by
     simp only [g, List.length_map, List.length_range, Option.some.injEq]
-    rw [pre]
+    rw [prefixOfNum]
     split
     · rfl
     · have : n.div2 < n := by rw [Nat.div2_val]; omega
       simp [List.getElem?_map, List.getElem?_range this])
   exact h.comp (Primrec.const ()) Primrec.id
 
-theorem pre_computable : Computable pre := pre_primrec.to_comp
+theorem prefixOfNum_computable : Computable prefixOfNum := prefixOfNum_primrec.to_comp
 
 /-! ## Numerals -/
 
@@ -143,13 +155,13 @@ def numeral (l t : ℕ) : List Bool := (List.range l).reverse.map fun k => decid
 
 @[simp] theorem length_numeral (l t : ℕ) : (numeral l t).length = l := by simp [numeral]
 
-theorem val_numeral (l t : ℕ) : val (numeral l t) = t % 2 ^ l := by
+theorem bitsVal_numeral (l t : ℕ) : bitsVal (numeral l t) = t % 2 ^ l := by
   induction l with
-  | zero => simp [numeral, val, Nat.mod_one]
+  | zero => simp [numeral, bitsVal, Nat.mod_one]
   | succ l ih =>
     have h : numeral (l + 1) t = decide (t / 2 ^ l % 2 = 1) :: numeral l t := by
       simp [numeral, List.range_succ]
-    rw [h, val_cons, ih, length_numeral, Nat.mod_pow_succ]
+    rw [h, bitsVal_cons, ih, length_numeral, Nat.mod_pow_succ]
     rcases Nat.mod_two_eq_zero_or_one (t / 2 ^ l) with h2 | h2
     · simp [h2]
     · simp only [h2, decide_true, Bool.toNat_true]; ring

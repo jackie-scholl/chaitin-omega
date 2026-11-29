@@ -8,7 +8,7 @@ The general theorems of `Chaitin.Computability.LevinSchnorr` and
 `Chaitin.Computability.RandomFacts`, for U2: `Ω_U2` is positive (`omega2_pos`), the Levin–Schnorr
 theorem (`mlRandom_iff_K`), the bits of `Ω_U2` are not computable (`Ω2bit_not_computable`),
 `Ω_U2` is irrational (`omega2_irrational`) and not dyadic (`omega2_ne_dyadic`), the
-floor bounds of `Ω2pre` are strict (`val_Ω2pre_lt`), and `Ω2bit` is the only binary expansion
+floor bounds of `Ω2pre` are strict (`bitsVal_Ω2pre_lt`), and `Ω2bit` is the only binary expansion
 of `Ω_U2` (`bitsValue_Ω2bit`, `eq_Ω2bit_of_bitsValue`).
 -/
 
@@ -34,9 +34,9 @@ theorem omega2_irrational : Irrational Ω_U2.toReal := ΩOf_Uf ▸ Uf_isOptimal.
 theorem omega2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k :=
   ΩOf_Uf ▸ Uf_isOptimal.omega_ne_dyadic m k
 
-/-- `val (Ω2pre n) < 2ⁿ Ω_U2`: the bits of `Ω2bit` after any prefix are not all `0`. -/
-theorem val_Ω2pre_lt (n : ℕ) : (val (Ω2pre n) : ℝ≥0∞) < Ω_U2 * 2 ^ n :=
-  val_binPre omega2_lt_one n ▸ ΩOf_Uf ▸ Uf_isOptimal.binA_lt n
+/-- `bitsVal (Ω2pre n) < 2ⁿ Ω_U2`: the bits of `Ω2bit` after any prefix are not all `0`. -/
+theorem bitsVal_Ω2pre_lt (n : ℕ) : (bitsVal (Ω2pre n) : ℝ≥0∞) < Ω_U2 * 2 ^ n :=
+  bitsVal_binPre omega2_lt_one n ▸ ΩOf_Uf ▸ Uf_isOptimal.binFloor_lt n
 
 /-- `Ω2bit` is a binary expansion of `Ω_U2`. -/
 theorem bitsValue_Ω2bit : bitsValue Ω2bit = Ω_U2 := bitsValue_binBit omega2_lt_one

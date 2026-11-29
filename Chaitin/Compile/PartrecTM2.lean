@@ -13,8 +13,8 @@ Universal programs run Mathlib's `PartrecToTM2` machine for a `ToPartrec.Code`, 
 * **Output.** `outVal m = enc symΓ (trList [m])`: the base-128 number whose digits, lowest
   first, are `4` or `3` for the binary digits of `m` (lowest first), then `2` (`outVal_eq`).
 * **Registers.** `a b c d` hold the machine's stacks `main rev aux stack` (`regK`).
-* **Prefixes.** Appending a bit to the prefix `p` (as `num p`, `Chaitin.Computability.Words`)
-  is a push on the stack `trList [num p]` (`enc_num`).
+* **Prefixes.** Appending a bit to the prefix `p` (as `prefixNum p`, `Chaitin.Computability.Words`)
+  is a push on the stack `trList [prefixNum p]` (`enc_prefixNum`).
 -/
 
 namespace Chaitin.Compile
@@ -226,13 +226,13 @@ theorem enc_bits (l : List Bool) : enc symΓ (l.map bitΓ ++ [Γ'.cons]) = bitDi
 theorem outVal_eq (m : ℕ) : outVal m = bitDigits m.bits := by
   rw [outVal, show trList [m] = trNat m ++ [Γ'.cons] by simp [trList], trNat_eq, enc_bits]
 
-theorem enc_num (p : List Bool) (b : Bool) :
-    enc symΓ (trList [num (p ++ [b])]) =
-      enc symΓ (trList [num p]) * 128 + symΓ (bitΓ b) % 128 := by
-  rw [num_append, trList_push _ _ (one_le_num p)]
+theorem enc_prefixNum (p : List Bool) (b : Bool) :
+    enc symΓ (trList [prefixNum (p ++ [b])]) =
+      enc symΓ (trList [prefixNum p]) * 128 + symΓ (bitΓ b) % 128 := by
+  rw [prefixNum_append, trList_push _ _ (one_le_prefixNum p)]
 
-theorem enc_num_nil : enc symΓ (trList [num []]) = 260 := by
-  simp [num, trList, trNat_eq, enc, symΓ, bitΓ]
+theorem enc_prefixNum_nil : enc symΓ (trList [prefixNum []]) = 260 := by
+  simp [prefixNum,trList, trNat_eq, enc, symΓ, bitΓ]
 
 /-- The number of blocks of the compiled machine for `c`. -/
 def nblk (c : ToPartrec.Code) : ℕ := (codeSuppL c Cont'.halt).length * statesΓ.length

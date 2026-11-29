@@ -19,8 +19,8 @@ open Chaitin.Random
 
 /-! ## Word codings -/
 
-example : val [true, false, true] = 5 := by decide
-example : num [true, false] = 6 := by decide
+example : bitsVal [true, false, true] = 5 := by decide
+example : prefixNum [true, false] = 6 := by decide
 example : numeral 4 5 = [false, true, false, true] := by decide
 example : encIn 2 = [true, true, true, false, false] := by decide
 
@@ -108,10 +108,10 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms IsOptimal.omega_ne_dyadic
 
-/-- info: 'Chaitin.Random.IsOptimal.binA_lt'
+/-- info: 'Chaitin.Random.IsOptimal.binFloor_lt'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms IsOptimal.binA_lt
+#print axioms IsOptimal.binFloor_lt
 
 /-- info: 'Chaitin.Random.bitsValue_binBit'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/

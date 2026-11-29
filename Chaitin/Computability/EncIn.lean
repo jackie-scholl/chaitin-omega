@@ -15,39 +15,39 @@ computable function with a prefix-free domain (`onEncIn_partrec`, `onEncIn_prefi
 namespace Chaitin
 
 /-- Each bit of `L` after a `1`, then a `0`. -/
-def pairs (L : List Bool) : List Bool := L.flatMap (fun b => [true, b]) ++ [false]
+def pairCode (L : List Bool) : List Bool := L.flatMap (fun b => [true, b]) ++ [false]
 
 /-- The data for input `n`: its binary digits, most significant first, each after a `1`, then
 a `0`. -/
-def encIn (n : ℕ) : List Bool := pairs (Nat.bits n).reverse
+def encIn (n : ℕ) : List Bool := pairCode (Nat.bits n).reverse
 
-theorem pairs_append_inj :
-    ∀ {L L' u u' : List Bool}, pairs L ++ u = pairs L' ++ u' → L = L' ∧ u = u'
-  | [], [], _, _, h => by simpa [pairs] using h
-  | [], _ :: _, _, _, h => by simp [pairs] at h
-  | _ :: _, [], _, _, h => by simp [pairs] at h
+theorem pairCode_append_inj :
+    ∀ {L L' u u' : List Bool}, pairCode L ++ u = pairCode L' ++ u' → L = L' ∧ u = u'
+  | [], [], _, _, h => by simpa [pairCode] using h
+  | [], _ :: _, _, _, h => by simp [pairCode] at h
+  | _ :: _, [], _, _, h => by simp [pairCode] at h
   | b :: L, b' :: L', u, u', h => by
-    simp only [pairs, List.flatMap_cons, List.cons_append, List.nil_append, List.append_assoc,
+    simp only [pairCode, List.flatMap_cons, List.cons_append, List.nil_append, List.append_assoc,
       List.cons.injEq, true_and] at h
     obtain ⟨rfl, h⟩ := h
-    exact (pairs_append_inj (by simpa [pairs] using h)).imp (congrArg _) id
+    exact (pairCode_append_inj (by simpa [pairCode] using h)).imp (congrArg _) id
 
 @[fun_prop]
 theorem encIn_primrec : Primrec encIn := by
   have hb : Primrec fun n : ℕ => (Nat.bits n).reverse := by
     have : (fun n : ℕ => (Nat.bits n).reverse) =
-        fun n => bif n == 0 then [] else true :: pre n := by
+        fun n => bif n == 0 then [] else true :: prefixOfNum n := by
       funext n
       rcases Nat.eq_zero_or_pos n with rfl | hn
       · rfl
-      · simp [bits_reverse_pre n hn, Nat.ne_of_gt hn]
+      · simp [bits_reverse_prefixOfNum n hn, Nat.ne_of_gt hn]
     rw [this]; primrec
-  unfold encIn pairs; primrec
+  unfold encIn pairCode; primrec
 
 theorem encIn_injective : Function.Injective encIn := by
   intro n m h
   have h' := List.reverse_injective
-    (pairs_append_inj (u := []) (u' := []) (by simpa [encIn] using h)).1
+    (pairCode_append_inj (u := []) (u' := []) (by simpa [encIn] using h)).1
   exact Nat.eq_of_testBit_eq fun i => by rw [Nat.testBit_eq_inth, Nat.testBit_eq_inth, h']
 
 /-- `g` read from the data `encIn n`; undefined on other words. -/
@@ -74,7 +74,7 @@ theorem onEncIn_prefixFree (g : ℕ →. ℕ) : PrefixFree fun x => (onEncIn g x
   intro u v hu huv
   obtain ⟨n, rfl⟩ := onEncIn_dom hu
   obtain ⟨m, hm⟩ := onEncIn_dom huv
-  exact (pairs_append_inj (hm.trans (List.append_nil _).symm)).2
+  exact (pairCode_append_inj (hm.trans (List.append_nil _).symm)).2
 
 /-- **Turing universality from universality for prefix-free machines.** If every partial
 computable `C` with a prefix-free domain has a program `σ` with `Φ σ x (C x)` for all data `x`,

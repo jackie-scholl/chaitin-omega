@@ -92,9 +92,10 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms omega2_ne_dyadic
 
-/-- info: 'Chaitin.U2.val_Ω2pre_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.bitsVal_Ω2pre_lt'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms val_Ω2pre_lt
+#print axioms bitsVal_Ω2pre_lt
 
 /-- info: 'Chaitin.U2.bitsValue_Ω2bit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
