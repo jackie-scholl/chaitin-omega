@@ -1,5 +1,10 @@
 import Chaitin.U.Syntax
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # Semantics
 
@@ -69,6 +74,7 @@ def run (P : Program) : Nat → Config → Result
 def Program.start (P : Program) (d : List Bool) : Config := ⟨0, P.init, d⟩
 
 /-- `w` is a program (with its data) and it halts. This is the domain of `U`. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 def Halts (w : Word) : Prop :=
   ∃ P d, decode w = some (P, d) ∧ ∃ n, run P n (P.start d) = .halt
 

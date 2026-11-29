@@ -2,6 +2,11 @@ import Chaitin.Computability.MartinLof
 import Chaitin.U.Random.Chaitin
 import Chaitin.U.Random.KraftChaitin
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # `Ω` is Martin-Löf random
 
@@ -23,6 +28,7 @@ theorem mlRandom_of_K {x : ℕ → Bool}
   U_universal.mlRandom_of_K hx
 
 /-- **`Ω` is Martin-Löf random.** -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_mlRandom : MLRandom Ωbit := mlRandom_of_K chaitin
 
 end Chaitin.U.Random

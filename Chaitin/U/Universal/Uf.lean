@@ -1,6 +1,11 @@
 import Chaitin.Computability.Output
 import Chaitin.U.Run
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # `U` as a partial function
 
@@ -38,6 +43,7 @@ theorem halts_iff_haltsWith {w : Word} : Halts w ↔ ∃ y, HaltsWith w y := by
 
 /-- `U` as a partial function: defined exactly when `w` halts, with value `outDec` of register
 `a` at the halt. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 noncomputable def Uf (w : Word) : Part ℕ :=
   ⟨Halts w, fun h => outDec (Classical.choose (halts_iff_haltsWith.1 h))⟩
 

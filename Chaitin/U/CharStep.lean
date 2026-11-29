@@ -1,6 +1,11 @@
 import Chaitin.U.Deciders
 import Chaitin.U.Fused
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # Soundness of the explorer, and the certified bounds on Ω
 
@@ -235,6 +240,7 @@ theorem exploreC_sound (C : Classifier) {pot : BState → Nat} {E : Nat}
 
 /-- Bounds on Ω from the explorer, for any `pot` that bounds `tail` in units of
 `2^{-|p|} / E`. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_of (C : Classifier) (pot : BState → Nat) (E : Nat) (hE : E ≠ 0)
     (hpot : ∀ p s, parse p = some s → tail p * E ≤ weight p * pot s) (keep : Bool)
     (hkeep : keep = false → C.StateOnly) (r lo hi : Nat)
@@ -264,6 +270,7 @@ macro "keep_tac" : tactic =>
 prefixes it leaves open: `lo / 2^r ≤ Ω ≤ hi / (tailE · 2^r)`. With `keep = true` it works for any
 classifier (overrides included); with `keep = false` the explorer skips building the words, which
 needs a classifier that ignores them, such as `Classifier.base`. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_char (C : Classifier) (keep : Bool) (r lo hi : Nat)
     (h : tailBounds C.f keep r = (lo, hi)) (hkeep : keep = false → C.StateOnly := by keep_tac) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) :=
@@ -272,12 +279,14 @@ theorem omega_bounds_char (C : Classifier) (keep : Bool) (r lo hi : Nat)
 
 /-- `omega_bounds_char` for `Classifier.base fuel`, computed by the parallel explorer, which
 splits the tree after the first 3 characters (`tailBoundsBasePar_eq`). -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_base (fuel r lo hi : Nat) (h : tailBoundsBasePar fuel 3 r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) :=
   omega_bounds_char (.base fuel) false r lo hi (tailBoundsBasePar_eq fuel 3 r ▸ h)
 
 /-- `omega_bounds_char` for `Classifier.base fuel`, from the sum over the jobs below the first
 `d` characters, which a chunked certificate (`Chaitin.U.Chunked`) proves slice by slice. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_chunked (fuel d r lo q hi : Nat) (h : jobsFrom fuel d r 0 = (lo, q))
     (hhi : lo * tailE + q = hi) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω ∧ Ω ≤ (hi : ℝ≥0∞) / (tailE * 2 ^ r) :=
@@ -286,6 +295,7 @@ theorem omega_bounds_chunked (fuel d r lo q hi : Nat) (h : jobsFrom fuel d r 0 =
 /-- Certified bounds on Ω that count the full weight `2^{-|p|}` of every prefix `p` left open
 (Kraft's inequality on the prefix-free domain): `lo / 2^r ≤ Ω ≤ hi / 2^r`. `omega_bounds_char`
 is tighter. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_plain (C : Classifier) (keep : Bool) (r lo hi : Nat)
     (h : exploreBounds C.f (fun _ => 1) 1 keep r = (lo, hi))
     (hkeep : keep = false → C.StateOnly := by keep_tac) :

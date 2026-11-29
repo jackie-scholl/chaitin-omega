@@ -2,6 +2,11 @@ import Chaitin.Computability.Kraft
 import Chaitin.U.Run
 import Chaitin.U.ParseFacts
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # Chaitin's Ω for `U`
 
@@ -25,10 +30,12 @@ open Classical in
 def tail (p : Word) : ℝ≥0∞ := ∑' u : Word, if Halts (p ++ u) then weight (p ++ u) else 0
 
 /-- Chaitin's halting probability of `U`. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 def Ω : ℝ≥0∞ := tail []
 
 /-! ## The domain of `U` is prefix-free -/
 
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem halts_prefixFree : PrefixFree Halts := by
   intro w v ⟨P, d, hd, n, hn⟩ ⟨P', d', hd', m, hm⟩
   by_contra hv

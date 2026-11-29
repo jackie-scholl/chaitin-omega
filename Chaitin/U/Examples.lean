@@ -3,6 +3,11 @@ import Chaitin.U.Tail
 import Chaitin.U.CharStep
 import Chaitin.U.Chunked
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # Examples
 
@@ -64,16 +69,19 @@ same for any classifier. `omega_bounds_plain` adds the full weight `2^{-|p|}`, a
 
 /-- Exploring every word of at most 21 bits. The plain bound at this depth is
 `16759 / 2^21` (12 bits); this one fixes 18 bits. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_21 : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 2216882494848 / (tailE * 2 ^ 21) :=
   omega_bounds_base 100 21 16515 2216882494848 (by native_decide)
 
 /-- The plain bound at 21 bits, checked by the kernel. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_21_plain : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 16759 / 2 ^ 21 :=
   omega_bounds_plain (.base 100) false 21 16515 16759 (by decide +kernel)
 
 /-- Overrides work with the explorer, which keeps the words for them (`keep = true`): a
 hand-proved `dead` verdict and a re-run with more fuel (neither changes the bounds here, since
 `base` already settles both words). -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_21_override :
     (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 2216882494848 / (tailE * 2 ^ 21) :=
   omega_bounds_char (((Classifier.base 100).override (prog!"%" ++ [false]) .dead
@@ -82,10 +90,12 @@ theorem omega_bounds_21_override :
 /-- The exact-cycle classifier alone gives a looser plain upper bound at 21 bits. The
 difference, 10, is the ten texts `?0` followed by an opcode other than `%` (`?0/`, `?0?`, …):
 `base` sees that `?0` jumps to itself whatever follows. Checked by the kernel. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_21_cycle : (16515 : ℝ≥0∞) / 2 ^ 21 ≤ Ω ∧ Ω ≤ 16769 / 2 ^ 21 :=
   omega_bounds_plain (.cycle 100) false 21 16515 16769 (by decide +kernel)
 
 /-- Every word of at most 28 bits: 23 bits of `Ω` (the plain bound fixes 16). -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_28 :
     (2114054 : ℝ≥0∞) / 2 ^ 28 ≤ Ω ∧ Ω ≤ 283745378741120 / (tailE * 2 ^ 28) :=
   omega_bounds_base 100 28 2114054 283745378741120 (by native_decide)
@@ -106,18 +116,21 @@ example : (2114054 : ℝ≥0∞) / 2 ^ 28 ≤ Ω ∧ Ω ≤ 283745378741120 / (t
 end ChunkTest
 
 /-- Every word of at most 42 bits: 28 bits of `Ω` (the plain bound fixes 23). -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_42 :
     (34636701093 : ℝ≥0∞) / 2 ^ 42 ≤ Ω ∧ Ω ≤ 4648859516974925312 / (tailE * 2 ^ 42) :=
   omega_bounds_base 100 42 34636701093 4648859516974925312 (by native_decide)
 
 /-- Every word of at most 49 bits. The interval fixes the first 32 bits
 of `Ω`: `0.00000010000001000010000010000111`. The plain bound fixed 27. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_49 :
     (4433497744722 : ℝ≥0∞) / 2 ^ 49 ≤ Ω ∧ Ω ≤ 595053996467295808768 / (tailE * 2 ^ 49) :=
   omega_bounds_base 100 49 4433497744722 595053996467295808768 (by native_decide)
 
 /-- Every word of at most 56 bits (8 characters). The interval fixes the
 first 37 bits of `Ω`: `0.0000001000000100001000001000011101110`. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_bounds_56 :
     (567487711359294 : ℝ≥0∞) / 2 ^ 56 ≤ Ω ∧
       Ω ≤ 76166911309161889361792 / (tailE * 2 ^ 56) :=

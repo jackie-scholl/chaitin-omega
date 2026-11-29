@@ -2,6 +2,11 @@ import Chaitin.U.Random.Defs
 import Chaitin.U.Random.ParserPrimrec
 import Chaitin.U.Universal.AIT
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # `U` is effective
 
@@ -92,14 +97,17 @@ theorem Uf_eq (w : Word) : Uf w = (Nat.rfindOpt fun s => haltReg s w).map outDec
     exact ⟨r, haltsWith_iff.2 ⟨s, hs⟩, rfl⟩
 
 /-- `U` is a partial computable function. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem Uf_partrec : Partrec Uf := by
   rw [funext Uf_eq]
   exact (Partrec.rfindOpt (haltReg_primrec.to_comp.comp Computable.snd Computable.fst).to₂).map
     (outDec_primrec.to_comp.comp Computable.snd).to₂
 
 /-- The domain of `U` is computably enumerable. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem halts_re : REPred Halts := Uf_partrec.dom_re.of_eq fun _ => Uf_dom
 
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem U_universal : UniversalMachine Uf where
   partrec := Uf_partrec
   prefixFree := halts_prefixFree

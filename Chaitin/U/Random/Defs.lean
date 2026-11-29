@@ -2,6 +2,11 @@ import Chaitin.Computability.Random
 import Chaitin.U.Omega
 import Chaitin.U.Universal.Uf
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # Milestone 3: the statements for `U`
 
@@ -28,6 +33,7 @@ theorem omega_ne_top : Ω ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top omeg
 
 theorem halts_pct : Halts prog!"%" := halts_of_haltsWithin (n := 1) (by decide)
 
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_pos : 0 < Ω := by
   have h := weight_le_omega_of_finset {prog!"%"} (by simpa using halts_pct)
   rw [Finset.sum_singleton] at h
@@ -55,6 +61,7 @@ theorem not_halts_nul_append (v : Word) : ¬ Halts (nul ++ v) := by
   rintro ⟨P, d, hd, -⟩
   simp [decode, parse_eq_none_append parse_nul] at hd
 
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem omega_lt_one : Ω < 1 := by
   classical
   let S : Word → Prop := fun w => Halts w ∨ w = nul
@@ -90,9 +97,11 @@ theorem ΩR_nonneg : 0 ≤ ΩR := ENNReal.toReal_nonneg
 noncomputable def ΩA (n : ℕ) : ℕ := binA Ω n
 
 /-- Bit `n` of `Ω` (bit `0` is the coefficient of `1/2`). -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 noncomputable def Ωbit (n : ℕ) : Bool := binBit Ω n
 
 /-- The first `n` bits of `Ω`. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 noncomputable def Ωpre (n : ℕ) : Word := binPre Ω n
 
 theorem ΩA_succ (n : ℕ) : ΩA (n + 1) = 2 * ΩA n + (Ωbit n).toNat := binA_succ Ω n

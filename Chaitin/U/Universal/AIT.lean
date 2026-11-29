@@ -1,5 +1,10 @@
 import Chaitin.U.Universal.Partrec
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # `U` is universal for prefix-free machines
 
@@ -357,6 +362,7 @@ theorem U_ait_program (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun
 /-- **`U` is universal for prefix-free machines.** For every partial computable `C` with a
 prefix-free domain there is a program text `σ` such that `U` halts on `σ` followed by `x`
 exactly when `C x` is defined, and then register `a` holds `outVal (C x)`. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem U_ait_universal (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ x : Word,
       (Halts (σ.toBits ++ x) ↔ (C x).Dom) ∧ ∀ m ∈ C x, HaltsWith (σ.toBits ++ x) (outVal m) := by
@@ -364,6 +370,7 @@ theorem U_ait_universal (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree f
   exact ⟨P.render, hP⟩
 
 /-- Milestone 2 as an equation of partial functions. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem U_ait_computes (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ x : Word, Uf (σ.toBits ++ x) = C x := by
   obtain ⟨σ, hσ⟩ := U_ait_universal C hC hpf
@@ -373,6 +380,7 @@ theorem U_ait_computes (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fu
 
 /-- **Invariance.** For every partial computable `C` with a prefix-free domain, there is a
 program text `σ` with `K_U(y) ≤ K_C(y) + 7·|σ|` for every `y`. -/
+@[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 7 * σ.length := by
   obtain ⟨σ, hσ⟩ := U_ait_computes C hC hpf

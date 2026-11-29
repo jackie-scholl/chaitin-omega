@@ -1,6 +1,11 @@
 import Chaitin.Computability.Primrec
 import Chaitin.U.Machine
 
+/-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
+project's machine is U2 (`Chaitin.U2`). `U` may be removed in the future. -/
+
+set_option linter.deprecated false
+
 /-!
 # `Primcodable` structure on the syntax and machine types
 
