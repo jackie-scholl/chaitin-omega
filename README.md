@@ -27,7 +27,7 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 
 | file | contents |
 |---|---|
-| `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U`: `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet and `tailOf` (`Kraft`); `outDec` and the prefix complexity `K` (`Output`); stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal` with `outDec_outVal` (`PartrecTM2`); prefixes as numbers and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn` and `onEncIn` (`EncIn`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`), and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
+| `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U`: `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet and `tailOf` (`Kraft`); `outDec` and the prefix complexity `K` (`Output`); stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal` with `outDec_outVal` (`PartrecTM2`); prefixes as numbers and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn` and `onEncIn` (`EncIn`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`); `coverMeasure` is the fair-coin product measure of the open set a test level generates (`coverMeasure_eq` in `Measure`); and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
 | `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), and the certificates `Examples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
@@ -270,9 +270,14 @@ printed program back.
 
 `Chaitin.U2.omega_mlRandom : MLRandom Ω2bit`, where `Ω2bit` is the binary expansion of `Ω_U2`
 read with floors, as for `U`. U2 is a `UniversalMachine` (`U2_universal`): `Uf_partrec`
-(from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree`,
-`K_invariance`, and `omega2_lt_one` (no word starting with the bit `0` is a program, so
-`Ω_U2 ≤ 1/2`). The general theorems then give `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c`
+(from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree` and
+`K_invariance`. Every `UniversalMachine` has halting probability below `1`
+(`UniversalMachine.omega_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
+`(m + 1)`-bit words `1ᵐ0`, would output numbers of complexity at least `2^{m+1}`); for U2 this is
+also `omega2_lt_one` directly (no word starting with the bit `0` is a program, so
+`Ω_U2 ≤ 1/2`). Tests are measured with `coverMeasure`, the weight of the minimal words of a
+level; `coverMeasure_eq` proves it equals the measure, under Mathlib's product of fair coins
+`Measure.infinitePi`, of the sequences with a prefix in that level. The general theorems then give `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c`
 (Chaitin 1975), `kraft_chaitin` (Chaitin 1975) and `mlRandom_of_K` (Schnorr's direction of the
 Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use only `propext`, `Classical.choice` and
 `Quot.sound`.
@@ -281,9 +286,8 @@ Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use
 
 * Ω_U2: most of the gap is complete programs still reading (94% at 76 bits), which would need a
   potential in data mode, since the check for unreachable `%` no longer removes them.
-* Randomness: the converse direction of Levin–Schnorr, Ω not dyadic as a corollary, and a
-  bridge from `coverMeasure` to Mathlib's product measure on `ℕ → Bool`. The converse does not
-  need the exact Kraft–Chaitin theorem: the test `V_k = {σ | K(encode σ) ≤ |σ| − k}` has measure
+* Randomness: the converse direction of Levin–Schnorr, and Ω not dyadic as a corollary. The
+  converse does not need the exact Kraft–Chaitin theorem: the test `V_k = {σ | K(encode σ) ≤ |σ| − k}` has measure
   at most `2^{-k}·Ω`, which needs only Kraft's inequality over shortest programs and a missing
   lemma `coverMeasure S ≤ ∑' w, if S w then weight w else 0`.
 
@@ -584,7 +588,8 @@ minimal elements. Proved, in `Chaitin.U.Random` (the general theory in `Chaitin.
 
 `chaitin`, `kraft_chaitin` and `mlRandom_of_K` are proved for any `UniversalMachine M`: a
 partial computable `M : Word →. ℕ` with a prefix-free domain, invariance
-(`K M y ≤ K C y + c` for every partial computable prefix-free `C`), and `ΩOf M < 1`. `U` is one
+(`K M y ≤ K C y + c` for every partial computable prefix-free `C`); these imply `ΩOf M < 1`
+(`UniversalMachine.omega_lt_one`). `U` is one
 (`U_universal`), and the theorems above are that case.
 
 ### Current results

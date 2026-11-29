@@ -6,8 +6,9 @@ import Chaitin.U2.Omega
 # Ω_U2 is Martin-Löf random
 
 U2 is a `UniversalMachine` (`U2_universal`): it is partial computable (`Uf_partrec`), its domain
-is prefix-free (`halts_prefixFree`), `K_invariance` holds with overhead `4·|σ|`, and
-`Ω_U2 < 1` (`omega2_lt_one`, because no word starting with the bit `0` is a program). So the
+is prefix-free (`halts_prefixFree`), and `K_invariance` holds with overhead `4·|σ|`. The
+general `UniversalMachine.omega_lt_one` then gives `Ω_U2 < 1`; `omega2_lt_one` is a direct proof
+(no word starting with the bit `0` is a program, so `Ω_U2 ≤ 1/2`). The
 general theorems of `Chaitin.Random` apply: Chaitin's bound (`chaitin`), Kraft–Chaitin
 (`kraft_chaitin`), Schnorr's direction of Levin–Schnorr (`mlRandom_of_K`), and the
 Martin-Löf randomness of the binary expansion `Ω2bit` of `Ω_U2` (`omega_mlRandom`).
@@ -70,7 +71,6 @@ theorem U2_universal : UniversalMachine Uf where
   invariance C hC hpf := by
     obtain ⟨σ, hσ⟩ := K_invariance C hC hpf
     exact ⟨4 * σ.length, fun y => by exact_mod_cast hσ y⟩
-  omega_lt_one := omega2_lt_one
 
 /-! ## The binary expansion of `Ω_U2` -/
 
