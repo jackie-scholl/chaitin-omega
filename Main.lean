@@ -71,10 +71,10 @@ def bounds (depth fuel chars : Nat) (plain : Bool) : IO Unit := do
 /-- The time each job takes with `shift` fewer bits, and its value there, in parallel. -/
 def jobCosts (fuel shift : Nat) (jobs : List Job) : IO (Array (Nat × Nat × Nat)) := do
   let tb := mkTables tailRounds
-  let ok := tb.ok
+  let fx := mkFused tb tb.ok
   let tasks ← jobs.toArray.mapM fun j => IO.asTask do
     let t0 ← IO.monoNanosNow
-    let x := exploreJobBase fuel tb ok (j.1 - shift, j.2)
+    let x := exploreJobBase fuel fx (j.1 - shift, j.2)
     let t1 ← if x.1 + x.2 == 0 then IO.monoNanosNow else IO.monoNanosNow
     return (t1 - t0, x)
   tasks.mapM fun t => do IO.ofExcept (← IO.wait t)
@@ -222,13 +222,13 @@ def chunks (depth chars : Nat) (root : System.FilePath) (k fuel : Nat) : IO Unit
   unless todo.isEmpty do
     IO.println s!"computing {todo.size} of the {slices.size} slices"
     let tb := mkTables tailRounds
-    let ok := tb.ok
+    let fx := mkFused tb tb.ok
     let jobsA := jobs.toArray
     let t0 ← IO.monoMsNow
     let tasks ← todo.mapM fun i => do
       let (a, n) := slices[i]!
       let js := (jobsA.extract a (a + n)).toList.map fun j =>
-        Task.spawn fun _ => exploreJobBase fuel tb ok j
+        Task.spawn fun _ => exploreJobBase fuel fx j
       IO.mapTasks (fun xs => write i (some (xs.foldr addPair (0, 0)))) js
     for t in tasks do
       IO.ofExcept (← IO.wait t)

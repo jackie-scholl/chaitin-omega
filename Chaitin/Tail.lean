@@ -253,6 +253,190 @@ theorem feed_norm {s s' : PState} {c : Code} (hs : s.FewArgs) (h : feed s c = so
           · rw [h1]
   · simp [feed, hm] at h
 
+/-! ## The converse of `feed_norm`
+
+The key replaces finished operands by registers. That changes no instruction's fate because a
+parsed state's first finished operand is a register whenever the opcode takes more than one
+(the first slot of each such opcode takes only a register). -/
+
+theorem Op.slots_head {op : Op} (h : 1 < op.slots.length) : op.slots[0]? = some .reg := by
+  cases op <;> simp_all [Op.slots]
+
+/-- The first finished operand is a register, and a number in progress is not in the first
+slot of an opcode with more than one. -/
+def PState.ArgsFit (s : PState) : Prop :=
+  ∀ op args tok, s.mode = .ops op args tok →
+    (∀ a rest, args = a :: rest → ∃ r, a = .reg r) ∧
+    (args = [] → 1 < op.slots.length → ∀ n, tok ≠ .num n)
+
+theorem PState.argsFit_of_idle {s : PState} (h : s.mode = .idle) : s.ArgsFit := by
+  intro _ _ _ h'; rw [h] at h'; cases h'
+
+theorem PState.opcode_argsFit {s s' : PState} {c : Code} (hs : s.ArgsFit)
+    (h : s.opcode c = some s') : s'.ArgsFit := by
+  unfold PState.opcode at h
+  split at h
+  · cases h; intro _ _ _ hm; cases hm; simp
+  · cases h; exact hs
+  · cases h
+
+theorem feed_argsFit {s s' : PState} {c : Code} (hs : s.ArgsFit) (h : feed s c = some s') :
+    s'.ArgsFit := by
+  unfold feed at h
+  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits <;> rw [hm] at h <;> simp only at h
+  · split at h
+    · cases h; intro _ _ _ h; cases h
+    · exact PState.opcode_argsFit hs h
+  · obtain ⟨hhead, htok⟩ := hs _ _ _ hm
+    have hreg : ∀ t : PState, ∀ r, t.mode = .ops op args (.reg r) → t.ArgsFit := by
+      intro t r ht op' args' tok' h'
+      rw [ht] at h'; cases h'
+      exact ⟨hhead, fun _ _ _ h => by cases h⟩
+    split at h
+    · split at h
+      · split at h
+        · cases h
+        · next hslot =>
+          cases h
+          intro op' args' tok' h'
+          cases h'
+          refine ⟨hhead, fun ha hl _ _ => hslot ?_⟩
+          subst ha
+          simp [Op.slots_head hl]
+      · next n =>
+        split at h
+        · cases h
+        · split at h
+          · cases h
+          · cases h
+            intro op' args' tok' h'
+            cases h'
+            exact ⟨hhead, fun ha hl _ _ => htok ha hl n rfl⟩
+      · cases h
+    · split at h
+      · split at h
+        · split at h
+          · cases h
+          · split at h
+            · cases h; exact hreg _ _ rfl
+            · split at h
+              · cases h; exact hreg _ _ rfl
+              · cases h
+        · cases h
+      · split at h
+        · split at h
+          · next a hfin =>
+            split at h
+            · next hlt =>
+              cases h
+              intro op' args' tok' h'
+              cases h'
+              refine ⟨fun a0 rest he => ?_, fun he => by simp at he⟩
+              cases args with
+              | nil =>
+                simp only [List.nil_append, List.cons.injEq] at he
+                obtain ⟨rfl, -⟩ := he
+                cases tok with
+                | none => simp [Tok.finish] at hfin
+                | num n => exact absurd rfl (htok rfl (by simpa using hlt) n)
+                | reg r => simp only [Tok.finish, Option.some.injEq] at hfin; exact ⟨r, hfin.symm⟩
+              | cons b bs =>
+                simp only [List.cons_append, List.cons.injEq] at he
+                obtain ⟨rfl, -⟩ := he
+                exact hhead _ _ rfl
+            · cases h
+          · cases h
+        · cases hcl : s.close with
+          | none => simp [hcl] at h
+          | some s1 =>
+            simp only [hcl, bind, Option.bind] at h
+            have hidle := PState.close_idle hm hcl
+            split at h
+            · cases h; intro _ _ _ h; cases h
+            · exact PState.opcode_argsFit (PState.argsFit_of_idle hidle) h
+  · cases h
+
+theorem BState.feedBit_argsFit {s t : BState} {b : Bool} (hs : s.ps.ArgsFit)
+    (h : s.feedBit b = some t) : t.ps.ArgsFit := by
+  unfold BState.feedBit at h
+  split at h
+  · cases h; intro _ _ _ h; cases h
+  · dsimp only at h
+    split at h
+    · split at h
+      · cases h; exact hs
+      · cases h
+    · split at h
+      · simp only [Option.map_eq_some_iff] at h
+        obtain ⟨ps', hf, rfl⟩ := h
+        exact feed_argsFit hs hf
+      · cases h
+
+theorem PState.opcode_isSome (s : PState) (c : Code) : (s.opcode c).isSome = (opOf c).isSome := by
+  unfold PState.opcode
+  split <;> simp_all
+
+theorem close_isSome_of_norm {s : PState} {op : Op} {args : List Arg} {tok : Tok}
+    (hm : s.mode = .ops op args tok) (hs : s.FewArgs) (hfit : s.ArgsFit)
+    (h : s.norm.close.isSome) : s.close.isSome := by
+  have hle := hs _ _ _ hm
+  obtain ⟨hhead, -⟩ := hfit _ _ _ hm
+  have hn : s.norm.mode = .ops op (List.replicate args.length (.reg 0)) tok.norm := by
+    simp [PState.norm, hm, Mode.norm, Nat.min_eq_left hle]
+  unfold PState.close at h ⊢
+  rw [hn] at h
+  rw [hm]
+  rcases args with _ | ⟨a1, _ | ⟨a2, _ | ⟨a3, rest⟩⟩⟩
+  · cases op <;> cases tok <;> simp_all [Op.build, Tok.finish, Tok.norm]
+  · obtain ⟨r, rfl⟩ := hhead _ _ rfl
+    cases op <;> cases tok <;> simp_all [Op.build, Tok.finish, Tok.norm]
+  · obtain ⟨r, rfl⟩ := hhead _ _ rfl
+    cases op <;> cases a2 <;> cases tok <;> simp_all [Op.build, Tok.finish, Tok.norm]
+  · simp at hle
+
+/-- **The converse of `feed_norm`.** Whatever `feed` accepts on a parsed state's key, it accepts
+on the state too, unless it is a letter past the next new register. -/
+theorem feed_isSome_of_norm {s : PState} {c : Code} (hs : s.FewArgs) (hfit : s.ArgsFit)
+    (hb : s.badLetter c = false) (h : (feed s.norm c).isSome) : (feed s c).isSome := by
+  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
+  · have hn : s.norm.mode = .idle := by simp [PState.norm, hm, Mode.norm]
+    unfold feed at h ⊢
+    rw [hn] at h; rw [hm]
+    simp only at h ⊢
+    split <;> simp_all [PState.opcode_isSome]
+  · have hle := hs _ _ _ hm
+    have hn : s.norm.mode = .ops op (List.replicate args.length (.reg 0)) tok.norm := by
+      simp [PState.norm, hm, Mode.norm, Nat.min_eq_left hle]
+    have hcl := close_isSome_of_norm hm hs hfit
+    unfold feed at h ⊢
+    rw [hn] at h; rw [hm]
+    simp only [List.length_replicate] at h ⊢
+    by_cases hd : c.isDigit = true
+    · simp only [hd, ↓reduceIte] at h ⊢
+      cases tok <;> simp_all [Tok.norm]
+      split_ifs at h ⊢ <;> simp_all
+      omega
+    by_cases hl : c.isLetter = true
+    · simp only [hd, hl, ↓reduceIte] at h ⊢
+      have hr : c.val - 97 ≤ s.nregs := by
+        simp only [PState.badLetter, hl, Bool.true_and, decide_eq_false_iff_not] at hb; omega
+      cases tok <;> simp_all [Tok.norm, PState.norm]
+      split_ifs <;> simp_all
+      omega
+    simp only [Bool.not_eq_true] at hd hl
+    simp only [hd, hl, Bool.false_eq_true, ↓reduceIte] at h ⊢
+    by_cases hc : c.val = 44
+    · simp only [hc, ↓reduceIte] at h ⊢
+      cases tok <;> simp_all [Tok.norm, Tok.finish]
+    · simp only [hc, ↓reduceIte] at h ⊢
+      cases hc1 : s.norm.close with
+      | none => simp [hc1] at h
+      | some t1 =>
+        obtain ⟨s1, hs1⟩ := Option.isSome_iff_exists.mp (hcl (by simp [hc1]))
+        simp only [hc1, hs1, bind, Option.bind] at h ⊢
+        split <;> simp_all [PState.opcode_isSome]
+  · simp [PState.norm, hm, Mode.norm, feed] at h
+
 theorem Mode.norm_mem_allModes (m : Mode) (hm : ∀ b, m ≠ .data b) : m.norm ∈ allModes := by
   cases m with
   | idle => simp [allModes, Mode.norm]
