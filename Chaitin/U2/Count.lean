@@ -1,4 +1,4 @@
-import Chaitin.U2.Dead
+import Chaitin.U2.TextDead
 
 /-!
 # Exact halting counts for U2
@@ -30,7 +30,8 @@ equal branch unless the values are provably different, refining both sides to th
 and the unequal branch unless they are provably equal (the same register, or equal exact
 values), refining `ge n ≠ exact n` to `ge (n+1)`; the jump goes to every label the abstract
 `R3` allows. A worklist collects the configurations reachable from the start. If it closes
-within the budget and none is at `%`, no run from the start ever halts, whatever the data.
+within the budget and none is at `%`, no run from the start ever halts, whatever the data
+(`Chaitin.U2.aDead_sound`, in `Chaitin.U2.CountSound`).
 -/
 
 namespace Chaitin.U2
@@ -181,10 +182,11 @@ def AConf.ofConcrete (pc : Nat) (regs : Array Nat) : AConf :=
     (Array.range (n * n)).map fun k =>
       capDiff (some ((regs.getD (k % n) 0 : Int) - regs.getD (k / n) 0))⟩
 
-/-- No run from `(pc, regs)` halts, for any data: the configurations reachable under `asucc`
-close within `budget` steps (`closedFromH`), and none is at `%`. -/
+/-- No run from `(pc, regs)` halts, for any data (`Chaitin.U2.aDead_sound`): every register
+`P` names is in `regs`, and the configurations reachable under `asucc` close within `budget`
+steps (`closedFromH`), none at `%`. -/
 def aDead (P : Program) (budget pc : Nat) (regs : Array Nat) : Bool :=
-  closedFromH (asucc P) budget (AConf.ofConcrete pc regs)
+  P.body.all (·.regsBelow regs.size) && closedFromH (asucc P) budget (AConf.ofConcrete pc regs)
 
 /-! ## Running between reads -/
 
