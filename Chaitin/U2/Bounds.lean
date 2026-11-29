@@ -246,11 +246,19 @@ theorem tailOf_eq_bitStrings (S : Word → Prop) : ∀ k p, (∀ v : Word, v.len
     simp only [bitStrings, List.map_append, List.map_map, List.sum_append, Function.comp_def,
       List.append_assoc, List.singleton_append]
 
+/-- The mass of any set of halting words below a text prefix at a symbol boundary splits over
+its 16 symbols. -/
+theorem tailOf_eq_codes_of {S : Word → Prop} (hS : ∀ w, S w → Halts w) {p : Word} {s : PState}
+    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+    tailOf S p = ((List.finRange 16).map fun c => tailOf S (p ++ Code.toBits c)).sum := by
+  rw [tailOf_eq_bitStrings S 4 p (fun v hv h => not_halts_partial hp hm v hv (hS _ h)),
+    bitStrings_four, List.map_map]
+  rfl
+
 theorem tailOf_eq_codes {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
     (hm : ∀ bits, s.mode ≠ .data bits) :
-    tailOf Halts p = ((List.finRange 16).map fun c => tailOf Halts (p ++ Code.toBits c)).sum := by
-  rw [tailOf_eq_bitStrings Halts 4 p (not_halts_partial hp hm), bitStrings_four, List.map_map]
-  rfl
+    tailOf Halts p = ((List.finRange 16).map fun c => tailOf Halts (p ++ Code.toBits c)).sum :=
+  tailOf_eq_codes_of (fun _ h => h) hp hm
 
 
 /-! ## Data prefixes in the explorer -/

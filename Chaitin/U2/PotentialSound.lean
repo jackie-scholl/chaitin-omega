@@ -113,14 +113,6 @@ def HaltsWithin (m : Nat) (w : Word) : Prop := Halts w ∧ w.length ≤ m
 theorem haltsWithin_prefixFree (m : Nat) : PrefixFree (HaltsWithin m) :=
   fun u v hu hv => halts_prefixFree u v hu.1 hv.1
 
-theorem tailOf_within_eq_codes {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) (m : Nat) :
-    tailOf (HaltsWithin m) p =
-      ((List.finRange 16).map fun c => tailOf (HaltsWithin m) (p ++ Code.toBits c)).sum := by
-  rw [tailOf_eq_bitStrings _ 4 p (fun v hv h => not_halts_partial hp hm v hv h.1),
-    bitStrings_four, List.map_map]
-  rfl
-
 theorem weight_append_code (p : Word) (c : Code) :
     weight (p ++ c.toBits) = weight p * 2⁻¹ ^ 4 := by
   rw [weight_append, weight, weight, Code.toBits_length]
@@ -163,7 +155,7 @@ theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
             exact tailOf_le_weight (haltsWithin_prefixFree m) _
           · simp only [not_exists] at hd
             exact ih _ _ _ (by simpa using hpc) hd (by simp [Code.toBits_length]; omega)
-      rw [tailOf_within_eq_codes hp hmode, ← List.sum_map_mul_right]
+      rw [tailOf_eq_codes_of (fun _ h => h.1) hp hmode, ← List.sum_map_mul_right]
       have h16 : (2 : ℝ≥0∞)⁻¹ ^ 4 * 16 = 1 := by
         rw [show (16 : ℝ≥0∞) = 2 ^ 4 by norm_num, mul_comm]; exact pow_mul_inv_pow 4
       calc _ ≤ ((List.finRange 16).map fun c => weight p * 2⁻¹ ^ 4 * (tb.after s c : ℝ≥0∞)).sum :=
