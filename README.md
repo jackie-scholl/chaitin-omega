@@ -41,7 +41,8 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 `u2JobsFrom`, …) return a lower and an upper bound on `Ω_U2`. A result is either:
 
 * a **certificate**, a Lean theorem `lo/2^r ≤ Ω_U2 ≤ hi/2^r` whose computation `native_decide`
-  checks (`lake build Chaitin.U2.Chunks.<name>`), or
+  checks, or for a chunked certificate (`lake build Chaitin.U2.Chunks.<name>`) `u2_slice%`
+  computes, or
 * a **proved-program run**, the compiled `omega` binary evaluating the same proved function and
   printing its result (`omega u2-run R`), with the theorem it relies on named in the output.
 
@@ -51,9 +52,16 @@ computes `u2RunValue` (`Chaitin/U2/Cli.lean`): the jobs of `u2JobsFrom`, evaluat
 parallel by `parMap` (tasks on the default thread pool) and summed with the same `Tally.sum`, and
 `u2RunValue_eq` proves it equal to `u2JobsFrom … 0`. The call it prints names `u2Thresh` and
 `runSplits` of `Chaitin.U2.Best`, so it elaborates as printed (`Chaitin/U2/CliTests.lean` proves
-the one of `u2-run 40`), and the output gives the Lean version. A certificate costs the computation twice
-(once to learn the numbers, once to check them), so new results are runs, and certificates are
-made when a theorem is wanted.
+the one of `u2-run 40`), and the output gives the Lean version.
+
+A slice of a chunked certificate is computed once, while its module is built:
+`u2_slice% chunk : u2ChunkSum … a n` (`Chaitin/U2/SliceCmd.lean`) compiles the term, evaluates it
+with `evalConst` as `native_decide` evaluates its `Bool`, and states `chunk : u2ChunkSum … a n =
+⟨…⟩` with the value it got, proved by an auxiliary axiom of exactly that statement
+(`chunk._native.u2_slice.ax_1`), which `#print axioms` lists as it lists `native_decide`'s. It
+trusts what `native_decide` trusts, plus the conversion of the value to a term (`ToExpr Tally`:
+`Tally.mk` of seven `Nat` literals); it takes no numbers from its user. `u2_total%` adds the
+slices up and proves the total and the bounds in the kernel, adding no axiom.
 
 **Terms.** *Depth `r`*: every program text of up to `r` bits is explored. *Precision*:
 `-log2(hi - lo)` of the bounds. *Fixed bits*: the leading bits that `lo` and `hi` share. The tables
@@ -127,6 +135,8 @@ One line per module; the module docstrings have the details.
   text of `u2-chunks-best`, the untrusted measurements of `u2-headroom` and `u2-hfrac`, the
   configurations and estimates of `u2-compare`, and their tests, with the small certificate
   `ChunksTest/B32T32D0`.
+* `SliceCmd`, `SliceCmdTests`: the commands of the chunked certificates, `u2_slice%` (a slice's
+  value, computed once) and `u2_total%` (their sum and the bounds), and their tests.
 
 `Chaitin/U2/Universal/`, universality of U2 (namespace `Chaitin.U2.Universal`):
 
@@ -166,8 +176,8 @@ The Lean libraries (see `lakefile.toml`):
 * `Chaitin` (root `Chaitin.lean`): U2, `Chaitin/Computability` and `Chaitin/Compile`. `ChaitinCore` is U2's
   Mathlib-free computational core, compiled with `precompileModules`; `Chaitin/U2/CoreTests.lean`
   fails if it imports Mathlib.
-* `ChaitinTests`: U2's tests and certificates, the tests of `omega` and the small chunked
-  certificate `Chaitin.U2.ChunksTest.B32T32D0`.
+* `ChaitinTests`: U2's tests and certificates, the tests of `omega` and of `u2_slice%`, and the
+  small chunked certificate `Chaitin.U2.ChunksTest.B32T32D0`.
 * `omega`: the executable (`Main.lean`).
 * `ChaitinDeep`: U2's slow certificates, not in the default build.
 * `ChaitinChunks`: U2's chunked certificates written by `omega u2-chunks-best` (none at
@@ -496,15 +506,24 @@ target `ChaitinChunks`, not in the default build) as modules under the package r
 `Jobs.lean` holds the settings, the cuts, the thresholds `E` and `Ed` and the frontier, the text
 prefixes that are split into their children (first uniformly, then wherever a job's cost, the
 nodes its value visits with 8 fewer text bits, exceeds a quarter of a slice's share, so the same
-arguments give the same files), and each slice module `C<i>` proves `u2ChunkSum … a n = ⟨…⟩`
-by `native_decide` with the value the generator computed in parallel. The top module chains the
-slices with `u2JobsFrom_step` and `u2JobsFrom_of_length`, applies
-`omega2_bounds_jobs` (any frontier gives sound bounds, `frontier_bounds`) and checks that
-the theorem uses no axioms beyond the standard ones and those of its own `native_decide` calls.
-Running the generator again with the same arguments keeps the frontier, the cuts and every slice
-already written. `Chaitin.U2.ChunksTest.B32T32D0` (written by
+arguments give the same files), and each slice module `C<i>` is one line,
+`u2_slice% chunk : u2ChunkSum … a n`, which computes the slice's value once when the module is
+built (see [How results are trusted](#how-results-are-trusted)). The generator computes no
+value. The jobs are cut into `slices` slices of similar cost, or with `slices = 0` (the default)
+into enough slices that each one's predicted time on one core is about a minute; the prediction
+(untrusted) is the time of the jobs with 8 fewer text bits times the growth of their cost from 16
+to 8 fewer bits. The top module's `u2_total%` reads the slices' statements, adds their values,
+proves the total with `u2JobsFrom_step` and `u2JobsFrom_of_length` and the bounds with
+`omega2_bounds_jobs` (any frontier gives sound bounds, `frontier_bounds`), and prints the
+bounds; a `#guard_msgs` check on `#print axioms` then requires exactly the standard axioms, the
+`native_decide` axiom of the number of jobs and one `u2_slice%` axiom per slice. `lake build`
+builds the slices in parallel and keeps each finished one in its `.olean`, so a build that is
+interrupted, or that follows a run of the generator adding slices, computes only the slices that
+are missing. Running the generator again with the same arguments keeps the frontier and the cuts
+and rewrites no unchanged file. `Chaitin.U2.ChunksTest.B32T32D0` (written by
 `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest`) is built by `lake build`, and
-`CliTests` checks that its files are what the templates (`Chaitin/U2/ChunkGen.lean`) write now.
+`CliTests` checks that its files are what the templates (`Chaitin/U2/ChunkGen.lean`) write now
+and that its bounds are those of `omega u2-run 32`.
 
 **Estimates.** `lake exe omega u2-estimate-best R [t] [td] [samples] [threads] [fuel]` predicts
 what `u2-chunks-best R t td` would cost and give, without running it. It builds a frontier the
@@ -514,7 +533,8 @@ into 8 strata by that time and runs a seeded random sample of each stratum (defa
 time limit) at full depth. It prints the estimated CPU and wall time with 95% intervals, the
 estimated gap and its split (the width of the data leaves counts as open text), a lower bound on
 `lo` that is exact (the halting mass with fewer text bits, scaled) plus a sampled increment, and
-the precision, about `R − log2 gap`. Runs still going when time is up count at their elapsed
+the precision, about `R − log2 gap`, and the number of slices of about a minute of one core for
+`u2-chunks-best`. Runs still going when time is up count at their elapsed
 time, and the output then marks the times as lower bounds. Every phase stops starting runs at
 its deadline and the command stops within 3 minutes, with exit status 1 when sampled runs were
 still going. It is untrusted: timings and
@@ -544,8 +564,8 @@ from the one-thread ratio (`threads = 1`). Untrusted: sampling, not a proof.
 At depths 56 to 60 (`full = 1`, four seeds each for `nolow`, `notext` and `nodata`) the
 intervals of the gaps, the gap ratio and `lo` covered the exact totals in 168 of 180 cases, and
 the precision difference was within 0.1 of the exact one. Against `default`, `nolow` loses 2.5
-precision at depth 76 and 2.4 at depth 80, and `notext` 1.3 and 1.1, each while taking less time
-(`nolow`) or more (`notext`) than the default.
+precision at depth 76 and 2.4 at depth 80 for less time, and `notext` 1.3 and 1.1
+for more time: both optimizations pay off by far more than a depth step.
 
 **Earlier explorers.** Before the combined explorer took all of their features as parameters,
 each bound had its own explorer, removed since and kept at the tag `archive/explorers-v1`: the

@@ -17,7 +17,8 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
 * `u2-run R [t] [td] [fuel] [target]` runs the proved bounds function `u2JobsFrom` with its
   jobs evaluated in parallel (`omega2_bounds_jobs`, `u2RunValue_eq`).
 * `u2-chunks-best R t td root [slices] [fuel] [module]` writes a chunked certificate for the job
-  value `u2JobVal` (`Chaitin.U2.ChunkGen`), and `u2-estimate-best R [t] [td] [samples]
+  value `u2JobVal` (`Chaitin.U2.ChunkGen`) without computing it, for `lake build` to compute
+  once (`Chaitin.U2.SliceCmd`), and `u2-estimate-best R [t] [td] [samples]
   [threads] [fuel]` estimates its cost and result from sampled runs (untrusted).
 * `u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`, untrusted) measure
   how much of the open text charge is real halting mass.
@@ -134,13 +135,54 @@ def refineFrontier {α : Type} [Inhabited α] (depth share : Nat)
 
 /-! ### `u2-chunks-best` -/
 
+/-- The seconds of one core that `u2-chunks-best` aims at per slice, by its prediction. -/
+def sliceSecs : Float := 60
+
+/-- The frontier of `u2-chunks-best`, each job's cost and nanoseconds with `shift = 8` fewer text
+bits, and the number of slices: `slices`, or with `slices = 0` enough that each slice's predicted
+time on one core is about `sliceSecs`. The prediction (untrusted) is the time of the jobs with
+`shift` fewer bits times the growth of their cost from `2 * shift` to `shift` fewer bits. -/
+def planSlices {τ : Type} (m : ChunkMode τ) (slices : Nat) :
+    IO (Option (List (List Nat) × Array (Nat × Nat) × Nat)) := do
+  let hw := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
+  let shift := min 8 m.n
+  let far := (← IO.monoMsNow) + 1000000000000
+  let measure (todo : Array Job) : IO (Option (Array (Nat × Nat))) := do
+    let (out, _) ← pool hw (todo.map fun (p, b, s) => (p, b - shift, s)) (fun j => m.cost (m.val j))
+      (· == 0) far far
+    return out.mapM fun o => o.map fun (ns, c) => (c, ns)
+  let report (n total big : Nat) : IO Unit := do
+    IO.println s!"{n} jobs, cost {total} at {m.n - shift} bits; splitting {big}"
+    (← IO.getStdout).flush
+  let run (share : Nat) := refineFrontier m.n share measure (fun _ => pure true) report
+  let predict (jobs : Array Job) (px : Array (Nat × Nat)) : IO Nat := do
+    let c1 := px.foldl (· + ·.1) 0
+    let c2 := (parMap (fun (p, b, s) => m.cost (m.val (p, b - 2 * shift, s))) jobs.toList).foldl
+      (· + ·) 0
+    let g := c1.toFloat / (max 1 c2).toFloat
+    let ns := px.map (·.2)
+    let cpu := (ns.foldl (· + ·) 0).toFloat * g / 1e9
+    let k := max 1 (cpu / sliceSecs).ceil.toUInt64.toNat
+    let big := (ns.foldl max 0).toFloat * g / 1e9
+    IO.println s!"predicted CPU time {fmtF cpu 1} s (the jobs at {m.n - shift} bits times their growth {fmtF g 2} from {m.n - 2 * shift} bits; untrusted, `u2-estimate-best` measures it): {k} slices of about {fmtF (cpu / k.toFloat) 1} s; the largest job about {fmtF big 1} s"
+    return k
+  if slices != 0 then
+    return (← run slices).map fun (sp, _, px) => (sp, px, slices)
+  let some (sp, jobs, px) ← run 32 | return none
+  let k ← predict jobs px
+  if k ≤ 32 then return some (sp, px, k)
+  let some (sp, jobs, px) ← run k | return none
+  return some (sp, px, ← predict jobs px)
+
 /-- Write the chunked certificate `m.pkg.m.base` under `root`: refine the frontier where a job's
-cost (`m.cost` of its value with 8 fewer text bits) is more than a quarter of a slice's share, cut
-the jobs into about `slices` slices of similar cost, compute the slices in parallel and write
-each one as it is done. Running it again with the same arguments keeps the frontier, the cuts
-and every slice already written. -/
-def chunksWith {τ : Type} [Add τ] [Zero τ] (m : ChunkMode τ) (root : System.FilePath)
-    (slices : Nat) : IO UInt32 := do
+cost (`m.cost` of its value with 8 fewer text bits) is more than a quarter of a slice's share, and
+cut the jobs into slices of similar cost (`planSlices`). It computes no slice value: building the
+certificate computes each slice once (`u2_slice%`), Lake builds the slices in parallel and keeps
+the finished ones in their `.olean`s. Running it again with the same arguments keeps the frontier
+and the cuts and rewrites no unchanged file, so the next build computes only the slices that are
+missing. -/
+def chunksWith {τ : Type} (m : ChunkMode τ) (root : System.FilePath) (slices : Nat) :
+    IO UInt32 := do
   let dir := root / m.dir
   let jobsPath := dir / "Jobs.lean"
   IO.FS.createDirAll dir
@@ -148,58 +190,23 @@ def chunksWith {τ : Type} [Add τ] [Zero τ] (m : ChunkMode τ) (root : System.
     else pure none
   let (splits, cuts) ← match plan with
     | some p =>
-      IO.println s!"resuming {m.full}: {p.1.length} split prefixes, {p.2.size} slices"
-      writeIfChanged jobsPath (jobsFile m p.1 p.2)
+      IO.println s!"keeping the frontier of {m.full}: {p.1.length} split prefixes, {p.2.size} slices"
       pure p
     | none => do
-      let shift := min 8 m.n
-      let measure (todo : Array Job) : IO (Option (Array (Nat × Unit))) :=
-        pure (some (parMap (fun (p, b, s) => (m.cost (m.val (p, b - shift, s)), ())) todo.toList).toArray)
-      let report (n total big : Nat) : IO Unit := do
-        IO.println s!"{n} jobs, cost {total} at {m.n - shift} bits; splitting {big}"
-        (← IO.getStdout).flush
-      let some (splits, _, px) ← refineFrontier m.n slices measure (fun _ => pure true) report
-        | throw (IO.userError "no frontier")
+      let some (splits, px, k) ← planSlices m slices | throw (IO.userError "no frontier")
       let costs := px.map (·.1)
-      let cut := cutSlices costs slices
+      let cut := cutSlices costs k
       let total := costs.foldl (· + ·) 0
       let sliceCost (s : Nat × Nat) := (costs.extract s.1 (s.1 + s.2)).foldl (· + ·) 0
       let mx := cut.foldl (fun m s => max m (sliceCost s)) 0
       IO.println s!"{cut.size} slices; the largest has {mx * 1000 / max total 1 / 10}% of the cost"
       for e in ← dir.readDir do
         if e.fileName.startsWith "C" && e.fileName.endsWith ".lean" then IO.FS.removeFile e.path
-      writeIfChanged jobsPath (jobsFile m splits cut)
       pure (splits, cut)
-  let names := sliceNames cuts.size
-  let mut vals : Array (Option τ) := cuts.map fun _ => none
-  for i in [0:cuts.size] do
-    let p := dir / s!"{names[i]!}.lean"
-    if ← p.pathExists then
-      if let some (a, n, v) := m.read (← IO.FS.readFile p) then
-        if (a, n) == cuts[i]! then
-          vals := vals.set! i (some v)
-          writeIfChanged p (sliceFile m names[i]! i cuts.size a n v)
-  let jobsA := (u2Jobs splits m.n).toArray
-  let todo := (Array.range cuts.size).filter fun i => vals[i]!.isNone
-  IO.println s!"{jobsA.size} jobs; computing {todo.size} of the {cuts.size} slices"
-  (← IO.getStdout).flush
-  let tasks ← todo.mapM fun i => do
-    let (a, n) := cuts[i]!
-    let js := (jobsA.extract a (a + n)).toList.map fun j => Task.spawn fun _ => m.val j
-    IO.mapTasks (fun xs => do
-      let v := xs.foldr (· + ·) 0
-      writeIfChanged (dir / s!"{names[i]!}.lean") (sliceFile m names[i]! i cuts.size a n v)
-      return v) js
-  let mut done := vals
-  for i in todo, t in tasks do
-    done := done.set! i (some (← IO.ofExcept (← IO.wait t)))
-  let vs := done.map (·.getD 0)
-  writeIfChanged (root / m.topPath) (m.top names vs cuts jobsA.size)
-  let (lo, hi, line) := m.summary (vs.foldr (· + ·) 0)
-  IO.println s!"{lo} / 2^{m.n} ≤ Ω_U2 ≤ {hi} / 2^{m.n}"
-  IO.println s!"  gap {hi - lo}: {line}"
-  IO.println (sharedLine m.n lo hi)
-  IO.println s!"wrote {dir}/ and {root / m.topPath}; build with `lake build {m.full}`"
+  for (p, s) in certFiles m splits cuts do
+    writeIfChanged (root / p) s
+  IO.println s!"wrote {dir}/ and {root / m.topPath}: {cuts.size} slices of {(u2Jobs splits m.n).length} jobs"
+  IO.println s!"build with `lake build {m.full}`: it computes each slice once, keeps the finished ones, and prints the bounds"
   return 0
 
 /-! ### `u2-estimate-best` -/
@@ -376,8 +383,7 @@ def u2EstimateWith (label : String) (jv : Job → PlainTally) (r n samples threa
     let cs := (censored.filter (·.1 == h)).map (·.2.2.1)
     let still := if cs.isEmpty then "" else s!"; {cs.size} still going after {ms (cs.foldl min cs[0]!)} ms or more"
     IO.println s!"  {h}: {m} jobs, proxy {ms (pxs.foldl min pxs[0]!)}–{ms (pxs.foldl max 0)} ms; sampled {ts.size}, mean {ms mean} ms, max {ms (ts.foldl max 0)} ms{still}"
-  let cert := 2 * wall
-  IO.println s!"a full certificate (the chunks, then lake build of the slices, about twice the wall time): about {fmtF cert 0} s on {threads} threads, which {if cert < 180 then "looks like it fits" else "does not fit"} in 3 minutes; one thread at most about {fmtF cpuS 0} s (a thread running alone is faster than one of {workers})"
+  IO.println s!"a full certificate (lake build of its slices, each computed once): about {fmtF wall 0} s on {threads} threads, which {if wall < 180 then "looks like it fits" else "does not fit"} in 3 minutes; one thread at most about {fmtF cpuS 0} s (a thread running alone is faster than one of {workers}); slices of about a minute: {max 1 (cpuS / sliceSecs).ceil.toUInt64.toNat}"
   IO.println s!"done in {(← IO.monoMsNow) - tStart} ms"
   (← IO.getStdout).flush
   if unfinished > 0 then
@@ -418,9 +424,9 @@ def commands : List Command := [
     help := "the proved bounds function u2JobsFrom, at least `target` jobs in parallel"
     run := fun a => ok (u2RunCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4)) },
   { names := ["u2-chunks-best"]
-    params := [req "R", req "t", req "td", req "root" .str, opt "slices" "32", opt "fuel" "1000",
+    params := [req "R", req "t", req "td", req "root" .str, opt "slices" "0", opt "fuel" "1000",
       opt "module" "Chaitin.U2.Chunks" .str]
-    help := "write the chunked certificate <module>.B<R>T<t>D<td> under the package root `root`"
+    help := "write the chunked certificate <module>.B<R>T<t>D<td> under `root`, slices of about a minute when slices = 0; lake build computes it"
     run := fun a =>
       chunksWith (u2BestMode (a.str 6) (a.nat 5) (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 4))
         (a.str 3) (a.nat 4) },

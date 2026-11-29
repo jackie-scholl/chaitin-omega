@@ -32,7 +32,7 @@ name = "ChaitinTests"
 roots = ["Chaitin.U2.Tests", "Chaitin.U2.Examples", "Chaitin.U2.BestExamples",
   "Chaitin.U2.Universal.Tests", "Chaitin.U2.Random.Tests", "Chaitin.U2.TextDeadTests",
   "Chaitin.U2.LowPotTests", "Chaitin.Computability.Tests", "Chaitin.U2.CoreTests",
-  "Chaitin.U2.CliTests", "Chaitin.U2.ChunksTest.B32T32D0"]
+  "Chaitin.U2.CliTests", "Chaitin.U2.ChunksTest.B32T32D0", "Chaitin.U2.SliceCmdTests"]
 
 [[lean_exe]]
 name = "omega"

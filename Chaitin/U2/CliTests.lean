@@ -1,12 +1,13 @@
 import Chaitin.U2.Compare
 import Chaitin.U2.BestSound
+import Chaitin.U2.ChunksTest.B32T32D0
 
 /-!
 Tests of `omega`'s argument parser and of the certificate text of `u2-chunks-best`: the parsers
 read back what the templates write, and the test certificate `Chaitin.U2.ChunksTest.B32T32D0`
 (written by `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest`, built by
-`ChaitinTests`) is what the templates write now. Also the call that `omega u2-run 40` prints,
-as a theorem.
+`ChaitinTests`) is what the templates write now, with the bounds of `omega u2-run 32`. Also the
+call that `omega u2-run 40` prints, as a theorem.
 -/
 
 open scoped ENNReal
@@ -30,7 +31,7 @@ def parsed (name : String) (args : List String) : Option (List String) :=
 #guard parsed "u2-run" ["1", "2", "3", "4", "5", "6"] == none
 #guard parsed "bounds" ["48"] == some ["48", "48", "0", "1000"]
 #guard parsed "u2-chunks-best" ["32", "32", "0", "."] ==
-  some ["32", "32", "0", ".", "32", "1000", "Chaitin.U2.Chunks"]
+  some ["32", "32", "0", ".", "0", "1000", "Chaitin.U2.Chunks"]
 #guard parsed "u2-chunks-best" ["32", "32", "0"] == none
 #guard parsed "table" [] == some ["50", "10000"]
 
@@ -48,20 +49,14 @@ def mode : ChunkMode Tally := u2BestMode "Chaitin.U2.ChunksTest" 1000 32 32 0 3
 #guard parseJobs (u2BestMode "Chaitin.U2.ChunksTest" 1000 32 32 0 4)
   (jobsFile mode [[]] #[(0, 1)]) == none
 
-def big : Tally := ⟨2 ^ 100, 2 ^ 90, 2 ^ 110, 2 ^ 120, 2 ^ 121, 12345678, 87654321⟩
-
-#guard mode.read (sliceFile mode "C000" 0 3 10 20 big) == some (10, 20, big)
-#guard (u2BestMode "Chaitin.U2.ChunksTest" 999 32 32 0 3).read
-  (sliceFile mode "C000" 0 3 10 20 big) == none
-
 -- Every generated line fits in 100 columns.
-#guard ((sliceFile mode "C000" 0 3 10 20 big).splitOn "\n").all (·.length ≤ 100)
-#guard ((mode.top (sliceNames 3) #[big, big, big] #[(0, 1), (1, 1), (2, 1)] 3).splitOn "\n").all
-  (·.length ≤ 100)
+#guard ((sliceFile mode "C000" 0 3 1000000 2000000).splitOn "\n").all (·.length ≤ 100)
+#guard ((mode.top (sliceNames 300) ((Array.range 300).map fun i => (i, 1)) 300).splitOn
+  "\n").all (·.length ≤ 100)
 #guard ((jobsFile mode ((List.range 200).map fun i => [i % 16, 15, 15, 15, 15, 15])
   ((Array.range 300).map fun i => (1000 * i, 1000))).splitOn "\n").all (·.length ≤ 100)
 
--- The test certificate is what the templates write from its frontier, cuts and slice values.
+-- The test certificate is what the templates write from its frontier and cuts.
 open Lean Elab Command in
 run_cmd do
   let root := ((← getFileName) : System.FilePath).parent.bind (·.parent) |>.bind (·.parent)
@@ -69,16 +64,13 @@ run_cmd do
   let rd (p : System.FilePath) : CommandElabM String := IO.FS.readFile (root / p)
   let some (splits, cuts) := parseJobs mode (← rd (mode.dir / "Jobs.lean"))
     | throwError "cannot read the frontier of {mode.full}"
-  let names := sliceNames cuts.size
-  let mut vals : Array Tally := #[]
-  for i in [0:cuts.size] do
-    let some (a, n, v) := mode.read (← rd (mode.dir / s!"{names[i]!}.lean"))
-      | throwError "cannot read slice {i} of {mode.full}"
-    unless (a, n) == cuts[i]! do throwError "slice {i} of {mode.full} has other cuts"
-    vals := vals.push v
-  for (p, s) in certFiles mode splits cuts vals do
+  for (p, s) in certFiles mode splits cuts do
     unless (← rd p) == s do
       throwError "{p} differs from what `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest` writes"
+
+-- Its bounds are those that `omega u2-best 32` and `omega u2-run 32` print.
+example : (269526895 : ℝ≥0∞) / 2 ^ 32 ≤ Ω_U2 ∧ Ω_U2 ≤ 269526898 / 2 ^ 32 :=
+  Chaitin.U2.ChunksTest.omega2_bounds_B32T32D0
 
 /-! ### `u2-compare` -/
 
