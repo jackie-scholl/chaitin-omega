@@ -17,6 +17,20 @@ theorem get_put_self {c : Config} {r v : Nat} (h : r < c.regs.size) : (c.put r v
 theorem get_put_ne {c : Config} {r r' v : Nat} (h : r ≠ r') : (c.put r v).get r' = c.get r' := by
   simp [Config.get, Config.put, Array.getElem?_setIfInBounds_ne h]
 
+theorem Config.put_get_self (c : Config) (r : Nat) : c.put r (c.get r) = c := by
+  obtain ⟨pc, regs, input⟩ := c
+  simp only [Config.put, Config.get, Config.mk.injEq, and_true, true_and]
+  apply Array.ext_getElem?
+  intro j
+  rw [Array.getElem?_setIfInBounds]
+  split
+  · next h =>
+    subst h
+    by_cases hr : r < regs.size
+    · simp [hr, Array.getD_eq_getD_getElem?]
+    · simp [hr]
+  · rfl
+
 @[simp] theorem size_put (c : Config) (r v : Nat) : (c.put r v).regs.size = c.regs.size := by
   simp [Config.put]
 

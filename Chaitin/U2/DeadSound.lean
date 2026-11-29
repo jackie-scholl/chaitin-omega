@@ -1,4 +1,5 @@
 import Chaitin.U2.Dead
+import Chaitin.U2.RunFacts
 
 /-!
 # Soundness of `deadFrom`
@@ -89,19 +90,8 @@ theorem DConf.Rel.put {a : DConf} {c : Config} (h : a.Rel c) {v : DVal} {x : Nat
 
 /-- Refining a register to a value that still describes it. -/
 theorem DConf.Rel.refine {a : DConf} {c : Config} (h : a.Rel c) {v : DVal} {r : Nat}
-    (hv : v.Rel (c.get r)) : (a.put r v).Rel c where
-  pc := h.pc
-  size := by simp [DConf.put, h.size]
-  regs j := by
-    have hj := h.regs j
-    simp only [DConf.get, DConf.put, Config.get, Array.getD_eq_getD_getElem?,
-      Array.getElem?_setIfInBounds] at hj hv ⊢
-    by_cases hrj : r = j
-    · subst hrj
-      by_cases hr : r < a.regs.size
-      · simpa [hr] using hv
-      · simpa [hr] using hj
-    · simp [hrj, hj]
+    (hv : v.Rel (c.get r)) : (a.put r v).Rel c := by
+  simpa only [Config.put_get_self] using h.put hv r
 
 theorem DConf.Rel.val {a : DConf} {c : Config} (h : a.Rel c) (x : Arg) :
     (a.val x).Rel (c.val x) := by
