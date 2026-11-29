@@ -173,6 +173,10 @@ theorem haltsFrom_prefixFree (P : Program) (c : Config) :
 theorem hmass_le_one (P : Program) (c : Config) : hmass P c ≤ 1 :=
   kraft _ (haltsFrom_prefixFree P c)
 
+theorem mul_hmass_le_self (K : ℝ≥0∞) (P : Program) (c : Config) : K * hmass P c ≤ K :=
+  calc K * hmass P c ≤ K * 1 := by gcongr; exact hmass_le_one P c
+    _ = K := mul_one K
+
 theorem hmassN_le_hmass (P : Program) (n : Nat) (c : Config) : hmassN P n c ≤ hmass P c := by
   classical
   refine tsum_le_tsum fun x => ?_

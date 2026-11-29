@@ -61,15 +61,10 @@ theorem exploreDBt_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D 
     (Ed : Nat) (P : Program) (fuel : Nat) :
     ∀ (b : Nat) (d : List Bool) (x : Option α) (n : Nat) (sp c : Config) (pow lam : Nat)
       (p : Word), decode p = some (P, d) → (∀ y, x = some y → Good P y) →
-    (∀ u, brent P fuel (P.start (d ++ u)) (P.start (d ++ u)) 1 0 =
-      brent P n (sp.app u) (c.app u) pow lam) →
+    RunAt P fuel d n sp c pow lam →
     (exploreDBt dead D ch Ed P x b n sp c pow lam).BoundsA D p (p.length + b)
   | b, d, x, n, sp, c, pow, lam, p, hd, hx, hI => by
-    have ho : outcome P fuel d = (brentS P n sp c pow lam).toOutcome := by
-      have := hI []
-      simp only [List.append_nil] at this
-      rw [outcome, this, brent_eq_toOutcome]
-      cases sp; cases c; simp [Config.app]
+    have ho := hI.outcome
     have hst : ∀ c', Good P (ch.state P x c') := by
       intro c'
       cases x with
@@ -143,10 +138,7 @@ theorem exploreDBt_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D 
         | some q =>
           obtain ⟨lo, hi⟩ := q
           exact hbd d j lo hi hj hin hr
-        | none =>
-          refine ⟨by simp, ?_⟩
-          calc (D : ℝ≥0∞) * hmass P c' ≤ D * 1 := by gcongr; exact hmass_le_one P c'
-            _ = _ := by simp
+        | none => exact ⟨by simp, mul_hmass_le_self _ P c'⟩
       generalize r.2.getD (0, D) = q at hq ⊢
       match b with
       | 0 =>
@@ -160,9 +152,7 @@ theorem exploreDBt_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D 
                 D (p ++ [z]) (p.length + (b + 1)) := fun z => by
             have := exploreDBt_sound hdead hb0 hch Ed P fuel b (d ++ [z]) (some r.1) m (sp'.push z)
               (c'.push z) pow' lam' (p ++ [z]) (decode_append hd _)
-              (fun y hy => by cases hy; exact hgood) fun u => by
-                rw [List.append_assoc, List.singleton_append, hI, Config.push_app, Config.push_app]
-                exact brent_app_of_eof P hb (z :: u)
+              (fun y hy => by cases hy; exact hgood) (hI.push hb z)
             simpa [show p.length + 1 + b = p.length + (b + 1) by omega] using this
           refine ATally.BoundsA.add (hx' false) (hx' true) ?_
           rw [tailOf_eq, ite_eq_right (not_halts_of_outcome_eof hd ho), zero_add]
@@ -175,7 +165,7 @@ theorem exploreDBtS_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {D
     (exploreDBtS dead D ch Ed P fuel b d).BoundsA D p (p.length + b) := by
   obtain ⟨Good, hb0, hc⟩ := hch
   exact exploreDBt_sound hdead hb0 hc Ed P fuel b d Option.none fuel _ _ 1 0 p hd
-    (fun _ h => by cases h) fun _ => by rw [Program.start_append]
+    (fun _ h => by cases h) (RunAt.start P fuel d)
 
 /-! ## Text nodes -/
 
@@ -206,11 +196,8 @@ theorem exploreTB_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk
     rw [exploreTB]
     split
     · refine ATally.BoundsA.node (boundsA_codes hp hm _ fun c => ?_) _ _
-      have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
-        rw [parse_append, hp, Option.bind_some, parse_toBits hm]
-      have hl : p.length + (b + 4) = (p ++ c.toBits).length + b := by
-        simp [Code.toBits_length]; omega
-      rw [hl]
+      have hpc := parse_append_code hp hm c
+      rw [length_append_code p c b]
       cases hf : feed s c with
       | none =>
         rw [hf] at hpc
@@ -227,9 +214,8 @@ theorem exploreTB_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk
           have hpc' : parse (p ++ c.toBits) = some ⟨s', 0, 0⟩ := by simpa using hpc
           split
           · next hk => exact boundsA_dead (hchk _ _ hpc' hk) rfl _
-          · refine exploreTB_sound hdead hchk hch fuel hpot hlo E Ed b s' _ hpc' ?_
-            intro bits h
-            simp [PState.finish, h] at hfin
+          · exact exploreTB_sound hdead hchk hch fuel hpot hlo E Ed b s' _ hpc'
+              (PState.finish_eq_none_iff.mp hfin)
     · exact boundsA_textL hpot hlo hp hm _ _ _
   | 0, s, p, hp, hm | 1, s, p, hp, hm | 2, s, p, hp, hm | 3, s, p, hp, hm => by
     simp only [exploreTB]
@@ -327,20 +313,12 @@ theorem frontier_boundsBest {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch
       (sumTA ((frontier splits path b s).map (jobValBest chk ch pot potL fuel E Ed))).BoundsA potD p
         (p.length + b)
   | b + 4, path, s, p, hp, hm => by
-    have hs : s.finish = none := by
-      unfold PState.finish
-      split
-      · next bits h => exact absurd h (hm bits)
-      · rfl
     rw [frontier]
     split
     · rw [sumTA_flatMap]
       refine boundsA_codes hp hm _ fun c => ?_
-      have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
-        rw [parse_append, hp, Option.bind_some, parse_toBits hm]
-      have hl : p.length + (b + 4) = (p ++ c.toBits).length + b := by
-        simp [Code.toBits_length]; omega
-      rw [hl]
+      have hpc := parse_append_code hp hm c
+      rw [length_append_code p c b]
       cases hf : feed s c with
       | none =>
         rw [hf] at hpc
@@ -356,23 +334,17 @@ theorem frontier_boundsBest {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch
           simp only [jobValBest, hfin]
           exact exploreDBtS_sound u2Dead_sound hch Ed P fuel b d _ (by simp [decode, hpc, hfin])
         | none =>
-          refine frontier_boundsBest hchk hch hpot hlo fuel E Ed splits b _ s' _ (by simpa using hpc) ?_
-          intro bits h
-          simp [PState.finish, h] at hfin
+          exact frontier_boundsBest hchk hch hpot hlo fuel E Ed splits b _ s' _ (by simpa using hpc)
+            (PState.finish_eq_none_iff.mp hfin)
     · show (jobValBest chk ch pot potL fuel E Ed _ + 0).BoundsA _ _ _
       rw [ATally.add_zero]
-      exact job path (b + 4) s p hp hm hs
+      exact job path (b + 4) s p hp hm (PState.finish_eq_none_iff.mpr hm)
   | 0, path, s, p, hp, hm | 1, path, s, p, hp, hm | 2, path, s, p, hp, hm
   | 3, path, s, p, hp, hm => by
-    have hs : s.finish = none := by
-      unfold PState.finish
-      split
-      · next bits h => exact absurd h (hm bits)
-      · rfl
     simp only [frontier]
     show (jobValBest chk ch pot potL fuel E Ed _ + 0).BoundsA _ _ _
     rw [ATally.add_zero]
-    exact job path _ s p hp hm hs
+    exact job path _ s p hp hm (PState.finish_eq_none_iff.mpr hm)
 where
   job (path : List Nat) (b : Nat) (s : PState) (p : Word) (hp : parse p = some ⟨s, 0, 0⟩)
       (hm : ∀ bits, s.mode ≠ .data bits) (hs : s.finish = none) :

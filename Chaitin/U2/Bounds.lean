@@ -116,44 +116,56 @@ theorem Config.push_app (c : Config) (x : Bool) (u : List Bool) :
     (c.push x).app u = c.app (x :: u) := by
   simp [Config.push, Config.app]
 
+/-- The state `(n, sp, c, pow, lam)` of `brent` is the run of `P` on the data `d`, for every
+extension of `d`. -/
+def RunAt (P : Program) (fuel : Nat) (d : List Bool) (n : Nat) (sp c : Config) (pow lam : Nat) :
+    Prop :=
+  ∀ u, brent P fuel (P.start (d ++ u)) (P.start (d ++ u)) 1 0 =
+    brent P n (sp.app u) (c.app u) pow lam
+
+theorem RunAt.start (P : Program) (fuel : Nat) (d : List Bool) :
+    RunAt P fuel d fuel (P.start d) (P.start d) 1 0 :=
+  fun _ => by rw [Program.start_append]
+
+theorem RunAt.outcome {P : Program} {fuel : Nat} {d : List Bool} {n : Nat} {sp c : Config}
+    {pow lam : Nat} (h : RunAt P fuel d n sp c pow lam) :
+    U2.outcome P fuel d = (brentS P n sp c pow lam).toOutcome := by
+  have := h []
+  simp only [List.append_nil] at this
+  rw [U2.outcome, this, brent_eq_toOutcome]
+  cases sp; cases c; simp [Config.app]
+
+/-- At a read past the data, the run on each longer data resumes from the state of `brentS`. -/
+theorem RunAt.push {P : Program} {fuel : Nat} {d : List Bool} {n : Nat} {sp c : Config}
+    {pow lam : Nat} (h : RunAt P fuel d n sp c pow lam) {m : Nat} {sp' c' : Config}
+    {pow' lam' : Nat} (hb : brentS P n sp c pow lam = .eof m sp' c' pow' lam') (x : Bool) :
+    RunAt P fuel (d ++ [x]) m (sp'.push x) (c'.push x) pow' lam' := fun u => by
+  rw [List.append_assoc, List.singleton_append, h, Config.push_app, Config.push_app]
+  exact brent_app_of_eof P hb (x :: u)
+
 theorem exploreDR_eq {dead : DeadCheck} {P : Program} {fuel : Nat} : ∀ b d n sp c pow lam,
-    (∀ u, brent P fuel (P.start (d ++ u)) (P.start (d ++ u)) 1 0 =
-      brent P n (sp.app u) (c.app u) pow lam) →
+    RunAt P fuel d n sp c pow lam →
     exploreDR dead P b n sp c pow lam = exploreD dead P fuel b d := by
   intro b
   induction b with
   | zero =>
     intro d n sp c pow lam hI
-    have ho : outcome P fuel d = (brentS P n sp c pow lam).toOutcome := by
-      have := hI []
-      simp only [List.append_nil] at this
-      rw [outcome, this, brent_eq_toOutcome]
-      cases sp; cases c; simp [Config.app]
-    rw [exploreDR, exploreD, ho]
+    rw [exploreDR, exploreD, hI.outcome]
     cases brentS P n sp c pow lam <;> rfl
   | succ b ih =>
     intro d n sp c pow lam hI
-    have ho : outcome P fuel d = (brentS P n sp c pow lam).toOutcome := by
-      have := hI []
-      simp only [List.append_nil] at this
-      rw [outcome, this, brent_eq_toOutcome]
-      cases sp; cases c; simp [Config.app]
-    rw [exploreDR, exploreD, ho]
+    rw [exploreDR, exploreD, hI.outcome]
     cases hb : brentS P n sp c pow lam with
     | eof m sp' c' pow' lam' =>
       simp only [Stop.toOutcome]
       split
       · rfl
-      · have hx : ∀ x : Bool, exploreDR dead P b m (sp'.push x) (c'.push x) pow' lam' =
-            exploreD dead P fuel b (d ++ [x]) := fun x => ih _ _ _ _ _ _ fun u => by
-          rw [List.append_assoc, List.singleton_append, hI, Config.push_app, Config.push_app]
-          exact brent_app_of_eof P hb (x :: u)
-        rw [hx, hx]
+      · rw [ih _ _ _ _ _ _ (hI.push hb false), ih _ _ _ _ _ _ (hI.push hb true)]
     | _ => rfl
 
 theorem exploreDS_eq (dead : DeadCheck) (P : Program) (fuel b : Nat) (d : List Bool) :
     exploreDS dead P fuel b d = exploreD dead P fuel b d :=
-  exploreDR_eq b d fuel _ _ 1 0 fun _ => by rw [Program.start_append]
+  exploreDR_eq b d fuel _ _ 1 0 (RunAt.start P fuel d)
 
 /-! ## Data prefixes -/
 
@@ -299,6 +311,19 @@ theorem parse_toBits {s : PState} (hm : ∀ bits, s.mode ≠ .data bits) (c : Co
     simp only [Nat.reduceSub] at h1 h2 h3
     simp [feedBit_text hm, e1, e2, e3, e4, h1, h2, h3, hf]
 
+theorem parse_append_code {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
+    (hm : ∀ bits, s.mode ≠ .data bits) (c : Code) :
+    parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
+  rw [parse_append, hp, Option.bind_some, parse_toBits hm]
+
+theorem length_append_code (p : Word) (c : Code) (b : Nat) :
+    p.length + (b + 4) = (p ++ c.toBits).length + b := by
+  simp [Code.toBits_length]; omega
+
+theorem PState.finish_eq_none_iff {s : PState} : s.finish = none ↔ ∀ bits, s.mode ≠ .data bits := by
+  unfold PState.finish
+  split <;> simp_all
+
 /-! ## Splitting the mass over the next symbol -/
 
 /-- Every bit string of length `k`, in lexicographic order. -/
@@ -429,10 +454,8 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) :
           | none => exploreT dead fuel b s' : Tally).Bounds (p ++ c.toBits)
             (p.length + (b + 4)) := by
       intro c
-      have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
-        rw [parse_append, hp, Option.bind_some, parse_toBits hm]
-      have hl : p.length + (b + 4) = (p ++ c.toBits).length + b := by
-        simp [Code.toBits_length]; omega
+      have hpc := parse_append_code hp hm c
+      have hl := length_append_code p c b
       cases hf : feed s c with
       | none =>
         rw [hf] at hpc
@@ -449,9 +472,8 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) :
         | none =>
           simp only
           rw [hl]
-          refine exploreT_sound hdead fuel b s' _ (by simpa using hpc) ?_
-          intro bits h
-          simp [PState.finish, h] at hfin
+          exact exploreT_sound hdead fuel b s' _ (by simpa using hpc)
+            (PState.finish_eq_none_iff.mp hfin)
     rw [Tally.Bounds, tailOf_eq_codes hp hm, cast_foldr_add Tally.halt rfl Tally.add_halt,
       cast_foldr_add Tally.hi rfl Tally.add_hi]
     simp only [← List.sum_map_mul_right]

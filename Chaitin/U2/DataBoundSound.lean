@@ -371,9 +371,7 @@ theorem mkTable_sound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Na
     split
     · next hok =>
       exact mul_hmass_le fun n => hiInv_all hG hok n i _ _ hi' hrel
-    · calc (potD : ℝ≥0∞) * hmass P ⟨pc', regs', []⟩ ≤ potD * 1 := by
-            gcongr; exact hmass_le_one P _
-        _ = ((#[] : Array Nat).getD i potD : Nat) := by simp
+    · simpa using mul_hmass_le_self potD P ⟨pc', regs', []⟩
   · obtain ⟨i, hi', -, -⟩ := BTable.find_some h
     simp at hi'
 
@@ -385,11 +383,7 @@ theorem dataBound_sound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array 
   unfold dataBound
   cases h : (mkTable P prm pc regs).findC pc regs with
   | none =>
-    simp only [Option.getD_none]
-    refine ⟨by simp, ?_⟩
-    calc (potD : ℝ≥0∞) * hmass P ⟨pc, regs, []⟩ ≤ potD * 1 := by
-          gcongr; exact hmass_le_one P _
-      _ = _ := by simp
+    exact ⟨by simp, mul_hmass_le_self _ P _⟩
   | some lh =>
     obtain ⟨lo, hi⟩ := lh
     exact mkTable_sound P prm pc regs pc regs lo hi h

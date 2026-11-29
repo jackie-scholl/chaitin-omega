@@ -286,8 +286,7 @@ theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
       have hc : ∀ c : Code, tailOf (HaltsWithin m) (p ++ c.toBits) * potD ≤
           weight p * 2⁻¹ ^ 4 * (tb.after s c : ℝ≥0∞) := by
         intro c
-        have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
-          rw [parse_append, hp, Option.bind_some, parse_toBits hmode]
+        have hpc := parse_append_code hp hmode c
         unfold PotTable.after
         cases hf : feed s c with
         | none =>

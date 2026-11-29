@@ -811,8 +811,7 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
       ((q * (match feed s c with | none => 0 | some t => slAt F t) : Nat) : ℝ≥0∞) ≤
       tailOf Halts (p ++ c.toBits) * (potD * potD) := by
     intro c
-    have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
-      rw [parse_append, hp, Option.bind_some, parse_toBits hm]
+    have hpc := parse_append_code hp hm c
     cases hf : feed s c with
     | none => simp
     | some t =>
