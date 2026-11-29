@@ -136,9 +136,9 @@ theorem dsucc_sound {P : Program} {T : Nat} {a : DConf} {c : Config} (h : a.Rel 
     rw [hb] at hL
     have hs : step P c = exec P i c := by simp [step, h.pc, hb]
     cases i with
-    | halt => simp at hL
+    | halt => simp [DConf.istep] at hL
     | read r =>
-      simp only [Option.some.injEq] at hL
+      simp only [DConf.istep, Option.some.injEq] at hL
       subst hL
       simp only [exec] at hs
       refine ⟨(by rw [hs]; split <;> simp), fun c' hc' => ?_⟩
@@ -152,16 +152,16 @@ theorem dsucc_sound {P : Program} {T : Nat} {a : DConf} {c : Config} (h : a.Rel 
         refine ⟨(a.put r (.exact b.toNat)).adv, ?_, ((h.put hb' r).adv).input bs⟩
         cases b <;> simp
     | set r x =>
-      simp only [Option.some.injEq] at hL
+      simp only [DConf.istep, Option.some.injEq] at hL
       subst hL
       exact one hs ((h.put (DVal.norm_rel T (h.val x)) r).adv) (by simp)
     | add r x =>
-      simp only [Option.some.injEq] at hL
+      simp only [DConf.istep, Option.some.injEq] at hL
       subst hL
       exact one hs ((h.put (DVal.norm_rel T (DVal.add_rel (h.regs r) (h.val x))) r).adv)
         (by simp)
     | eq r x t =>
-      simp only [Option.some.injEq] at hL
+      simp only [DConf.istep, ← apply_ite some, Option.map_some, Option.some.injEq] at hL
       subst hL
       simp only [exec] at hs
       refine ⟨(by rw [hs]; split <;> (try split) <;> simp), fun c' hc' => ?_⟩

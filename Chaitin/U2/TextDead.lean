@@ -51,37 +51,7 @@ def DConf.tjumps (a : DConf) (size : Nat) : DVal → Option (List DConf)
 def tsucc (B : Array Instr) (T : Nat) (a : DConf) : Option (List DConf) :=
   match B[a.pc]? with
   | none => none
-  | some i =>
-    if !i.regsBelow a.regs.size then none else
-    match i with
-    | .halt => none
-    | .read r => some [(a.put r (.exact 0)).adv, (a.put r (.exact 1)).adv]
-    | .set r x => some [(a.put r ((a.val x).norm T)).adv]
-    | .add r x => some [(a.put r (((a.get r).add (a.val x)).norm T)).adv]
-    | .eq r x t =>
-      let A := a.get r
-      let V := a.val x
-      let same : Bool := match x with
-        | .reg s => s == r
-        | .const _ => false
-      let eqs : Option (List DConf) :=
-        if A.canEq V then
-          let m := A.meet V
-          let a1 := a.put r m
-          let a1 := match x with
-            | .reg s => a1.put s m
-            | .const _ => a1
-          a1.tjumps B.size (a1.get t)
-        else some []
-      let neqs :=
-        if same || A.surelyEq V then []
-        else
-          let a1 := a.put r (A.avoid V)
-          let a1 := match x with
-            | .reg s => a1.put s (V.avoid A)
-            | .const _ => a1
-          [a1.adv]
-      eqs.map (· ++ neqs)
+  | some i => if i.regsBelow a.regs.size then a.istep T (fun b v => b.tjumps B.size v) i else none
 
 /-! ## The check -/
 

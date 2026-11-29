@@ -54,7 +54,7 @@ theorem bstep_choice {P : Program} {T : Nat} {S' S : Config → Prop} (hS : Step
       · exact absurd hs (hf rfl)
       · exact .inl ⟨rfl, hm⟩
     · cases hd : dsucc P T a with
-      | none => cases i <;> simp_all [dsucc]
+      | none => cases i <;> simp_all [dsucc, DConf.istep, ← apply_ite some]
       | some L' =>
         obtain ⟨-, h2⟩ := dsucc_sound h0 hd
         obtain ⟨a', ha', hr'⟩ := h2 c' hs

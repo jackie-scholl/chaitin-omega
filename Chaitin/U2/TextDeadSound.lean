@@ -94,86 +94,67 @@ theorem prefix_getElem? {B : Array Instr} {P : Program} (hB : B.toList <+: P.bod
     simpa using this
   rw [← Array.getElem?_toList, ← hl, List.getElem?_append_left hi, Array.getElem?_toList, h]
 
+/-- `istep` commutes with padding, for jump functions that do, on instructions whose registers
+are all below `a.regs.size`. -/
+theorem DConf.istep_pad {T N : Nat} {J J' : DConf → DVal → Option (List DConf)}
+    (hJ : ∀ b v L, J b v = some L → J' (b.pad N) v = some (L.map (DConf.pad N)))
+    {a : DConf} {i : Instr} (hi : i.regsBelow a.regs.size = true) {L : List DConf}
+    (h : a.istep T J i = some L) : (a.pad N).istep T J' i = some (L.map (DConf.pad N)) := by
+  cases i with
+  | halt => simp [DConf.istep] at h
+  | read r =>
+    simp only [Instr.regsBelow, decide_eq_true_eq] at hi
+    simp only [DConf.istep, Option.some.injEq] at h ⊢
+    simp [← h, DConf.pad_put hi, DConf.pad_adv]
+  | set r x =>
+    simp only [Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hi
+    simp only [DConf.istep, Option.some.injEq] at h ⊢
+    simp [← h, DConf.pad_put hi.1, DConf.pad_adv, DConf.pad_val]
+  | add r x =>
+    simp only [Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hi
+    simp only [DConf.istep, Option.some.injEq] at h ⊢
+    simp [← h, DConf.pad_put hi.1, DConf.pad_adv, DConf.pad_val, DConf.pad_get]
+  | eq r x t =>
+    simp only [Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hi
+    obtain ⟨⟨hr, hx⟩, -⟩ := hi
+    have hput : ∀ v, (a.pad N).put r v = (a.put r v).pad N := fun v => DConf.pad_put hr v
+    simp only [DConf.istep, DConf.pad_get, DConf.pad_val] at h ⊢
+    obtain ⟨L0, hL0, rfl⟩ := Option.map_eq_some_iff.mp h
+    cases x with
+    | const k =>
+      simp only [hput, DConf.pad_get] at hL0 ⊢
+      split at hL0
+      · next hc => simp only [hc, ↓reduceIte, hJ _ _ _ hL0]; split <;> simp [DConf.pad_adv]
+      · next hc =>
+        simp only [Option.some.injEq] at hL0
+        simp only [hc, ← hL0]
+        split <;> simp [DConf.pad_adv]
+    | reg s =>
+      have hput2 : ∀ v w, ((a.pad N).put r v).put s w = ((a.put r v).put s w).pad N := fun v w => by
+        rw [hput, DConf.pad_put (by rw [DConf.put_size]; simpa [Arg.regBelow] using hx)]
+      simp only [hput2, DConf.pad_get] at hL0 ⊢
+      split at hL0
+      · next hc => simp only [hc, ↓reduceIte, hJ _ _ _ hL0]; split <;> simp [DConf.pad_adv]
+      · next hc =>
+        simp only [Option.some.injEq] at hL0
+        simp only [hc, ← hL0]
+        split <;> simp [DConf.pad_adv]
+
 theorem tsucc_dsucc {B : Array Instr} {P : Program} (hB : B.toList <+: P.body.toList)
     {T N : Nat} {a : DConf} {L : List DConf} (h : tsucc B T a = some L) :
     dsucc P T (a.pad N) = some (L.map (DConf.pad N)) := by
-  have hsize : B.size ≤ P.body.size := by
-    have := hB.length_le
-    simpa using this
+  have hsize : B.size ≤ P.body.size := by simpa using hB.length_le
   unfold tsucc at h
   cases hb : B[a.pc]? with
   | none => simp [hb] at h
   | some i =>
-    rw [hb] at h
-    have hP := prefix_getElem? hB hb
-    simp only at h
+    simp only [hb] at h
     split at h
+    · next hreg =>
+      unfold dsucc
+      rw [DConf.pad_pc, prefix_getElem? hB hb]
+      exact DConf.istep_pad (fun b v L hj => by rw [DConf.tjumps_jumps hj hsize N]) hreg h
     · cases h
-    next hreg =>
-    simp only [Bool.not_eq_true', Bool.not_eq_false] at hreg
-    unfold dsucc
-    rw [DConf.pad_pc, hP]
-    cases i with
-    | halt => cases h
-    | read r =>
-      simp only [Instr.regsBelow, decide_eq_true_eq] at hreg
-      simp only [Option.some.injEq] at h ⊢
-      subst h
-      simp [DConf.pad_put hreg, DConf.pad_adv]
-    | set r x =>
-      simp only [Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hreg
-      simp only [Option.some.injEq] at h ⊢
-      subst h
-      simp [DConf.pad_put hreg.1, DConf.pad_adv, DConf.pad_val]
-    | add r x =>
-      simp only [Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hreg
-      simp only [Option.some.injEq] at h ⊢
-      subst h
-      simp [DConf.pad_put hreg.1, DConf.pad_adv, DConf.pad_val, DConf.pad_get]
-    | eq r x t =>
-      simp only [Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hreg
-      obtain ⟨⟨hr, hx⟩, ht⟩ := hreg
-      simp only [DConf.pad_get, DConf.pad_val]
-      simp only at h
-      cases x with
-      | const k =>
-        by_cases hc : (a.get r).canEq (a.val (.const k)) = true
-        · simp only [hc, ↓reduceIte] at h ⊢
-          rw [DConf.pad_put hr, DConf.pad_get]
-          cases hj : DConf.tjumps (a.put r ((a.get r).meet (a.val (.const k)))) B.size
-              ((a.put r ((a.get r).meet (a.val (.const k)))).get t) with
-          | none => simp [hj] at h
-          | some J =>
-            simp only [hj, Option.map_some, Option.some.injEq] at h
-            subst h
-            rw [DConf.tjumps_jumps hj hsize N]
-            by_cases hs : (a.get r).surelyEq (a.val (.const k)) = true <;>
-              simp [hs, DConf.pad_put hr, DConf.pad_adv]
-        · simp only [hc, Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.some.injEq] at h ⊢
-          subst h
-          by_cases hs : (a.get r).surelyEq (a.val (.const k)) = true <;>
-            simp [hs, DConf.pad_put hr, DConf.pad_adv]
-      | reg s =>
-        simp only [Arg.regBelow, decide_eq_true_eq] at hx
-        have hr1 : ∀ v, s < (a.put r v).regs.size := fun v => by rw [DConf.put_size]; exact hx
-        by_cases hc : (a.get r).canEq (a.val (.reg s)) = true
-        · simp only [hc, ↓reduceIte] at h ⊢
-          rw [DConf.pad_put hr, DConf.pad_put (hr1 _), DConf.pad_get]
-          cases hj : DConf.tjumps ((a.put r ((a.get r).meet (a.val (.reg s)))).put s
-              ((a.get r).meet (a.val (.reg s)))) B.size
-              (((a.put r ((a.get r).meet (a.val (.reg s)))).put s
-                ((a.get r).meet (a.val (.reg s)))).get t) with
-          | none => simp [hj] at h
-          | some J =>
-            simp only [hj, Option.map_some, Option.some.injEq] at h
-            subst h
-            rw [DConf.tjumps_jumps hj hsize N]
-            by_cases hs : ((s == r) || (a.get r).surelyEq (a.val (.reg s))) = true <;>
-              simp [hs, DConf.pad_put hr, DConf.pad_put (hr1 _), DConf.pad_adv]
-        · simp only [hc, Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.some.injEq] at h ⊢
-          subst h
-          by_cases hs : ((s == r) || (a.get r).surelyEq (a.val (.reg s))) = true <;>
-            simp [hs, DConf.pad_put hr, DConf.pad_put (hr1 _), DConf.pad_adv]
 
 /-! ## The check -/
 

@@ -21,7 +21,8 @@ covers the concrete one for every data bit:
 reachable from the start, in a tree map keyed by `DConf.key`, so that the kernel can evaluate it
 (a hash set's hash is opaque to the kernel). The proof does not rely on the search: `closedFrom`
 checks that the set it returns contains the start and is closed under the step. The dead check
-on unfinished text (`Chaitin.U2.TextDead`) is `closedFrom` at another step.
+on unfinished text (`Chaitin.U2.TextDead`) is `closedFrom` at another step: the same
+instruction step `DConf.istep`, with a jump that fails where `dsucc` lists every label.
 -/
 
 namespace Chaitin.U2
@@ -99,15 +100,15 @@ def DConf.jumps (a : DConf) (size : Nat) : DVal → List DConf
   | .exact l => if l < size then [{ a with pc := l }] else []
   | .ge l => (List.range' l (size - l)).map fun l => { a with pc := l }
 
-/-- The abstract successors, or `none` if the configuration might halt. -/
-def dsucc (P : Program) (T : Nat) (a : DConf) : Option (List DConf) :=
-  match P.body[a.pc]? with
-  | none => some []
-  | some .halt => none
-  | some (.read r) => some [(a.put r (.exact 0)).adv, (a.put r (.exact 1)).adv]
-  | some (.set r x) => some [(a.put r ((a.val x).norm T)).adv]
-  | some (.add r x) => some [(a.put r (((a.get r).add (a.val x)).norm T)).adv]
-  | some (.eq r x t) =>
+/-- The abstract successors of `i` at `a`, or `none` at `%`. A jump to a label that `v` allows
+goes to `J b v` for the refined configuration `b`, or fails if that is `none`. -/
+@[inline] def DConf.istep (T : Nat) (J : DConf → DVal → Option (List DConf)) (a : DConf) :
+    Instr → Option (List DConf)
+  | .halt => none
+  | .read r => some [(a.put r (.exact 0)).adv, (a.put r (.exact 1)).adv]
+  | .set r x => some [(a.put r ((a.val x).norm T)).adv]
+  | .add r x => some [(a.put r (((a.get r).add (a.val x)).norm T)).adv]
+  | .eq r x t =>
     let A := a.get r
     let B := a.val x
     let same : Bool := match x with
@@ -120,8 +121,8 @@ def dsucc (P : Program) (T : Nat) (a : DConf) : Option (List DConf) :=
         let a1 := match x with
           | .reg s => a1.put s m
           | .const _ => a1
-        a1.jumps P.body.size (a1.get t)
-      else []
+        J a1 (a1.get t)
+      else some []
     let neqs :=
       if same || A.surelyEq B then []
       else
@@ -130,7 +131,13 @@ def dsucc (P : Program) (T : Nat) (a : DConf) : Option (List DConf) :=
           | .reg s => a1.put s (B.avoid A)
           | .const _ => a1
         [a1.adv]
-    some (eqs ++ neqs)
+    eqs.map (· ++ neqs)
+
+/-- The abstract successors, or `none` if the configuration might halt. -/
+def dsucc (P : Program) (T : Nat) (a : DConf) : Option (List DConf) :=
+  match P.body[a.pc]? with
+  | none => some []
+  | some i => a.istep T (fun b v => some (b.jumps P.body.size v)) i
 
 /-! ## Closure under an abstract step -/
 
