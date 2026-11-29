@@ -355,27 +355,22 @@ theorem call_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n]
     (¬ (g (num p)).Dom → ∀ n, run P n u ≠ .halt) ∧
     ∀ m ∈ g (num p), ∃ u', Reach P u u' ∧ u'.pc = A onHalt ∧ u'.get 0 = outVal m ∧
       Clean u' p rest := by
-  obtain ⟨hin, hsz, h1, h2, h3, h4⟩ := hu
   set k := (specAt c base onHalt).blk (trNormal c Cont'.halt) none
-  set u1 := (u.put 0 (Config.val u (.reg regE))).adv
-  have r1 : Reach P u u1 := Reach.at hcode (j := 0) rfl (by simp [hpc]) (exec_set _ _ _ _)
-    (Reach.refl _ _)
+  set u1 := execStraight [.set 0 (.reg regE)] u
+  have r1 : Reach P u u1 := straight_run hcode.left rfl hpc
   have r2 := jmpTo_run (M := regM) (v := A k) (codeAt_right hcode rfl) (c := u1)
-    (by simp [u1, hpc]) (by simp [u1, hsz]) (hC.blk_lt _ _)
+    (by simp [u1, hpc]) (by simp [u1, hu.size]) (hC.blk_lt _ _)
   set u2 : Config := { u1.put regM (A k) with pc := A k }
-  have g : ∀ r, r ≠ 0 → r ≠ regM → u2.get r = u.get r := fun r h0 h6 => by
-    simp only [u2, u1, get_mk]; regs
-  have g0 : u2.get 0 = u.get regE := by simp only [u2, u1, get_mk]; regs
-  have z2 : u2.regs.size = aitRegs := by simp [u2, u1, hsz]
+  have hu2 : Clean u2 p rest := hu.of_agree ⟨by simp [u2, u1], by simp [u2, u1], fun r hr => by
+    simp only [u2, u1, get_mk]; regs⟩
+  have g0 : u2.get 0 = u.get regE := by have := hu.size; simp only [u2, u1, get_mk]; regs
   obtain ⟨hd, hv⟩ := machine_run hc (M := regM) (by omega) hC (u := u2) (n := num p) rfl
-    (by rw [z2]; omega) (by rw [g0, h4]) (by rw [g 1 (by omega) (by omega), h1])
-    (by rw [g 2 (by omega) (by omega), h2]) (by rw [g 3 (by omega) (by omega), h3])
+    (by rw [hu2.size]; omega) (by rw [g0, hu.get_e]) hu2.get_b hu2.get_c hu2.get_d
   have r12 : Reach P u u2 := r1.trans (Reach.of_reach1 r2)
   refine ⟨fun hnd => run_ne_halt_of_next r12.choose_spec (hd hnd), fun m hm => ?_⟩
   obtain ⟨u', r3, ho⟩ := hv m hm
-  exact ⟨u', r12.trans r3, ho.pc, ho.get_a, by rw [ho.input]; simp [u2, u1, hin],
-    by rw [ho.size, z2], ho.get_b, ho.get_c, ho.get_d,
-    by rw [ho.get_high regE (by omega) (by omega), g regE (by omega) (by omega), h4]⟩
+  exact ⟨u', r12.trans r3, ho.pc, ho.get_a, ho.input.trans hu2.input, ho.size.trans hu2.size,
+    ho.get_b, ho.get_c, ho.get_d, (ho.get_high regE (by omega) (by omega)).trans hu2.get_e⟩
 
 /-- Push the digit `s` on `e` and jump to the loop. -/
 theorem pushBit_run {P : Program} {A : ℕ → ℕ} {q s : ℕ} (h : CodeAt P q (pushBit s A q))
