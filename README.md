@@ -34,7 +34,8 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 bits with the check for unreachable `%` (`U2Omega56` to `U2Omega68`), and the kernel-checked 44-bit ones, without the check and with it (`U2Omega44`, `U2Omega44Dead`) |
-| `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the headline certificate, chunked, at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks`; the root module also states the 48 bits it fixes (`omega2_pre_48`, added by hand) |
+| `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the headline certificate, chunked, at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks` |
+| `Chaitin/U2/Chunks/D72K4Digits.lean` | the 48 bits that `omega2_bounds_D72K4` fixes (`omega2_pre_48`), written by hand, also in `ChaitinChunks` and not in the default build |
 | `Chaitin/U.lean`, `Chaitin/U/**` | the deprecated machine `U` (namespace `Chaitin.U`); see [its layout](#layout-of-u) |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2 and (under `omega u`, in `Chaitin/U/Cli.lean`) for `U`; helpers shared by both in `Chaitin/Cli.lean` |
 
@@ -47,14 +48,15 @@ The Lean libraries (see `lakefile.toml`):
 * `ChaitinTests`: U2's tests and certificates.
 * `ChaitinDeep`: U2's slow certificates, not in the default build.
 * `ChaitinChunks`: U2's chunked certificates written by `omega u2-chunks`, not in the default
-  build: `lake build Chaitin.U2.Chunks.D72K4`.
+  build: `lake build Chaitin.U2.Chunks.D72K4`, and the hand-written `D72K4Digits` on top of it
+  (`omega2_pre_48`).
 * `ChaitinU` (root `Chaitin/U.lean`), `ChaitinUCore`, `ChaitinUTests`, `ChaitinUDeep`,
   `ChaitinUChunks`: the same for the deprecated `U`. `ChaitinU` and `ChaitinUTests` are still in
   the default build, so that breakage shows; `ChaitinUDeep` and `ChaitinUChunks` are not.
 
 ```
 lake build                    # U2, Computability and U, with their tests
-lake build Chaitin.U2.Chunks.D72K4  # the headline certificate: 48 bits of Ω_U2
+lake build Chaitin.U2.Chunks.D72K4Digits  # the headline certificate: 48 bits of Ω_U2
 lake build ChaitinDeep        # U2 at 44 and 56 to 68 bits
 lake exe omega u2-table 61    # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-bounds 76   # bounds on Ω_U2
@@ -192,7 +194,9 @@ undecided run up to 56 bits. The potential cuts the open text by a factor of 75 
 66 at 68 bits, and leaves every lower bound unchanged.
 
 `omega2_bounds_D72K4` fixes 48 bits (45 significant),
-`0.000100000001000010100111011100001111101001011011` (`omega2_pre_48`).
+`0.000100000001000010100111011100001111101001011011` (`omega2_pre_48`, in
+`Chaitin/U2/Chunks/D72K4Digits.lean`, which like `D72K4` is not in the default build:
+`lake build Chaitin.U2.Chunks.D72K4Digits`).
 `Ω2pre_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds `lo/2^r ≤ Ω_U2 ≤ hi/2^r` with
 `lo / 2^(r-k) = hi / 2^(r-k) = N` into `Ω2pre k = numeral k N`, the first `k` bits of Ω_U2
 (`Ω2pre`, from `Chaitin/U2/Random/MartinLof.lean`); `hi / 2^(r-k) = N` gives
