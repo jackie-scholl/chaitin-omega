@@ -265,12 +265,11 @@ def SLFrom (B : List Instr) (s : PState) : Prop := ∃ R, s.done = R ++ B ∧ �
 /-- `F` bounds the straight-line mass below every text prefix whose finished code extends `B`,
 given a lower bound `q` on the halting mass of `Q = B %`. -/
 def LoSound (B : List Instr) (q : Nat) (F : Array Nat) : Prop :=
-  ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) → SLFrom B s →
-    regsNeeded B ≤ s.nregs →
+  ∀ p s, OpenText p s → SLFrom B s → regsNeeded B ≤ s.nregs →
       weight p * ((q * slAt F s : Nat) : ℝ≥0∞) ≤ tailOf Halts p * (potD * potD)
 
 theorem loSound_zero (B : List Instr) (q : Nat) : LoSound B q (Array.replicate keyCount 0) := by
-  intro p s _ hm _ _
+  intro p s ho _ _
   have : slAt (Array.replicate keyCount 0) s = 0 := by
     unfold slAt
     rcases hs : s.mode with _ | ⟨op, args, tok⟩ | bits
@@ -279,7 +278,7 @@ theorem loSound_zero (B : List Instr) (q : Nat) : LoSound B q (Array.replicate k
       split <;> rfl
     · cases op <;> simp only <;> split <;>
         simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] <;> split <;> rfl
-    · exact absurd hs (hm bits)
+    · exact absurd hs (ho.mode_ne bits)
   simp [this]
 
 theorem feed_data {s t : PState} {c : Code} (h : feed s c = some t) {bits : List Bool}
@@ -332,8 +331,8 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
     (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
     (hB : q = 0 ∨ (B.all fun i => i.regsBelow (progQ B).nregs && i != .halt) = true)
     (h : LoSound B q F) : LoSound B q (slStep F) := by
-  intro p s hp hm hsl hn
-  have hwf : s.WF := parse_wf hp
+  intro p s ho hsl hn
+  have hwf : s.WF := parse_wf ho.parse_eq
   by_cases heq : ∃ args tok, s.mode = .ops .eq args tok
   · obtain ⟨args, tok, he⟩ := heq
     have : slAt (slStep F) s = 0 := by simp [slAt, he]
@@ -345,7 +344,7 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
       ((q * (match feed s c with | none => 0 | some t => slAt F t) : Nat) : ℝ≥0∞) ≤
       tailOf Halts (p ++ c.toBits) * (potD * potD) := by
     intro c
-    have hpc := parse_append_code hp hm c
+    have hpc := ho.parse_code c
     cases hf : feed s c with
     | none => simp
     | some t =>
@@ -402,8 +401,8 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
               gcongr; exact hq.trans (by gcongr)
           _ = _ := by ring
       · simp only [not_exists] at hd
-        exact h _ _ (by simpa using hpc) hd hsl' hn'
-  refine le_tailOf_mul_of_codes _ (tailOf_eq_codes hp hm) hc ?_
+        exact h _ _ ⟨by simpa using hpc, hd⟩ hsl' hn'
+  refine le_tailOf_mul_of_codes _ (tailOf_eq_codes ho) hc ?_
   have hcast : ((List.finRange 16).map fun c => ((q * (match feed s c with
       | none => 0 | some t => slAt F t) : Nat) : ℝ≥0∞)).sum = (q : ℝ≥0∞) * slNext F s := by
     rw [slNext, cast_foldr, ← List.sum_map_mul_left]
@@ -414,7 +413,7 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
   rw [hcast]
   calc 16 * ((q * slAt (slStep F) s : Nat) : ℝ≥0∞)
       = (q : ℝ≥0∞) * ((slAt (slStep F) s * 16 : Nat) : ℝ≥0∞) := by push_cast; ring
-    _ ≤ (q : ℝ≥0∞) * slNext F s := by gcongr; exact slStep_le hwf hm
+    _ ≤ (q : ℝ≥0∞) * slNext F s := by gcongr; exact slStep_le hwf ho.mode_ne
 
 theorem slSound_iter {B : List Instr} {q : Nat}
     (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
@@ -434,7 +433,7 @@ theorem slSound_iter {B : List Instr} {q : Nat}
 prefix `p` at a symbol boundary weigh at least `2^{-|p|} · potLoWith F prm s / potD`, with `F`
 the table after `n` rounds. -/
 theorem tailOf_ge_potLoWith (n : Nat) (prm : DBParams) {p : Word} {s : PState}
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+    (ho : OpenText p s) :
     weight p * potLoWith (slIter n (Array.replicate keyCount 0)) prm s ≤ tailOf Halts p * potD := by
   set F := slIter n (Array.replicate keyCount 0)
   unfold potLoWith potLoQ
@@ -444,7 +443,7 @@ theorem tailOf_ge_potLoWith (n : Nat) (prm : DBParams) {p : Word} {s : PState}
   split
   · next hn =>
     have hL := slSound_iter (qOf_sound prm s.done) (qOf_check prm s.done) n _
-      (loSound_zero s.done (qOf prm s.done)) p s hp hm ⟨[], by simp, by simp⟩ hn
+      (loSound_zero s.done (qOf prm s.done)) p s ho ⟨[], by simp, by simp⟩ hn
     have hD0 : (potD : ℝ≥0∞) ≠ 0 := by simp [potD]
     have hDt : (potD : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
     refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
@@ -459,9 +458,8 @@ theorem tailOf_ge_potLoWith (n : Nat) (prm : DBParams) {p : Word} {s : PState}
   · simp
 
 /-- `tailOf_ge_potLoWith` for the table `slTable`. -/
-theorem tailOf_ge_potLo {prm : DBParams} {p : Word} {s : PState}
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+theorem tailOf_ge_potLo {prm : DBParams} {p : Word} {s : PState} (ho : OpenText p s) :
     weight p * potLoWith slTable prm s ≤ tailOf Halts p * potD :=
-  tailOf_ge_potLoWith slRounds prm hp hm
+  tailOf_ge_potLoWith slRounds prm ho
 
 end Chaitin.U2

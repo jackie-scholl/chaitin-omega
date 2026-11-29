@@ -197,17 +197,18 @@ end Data
 
 /-! ## Program text -/
 
-theorem not_halts_partial {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) (q : Word) (hq : q.length < 4) : ¬ Halts (p ++ q) := by
+theorem not_halts_partial {p : Word} {s : PState} (ho : OpenText p s) (q : Word)
+    (hq : q.length < 4) : ¬ Halts (p ++ q) := by
   apply not_halts_of_decode_none
   unfold decode
-  rw [parse_append, hp]
+  rw [parse_append, ho.parse_eq]
   simp only [Option.bind_some]
   cases ht : q.foldlM BState.feedBit ⟨s, 0, 0⟩ with
   | none => rfl
   | some t =>
-    have := foldlM_partial hm q 0 0 (by omega) t ht
-    simp only [Option.bind_some, PState.finish, this]
+    have := foldlM_partial ho.mode_ne q 0 0 (by omega) t ht
+    simp only [Option.bind_some, this]
+    exact PState.finish_eq_none_iff.mpr ho.mode_ne
 
 /-! ## Splitting the mass over the next symbol -/
 
@@ -227,16 +228,15 @@ theorem tailOf_eq_bitStrings (S : Word → Prop) : ∀ k p, (∀ v : Word, v.len
 /-- The mass of any set of halting words below a text prefix at a symbol boundary splits over
 its 16 symbols. -/
 theorem tailOf_eq_codes_of {S : Word → Prop} (hS : ∀ w, S w → Halts w) {p : Word} {s : PState}
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+    (ho : OpenText p s) :
     tailOf S p = ((List.finRange 16).map fun c => tailOf S (p ++ Code.toBits c)).sum := by
-  rw [tailOf_eq_bitStrings S 4 p (fun v hv h => not_halts_partial hp hm v hv (hS _ h)),
+  rw [tailOf_eq_bitStrings S 4 p (fun v hv h => not_halts_partial ho v hv (hS _ h)),
     bitStrings_four, List.map_map]
   rfl
 
-theorem tailOf_eq_codes {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) :
+theorem tailOf_eq_codes {p : Word} {s : PState} (ho : OpenText p s) :
     tailOf Halts p = ((List.finRange 16).map fun c => tailOf Halts (p ++ Code.toBits c)).sum :=
-  tailOf_eq_codes_of (fun _ h => h) hp hm
+  tailOf_eq_codes_of (fun _ h => h) ho
 
 theorem weight_append_code (p : Word) (c : Code) :
     weight (p ++ c.toBits) = weight p * 2⁻¹ ^ 4 := by
@@ -393,12 +393,12 @@ theorem foldr_add_init {α : Type} (l : List α) (X : α → Tally) (z : Tally) 
 
 /-- The mass below a text prefix at a symbol boundary splits over its 16 symbols, summed from a
 tally `z` of no weight. -/
-theorem bounds_codes {D : Nat} {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) {n : Nat} {z : Tally} (hzl : z.loS D = 0)
-    (hzh : z.hiS D = 0) (X : Code → Tally) (hX : ∀ c, (X c).Bounds D (p ++ c.toBits) n) :
+theorem bounds_codes {D : Nat} {p : Word} {s : PState} (ho : OpenText p s) {n : Nat} {z : Tally}
+    (hzl : z.loS D = 0) (hzh : z.hiS D = 0) (X : Code → Tally)
+    (hX : ∀ c, (X c).Bounds D (p ++ c.toBits) n) :
     ((List.finRange 16).foldr (init := z) fun c acc => X c + acc).Bounds D p n := by
   rw [foldr_add_init, Tally.Bounds, Tally.loS_add, Tally.hiS_add, hzl, hzh, Nat.add_zero,
-    Nat.add_zero, tailOf_eq_codes hp hm, cast_foldr_add (Tally.loS D) (Tally.loS_zero D)
+    Nat.add_zero, tailOf_eq_codes ho, cast_foldr_add (Tally.loS D) (Tally.loS_zero D)
     (Tally.loS_add D), cast_foldr_add (Tally.hiS D) (Tally.hiS_zero D) (Tally.hiS_add D)]
   simp only [← List.sum_map_mul_right]
   exact ⟨List.sum_le_sum fun c _ => (hX c).1, List.sum_le_sum fun c _ => (hX c).2⟩
@@ -423,19 +423,17 @@ theorem walkText_bounds {β M : Type} {zero : M} {add : M → M → M} {node : M
     (hskip : ∀ p s, parse p = some ⟨s, 0, 0⟩ → skip s = true → ∀ u, ¬ Halts (p ++ u))
     (Inv : β → PState → Prop)
     (hnext : ∀ x s c s', Inv x s → feed s c = some s' → Inv (next x c s') s')
-    (hleaf : ∀ b x s p, Inv x s → parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      (v (leaf b x s)).Bounds D p (p.length + b))
+    (hleaf : ∀ b x s p, Inv x s → OpenText p s → (v (leaf b x s)).Bounds D p (p.length + b))
     (hprog : ∀ b x c s' P d p, s'.finish = some (P, d) → parse p = some ⟨s', 0, 0⟩ →
       decode p = some (P, d) → (v (prog b x c s' P d)).Bounds D p (p.length + b)) :
-    ∀ (b : Nat) (x : β) (s : PState) (p : Word), Inv x s → parse p = some ⟨s, 0, 0⟩ →
-      (∀ bits, s.mode ≠ .data bits) →
+    ∀ (b : Nat) (x : β) (s : PState) (p : Word), Inv x s → OpenText p s →
       (v (walkText zero add node skip expand leaf prog next b x s)).Bounds D p (p.length + b)
-  | b + 4, x, s, p, hx, hp, hm => by
+  | b + 4, x, s, p, hx, ho => by
     rw [walkText]
     split
     · rw [foldr_hom v add hadd]
-      refine bounds_codes hp hm hnode.1 hnode.2 _ fun c => ?_
-      have hpc := parse_append_code hp hm c
+      refine bounds_codes ho hnode.1 hnode.2 _ fun c => ?_
+      have hpc := ho.parse_code c
       rw [length_append_code p c b]
       cases hf : feed s c with
       | none =>
@@ -457,12 +455,11 @@ theorem walkText_bounds {β M : Type} {zero : M} {add : M → M → M} {node : M
             rw [hzero]
             exact bounds_dead (hskip _ _ hpc' hk) rfl _
           · exact walkText_bounds v hzero hadd hnode hskip Inv hnext hleaf hprog b _ s' _
-              (hnext x s c s' hx hf) hpc' (PState.finish_eq_none_iff.mp hfin)
-    · exact hleaf _ x s p hx hp hm
-  | 0, x, s, p, hx, hp, hm | 1, x, s, p, hx, hp, hm | 2, x, s, p, hx, hp, hm
-  | 3, x, s, p, hx, hp, hm => by
+              (hnext x s c s' hx hf) (ho.code hf hfin)
+    · exact hleaf _ x s p hx ho
+  | 0, x, s, p, hx, ho | 1, x, s, p, hx, ho | 2, x, s, p, hx, ho | 3, x, s, p, hx, ho => by
     simp only [walkText]
-    exact hleaf _ x s p hx hp hm
+    exact hleaf _ x s p hx ho
 
 theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
     (hs : t.Bounds D [] n) :
@@ -530,18 +527,18 @@ theorem exploreD_sound {dead : DeadCheck} (hdead : dead.Sound) (P : Program) (fu
 
 /-- The plain explorer bounds the mass below every text prefix at a symbol boundary. -/
 theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) (b : Nat)
-    (s : PState) (p : Word) (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+    (s : PState) (p : Word) (ho : OpenText p s) :
     (exploreT dead fuel b s).Bounds 1 p (p.length + b) :=
   walkText_bounds id rfl (fun _ _ => rfl) ⟨rfl, rfl⟩ (fun _ _ _ h => (Bool.false_ne_true h).elim)
     (fun _ _ => True) (fun _ _ _ _ _ _ => trivial)
-    (fun b _ _ p _ _ _ => bounds_open p b rfl (by simp))
-    (fun b _ _ _ P d _ _ _ hd => exploreD_sound hdead P fuel b d _ hd) b () s p trivial hp hm
+    (fun b _ _ p _ _ => bounds_open p b rfl (by simp))
+    (fun b _ _ _ P d _ _ _ hd => exploreD_sound hdead P fuel b d _ hd) b () s p trivial ho
 
 theorem omega2_bounds_plain_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) :
     let t := exploreT dead fuel r PState.init
     (t.lo 1 : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi 1 : ℝ≥0∞) / 2 ^ r := by
   exact omega2_bounds_of_root Nat.one_pos
-    (exploreT_sound hdead fuel r PState.init [] rfl (by intro bits h; cases h))
+    (exploreT_sound hdead fuel r PState.init [] OpenText.init)
 
 /-- Plain bounds on `Ω_U2` from the explorer: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
 theorem omega2_bounds_plain (fuel r lo hi : Nat) (h : u2BoundsPlain fuel r = (lo, hi)) :

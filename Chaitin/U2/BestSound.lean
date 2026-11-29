@@ -35,19 +35,17 @@ namespace Chaitin.U2
 
 /-- `pot` bounds the mass below open text from above, in units of `1 / D` of its weight. -/
 def PotUpper (D : Nat) (pot : PState → Nat) : Prop :=
-  ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-    tailOf Halts p * D ≤ weight p * pot s
+  ∀ p s, OpenText p s → tailOf Halts p * D ≤ weight p * pot s
 
 /-- `potL` bounds the mass below open text from below, in units of `1 / D` of its weight. -/
 def PotLower (D : Nat) (potL : PState → Nat) : Prop :=
-  ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-    weight p * potL s ≤ tailOf Halts p * D
+  ∀ p s, OpenText p s → weight p * potL s ≤ tailOf Halts p * D
 
 theorem u2Pot_sound : PotUpper potD u2Pot :=
-  fun _ _ hp hm => tailOf_le_pot (mkPotTable potRounds) hp hm
+  fun _ _ ho => tailOf_le_pot (mkPotTable potRounds) ho
 
 theorem potLoWith_sound (prm : DBParams) : PotLower potD (potLoWith slTable prm) :=
-  fun _ _ hp hm => tailOf_ge_potLo hp hm
+  fun _ _ ho => tailOf_ge_potLo ho
 
 theorem u2Dead_sound : u2Dead.Sound := deadFrom_check_sound
 
@@ -188,12 +186,11 @@ theorem exploreDataS_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {
 
 /-- An open text leaf charged `pot s` from above and `potL s` from below. -/
 theorem bounds_textL {D : Nat} {pot potL : PState → Nat} (hpot : PotUpper D pot)
-    (hlo : PotLower D potL) {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) (b : Nat) :
+    (hlo : PotLower D potL) {p : Word} {s : PState} (ho : OpenText p s) (b : Nat) :
     (Tally.tnode + .ofText (2 ^ b * potL s) (2 ^ b * pot s)).Bounds D p (p.length + b) :=
   Tally.Bounds.node rfl rfl <| bounds_leaf (lo := potL s) (hi := pot s)
-    (by rw [mul_comm (potL s : ℝ≥0∞)]; exact hlo p s hp hm)
-    (by rw [mul_comm (pot s : ℝ≥0∞)]; exact hpot p s hp hm) (by simp) (by simp)
+    (by rw [mul_comm (potL s : ℝ≥0∞)]; exact hlo p s ho)
+    (by rw [mul_comm (pot s : ℝ≥0∞)]; exact hpot p s ho) (by simp) (by simp)
 
 /-- The combined walk with a state carried down: sound when the state keeps an invariant under
 which its lower potential is `potL'`. -/
@@ -204,21 +201,19 @@ theorem exploreTextWith_sound {α β : Type} {dead : DeadCheck} (hdead : dead.So
     (Inv : β → PState → Prop)
     (hnext : ∀ x s c s', Inv x s → feed s c = some s' → Inv (next x s') s')
     (hL : ∀ x s, Inv x s → potL x s = potL' s) (E Ed : Nat) (b : Nat) (x : β) (s : PState)
-    (p : Word) (hx : Inv x s) (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) :
+    (p : Word) (hx : Inv x s) (ho : OpenText p s) :
     (exploreTextWith dead chk D ch fuel pot potL next E Ed b x s).Bounds D p (p.length + b) :=
   walkText_bounds id rfl (fun _ _ => rfl) ⟨rfl, rfl⟩ hchk Inv hnext
-    (fun b x s p hx hp hm => by rw [id, hL x s hx]; exact bounds_textL hpot hlo hp hm b)
-    (fun b _ _ _ P d _ _ _ hd => exploreDataS_sound hdead hch Ed P fuel b d _ hd) b x s p hx hp hm
+    (fun b x s p hx ho => by rw [id, hL x s hx]; exact bounds_textL hpot hlo ho b)
+    (fun b _ _ _ P d _ _ _ hd => exploreDataS_sound hdead hch Ed P fuel b d _ hd) b x s p hx ho
 
 theorem exploreText_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {chk : TextCheck}
     (hchk : chk.Sound) {D : Nat} {ch : Charger α} (hch : ch.Sound D) (fuel : Nat)
     {pot potL : PState → Nat} (hpot : PotUpper D pot) (hlo : PotLower D potL) (E Ed : Nat)
-    (b : Nat) (s : PState) (p : Word) (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) :
+    (b : Nat) (s : PState) (p : Word) (ho : OpenText p s) :
     (exploreText dead chk D ch fuel pot potL E Ed b s).Bounds D p (p.length + b) :=
   exploreTextWith_sound hdead hchk hch fuel hpot hlo (fun _ _ => True) (fun _ _ _ _ _ _ => trivial)
-    (fun _ _ _ => rfl) E Ed b () s p trivial hp hm
+    (fun _ _ _ => rfl) E Ed b () s p trivial ho
 
 /-- The cached explorer, with the cache `qc` of `qOf` at `s`: its lower potential is
 `potLoWith F prm`. -/
@@ -226,12 +221,11 @@ theorem exploreTextQ_sound {α : Type} {dead : DeadCheck} (hdead : dead.Sound) {
     (hchk : chk.Sound) {D : Nat} {ch : Charger α} (hch : ch.Sound D) (fuel : Nat)
     {pot : PState → Nat} (hpot : PotUpper D pot) {F : Array Nat} {prm : DBParams}
     (hlo : PotLower D (potLoWith F prm)) (E Ed : Nat) (b : Nat) (qc : List Instr × Nat)
-    (s : PState) (p : Word) (hq : qc = (s.done, qOf prm s.done))
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+    (s : PState) (p : Word) (hq : qc = (s.done, qOf prm s.done)) (ho : OpenText p s) :
     (exploreTextQ dead chk D ch fuel pot F prm E Ed b qc s).Bounds D p (p.length + b) := by
   refine exploreTextWith_sound hdead hchk hch fuel hpot hlo
     (fun qc s => qc = (s.done, qOf prm s.done)) (fun qc s _ s' hq _ => ?_)
-    (fun qc s hq => by subst hq; rfl) E Ed b qc s p hq hp hm
+    (fun qc s hq => by subst hq; rfl) E Ed b qc s p hq ho
   unfold qCache
   split
   · next h =>
@@ -251,7 +245,7 @@ theorem omega2_bounds_with {α : Type} {chk : TextCheck} (hchk : chk.Sound)
     let t := u2TallyWith chk ch pot potL fuel R E Ed
     (t.lo potD : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi potD : ℝ≥0∞) / 2 ^ R := by
   exact omega2_bounds_of_root (by simp [potD]) (exploreText_sound u2Dead_sound hchk hch fuel hpot
-    hlo E Ed R PState.init [] rfl (by intro bits h; cases h))
+    hlo E Ed R PState.init [] OpenText.init)
 
 /-- **Bounds on `Ω_U2` from the combined explorer** (`deadFrom`, `textCheck`, `dataBound` with
 one table per program, `u2Pot`, `potLo`): `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` for any thresholds. -/
@@ -260,8 +254,8 @@ theorem omega2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo,
   simp only [u2Bounds, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   exact omega2_bounds_of_root (by simp [potD]) (exploreTextQ_sound u2Dead_sound textCheck_sound
-    u2Charger_sound fuel u2Pot_sound (potLoWith_sound dbDefault) E Ed R _ PState.init [] rfl rfl
-    (by intro bits h; cases h))
+    u2Charger_sound fuel u2Pot_sound (potLoWith_sound dbDefault) E Ed R _ PState.init [] rfl
+    OpenText.init)
 
 /-! ## Jobs -/
 
@@ -278,25 +272,25 @@ theorem jobValQ_sound {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch : Cha
   · next hfin =>
     split
     · next hk => exact bounds_dead (hchk _ _ hp hk) rfl _
-    · exact exploreTextQ_sound u2Dead_sound hchk hch fuel hpot hlo E Ed _ _ s p rfl hp
-        (PState.finish_eq_none_iff.mp hfin)
+    · exact exploreTextQ_sound u2Dead_sound hchk hch fuel hpot hlo E Ed _ _ s p rfl
+        ⟨hp, PState.finish_eq_none_iff.mp hfin⟩
 
 /-- The values `f` of the jobs of any frontier bound the mass below its root, if each bounds the
 mass below its job. -/
 theorem frontier_bounds {D : Nat} {chk : TextCheck} (hchk : chk.Sound) {f : Job → Tally}
     (hf : ∀ path b s p, parse p = some ⟨s, 0, 0⟩ → (f (path, b, s)).Bounds D p (p.length + b))
     (splits : List (List Nat)) (b : Nat) (path : List Nat) (s : PState) (p : Word)
-    (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
+    (ho : OpenText p s) :
     ((frontier chk splits path b s).map f).sum.Bounds D p (p.length + b) := by
   have h1 : ∀ j, ([j].map f).sum = f j + 0 := fun _ => rfl
   rw [frontier_eq_walkText]
   refine walkText_bounds (β := List Nat) (M := List Job) (fun l => (l.map f).sum) rfl
     (fun a b => by simp only [List.map_append, List.sum_append])
     ⟨Tally.loS_zero D, Tally.hiS_zero D⟩
-    hchk (fun _ _ => True) (fun _ _ _ _ _ _ => trivial) (fun b path s p _ hp _ => ?_)
-    (fun b path c s' _ _ p _ hp _ => ?_) b path s p trivial hp hm
+    hchk (fun _ _ => True) (fun _ _ _ _ _ _ => trivial) (fun b path s p _ ho => ?_)
+    (fun b path c s' _ _ p _ hp _ => ?_) b path s p trivial ho
   · rw [h1, Tally.add_zero]
-    exact hf path b s p hp
+    exact hf path b s p ho.parse_eq
   · rw [h1, Tally.add_zero]
     exact hf _ b s' p hp
 
@@ -308,7 +302,7 @@ theorem omega2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : W
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
   have hs := frontier_bounds textCheck_sound
     (jobValQ_sound textCheck_sound u2Charger_sound u2Pot_sound (potLoWith_sound dbDefault) fuel E
-      Ed) splits R [] PState.init [] rfl (by intro bits h; cases h)
+      Ed) splits R [] PState.init [] OpenText.init
   rw [u2JobsFrom, List.drop_zero] at h
   subst h hlo hhi
   exact omega2_bounds_of_root (by simp [potD]) hs
