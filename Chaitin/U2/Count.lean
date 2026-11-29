@@ -36,52 +36,27 @@ within the budget and none is at `%`, no run from the start ever halts, whatever
 
 namespace Chaitin.U2
 
-inductive AVal where
-  | exact (n : Nat)
-  | ge (n : Nat)
-  deriving DecidableEq, Hashable, Repr, Inhabited
-
-/-- The cap for abstract values, the same as `deadFrom`'s in the explorer. -/
+/-- The cap for abstract values (`DVal`, `Chaitin.U2.Dead`), the same as `deadFrom`'s in the
+explorer. -/
 def aT : Nat := deadCap
-
-def AVal.norm : AVal → AVal
-  | .exact n => if n < aT then .exact n else .ge aT
-  | .ge n => .ge (min n aT)
-
-def AVal.add : AVal → AVal → AVal
-  | .exact a, .exact b => .exact (a + b)
-  | .exact a, .ge b | .ge a, .exact b | .ge a, .ge b => .ge (a + b)
-
-/-- Some pair of values in the two sets is equal. -/
-def AVal.canEq : AVal → AVal → Bool
-  | .exact a, .exact b => a == b
-  | .exact a, .ge b => b ≤ a
-  | .ge a, .exact b => a ≤ b
-  | .ge _, .ge _ => true
-
-/-- The intersection, when it is nonempty. -/
-def AVal.meet : AVal → AVal → AVal
-  | .exact a, _ => .exact a
-  | .ge _, .exact b => .exact b
-  | .ge a, .ge b => .ge (max a b)
 
 /-- An abstract configuration. `rel[i * n + j]`, when known, is the exact difference
 `x_j - x_i` of the registers `i` and `j`, with `|d| ≤ aT`. -/
 structure AConf where
   pc : Nat
-  regs : Array AVal
+  regs : Array DVal
   rel : Array (Option Int)
   deriving DecidableEq, Hashable, Repr
 
-def AConf.get (a : AConf) (r : Nat) : AVal := a.regs.getD r (.exact 0)
+def AConf.get (a : AConf) (r : Nat) : DVal := a.regs.getD r (.exact 0)
 
 /-- The known difference `x_j - x_i`. -/
 def AConf.d (a : AConf) (i j : Nat) : Option Int :=
   if i = j then some 0 else (a.rel.getD (i * a.regs.size + j) none)
 
-def AConf.val (a : AConf) : Arg → AVal
+def AConf.val (a : AConf) : Arg → DVal
   | .reg r => a.get r
-  | .const k => (AVal.exact k).norm
+  | .const k => (DVal.exact k).norm aT
 
 def AConf.adv (a : AConf) : AConf := { a with pc := a.pc + 1 }
 
@@ -92,9 +67,9 @@ def capDiff (e : Option Int) : Option Int :=
 
 /-- Give register `r` the value `v`, with `row j` the known differences `x_j - x_r` after the
 assignment. Differences between exact values are filled in. -/
-def AConf.assign (a : AConf) (r : Nat) (v : AVal) (row : Nat → Option Int) : AConf := Id.run do
+def AConf.assign (a : AConf) (r : Nat) (v : DVal) (row : Nat → Option Int) : AConf := Id.run do
   let n := a.regs.size
-  let v := v.norm
+  let v := v.norm aT
   let regs := a.regs.setIfInBounds r v
   let mut rel := a.rel
   for j in [0:n] do
@@ -121,11 +96,11 @@ def AConf.unify (a : AConf) (r s : Nat) : AConf := Id.run do
   return { a with rel := rel }
 
 /-- The configurations at every label that an abstract `R3` value allows. -/
-def AConf.jumps (a : AConf) (size : Nat) : AVal → List AConf
+def AConf.jumps (a : AConf) (size : Nat) : DVal → List AConf
   | .exact l => if l < size then [{ a with pc := l }] else []
   | .ge l => (List.range' l (size - l)).map fun l => { a with pc := l }
 
-def AVal.exactVal? : AVal → Option Nat
+def DVal.exactVal? : DVal → Option Nat
   | .exact p => some p
   | .ge _ => none
 
@@ -209,7 +184,7 @@ def aSearch (P : Program) : Nat → List AConf → Std.HashSet AConf → Bool
 
 def AConf.ofConcrete (pc : Nat) (regs : Array Nat) : AConf :=
   let n := regs.size
-  ⟨pc, regs.map fun v => (AVal.exact v).norm,
+  ⟨pc, regs.map fun v => (DVal.exact v).norm aT,
     (Array.range (n * n)).map fun k =>
       capDiff (some ((regs.getD (k % n) 0 : Int) - regs.getD (k / n) 0))⟩
 

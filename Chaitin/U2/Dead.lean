@@ -30,7 +30,7 @@ namespace Chaitin.U2
 inductive DVal where
   | exact (n : Nat)
   | ge (n : Nat)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Hashable, Repr, Inhabited
 
 def DVal.norm (T : Nat) : DVal → DVal
   | .exact n => if n < T then .exact n else .ge T
