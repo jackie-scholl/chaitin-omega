@@ -216,7 +216,7 @@ def u2BestCmd (R t td fuel : Nat) : IO Unit := do
 /-- Splits for `u2Jobs`: refine every unfinished job with at least 8 text bits left, level by
 level, until there are at least `target` jobs. Any splits give sound bounds
 (`omega2_bounds_jobsBest`), but a job does not apply the text check at its own root, so finer
-splits lose a little: at 60 bits, 460 jobs give the bounds of `u2-best`, 1352 a slightly wider
+splits lose a little: at depth 60, 460 jobs give the bounds of `u2-best`, 1352 a slightly wider
 gap. -/
 def runSplits (R target : Nat) : List (List Nat) := Id.run do
   let mut splits : List (List Nat) := []
