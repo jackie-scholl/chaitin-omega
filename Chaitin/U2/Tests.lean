@@ -1,6 +1,7 @@
 import Chaitin.U2.Count
 import Chaitin.U2.Explore
 import Chaitin.U2.Potential
+import Chaitin.U2.Jobs
 
 /-!
 # Tests for U2
@@ -287,6 +288,21 @@ def noDead : DeadCheck := fun _ _ _ => false
 #guard exploreTP noDead 100 (fun _ => 1) 3 4 PState.init == ⟨8, 32, 0, 0⟩
 /- `k = 0` is the cut of `u2BoundsPot`. -/
 #guard u2BoundsPotK 1000 20 0 == u2BoundsPot 1000 20
+
+/-! ## Jobs, derived by hand
+
+Splitting only the empty text gives one job per accepted first symbol, in code order: `+` (8),
+`=` (10), `&` (11), `!` (12) and `%` (13), each with 4 of the 8 bits left. The `%` job reads no
+data and halts on the empty data; with `k = 0` its 4 bits of data margin make it count `2^4`.
+Splitting nothing leaves the root as the only job. -/
+
+#guard (u2Jobs [[]] 8).map (fun j => (j.1, j.2.1)) ==
+  [([8], 4), ([10], 4), ([11], 4), ([12], 4), ([13], 4)]
+#guard u2ChunkSum 1000 0 8 [[]] 4 1 == ⟨16, 0, 0, 0⟩
+#guard (u2Jobs [] 8).map (fun j => (j.1, j.2.1)) == [([], 8)]
+#guard u2JobsFrom 1000 2 20 [[], [12], [12, 0]] 0 == u2TallyPotK 1000 20 2
+#guard u2JobsFrom 1000 2 20 [[], [12], [12, 0]] 0 ==
+  u2ChunkSum 1000 2 20 [[], [12], [12, 0]] 0 3 + u2JobsFrom 1000 2 20 [[], [12], [12, 0]] 3
 
 /-! ## Frozen regression values: 30–52 bits
 

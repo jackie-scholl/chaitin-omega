@@ -8,6 +8,8 @@ import Chaitin.U2.Omega
 import Chaitin.U2.Bounds
 import Chaitin.U2.Potential
 import Chaitin.U2.PotentialSound
+import Chaitin.U2.Jobs
+import Chaitin.U2.JobsSound
 import Chaitin.Computability.Kraft
 import Chaitin.Computability.Output
 import Chaitin.Computability.TM2

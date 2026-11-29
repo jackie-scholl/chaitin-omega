@@ -1,4 +1,5 @@
 import Chaitin.U2.PotentialSound
+import Chaitin.U2.JobsSound
 
 /-!
 # Certified bounds on Ω_U2
@@ -95,6 +96,11 @@ info: 'Chaitin.U2.omega2_bounds_pot' depends on axioms: [propext, Classical.choi
 info: 'Chaitin.U2.omega2_bounds_potK' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms omega2_bounds_potK
+
+/--
+info: 'Chaitin.U2.omega2_bounds_jobs' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega2_bounds_jobs
 
 /--
 info: 'Chaitin.U2.omega2_bounds_52_k4' depends on axioms: [propext,

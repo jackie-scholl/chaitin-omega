@@ -21,7 +21,7 @@ name = "Chaitin"
 [[lean_lib]]
 name = "ChaitinCore"
 roots = ["Chaitin.U2.Syntax", "Chaitin.U2.Machine", "Chaitin.U2.Count", "Chaitin.U2.Dead",
-  "Chaitin.U2.Explore", "Chaitin.U2.Potential"]
+  "Chaitin.U2.Explore", "Chaitin.U2.Potential", "Chaitin.U2.Jobs"]
 precompileModules = true
 
 # Tests and certificates for U2, built by default but not imported by `Chaitin`.
@@ -69,3 +69,9 @@ globs = ["Chaitin.U.Deep.+"]
 [[lean_lib]]
 name = "ChaitinUChunks"
 globs = ["Chaitin.U.Chunks.+"]
+
+# U2's chunked certificates written by `omega u2-chunks` (see `Chaitin/U2/Jobs.lean`), one
+# directory per depth and data margin. Not built by default: `lake build Chaitin.U2.Chunks.D<d>K<k>`.
+[[lean_lib]]
+name = "ChaitinChunks"
+globs = ["Chaitin.U2.Chunks.+"]
