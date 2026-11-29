@@ -268,22 +268,23 @@ def u2Table (maxLen fuel : Nat) : IO Unit := do
 /-! ### `u2-bounds` -/
 
 /-- `mode`: 0 neither the check nor the potential, 1 the check, 2 both. -/
-def u2BoundsCmd (mode : Nat) (depth fuel cap budget : Nat) : IO Unit := do
+def u2BoundsCmd (mode : Nat) (depth fuel cap budget margin : Nat) : IO Unit := do
   let t0 ← IO.monoMsNow
   let t := match mode with
     | 0 => U2.u2Tally fuel depth
     | 1 => U2.u2TallyDeadWith cap budget fuel depth
-    | _ => U2.u2TallyPotWith cap budget fuel depth
+    | _ => U2.u2TallyPotWith cap budget fuel depth margin
   let text := if mode ≥ 2 then (t.text + U2.potD - 1) / U2.potD else t.text
   let hi := if mode ≥ 2 then t.hiPot else t.hi
   let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
-  let d := 2 ^ depth
-  let agree := (List.range (depth + 1)).takeWhile fun k => t.halt * 2 ^ k / d = hi * 2 ^ k / d
+  let n := if mode ≥ 2 then depth + margin else depth
+  let d := 2 ^ n
+  let agree := (List.range (n + 1)).takeWhile fun k => t.halt * 2 ^ k / d = hi * 2 ^ k / d
   let k := agree.length - 1
   let bits := binDigits t.halt d k
   let zeros := (bits.toList.takeWhile (· == '0')).length
-  IO.println s!"{t.halt} / 2^{depth} ≤ Ω_U2 ≤ {hi} / 2^{depth}   ({t1 - t0} ms)"
-  IO.println s!"  gap {hi - t.halt} / 2^{depth}: open text {text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
+  IO.println s!"{t.halt} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
+  IO.println s!"  gap {hi - t.halt} / 2^{n}: open text {text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
   IO.println s!"  the endpoints share {k} leading bits, {k - zeros} significant: 0.{bits}"
 
 def main (args : List String) : IO Unit := do
@@ -294,10 +295,10 @@ def main (args : List String) : IO Unit := do
   | some "table" => table (num 1 42) (num 2 100)
   | some "u2-table" => u2Table (num 1 50) (num 2 10000)
   | some "u2-bounds" =>
-    u2BoundsCmd 2 (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget)
+    u2BoundsCmd 2 (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) (num 5 0)
   | some "u2-bounds-dead" =>
-    u2BoundsCmd 1 (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget)
-  | some "u2-bounds-plain" => u2BoundsCmd 0 (num 1 44) (num 2 1000) 0 0
+    u2BoundsCmd 1 (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) 0
+  | some "u2-bounds-plain" => u2BoundsCmd 0 (num 1 44) (num 2 1000) 0 0 0
   | some "chunks" =>
     match (args[3]? : Option String) with
     | some root => chunks (num 1 56) (num 2 3) root (num 4 100) (num 5 100)

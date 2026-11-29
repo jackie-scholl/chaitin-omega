@@ -54,6 +54,105 @@ theorem outcome_holds (P : Program) (fuel : Nat) (d : List Bool) :
     (outcome P fuel d).Holds P (P.start d) :=
   brent_holds P _ fuel _ _ 1 0 0 0 rfl rfl
 
+/-! ## Resuming at a read past the data -/
+
+def Stop.toOutcome : Stop → Outcome
+  | .halt => .halt
+  | .fatal => .fatal
+  | .eof _ _ c _ _ => .eof c
+  | .loops => .loops
+  | .undecided c => .undecided c
+
+theorem brent_eq_toOutcome (P : Program) : ∀ n sp c pow lam,
+    brent P n sp c pow lam = (brentS P n sp c pow lam).toOutcome
+  | 0, _, _, _, _ => rfl
+  | n + 1, sp, c, pow, lam => by
+    simp only [brent, brentS]
+    cases step P c with
+    | next c' =>
+      simp only
+      split_ifs
+      · rfl
+      · exact brent_eq_toOutcome P n _ _ _ _
+      · exact brent_eq_toOutcome P n _ _ _ _
+    | halt => rfl
+    | fatal => rfl
+    | eof => rfl
+
+theorem Config.app_inj {c c' : Config} {u : List Bool} : c.app u = c'.app u ↔ c = c' := by
+  constructor
+  · intro h
+    cases c
+    cases c'
+    simp only [Config.app, Config.mk.injEq, List.append_cancel_right_eq] at h
+    obtain ⟨rfl, rfl, rfl⟩ := h
+    rfl
+  · rintro rfl
+    rfl
+
+/-- Where `brentS` stops at a read past the data, `brent` on longer data goes on from the same
+state. -/
+theorem brent_app_of_eof (P : Program) : ∀ {n sp c pow lam m sp' c' pow' lam'},
+    brentS P n sp c pow lam = .eof m sp' c' pow' lam' → ∀ u,
+      brent P n (sp.app u) (c.app u) pow lam = brent P m (sp'.app u) (c'.app u) pow' lam'
+  | 0, _, _, _, _, _, _, _, _, _, h, _ => by cases h
+  | n + 1, sp, c, pow, lam, m, sp', c', pow', lam', h, u => by
+    simp only [brentS] at h
+    cases hs : step P c with
+    | next c'' =>
+      rw [hs] at h
+      have hs' : step P (c.app u) = .next (c''.app u) := by
+        rw [step_app P c u (by simp [hs]), hs]; rfl
+      simp only [brent, hs', Config.app_inj]
+      simp only at h
+      split_ifs at h ⊢ <;> first | cases h | exact brent_app_of_eof P h u
+    | halt => rw [hs] at h; cases h
+    | fatal => rw [hs] at h; cases h
+    | eof => rw [hs] at h; cases h; rfl
+
+theorem Config.push_app (c : Config) (x : Bool) (u : List Bool) :
+    (c.push x).app u = c.app (x :: u) := by
+  simp [Config.push, Config.app]
+
+theorem exploreDR_eq {dead : DeadCheck} {P : Program} {fuel : Nat} : ∀ b d n sp c pow lam,
+    (∀ u, brent P fuel (P.start (d ++ u)) (P.start (d ++ u)) 1 0 =
+      brent P n (sp.app u) (c.app u) pow lam) →
+    exploreDR dead P b n sp c pow lam = exploreD dead P fuel b d := by
+  intro b
+  induction b with
+  | zero =>
+    intro d n sp c pow lam hI
+    have ho : outcome P fuel d = (brentS P n sp c pow lam).toOutcome := by
+      have := hI []
+      simp only [List.append_nil] at this
+      rw [outcome, this, brent_eq_toOutcome]
+      cases sp; cases c; simp [Config.app]
+    rw [exploreDR, exploreD, ho]
+    cases brentS P n sp c pow lam <;> rfl
+  | succ b ih =>
+    intro d n sp c pow lam hI
+    have ho : outcome P fuel d = (brentS P n sp c pow lam).toOutcome := by
+      have := hI []
+      simp only [List.append_nil] at this
+      rw [outcome, this, brent_eq_toOutcome]
+      cases sp; cases c; simp [Config.app]
+    rw [exploreDR, exploreD, ho]
+    cases hb : brentS P n sp c pow lam with
+    | eof m sp' c' pow' lam' =>
+      simp only [Stop.toOutcome]
+      split
+      · rfl
+      · have hx : ∀ x : Bool, exploreDR dead P b m (sp'.push x) (c'.push x) pow' lam' =
+            exploreD dead P fuel b (d ++ [x]) := fun x => ih _ _ _ _ _ _ fun u => by
+          rw [List.append_assoc, List.singleton_append, hI, Config.push_app, Config.push_app]
+          exact brent_app_of_eof P hb (x :: u)
+        rw [hx, hx]
+    | _ => rfl
+
+theorem exploreDS_eq (dead : DeadCheck) (P : Program) (fuel b : Nat) (d : List Bool) :
+    exploreDS dead P fuel b d = exploreD dead P fuel b d :=
+  exploreDR_eq b d fuel _ _ 1 0 fun _ => by rw [Program.start_append]
+
 /-! ## Data prefixes -/
 
 section Data

@@ -55,6 +55,32 @@ def brent (P : Program) : Nat → Config → Config → Nat → Nat → Outcome
 def outcome (P : Program) (fuel : Nat) (d : List Bool) : Outcome :=
   brent P fuel (P.start d) (P.start d) 1 0
 
+/-- `Outcome`, with the whole state of `brent` at a read past the data, so that the run can
+resume there when the data grows. -/
+inductive Stop where
+  | halt
+  | fatal
+  /-- `brent P n sp c pow lam` is about to read past the data at `c`. -/
+  | eof (n : Nat) (sp c : Config) (pow lam : Nat)
+  | loops
+  | undecided (c : Config)
+
+/-- `brent`, keeping its state at a read past the data (`brent_eq_toOutcome`). -/
+def brentS (P : Program) : Nat → Config → Config → Nat → Nat → Stop
+  | 0, _, c, _, _ => .undecided c
+  | n + 1, sp, c, pow, lam =>
+    match step P c with
+    | .next c' =>
+      if c' = sp then .loops
+      else if lam + 1 = pow then brentS P n c' c' (2 * pow) 0
+      else brentS P n sp c' pow (lam + 1)
+    | .halt => .halt
+    | .fatal => .fatal
+    | .eof => .eof (n + 1) sp c pow lam
+
+/-- `c` with the bit `x` appended to its input. -/
+def Config.push (c : Config) (x : Bool) : Config := { c with input := c.input ++ [x] }
+
 /-- Weights in units of `2^{-r}`: of halting words, and of the open prefixes of each kind. -/
 structure Tally where
   halt : Nat
@@ -89,6 +115,27 @@ def exploreD (dead : DeadCheck) (P : Program) (fuel : Nat) : Nat → List Bool �
       else match b with
         | 0 => ⟨0, 0, 1, 0⟩
         | b + 1 => exploreD dead P fuel b (d ++ [false]) + exploreD dead P fuel b (d ++ [true])
+
+/-- `exploreD` that resumes each run where it read past the data, instead of running it again
+from the start on the longer data: `brentS P n sp c pow lam` is the run on the current data
+prefix, and `b` more bits are allowed. It gives the same tally (`exploreDR_eq`). -/
+def exploreDR (dead : DeadCheck) (P : Program) :
+    Nat → Nat → Config → Config → Nat → Nat → Tally
+  | b, n, sp, c, pow, lam =>
+    match brentS P n sp c pow lam with
+    | .halt => ⟨2 ^ b, 0, 0, 0⟩
+    | .fatal | .loops => 0
+    | .undecided c => if dead P c.pc c.regs then 0 else ⟨0, 0, 0, 2 ^ b⟩
+    | .eof m sp c pow lam =>
+      if dead P c.pc c.regs then 0
+      else match b with
+        | 0 => ⟨0, 0, 1, 0⟩
+        | b + 1 => exploreDR dead P b m (sp.push false) (c.push false) pow lam +
+            exploreDR dead P b m (sp.push true) (c.push true) pow lam
+
+/-- `exploreD dead P fuel b d`, by `exploreDR`. -/
+def exploreDS (dead : DeadCheck) (P : Program) (fuel b : Nat) (d : List Bool) : Tally :=
+  exploreDR dead P b fuel (P.start d) (P.start d) 1 0
 
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` more bits allowed. -/
 def exploreT (dead : DeadCheck) (fuel : Nat) : Nat → PState → Tally

@@ -24,7 +24,11 @@ state without an index, and `0` for a rejected symbol. `Chaitin.U2.tailOf_le_pot
 `tail p · potD ≤ 2^{-|p|} · T(key of p)` at a symbol boundary.
 
 `exploreTP` is `exploreT` with that bound at the open text prefixes instead of their full
-weight; its `text` field is in units of `2^{-r} / potD`. Soundness: `Chaitin.U2.omega2_bounds_pot`.
+weight; its `text` field is in units of `2^{-r} / potD`. It also takes a *data margin* `k`: the
+text is cut at `r` bits as before, but the data of a complete program is walked to `r + k`
+bits, and every field is in units of `2^{-(r+k)}`. Almost every run still reading at `r` bits
+halts within a few more data bits, so `k` moves their mass from the upper to the lower bound.
+Soundness: `Chaitin.U2.omega2_bounds_potK` (and `omega2_bounds_pot` for `k = 0`).
 -/
 
 namespace Chaitin.U2
@@ -122,32 +126,39 @@ def PotTable.potIf (tb : PotTable) (ok : Bool) (s : PState) : Nat :=
 
 /-! ## The explorer -/
 
-/-- `exploreT` with `pot s` (in units of `2^{-|p|} / potD`) at the open text prefixes. The
-`text` field of the result is in units of `2^{-r} / potD`, the others in units of `2^{-r}`. -/
-def exploreTP (dead : DeadCheck) (fuel : Nat) (pot : PState → Nat) : Nat → PState → Tally
+/-- `exploreT` with `pot s` (in units of `2^{-|p|} / potD`) at the open text prefixes, and the
+data of complete programs walked `k` bits further than the text. The `text` field of the result
+is in units of `2^{-(r+k)} / potD`, the others in units of `2^{-(r+k)}`. -/
+def exploreTP (dead : DeadCheck) (fuel : Nat) (pot : PState → Nat) (k : Nat) :
+    Nat → PState → Tally
   | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>
       (match feed s c with
         | none => 0
         | some s' =>
           match s'.finish with
-          | some (P, d) => exploreD dead P fuel b d
-          | none => exploreTP dead fuel pot b s') + acc
-  | b, s => ⟨0, 2 ^ b * pot s, 0, 0⟩
+          | some (P, d) => exploreDS dead P fuel (b + k) d
+          | none => exploreTP dead fuel pot k b s') + acc
+  | b, s => ⟨0, 2 ^ (b + k) * pot s, 0, 0⟩
 
-/-- The upper bound of a tally of `exploreTP`, in units of `2^{-r}`, rounding the open text up. -/
+/-- The upper bound of a tally of `exploreTP`, in units of `2^{-(r+k)}`, rounding the open text
+up. -/
 def Tally.hiPot (t : Tally) : Nat := t.halt + t.data + t.undec + (t.text + potD - 1) / potD
 
-/-- The tally of every word of at most `r` bits, with `deadFrom` and the potential. -/
-def u2TallyPotWith (T budget fuel r : Nat) : Tally :=
+/-- The tally of every word with at most `r` bits of text and `r + k` bits in all, with `deadFrom`
+and the potential, in units of `2^{-(r+k)}`. -/
+def u2TallyPotWith (T budget fuel r k : Nat) : Tally :=
   let tb := mkPotTable potRounds
   let ok := tb.ok
-  exploreTP (fun P pc regs => deadFrom P T budget pc regs) fuel (tb.potIf ok) r PState.init
+  exploreTP (fun P pc regs => deadFrom P T budget pc regs) fuel (tb.potIf ok) k r PState.init
 
-def u2TallyPot (fuel r : Nat) : Tally := u2TallyPotWith deadCap deadBudget fuel r
+def u2TallyPotK (fuel r k : Nat) : Tally := u2TallyPotWith deadCap deadBudget fuel r k
+
+/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potK`). -/
+def u2BoundsPotK (fuel r k : Nat) : Nat × Nat :=
+  let t := u2TallyPotK fuel r k
+  (t.halt, t.hiPot)
 
 /-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_pot`). -/
-def u2BoundsPot (fuel r : Nat) : Nat × Nat :=
-  let t := u2TallyPot fuel r
-  (t.halt, t.hiPot)
+def u2BoundsPot (fuel r : Nat) : Nat × Nat := u2BoundsPotK fuel r 0
 
 end Chaitin.U2

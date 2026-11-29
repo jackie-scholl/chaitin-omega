@@ -263,6 +263,31 @@ def acceptedCount (k : PState) : Nat := ((List.finRange 16).filter fun c => (fee
 #guard !(PotTable.mk (Array.replicate 1413 0)).ok
 #guard (mkPotTable potRounds).ok
 
+/-! ## The data margin, derived by hand
+
+`exploreTP … k b s` walks 4-bit symbols while at least 4 text bits are left and the data of a
+complete program to `b + k` bits; a unit is `2^{-(r+k)}`. With the potential `1` everywhere an
+open text prefix with `b` bits left counts `2^(b+k)`. The 5 symbols accepted after `!a` are `%`
+and the 4 opcodes; with 4 bits left, each opcode leaves 0 text bits, so it counts `2^k`.
+* `!a%` with `k = 0` reads past its empty data: `1` still reading. With `k = 1` both data bits
+  halt (`2`), and with `k = 2` all four 2-bit extensions halt (`4`), though only 1 bit is read:
+  each counts `2^{k-1}`.
+* `!a!a%` reads 2 bits: with `k = 1` both 1-bit prefixes still read (`2`); with `k = 2` all four
+  halt (`4`).
+* The empty text with 4 bits: `%` halts with every one of the `2^k` data extensions counted
+  (it reads nothing, and the word `%` weighs `2^k` units), and the 4 opcodes are open. -/
+
+def noDead : DeadCheck := fun _ _ _ => false
+
+#guard exploreTP noDead 100 (fun _ => 1) 0 4 (stateOf "!a") == ⟨0, 4, 1, 0⟩
+#guard exploreTP noDead 100 (fun _ => 1) 1 4 (stateOf "!a") == ⟨2, 8, 0, 0⟩
+#guard exploreTP noDead 100 (fun _ => 1) 2 4 (stateOf "!a") == ⟨4, 16, 0, 0⟩
+#guard exploreTP noDead 100 (fun _ => 1) 1 4 (stateOf "!a!a") == ⟨0, 8, 2, 0⟩
+#guard exploreTP noDead 100 (fun _ => 1) 2 4 (stateOf "!a!a") == ⟨4, 16, 0, 0⟩
+#guard exploreTP noDead 100 (fun _ => 1) 3 4 PState.init == ⟨8, 32, 0, 0⟩
+/- `k = 0` is the cut of `u2BoundsPot`. -/
+#guard u2BoundsPotK 1000 20 0 == u2BoundsPot 1000 20
+
 /-! ## Frozen regression values: 30–52 bits
 
 **Frozen from the implementation, not hand-checked.** Every length is exact (no undecided run),

@@ -51,6 +51,13 @@ theorem omega2_bounds_52 :
     (282619435499950 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525988 / 2 ^ 52 :=
   omega2_bounds_pot 1000 52 282619435499950 282619435525988 (by native_decide)
 
+/-- Text of at most 52 bits as in `omega2_bounds_52`, with the data walked to 56 bits (a data
+margin of 4). Fixes 38 bits (35 significant): `0.00010000000100001010011101110000111110`. -/
+theorem omega2_bounds_52_k4 :
+    (4521910968344537 : ℝ≥0∞) / 2 ^ (52 + 4) ≤ Ω_U2 ∧
+      Ω_U2 ≤ 4521910968415346 / 2 ^ (52 + 4) :=
+  omega2_bounds_potK 1000 52 4 4521910968344537 4521910968415346 (by native_decide)
+
 /-! The axioms: the soundness theorems use only the standard ones, the kernel-checked
 certificates add none, and each `native_decide` certificate adds the one its call introduces. -/
 
@@ -83,6 +90,19 @@ info: 'Chaitin.U2.tailOf_le_pot' depends on axioms: [propext, Classical.choice, 
 info: 'Chaitin.U2.omega2_bounds_pot' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms omega2_bounds_pot
+
+/--
+info: 'Chaitin.U2.omega2_bounds_potK' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega2_bounds_potK
+
+/--
+info: 'Chaitin.U2.omega2_bounds_52_k4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega2_bounds_52_k4._native.native_decide.ax_1_1]
+-/
+#guard_msgs in #print axioms omega2_bounds_52_k4
 
 /--
 info: 'Chaitin.U2.omega2_bounds_36' depends on axioms: [propext, Classical.choice, Quot.sound]

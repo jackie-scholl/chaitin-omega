@@ -11,7 +11,11 @@ otherwise `pot = potD` and it is `tailOf_le_weight`. The proof is by induction o
 cutoff: below it, the mass splits over the next symbol (`tailOf_eq_codes`), and `feed_key`
 transfers the inequality that `PotTable.ok` checks on the keys to the parser's actual states.
 
-`omega2_bounds_pot` turns `u2BoundsPot fuel r = (lo, hi)` into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`.
+`omega2_bounds_potK` turns `u2BoundsPotK fuel r k = (lo, hi)` into
+`lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)`, and `omega2_bounds_pot` is the case `k = 0`. The data
+margin `k` needs no new argument: a complete program reached with `b` text bits left is walked by
+`exploreD` with `b + k` bits, and `exploreD_sound` already gives its bounds in units of
+`2^{-(|p| + b + k)}`.
 -/
 
 open scoped ENNReal
@@ -407,23 +411,23 @@ theorem foldr_halt' (l : List Code) (f : Code → Tally) (x : ℝ≥0∞) :
 
 theorem exploreTP_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) {pot : PState → Nat}
     (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      tailOf Halts p * potD ≤ weight p * pot s) :
+      tailOf Halts p * potD ≤ weight p * pot s) (k : Nat) :
     ∀ (b : Nat) (s : PState) (p : Word),
     parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      (exploreTP dead fuel pot b s).BoundsP p (p.length + b)
+      (exploreTP dead fuel pot k b s).BoundsP p (p.length + (b + k))
   | b + 4, s, p, hp, hm => by
     rw [exploreTP]
     have hc : ∀ c : Code, (match feed s c with
         | none => 0
         | some s' =>
           match s'.finish with
-          | some (P, d) => exploreD dead P fuel b d
-          | none => exploreTP dead fuel pot b s' : Tally).BoundsP (p ++ c.toBits)
-            (p.length + (b + 4)) := by
+          | some (P, d) => exploreDS dead P fuel (b + k) d
+          | none => exploreTP dead fuel pot k b s' : Tally).BoundsP (p ++ c.toBits)
+            (p.length + (b + 4 + k)) := by
       intro c
       have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
         rw [parse_append, hp, Option.bind_some, parse_toBits hm]
-      have hl : p.length + (b + 4) = (p ++ c.toBits).length + b := by
+      have hl : p.length + (b + 4 + k) = (p ++ c.toBits).length + (b + k) := by
         simp [toBits_length]; omega
       cases hf : feed s c with
       | none =>
@@ -436,21 +440,22 @@ theorem exploreTP_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) {po
         | some x =>
           obtain ⟨P, d⟩ := x
           simp only
-          rw [hl]
-          refine boundsP_of_bounds (exploreD_sound hdead P fuel b d _ ?_) (exploreD_text _ _ _ _ _)
+          rw [hl, exploreDS_eq]
+          refine boundsP_of_bounds (exploreD_sound hdead P fuel (b + k) d _ ?_)
+            (exploreD_text _ _ _ _ _)
           simp [decode, hpc, hfin]
         | none =>
           simp only
           rw [hl]
-          refine exploreTP_sound hdead fuel hpot b s' _ (by simpa using hpc) ?_
+          refine exploreTP_sound hdead fuel hpot k b s' _ (by simpa using hpc) ?_
           intro bits h
           simp [PState.finish, h] at hfin
     rw [Tally.BoundsP, tailOf_eq_codes hp hm, foldr_halt, foldr_halt', ← List.sum_map_mul_right]
     exact ⟨List.sum_le_sum fun c _ => (hc c).1, List.sum_le_sum fun c _ => (hc c).2⟩
-  | 0, s, p, hp, hm => leaf 0 s p hp hm (by simp [exploreTP])
-  | 1, s, p, hp, hm => leaf 1 s p hp hm (by simp [exploreTP])
-  | 2, s, p, hp, hm => leaf 2 s p hp hm (by simp [exploreTP])
-  | 3, s, p, hp, hm => leaf 3 s p hp hm (by simp [exploreTP])
+  | 0, s, p, hp, hm => leaf (0 + k) s p hp hm (by simp [exploreTP])
+  | 1, s, p, hp, hm => leaf (1 + k) s p hp hm (by simp [exploreTP])
+  | 2, s, p, hp, hm => leaf (2 + k) s p hp hm (by simp [exploreTP])
+  | 3, s, p, hp, hm => leaf (3 + k) s p hp hm (by simp [exploreTP])
 where
   leaf (b : Nat) (s : PState) (p : Word) (hp : parse p = some ⟨s, 0, 0⟩)
       (hm : ∀ bits, s.mode ≠ .data bits) {t : Tally} (ht : t = ⟨0, 2 ^ b * pot s, 0, 0⟩) :
@@ -466,33 +471,43 @@ theorem potHi_le (t : Tally) : t.potHi ≤ potD * t.hiPot := by
   simp only [Tally.potHi, Tally.hiPot, potD]
   omega
 
-/-- Bounds on `Ω_U2` from `exploreTP`, for any `pot` that bounds the mass below open text. -/
-theorem omega2_bounds_potOf {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat)
-    {pot : PState → Nat}
-    (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      tailOf Halts p * potD ≤ weight p * pot s) :
-    let t := exploreTP dead fuel pot r PState.init
-    (t.halt : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hiPot : ℝ≥0∞) / 2 ^ r := by
-  intro t
-  have hs := exploreTP_sound hdead fuel hpot r PState.init [] rfl (by intro bits h; cases h)
-  simp only [Tally.BoundsP, List.length_nil, zero_add] at hs
+/-- Bounds on `Ω_U2` from any tally that bounds the mass below the empty word. -/
+theorem omega2_bounds_of_boundsP {t : Tally} {n : Nat} (hs : t.BoundsP [] n) :
+    (t.halt : ℝ≥0∞) / 2 ^ n ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hiPot : ℝ≥0∞) / 2 ^ n := by
   simp only [Ω_U2, div_eq_mul_inv, ENNReal.inv_pow]
   refine ⟨hs.1, ?_⟩
   have hD0 : (potD : ℝ≥0∞) ≠ 0 := by simp [potD]
   have hDt : (potD : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  have h2 : tailOf Halts [] * potD ≤ (t.hiPot : ℝ≥0∞) * 2⁻¹ ^ r * potD := by
-    calc _ ≤ (t.potHi : ℝ≥0∞) * 2⁻¹ ^ r := hs.2
-      _ ≤ ((potD * t.hiPot : Nat) : ℝ≥0∞) * 2⁻¹ ^ r := by gcongr; exact potHi_le t
+  have h2 : tailOf Halts [] * potD ≤ (t.hiPot : ℝ≥0∞) * 2⁻¹ ^ n * potD := by
+    calc _ ≤ (t.potHi : ℝ≥0∞) * 2⁻¹ ^ n := hs.2
+      _ ≤ ((potD * t.hiPot : Nat) : ℝ≥0∞) * 2⁻¹ ^ n := by gcongr; exact potHi_le t
       _ = _ := by push_cast; ring
   exact (ENNReal.mul_le_mul_iff_left hD0 hDt).mp h2
+
+/-- Bounds on `Ω_U2` from `exploreTP`, for any `pot` that bounds the mass below open text. -/
+theorem omega2_bounds_potOf {dead : DeadCheck} (hdead : dead.Sound) (fuel r k : Nat)
+    {pot : PState → Nat}
+    (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
+      tailOf Halts p * potD ≤ weight p * pot s) :
+    let t := exploreTP dead fuel pot k r PState.init
+    (t.halt : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hiPot : ℝ≥0∞) / 2 ^ (r + k) := by
+  have hs := exploreTP_sound hdead fuel hpot k r PState.init [] rfl (by intro bits h; cases h)
+  simp only [List.length_nil, zero_add] at hs
+  exact omega2_bounds_of_boundsP hs
+
+/-- **Bounds on `Ω_U2` with the potential**, the check for unreachable `%` and a data margin of
+`k` bits: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)`. -/
+theorem omega2_bounds_potK (fuel r k lo hi : Nat) (h : u2BoundsPotK fuel r k = (lo, hi)) :
+    (lo : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ (r + k) := by
+  simp only [u2BoundsPotK, u2TallyPotK, u2TallyPotWith, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact omega2_bounds_potOf deadFrom_check_sound fuel r k
+    (fun _ _ hp hm => tailOf_le_pot (mkPotTable potRounds) hp hm)
 
 /-- **Bounds on `Ω_U2` with the potential** and the check for unreachable `%`:
 `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
 theorem omega2_bounds_pot (fuel r lo hi : Nat) (h : u2BoundsPot fuel r = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ r := by
-  simp only [u2BoundsPot, u2TallyPot, u2TallyPotWith, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_potOf deadFrom_check_sound fuel r
-    (fun _ _ hp hm => tailOf_le_pot (mkPotTable potRounds) hp hm)
+    (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ r :=
+  omega2_bounds_potK fuel r 0 lo hi h
 
 end Chaitin.U2
