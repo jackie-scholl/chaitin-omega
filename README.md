@@ -98,7 +98,7 @@ One line per module; the module docstrings have the details.
 * `Search`: the dovetailed domain search (`exists_domSearch`).
 * `EncIn`: self-delimiting numbers (`encIn`, `onEncIn`, `turing_of_ait`).
 * `Machine`: a machine as a partial function (`HaltSpec.fn`).
-* `Primrec`: primitive recursion helpers.
+* `Primrec`: primitive recursion helpers and the `primrec` tactic (`fun_prop` rules).
 * `Random`: Martin-Löf tests and optimal machines (`IsOptimal`, `IsOptimal.of_simulation`).
 * `Measure`: `coverMeasure` is the fair-coin measure (`coverMeasure_eq`, `MLTest.ofCantor`).
 * `ChaitinBound`: Chaitin's bound `K(Ω↾n) ≥ n − c` for every optimal machine (`IsOptimal`).
@@ -174,8 +174,8 @@ One line per module; the module docstrings have the details.
 `Chaitin/U2/Random/`, randomness of Ω_U2:
 
 * `Primcodable`: the `Primcodable` structure on U2's types.
-* `Copies`: hand copies of the semantics written with eliminators (`execS`, `buildS`, `closeS`,
-  `feedS`, `feedBitS`).
+* `Copies`: hand copies of the semantics written with eliminators (`execS`, `stepS`, `feedS`,
+  …), each with its `*_eq` lemma.
 * `MachinePrimrec`, `ParserPrimrec`: `step`, `run` and `decode` are primitive recursive.
 * `Computable`: `Uf_partrec`, `halts_re`.
 * `MartinLof`: `U2_universal`, `chaitin`, `omega_mlRandom`.

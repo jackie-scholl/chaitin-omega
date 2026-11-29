@@ -53,10 +53,8 @@ theorem val_append_mem (u v : List Bool) :
   rw [val_append, add_one_mul]
   exact ⟨Nat.le_add_right _ _, Nat.add_lt_add_left (val_lt v) _⟩
 
-theorem val_primrec : Primrec val :=
-  Primrec.list_foldl Primrec.id (Primrec.const 0)
-    (Primrec.nat_add.comp (Primrec.nat_mul.comp (Primrec.const 2) (Primrec.fst.comp Primrec.snd))
-      ((Primrec.dom_bool Bool.toNat).comp (Primrec.snd.comp Primrec.snd))).to₂
+theorem val_primrec : Primrec val := by
+  unfold val; primrec
 
 /-- The prefix `p` as a number: the binary digits `1`, then `p`. -/
 def num (p : List Bool) : ℕ := p.foldl (fun n b => 2 * n + b.toNat) 1
@@ -110,15 +108,7 @@ theorem pre_primrec : Primrec pre := by
   let g : Unit → List (List Bool) → Option (List Bool) := fun _ l =>
     some (if l.length ≤ 1 then [] else (l[l.length.div2]?.getD []) ++ [l.length.bodd])
   have hg : Primrec₂ g := by
-    refine Primrec.option_some.comp (Primrec.ite ?_ (Primrec.const []) ?_)
-    · exact Primrec.nat_le.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 1)
-    · refine Primrec.list_append.comp ?_ ?_
-      · exact Primrec.option_getD.comp
-          (Primrec.list_getElem?.comp Primrec.snd
-            (Primrec.nat_div2.comp (Primrec.list_length.comp Primrec.snd)))
-          (Primrec.const [])
-      · exact Primrec.list_cons.comp
-          (Primrec.nat_bodd.comp (Primrec.list_length.comp Primrec.snd)) (Primrec.const [])
+    simp only [g]; primrec
   have h := Primrec.nat_strong_rec (fun (_ : Unit) N => pre N) hg (fun _ n => by
     simp only [g, List.length_map, List.length_range, Option.some.injEq]
     rw [pre]
@@ -148,11 +138,8 @@ theorem val_numeral (l t : ℕ) : val (numeral l t) = t % 2 ^ l := by
     · simp [h2]
     · simp only [h2, decide_true, Bool.toNat_true]; ring
 
-theorem numeral_primrec : Primrec₂ numeral :=
-  Primrec.list_map (Primrec.list_reverse.comp (Primrec.list_range.comp Primrec.fst))
-    (Primrec.eq.comp (Primrec.nat_mod.comp (Primrec.nat_div.comp
-      (Primrec.snd.comp Primrec.fst) (Primrec.nat_pow.comp (Primrec.const 2) Primrec.snd))
-        (Primrec.const 2)) (Primrec.const 1)).decide.to₂
+theorem numeral_primrec : Primrec₂ numeral := by
+  unfold numeral; primrec
 
 /-! ## Prefixes of a sequence -/
 
