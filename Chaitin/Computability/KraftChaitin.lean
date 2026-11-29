@@ -1,3 +1,4 @@
+import Mathlib.Algebra.Order.Floor.Div
 import Chaitin.Computability.Random
 import Chaitin.Computability.Evaln
 
@@ -33,6 +34,9 @@ variable (req : ℕ → Option (ℕ × ℕ))
 /-- The length asked for by request `i` (`0` if there is none). -/
 private def reqLen (i : ℕ) : ℕ := ((req i).map Prod.fst).getD 0
 
+private theorem reqLen_of_eq_some {i d y : ℕ} (hi : req i = some (d, y)) : reqLen req i = d := by
+  simp [reqLen, hi]
+
 /-- The weight `2^{-d}` of request `i`. -/
 private noncomputable def reqWt (i : ℕ) : ℝ :=
   if (req i).isSome then (2 : ℝ)⁻¹ ^ reqLen req i else 0
@@ -50,8 +54,7 @@ private def scaledMass (i : ℕ) : ℕ :=
 
 /-- `⌈Sᵢ 2^{dᵢ+1}⌉`. -/
 private def codeVal (i : ℕ) : ℕ :=
-  (scaledMass req i + 2 ^ (commonExp req i - (reqLen req i + 1)) - 1) /
-    2 ^ (commonExp req i - (reqLen req i + 1))
+  scaledMass req i ⌈/⌉ 2 ^ (commonExp req i - (reqLen req i + 1))
 
 /-- The codeword of request `i`. -/
 private def codeword (i : ℕ) : List Bool := numeral (reqLen req i + 1) (codeVal req i)
@@ -114,14 +117,10 @@ private theorem codeVal_bounds (i : ℕ) :
   set E := commonExp req i
   set K := 2 ^ (E - l) with hK
   have hK1 : 1 ≤ K := Nat.one_le_two_pow
-  have hdm := Nat.div_add_mod (scaledMass req i + K - 1) K
-  have hml := Nat.mod_lt (scaledMass req i + K - 1) (by omega : K > 0)
-  have key : codeVal req i * K + (scaledMass req i + K - 1) % K = scaledMass req i + K - 1 := by
-    simp only [codeVal]; rw [← hK, mul_comm]; exact hdm
-  have h1 : scaledMass req i ≤ codeVal req i * K := by
-    generalize codeVal req i * K = P at key ⊢; omega
-  have h2 : codeVal req i * K < scaledMass req i + K := by
-    generalize codeVal req i * K = P at key ⊢; omega
+  have h1 : scaledMass req i ≤ codeVal req i * K :=
+    mul_comm K _ ▸ (ceilDiv_le_iff_le_mul hK1).1 le_rfl
+  have h2 : codeVal req i * K < scaledMass req i + K :=
+    (Nat.div_mul_le_self (scaledMass req i + K - 1) K).trans_lt (by omega)
   have hE : (2 : ℝ) ^ E = (K : ℝ) * 2 ^ l := by
     rw [hK, Nat.cast_pow, Nat.cast_ofNat, ← pow_add, Nat.sub_add_cancel (le_commonExp req i)]
   have hKpos : (0 : ℝ) < K := by exact_mod_cast hK1
@@ -138,7 +137,7 @@ private theorem codeVal_bounds (i : ℕ) :
 
 private theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
     (codeVal req i : ℝ) + 1 ≤ reqMass req (i + 1) * 2 ^ (d + 1) := by
-  have hd : reqLen req i = d := by simp [reqLen, hi]
+  have hd := reqLen_of_eq_some req hi
   have hw : reqWt req i = (2 : ℝ)⁻¹ ^ d := by simp [reqWt, hi, hd]
   have := (codeVal_bounds req i).2
   rw [hd] at this
@@ -148,8 +147,7 @@ private theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
 
 private theorem val_codeword {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req i = some (d, y)) :
     val (codeword req i) = codeVal req i := by
-  have hd : reqLen req i = d := by simp [reqLen, hi]
-  rw [codeword, val_numeral, hd]
+  rw [codeword, val_numeral, reqLen_of_eq_some req hi]
   refine Nat.mod_eq_of_lt ?_
   have h1 := codeVal_succ_le req hi
   have h2 := hS (i + 1)
@@ -188,8 +186,8 @@ private theorem codeword_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi 
     (hj : req j = some (dj, yj)) {v : List Bool}
     (h : codeword req i ++ v = codeword req j) : i = j := by
   by_contra hne
-  have hdi : reqLen req i = di := by simp [reqLen, hi]
-  have hdj : reqLen req j = dj := by simp [reqLen, hj]
+  have hdi := reqLen_of_eq_some req hi
+  have hdj := reqLen_of_eq_some req hj
   have hlen := congrArg List.length h
   rw [List.length_append, length_codeword, length_codeword, hdi, hdj] at hlen
   obtain ⟨hlo, hhi⟩ := val_append_mem (codeword req i) v
@@ -287,8 +285,7 @@ private theorem kraft_chaitin_nat {M : List Bool →. ℕ} (hM : IsOptimal M)
   refine ⟨1 + c, fun i d y hi => ?_⟩
   have hK : K (kcMachine req) y ≤ (d + 1 : ℕ) := by
     refine (K_le_length (mem_kcMachine req hS hi)).trans ?_
-    rw [length_codeword]
-    simp [reqLen, hi]
+    rw [length_codeword, reqLen_of_eq_some req hi]
   calc K M y ≤ K (kcMachine req) y + c := hc y
     _ ≤ (d + 1 : ℕ) + c := by gcongr
     _ = _ := by push_cast; ring
