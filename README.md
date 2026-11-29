@@ -7,15 +7,18 @@ see [References](#references)), who got 40 bits of it from all programs of up to
 * **Bounds on `Ω_U2` to precision 53.82**:
   `296347957225654340258/2^72 ≤ Ω_U2 ≤ 296347957225654637094/2^72`, from `omega u2-run 72`,
   the compiled run of a function whose output Lean proves to bound `Ω_U2`
-  (`omega2_bounds_jobsBest`; see [How results are trusted](#how-results-are-trusted)), with the
+  (`omega2_bounds_jobs`; see [How results are trusted](#how-results-are-trusted)), with the
   open text bounded from below as well as from above.
   Precision is `-log2(hi - lo)`, the width of the interval in bits; it moves with every
   improvement, while the count of fixed leading bits jumps. The interval fixes the first 53 bits
   (50 significant): `0.00010000000100001010011101110000111110100101101111001`. They agree with
   all 40 bits the paper claims.
-* The chunked certificate `omega2_bounds_B72T72D0` (depth 72, precision 50.74, 49 fixed bits)
-  and its predecessor `omega2_bounds_D72K4` (49.36) were removed; they are at the tag
-  `archive/explorers-v1`.
+* **Certificates** (Lean theorems) in the tree go to depth 56: `omega2_bounds_56`, precision
+  44.85, fixes 44 bits (41 significant), and `omega2_pre_38` states 38 of them as a theorem about
+  the first bits of `Ω_U2`. The kernel-checked ones (no `native_decide`) go to depth 44 and fix
+  29 bits (`omega2_bounds_plain_44_dead`). The deeper chunked certificates `omega2_bounds_B72T72D0`
+  (depth 72, precision 50.74, 49 fixed bits) and `omega2_bounds_D72K4` (49.36, 48 fixed bits)
+  are at the tag `archive/explorers-v1`.
 * **U2 is universal**, both as a Turing machine (`U2_turing_universal`) and as a prefix-free
   machine (`U2_ait_universal`, with `K_invariance`), so `Ω_U2` is a Chaitin Ω.
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
@@ -23,8 +26,9 @@ see [References](#references)), who got 40 bits of it from all programs of up to
 
 The approach follows the BB(5)/BB(6) proofs: executable deciders with soundness proofs, run
 by `decide`/`native_decide` or as proved programs, with hand proofs for programs the deciders
-can't settle (none so far: up to depth 76 every finished program is settled, and the gap is
-the mass of unfinished program text). The theory that does not depend on the machine (Kraft's
+can't settle (none so far: no finished program has needed one, since the explorer bounds every
+one it reaches, if need be at full weight, and most of the gap is the mass of unfinished program
+text). The theory that does not depend on the machine (Kraft's
 inequality (Kraft 1949), prefix complexity (Chaitin 1975), Martin-Löf tests (Martin-Löf 1966),
 the compilation of Mathlib's `PartrecToTM2` machine) is in `Chaitin/Computability/` and
 `Chaitin/Compile/`.
@@ -33,8 +37,8 @@ The earlier machine `U` (Calude, Dinneen & Shu 2002) lives at the tag `archive/u
 
 ## How results are trusted
 
-Lean proves, for every depth and setting, that the bounds functions (`u2BoundsBest`,
-`u2JobsFromBest`, …) return a lower and an upper bound on `Ω_U2`. A result is either:
+Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
+`u2JobsFrom`, …) return a lower and an upper bound on `Ω_U2`. A result is either:
 
 * a **certificate**, a Lean theorem `lo/2^r ≤ Ω_U2 ≤ hi/2^r` whose computation `native_decide`
   checks (`lake build Chaitin.U2.Chunks.<name>`), or
@@ -43,9 +47,9 @@ Lean proves, for every depth and setting, that the bounds functions (`u2BoundsBe
 
 Both trust the Lean compiler and runtime, and nothing else outside the kernel: there is no
 `implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas. A run
-computes `u2RunValue` (`Chaitin/U2/Cli.lean`): the jobs of `u2JobsFromBest`, evaluated in
-parallel by `parMap` (tasks on the default thread pool) and summed with the same `sumTA`, and
-`u2RunValue_eq` proves it equal to `u2JobsFromBest … 0`. The call it prints names `u2Thresh` and
+computes `u2RunValue` (`Chaitin/U2/Cli.lean`): the jobs of `u2JobsFrom`, evaluated in
+parallel by `parMap` (tasks on the default thread pool) and summed with the same `Tally.sum`, and
+`u2RunValue_eq` proves it equal to `u2JobsFrom … 0`. The call it prints names `u2Thresh` and
 `runSplits` of `Chaitin.U2.Best`, so it elaborates as printed (`Chaitin/U2/CliTests.lean` proves
 the one of `u2-run 40`), and the output gives the Lean version. A certificate costs the computation twice
 (once to learn the numbers, once to check them), so new results are runs, and certificates are
@@ -57,15 +61,101 @@ below give precision first and fixed bits second.
 
 ## Layout
 
-| file | contents |
-|---|---|
-| `Chaitin/Computability/*.lean` | machine-independent pieces (namespace `Chaitin`; `Chaitin.Random` for randomness, `Chaitin.Universal` for compiling universal programs): `weight`, `PrefixFree` (Mathlib's `IsPrefixFree`, `prefixFree_iff`), Kraft's inequality from Mathlib's, `tailOf` and `tailOf_nil_lt_one` (`Kraft`); words as numbers `val`, `num`, `pre`, the numerals `numeral` and the prefixes `prefixOf` of a sequence (`Words`); binary expansions `binA`, `binBit`, `binPre` (`Binary`); the prefix complexity `K`, `K_le_of_prefix` and `K_le_of_computes` (`Complexity`); a partial computable function run for a bounded time, `boundedEval`, and the search `rfindB` (`Evaln`); the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn`, `onEncIn` and `turing_of_ait` (`EncIn`); a machine as a partial function, `HaltSpec.fn`, partial computable when its output register is computable (`Machine`); primitive recursion helpers (`Primrec`); Martin-Löf tests and `UniversalMachine`, with `UniversalMachine.of_simulation` (`Random`); `coverMeasure` is the fair-coin product measure of the open set a test level generates (`coverMeasure_eq`, and `MLTest.ofCantor` in `Measure`); for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin for primitive recursive requests and for a c.e. set of requests (`kraft_chaitin`, `kraft_chaitin_re` in `KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`); and `Tests` |
-| `Chaitin/Compile/*.lean` | machine-independent pieces of the compilers from Mathlib's machines (namespace `Chaitin.Universal`): stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal`, read back by `outDec` (`outDec_outVal`, `PartrecTM2`) |
-| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, facts about runs (`RunFacts`: `Reach`, `run_ne_halt_of_next`, `halt_config_unique`) and about the parser (`ParseFacts`: `feedText`, `foldlM_text`, `foldlM_data`), U2 as a partial function `Uf` (`Uf`: `HaltsWith`, `mem_Uf`), `Ω_U2`, its prefix-free domain and `omega2_le_half` (`Omega`), the check for unreachable `%` `Dead` (`closedFrom`, `deadFrom`), its soundness `DeadSound` (`closedFrom_never_halts`, `deadFrom_sound`) and its compiled form `DeadFast` (`closedFrom_eq_fast`, `deadFrom_eq_fast`), the plain explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`RunAt`, `exploreT_sound`, `omega2_bounds`, `omega2_bounds_dead`), facts about `feed` for the soundness proofs `FeedFacts` (`feed_ops`, `feed_map_key`, `feed_key`, `parse_wf`), the potential bound on open text `Potential` (`PotTable`) and its soundness `PotentialSound` (`tailOf_le_pot`), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `frontier`, and the certificates' `u2Pot` and `u2Dead`), the binary expansion of Ω_U2 and its first bits from a certificate `Digits` (`Ω2bit`, `Ω2pre`, `Ω2pre_of_bounds`), the dead check on unfinished text `TextDead` (`textDead`, `textCheck`), its soundness `TextDeadSound` (`done_prefix_body`, `textDead_sound`, `textCheck_sound`) and `TextDeadTests`, the halting mass of a configuration `HaltMass` (`hmass`, `tailOf_eq_hmass`), the bounds on it in data mode `DataBound` (`dataBound`, `BTable`) and their soundness `DataBoundSound` (`dataBound_sound`), the lower bound on open text `LowPot` (`slTable`, `qOf`, `potLo`, `qCache`), the halting of straight-line code `StraightLine` (`hmass_straight`) and the lower bound's soundness `LowPotSound` (`slNext_key`, `tailOf_ge_potLo`) and `LowPotTests`, the combined explorer and its tally `Best` (`ATally`, `sumTA`, `exploreText`, `exploreTextQ`, `exploreData`, `Charger`, `chargerTable`, `u2BoundsBest`, `u2JobValBest`, `u2JobsFromBest`) and its soundness `BestSound` (`ATally.BoundsA`, `omega2_bounds_of_boundsA`, `chargerTable_sound`, `exploreTextQ_eq`, `omega2_bounds_best`, `omega2_bounds_jobsBest`), and the certificates `Examples` and `BestExamples` |
-| `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), code at a label `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2Code`) and its correctness (`TM2`: `stmt_sim`, `eval_sim`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal`, `U2_ait_haltsWith` and `K_invariance` (`AIT`), `U2_turing_universal` and `U2_turing_haltsWith` (`Turing`), and `Tests` |
-| `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable` with `elim_primrec`, the copies of the semantics with eliminators `Copies`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` and `halts_re` (`Computable`), `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
-| `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: the kernel-checked ones at depth 44, without the check for unreachable `%` and with it (`U2Omega44`, `U2Omega44Dead`); the ones at depths 56 to 68 with the check (`U2Omega56` to `U2Omega68`) are at the tag `archive/deep-56-68` |
-| `Main.lean` | `lake exe omega`: dispatches to the commands of `Chaitin/U2/Cli.lean`, listed in one table (`commands`) that also gives their arguments, defaults and help: halting counts per bit length, bounds, `u2-run` (`u2RunValue`, `u2RunValue_eq`), chunked certificates and estimates; the certificate text of `u2-chunks-best` and its parsers in `Chaitin/U2/ChunkGen.lean`; the argument parser, `parMap` and a worker pool with a deadline in `Chaitin/Cli.lean`; the untrusted measurements of `u2-headroom` and `u2-hfrac` in `Chaitin/U2/HeadroomCli.lean`; tests in `Chaitin/U2/CliTests.lean`, with the small certificate `Chaitin/U2/ChunksTest/` |
+One line per module; the module docstrings have the details.
+
+`Chaitin/Computability/`, the theory that does not depend on the machine (namespace `Chaitin`;
+`Chaitin.Random` for randomness):
+
+* `Kraft`: `weight`, `PrefixFree`, Kraft's inequality, `tailOf`.
+* `Words`: words as numbers (`val`, `num`, `pre`), `numeral`, `prefixOf`.
+* `Binary`: binary expansions (`binA`, `binBit`, `binPre`).
+* `Complexity`: the prefix complexity `K` (`K_le_of_prefix`, `K_le_of_computes`).
+* `Evaln`: bounded runs of a partial computable function (`boundedEval`, `rfindB`).
+* `Search`: the dovetailed domain search (`exists_domSearch`).
+* `EncIn`: self-delimiting numbers (`encIn`, `onEncIn`, `turing_of_ait`).
+* `Machine`: a machine as a partial function (`HaltSpec.fn`).
+* `Primrec`: primitive recursion helpers.
+* `Random`: Martin-Löf tests and `UniversalMachine` (`UniversalMachine.of_simulation`).
+* `Measure`: `coverMeasure` is the fair-coin measure (`coverMeasure_eq`, `MLTest.ofCantor`).
+* `ChaitinBound`: Chaitin's bound `K(Ω↾n) ≥ n − c` for every `UniversalMachine`.
+* `KraftChaitin`: `kraft_chaitin`, `kraft_chaitin_re`.
+* `MartinLof`: the halting probability of a `UniversalMachine` is Martin-Löf random.
+* `Tests`.
+
+`Chaitin/Compile/`, the compiler pieces that do not depend on the machine (namespace
+`Chaitin.Universal`):
+
+* `TM2`: TM2 stacks as base-128 numbers (`enc`) and the numbering of compiled blocks
+  (`Spec.blk`).
+* `PartrecTM2`: the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding
+  `outVal` (`outDec_outVal`).
+
+`Chaitin/U2/`, the machine U2 (namespace `Chaitin.U2`):
+
+* `Syntax`, `Machine`: the parser (`feed`, `parse`, `decode`) and the semantics (`step`, `run`),
+  with the decisions on what the paper leaves open.
+* `Count`: the exact halting counts `countU2` (unproved dead check).
+* `RunFacts`, `ParseFacts`, `FeedFacts`: facts about runs (`Reach`, `halt_config_unique`), the
+  parser (`feedText`, `BState.feedProg`, `feedBit_prog`) and `feed` (`feed_ops`, `feed_map_key`,
+  `feed_key`).
+* `Uf`: U2 as a partial function (`HaltsWith`, `mem_Uf`).
+* `Omega`: `Ω_U2`, `halts_prefixFree`, `omega2_le_half`.
+* `HaltMass`: the halting mass of a configuration (`hmass`, `tailOf_eq_hmass`).
+* `Dead`, `DeadSound`, `DeadFast`: the check for unreachable `%` (`deadFrom`), its soundness
+  (`deadFrom_sound`) and its compiled form (`deadFrom_eq_fast`).
+* `Explore`, `Bounds`: the plain explorer, the kernel-checked reference (`exploreT`,
+  `u2TallyPlain`, `u2BoundsPlain`, `u2BoundsPlainDead`), and its soundness (`exploreT_sound`,
+  `omega2_bounds_plain`, `omega2_bounds_plain_dead`).
+* `Potential`, `PotentialSound`: the potential bound on open text (`PotTable`, `tailOf_le_pot`).
+* `TextDead`, `TextDeadSound`, `TextDeadTests`: the dead check on unfinished text (`textDead`,
+  `textCheck`, `textDead_sound`, `textCheck_sound`).
+* `DataBound`, `DataBoundSound`: bounds on the halting mass in data mode (`dataBound`, `BTable`,
+  `dataBound_sound`).
+* `LowPot`, `StraightLine`, `LowPotSound`, `LowPotTests`: the lower bound on open text (`potLo`,
+  `qOf`, `slTable`), the halting of straight-line code (`hmass_straight`) and the bound's
+  soundness (`tailOf_ge_potLo`).
+* `Jobs`: the text tree split into jobs (`frontier`, `u2Jobs`), and the certificates' `u2Pot`
+  and `u2Dead`.
+* `Best`, `BestSound`: the combined explorer, the production one (`Tally`, `exploreText`,
+  `exploreTextQ`, `exploreData`, `Charger`, `u2Tally`, `u2Bounds`, `u2JobVal`, `u2JobsFrom`,
+  `runSplits`), and its soundness (`Tally.Bounds`, `omega2_bounds`, `omega2_bounds_jobs`).
+* `Digits`: the first bits of Ω_U2 from bounds (`Ω2bit`, `Ω2pre`, `Ω2pre_of_bounds`).
+* `Examples`, `BestExamples`: certificates.
+* `Tests`, `CoreTests`: tests by hand derivation and frozen values; `CoreTests` checks that the
+  core (`ChaitinCore`) does not import Mathlib.
+* `Cli`, `ChunkGen`, `HeadroomCli`, `CliTests`: the `omega` commands, the certificate text of
+  `u2-chunks-best`, the untrusted measurements of `u2-headroom` and `u2-hfrac`, and their tests,
+  with the small certificate `ChunksTest/B32T32D0`.
+
+`Chaitin/U2/Universal/`, universality of U2 (namespace `Chaitin.U2.Universal`):
+
+* `Render`: printing U2 programs (`decode_render`).
+* `Run`: code at a label (`CodeAt`).
+* `Macros`: the jump and division macros.
+* `Layout`: programs laid out by label.
+* `TM2Code`, `TM2`: the compiler from TM2 machines to U2 and its correctness (`stmt_sim`,
+  `eval_sim`).
+* `Partrec`: compiled `PartrecToTM2` machines.
+* `AIT`: `U2_ait_universal`, `U2_ait_haltsWith`, `K_invariance`.
+* `Turing`: `U2_turing_universal`, `U2_turing_haltsWith`.
+* `Tests`.
+
+`Chaitin/U2/Random/`, randomness of Ω_U2:
+
+* `Primcodable`: the `Primcodable` structure on U2's types.
+* `Copies`: hand copies of the semantics written with eliminators (`execS`, `buildS`, `closeS`,
+  `feedS`, `feedBitS`).
+* `MachinePrimrec`, `ParserPrimrec`: `step`, `run` and `decode` are primitive recursive.
+* `Computable`: `Uf_partrec`, `halts_re`.
+* `MartinLof`: `U2_universal`, `chaitin`, `omega_mlRandom`.
+* `Tests`.
+
+`Chaitin/Deep/`, certificates outside the default build (target `ChaitinDeep`): `U2Omega44` and
+`U2Omega44Dead`, the kernel-checked plain bounds at depth 44 without and with the check for
+unreachable `%`. The ones at depths 56 to 68 are at the tag `archive/deep-56-68`.
+
+`Main.lean` runs the commands of `Chaitin/U2/Cli.lean`, from its table `commands`;
+`Chaitin/Cli.lean` has the argument parser, `parMap` and a worker pool with a deadline.
 
 ## Building
 
@@ -134,12 +224,15 @@ Results:
   plain lexicographic register names, where `aa` comes right after `a` (24 bits would have 6,
   with `&a,aa%` and `+a,aa%`), and forbidding a read of a register before it is written
   (20 bits would lose `&a,b%` and `+a,b%`).
-  Single-letter register names give the same counts up to 61 bits, since a ninth register
-  needs at least 20 symbols.
+  Single-letter register names give the same counts below 80 bits, whatever the counts there:
+  each instruction has at least two symbols per register it names, so a ninth register, whose
+  name has two letters, needs at least 20 symbols of text.
 * **The partial sums `Ω^k_{U2}` agree with all 61 lines printed in §6.**
 * **No halting word of up to 75 bits executes `=` more than 39 times**, so the paper's cutoff
   of 1000 branches lost nothing in this range. The most is `!a=a,b,a%` with data `0…01`.
-* **Every count up to 75 bits is exact.** From 62 bits the paper gives lower bounds. Ours are
+* **Every count up to 75 bits is exact**, as far as `countU2`'s abstract check is right: the
+  counts rest on the runs it proves dead, and that check is not proved sound in Lean (the
+  certified bounds below do not use it). From 62 bits the paper gives lower bounds. Ours are
   the paper's plus 9 at each of 62–67 bits, which fits the 9 prefixes of 61 bits (§6, `M'_61`)
   that it did not extend and that halt once per further length, and larger from 68 bits, where
   its unextended prefixes of 67 bits start to count:
@@ -151,7 +244,10 @@ Results:
 
   At 76 bits 4 runs are undecided, such as `+a,b+c,b+b,1=a,c,d%`: `a` and `c` both grow by
   the growing `b`, so they stay equal, which differences known only from exact values cannot
-  show. A relational domain (linear equalities between registers) would settle them.
+  show. A relational domain (linear equalities between registers) would settle them. The
+  explorer's checks (`deadFrom`, `dataBound`) do not track differences at all, so it charges
+  such a program its full weight as a data leaf: the program widens the gap but leaves no proof
+  to do by hand.
 
 ### Certified bounds on Ω_U2
 
@@ -170,12 +266,12 @@ that `%` is unreachable from the current configuration for every future input (`
 register is `exact n` or `≥ n`, capped at 64, `!R` gives both 0 and 1, and `=` refines both sides
 on each branch. A worklist collects the abstract configurations reachable from the current one,
 and the check verifies that the set contains it, is closed under the abstract step, and has
-none at `%`. A prefix it proves dead adds nothing. `omega2_bounds fuel r lo hi h` turns
-`u2Bounds fuel r = (lo, hi)` (without the check) into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and
-`omega2_bounds_dead` does the same for `u2BoundsDead` (with it; `omega2_bounds_dead_with` for
-any cap and search budget). The worklist is a tree map
-keyed by a list of numbers, which the kernel can evaluate: `omega2_bounds_28_dead` (in
-`Examples`) and `omega2_bounds_44_dead_kernel` (in `ChaitinDeep`) are checked by
+none at `%`. A prefix it proves dead adds nothing. `omega2_bounds_plain fuel r lo hi h` turns
+`u2BoundsPlain fuel r = (lo, hi)` (without the check) into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and
+`omega2_bounds_plain_dead` does the same for `u2BoundsPlainDead` (with it;
+`omega2_bounds_plain_dead_with` for any cap and search budget). The worklist is a tree map
+keyed by a list of numbers, which the kernel can evaluate: `omega2_bounds_plain_28_dead` (in
+`Examples`) and `omega2_bounds_plain_44_dead` (in `ChaitinDeep`) are checked by
 `decide +kernel`. The potential's table is too slow for the kernel, so the certificates that use
 the potential rely on `native_decide`. Compiled code (the `omega` commands and `native_decide`)
 runs faster equivalents, connected by proved `@[csimp]` lemmas: `closedFromFast`, the closure
@@ -198,8 +294,10 @@ text prefix; a table that fails the check falls back to full weight. The table's
 empty text is `0.06276` (rounded up), itself an upper bound on Ω_U2. The combined explorer
 (below) charges open text with it (`u2Pot`, `u2Pot_sound`).
 
-The plain explorer and the one with the check (`u2Bounds`, `u2BoundsDead`) give these
-certificates, with open text at full weight. Ω_U2 starts with 3 zeros (`%` has 4 bits), so the
+The plain explorer and the one with the check (`u2BoundsPlain`, `u2BoundsPlainDead`) give these
+certificates, with open text at full weight (`omega2_bounds_plain_20`, `_28`, `_36` and
+`omega2_bounds_plain_28_dead` in `Examples`, `omega2_bounds_plain_44` and
+`omega2_bounds_plain_44_dead` in `ChaitinDeep`). Ω_U2 starts with 3 zeros (`%` has 4 bits), so the
 significant bits are the fixed bits after them. The gap is in units of `2^{-r}`.
 
 | depth | check | lower bound | upper bound | gap | open text | still reading | undecided | precision | fixed bits | significant | checked by |
@@ -221,22 +319,22 @@ checked by `native_decide`:
 
 | depth | certificate | lower bound | upper bound | gap | precision | fixed bits | significant |
 |---|---|---|---|---|---|---|---|
-| 28 | `omega2_bounds_28_best` | `16845430/2^28` | `16845432/2^28` | 2 | 27.00 | 24 | 21 |
-| 36 | `omega2_bounds_best_36` | `4312430349/2^36` | `4312430353/2^36` | 4 | 34.00 | 31 | 28 |
+| 28 | `omega2_bounds_28` | `16845430/2^28` | `16845432/2^28` | 2 | 27.00 | 24 | 21 |
+| 36 | `omega2_bounds_36` | `4312430349/2^36` | `4312430353/2^36` | 4 | 34.00 | 31 | 28 |
 | 44 | `omega2_bounds_44` | `1103982169995/2^44` | `1103982170030/2^44` | 35 | 38.87 | 38 | 35 |
 | 48 | `omega2_bounds_48` | `17663714720222/2^48` | `17663714720434/2^48` | 212 | 40.27 | 38 | 35 |
 | 52 | `omega2_bounds_52` | `282619435525325/2^52` | `282619435525667/2^52` | 342 | 43.58 | 42 | 39 |
-| 56 | `omega2_bounds_56_best` | `4521910968407822/2^56` | `4521910968410092/2^56` | 2270 | 44.85 | 44 | 41 |
+| 56 | `omega2_bounds_56` | `4521910968407822/2^56` | `4521910968410092/2^56` | 2270 | 44.85 | 44 | 41 |
 
 `Ω2pre_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds `lo/2^r ≤ Ω_U2 ≤ hi/2^r` with
 `lo / 2^(r-k) = hi / 2^(r-k) = N` into `Ω2pre k = numeral k N`, the first `k` bits of Ω_U2
 (`Ω2pre`, from `Chaitin/U2/Random/MartinLof.lean`); `hi / 2^(r-k) = N` gives
 `hi < (N+1)·2^(r-k)`, so the top endpoint cannot carry into bit `k`. `Examples` applies it to
-the kernel-checked `omega2_bounds_36` (`omega2_pre_20`, 20 bits) and to `omega2_bounds_56_best`
+the kernel-checked `omega2_bounds_plain_36` (`omega2_pre_20`, 20 bits) and to `omega2_bounds_56`
 (`omega2_pre_38`, 38 bits).
 The paper claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper
-bound at 85 bits and lower bound at 84, without a proof of non-halting); our 53 bits agree with
-all 40,
+bound at 85 bits and lower bound at 84, without a proof of non-halting); the 44 bits of
+`omega2_bounds_56` and the 53 bits of the `u2-run 72` bounds agree with all 40,
 and our lower bound at depth 56 equals the paper's `Ω^56_{U2}` digit for digit. The open text at
 depth 60, 2764738 at full weight, equals the paper's `N_60`.
 
@@ -338,12 +436,12 @@ text threshold looks at `pot` alone.
 A charger is sound when an invariant on its states holds for every state it builds, is kept by
 every charge, and makes every bound it gives on `potD` times the halting mass `hmass P c` hold at
 every reachable configuration with all its data read (`Charger.Sound`; `BTable.Sound` for
-`chargerTable`). `omega2_bounds_best_with` gives
+`chargerTable`). `omega2_bounds_with` gives
 bounds on `Ω_U2` for any sound text check, sound charger, potential that bounds open text from
 above and lower potential that bounds it from below (`hlo`, by `tailOf_ge_potLo` for `potLo`);
-`omega2_bounds_best` is the default instance `u2BoundsBest fuel R E Ed` (`deadFrom`,
-`textCheck`, `chargerTable dbDefault`, `u2Pot`, `potLo`), and `omega2_bounds_jobsBest` the same
-for its job values `u2JobValBest` of any frontier (`u2ChunkSumBest`, `u2JobsFromBest_step`).
+`omega2_bounds` is the default instance `u2Bounds fuel R E Ed` (`deadFrom`,
+`textCheck`, `chargerTable dbDefault`, `u2Pot`, `potLo`), and `omega2_bounds_jobs` the same
+for its job values `u2JobVal` of any frontier (`u2ChunkSum`, `u2JobsFrom_step`).
 `BestExamples` has certificates at depths 36, 44 and 48.
 
 `lake exe omega u2-best R [t] [td] [fuel]` (also `u2-bounds`, `bounds`; `t` is `R` and `td` is
@@ -359,7 +457,7 @@ depth 64 at about that work), so the best setting is a uniform text depth, `t = 
 then raises `lo` without changing `hi`. The precision columns are those of the explorer with the
 data-mode bounds but neither the text check nor the lower bound (`u2-bounds-b R … 0`, at tag
 `archive/explorers-v1`), of `u2-best R R 0` without the lower bound (`potL = 0`, also at that tag) and with it
-(`u2BoundsBest`), and the time ratio is that of `u2-best R R 0` and of `u2-run R` with the lower
+(`u2Bounds`), and the time ratio is that of `u2-best R R 0` and of `u2-run R` with the lower
 bound to without:
 
 | `R` | precision: data-mode bounds only → without → with | gap without, with | fixed bits (without, with) | time ratio (`u2-best`, `u2-run`) |
@@ -378,12 +476,14 @@ the estimate from the time ratio at depth 72 is past the time limit for a run, s
 run.
 
 **Proved-program runs.** `lake exe omega u2-run R [t] [td] [fuel] [target]` evaluates
-`u2JobsFromBest fuel E Ed R splits 0` in the compiled binary, with the jobs in parallel, and
-prints its bounds and the call that `omega2_bounds_jobsBest` covers (`t` is `R` and `td` is `0`
+`u2JobsFrom fuel E Ed R splits 0` in the compiled binary, with the jobs in parallel, and
+prints its bounds and the call that `omega2_bounds_jobs` covers (`t` is `R` and `td` is `0`
 by default). `runSplits R target` refines
 the text level by level until there are at least `target` jobs (default 300). Any splits are
-sound, but a job does not apply the text check at its own root, so many jobs widen the gap a
-little: at depth 60, 460 jobs give exactly the bounds of `u2-best 60 60 0`, 1352 a slightly wider
+sound, but many jobs widen the gap a little: each job applies the text check at its own root,
+but `frontier` applies none at the prefixes it splits, and since `textCheck` holds only where an
+instruction was just finished (`PState.atBoundary`), the jobs below a split prefix that the
+check would have removed mostly escape it. At depth 60, 460 jobs give exactly the bounds of `u2-best 60 60 0`, 1352 a slightly wider
 gap. At depth 72 it gives the headline bounds, precision 53.82; without the lower bound on open
 text it reproduced `omega2_bounds_B72T72D0` exactly.
 
@@ -393,10 +493,10 @@ target `ChaitinChunks`, not in the default build) as modules under the package r
 `Jobs.lean` holds the settings, the cuts, the thresholds `E` and `Ed` and the frontier, the text
 prefixes that are split into their children (first uniformly, then wherever a job's cost, the
 nodes its value visits with 8 fewer text bits, exceeds a quarter of a slice's share, so the same
-arguments give the same files), and each slice module `C<i>` proves `u2ChunkSumBest … a n = ⟨…⟩`
+arguments give the same files), and each slice module `C<i>` proves `u2ChunkSum … a n = ⟨…⟩`
 by `native_decide` with the value the generator computed in parallel. The top module chains the
-slices with `u2JobsFromBest_step` and `u2JobsFromBest_of_length`, applies
-`omega2_bounds_jobsBest` (any frontier gives sound bounds, `frontier_boundsBest`) and checks that
+slices with `u2JobsFrom_step` and `u2JobsFrom_of_length`, applies
+`omega2_bounds_jobs` (any frontier gives sound bounds, `frontier_bounds`) and checks that
 the theorem uses no axioms beyond the standard ones and those of its own `native_decide` calls.
 Running the generator again with the same arguments keeps the frontier, the cuts and every slice
 already written. `Chaitin.U2.ChunksTest.B32T32D0` (written by
@@ -423,7 +523,7 @@ potential on open text with a data margin `k` (the data of complete programs wal
 the text), the text check, the data-mode bounds, the adaptive thresholds with the full-weight
 leaf charge, and the lower bound on open text. Their results, as made by those explorers:
 
-* The potential with `deadFrom` (`u2-bounds r`), in units of `2^{-r}`: gap 3069 at depth 44
+* The potential with `deadFrom` (`u2-bounds r` at that tag; `u2-bounds` now runs `u2-best`), in units of `2^{-r}`: gap 3069 at depth 44
   (precision 32.42, 32 fixed bits), 5615 at 48 (35.54), 26038 at 52 (37.33), 56553 at 56
   (40.21), 324136 at 60 (41.69), 1010448 at 64 (44.05), 4303179 at 68 (45.96), 16849873 at 72
   (47.99) and 91785149 / 2^76 at 76 (49.55); certified by `native_decide` at 44, 48 and 52.
@@ -442,10 +542,10 @@ leaf charge, and the lower bound on open text. Their results, as made by those e
   | 68 | 4303179 (45.96) | 1132718 (47.89) | 675210 (48.64) | – | – |
   | 72 | 16849873 (47.99) | 6534931 (49.36) | – | – | – |
 
-  The previous headline certificate, `omega2_bounds_D72K4` (text depth 72, data to 76 bits,
-  chunked in 16 slices), had `4741567315610379263291/2^76 ≤ Ω_U2 ≤ 4741567315610483822178/2^76`,
-  precision 49.36, and fixed 48 bits (`omega2_pre_48`). `omega2_bounds_52_k4` (data to 56 bits)
-  fixed 38.
+  The certificate `omega2_bounds_D72K4` (text depth 72, data to 76 bits, chunked in 16 slices)
+  had `4741567315610379263291/2^76 ≤ Ω_U2 ≤ 4741567315610483822178/2^76`, precision 49.36, and
+  fixed 48 bits (`omega2_pre_48`); `omega2_bounds_52_k4` (data to 56 bits) fixed 38. Both are at
+  the tag `archive/explorers-v1`.
 * The text check, with the potential (`u2-bounds-x`): open text −7.8% at depth 52, −13.9% at 56
   and −10.5% at 60, text states walked −11% to −14%, precision 37.33 → 37.35, 40.21 → 40.30 and
   41.69 → 41.71.

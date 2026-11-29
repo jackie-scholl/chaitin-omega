@@ -420,7 +420,7 @@ theorem slSound_iter {B : List Instr} {q : Nat}
     (hB : q = 0 ∨ (B.all fun i => i.regsBelow (progQ B).nregs && i != .halt) = true) :
     ∀ n F, LoSound B q F → LoSound B q (slIter n F)
   | 0, _, h => h
-  | n + 1, F, h => slSound_iter hq hB n _ (slSound_step hq hB h)
+  | n + 1, _, h => slSound_iter hq hB n _ (slSound_step hq hB h)
 
 /-- **The lower bound on open text.** For every number of rounds `n`, the words extending a text
 prefix `p` at a symbol boundary weigh at least `2^{-|p|} · potLoWith F prm s / potD`, with `F`

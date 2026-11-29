@@ -4,11 +4,11 @@ import Chaitin.U2.Explore
 import Chaitin.U2.DeadSound
 
 /-!
-# Soundness of the U2 explorer
+# Soundness of the plain U2 explorer
 
-`omega2_bounds_plain fuel r lo hi h` turns `u2BoundsPlain fuel r = (lo, hi)` (`Chaitin.U2.Explore`) into
-`lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and `omega2_bounds_plain_dead_with` does the same with `deadFrom`. The
-steps:
+`omega2_bounds_plain fuel r lo hi h` turns `u2BoundsPlain fuel r = (lo, hi)`
+(`Chaitin.U2.Explore`) into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and `omega2_bounds_plain_dead_with`
+does the same with `deadFrom`. The steps:
 * `brent_holds`: each outcome of `brent` is what the run does (`Outcome.Holds`);
 * `tailOf_eq_codes`: at a symbol boundary in program text, the mass below a prefix is the sum
   over the 16 symbols, since no word ends inside a symbol (`not_halts_partial`), and

@@ -116,7 +116,7 @@ theorem step_pad {Q P : Program} {N : Nat} {ins : Instr} {c c' d : Config}
       · split at hd
         · next hl =>
           cases hd
-          rw [ite_cond_eq_true _ _ (eq_true (by omega))]
+          rw [ite_eq_left_of_eq_true _ _ (eq_true (by omega))]
           exact ⟨_, rfl, ⟨rfl, hpad.2⟩⟩
         · cases hd
       · contradiction
@@ -197,7 +197,7 @@ theorem hmass_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
                 revert hd
                 simp only [step, hQi, exec]
                 first
-                | (split_ifs <;> intro hd <;> cases hd <;> simp [Config.put, Config.adv, hsz])
+                | (split_ifs <;> intro hd <;> cases hd <;> simp [Config.adv, hsz])
                 | (intro hd; cases hd; simp [Config.put, Config.adv, hsz])
               exact ih d d' hds hpd
       · by_cases heq : c.pc = Bl.length

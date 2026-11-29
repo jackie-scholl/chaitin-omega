@@ -37,8 +37,11 @@ or `Chaitin/U2/CliTests.lean` fails.
   `Best` (library `ChaitinCore`). `Chaitin/U2/CoreTests.lean` checks this: a new core module goes
   in the `ChaitinCore` roots in `lakefile.toml` and in the imports of that test.
 - Any change to the semantics in U2's `Syntax.lean` or `Machine.lean` must keep its tests
-  (`Chaitin/U2/Tests.lean`) passing (via `lake build`), and must update the "decisions" list in
-  the `Syntax.lean` docstring and in the README. If the
+  (`Chaitin/U2/Tests.lean`) passing (via `lake build`), must update the "decisions" list in
+  the `Syntax.lean` docstring and in the README, and must update the hand copies of the
+  semantics to match: `execS`, `buildS`, `closeS`, `feedS` and `feedBitS` in
+  `Chaitin/U2/Random/Copies.lean`, and `BState.feedProg` in `Chaitin/U2/ParseFacts.lean`
+  (linked to `BState.feedBit` by `feedBit_prog`). If the
   change alters an expected test value, derive the new value by hand; never just copy what the
   code now gives.
 - Mathlib has deprecated the `ENNReal.`-prefixed tsum lemmas. Use the generic names
