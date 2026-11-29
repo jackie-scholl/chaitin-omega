@@ -11,7 +11,8 @@ state `s`), the charge is `2^b · pot s`, in units of `2^{-r} / potD`. Below the
 combined explorer `exploreText` with `b + extra` bits, both thresholds `0`, no text check and no
 lower potential gives an interval on the true mass (halting words found plus data-mode lower
 bounds, and that plus whatever is still open). The ratio of the interval to the charge is what an
-ideal potential would charge instead. It prints the totals, and the ratios by parser key.
+ideal potential would charge instead. It prints the totals, and the ratios by parser key, next to
+the lower potential `potLo` of the combined explorer (`flo`).
 
 `omega u2-hfrac L extra` prints, per text length up to `L` symbols, the mass of the complete
 texts and the interval on the halting mass below them (data walked `extra` bits by
@@ -64,37 +65,13 @@ structure Acc where
   hi : Nat := 0
   /-- The number of leaves. -/
   leaves : Nat := 0
-  /-- The straight-line lower bound `qlo(B) · F(key)`. -/
+  /-- The lower potential `potLo` of the combined explorer. -/
   flo : Nat := 0
   deriving Inhabited
 
 /-- The totals of two sets of leaves together. -/
 def Acc.add (a b : Acc) : Acc :=
   ⟨a.charge + b.charge, a.lo + b.lo, a.hi + b.hi, a.leaves + b.leaves, a.flo + b.flo⟩
-
-/-- `F` at a state: `potD` in data mode, `0` inside `=` or without an index. -/
-def fAt (F : Array Nat) (s : PState) : Nat :=
-  match s.mode with
-  | .data _ => potD
-  | .ops .eq _ _ => 0
-  | _ => match s.kidx with
-    | some i => F.getD i 0
-    | none => 0
-
-/-- `n` rounds of the straight-line lower potential `F` per parser key: the mean of `fAt` over
-the 16 symbols, 0 inside `=`. -/
-def fIter : Nat → Array Nat → Array Nat
-  | 0, F => F
-  | n + 1, F => fIter n (allKeys.map fun k =>
-      match k.mode with
-      | .ops .eq _ _ => 0
-      | _ => ((List.finRange 16).foldl (init := 0) fun acc c =>
-          acc + match feed k c with
-            | none => 0
-            | some s' => fAt F s') / 16).toArray
-
-/-- `Q = B ++ [%]` for the finished code `B` of `s`. -/
-def progQ (s : PState) : Program := ⟨(Instr.halt :: s.done).reverse.toArray, s.nregs⟩
 
 /-- The settings and accumulators of `walk`. -/
 structure HEnv where
@@ -110,8 +87,6 @@ structure HEnv where
   byDone : IO.Ref (Std.HashMap Nat Acc)
   /-- The totals over all leaves. -/
   total : IO.Ref Acc
-  /-- The straight-line lower potential per parser key, from `fIter`. -/
-  F : Array Nat
 
 /-- Walk the text to the leaves of depth `r`; charges in units of `2^{-(r+extra)} / potD`. -/
 partial def walk (e : HEnv) : Nat → PState → IO Unit
@@ -126,9 +101,7 @@ partial def walk (e : HEnv) : Nat → PState → IO Unit
   | b, s => do
     let charge := 2 ^ (b + e.extra) * e.pot s
     let t := exploreText ⟨e.dead, fun _ => false, u2Charger, e.pot, fun _ => 0⟩ 1000 0 0 (b + e.extra) s
-    let Q := progQ s
-    let q := (dataBound Q dbDefault 0 (Array.replicate Q.nregs 0)).1
-    let flo := 2 ^ (b + e.extra) * (q * fAt e.F s / potD)
+    let flo := 2 ^ (b + e.extra) * potLo s
     let a : Acc := ⟨charge, potD * t.halt + t.dlo, potD * (t.halt + t.undec) + t.text + t.dhi, 1, flo⟩
     let i := (s.kidx.filter (· < allKeys.length)).getD allKeys.length
     e.byKey.modify fun h => h.alter i fun o => some ((o.getD {}).add a)
@@ -141,18 +114,15 @@ def ratio (x y : Nat) : String := if y == 0 then "-" else fmtF (x.toFloat / y.to
 /-- `u2-headroom`: prints the totals of `walk` to depth `r`, then the `top` parser keys by charge
 and the totals by finished instructions. -/
 def u2Headroom (r extra top : Nat) : IO Unit := do
-  let tb := mkPotTable potRounds
-  let ok := tb.ok
   let e : HEnv := {
-    extra, pot := tb.potIf ok, dead := u2Dead,
-    byKey := ← IO.mkRef {}, byDone := ← IO.mkRef {}, total := ← IO.mkRef {},
-    F := fIter 300 (Array.replicate allKeys.length 0) }
+    extra, pot := u2Pot, dead := u2Dead,
+    byKey := ← IO.mkRef {}, byDone := ← IO.mkRef {}, total := ← IO.mkRef {} }
   walk e r PState.init
   let t ← e.total.get
   let u := (potD * 2 ^ extra).toFloat
   IO.println s!"u2-headroom r {r} extra {extra}: open text leaves {t.leaves}, units 2^-{r}"
   IO.println s!"  charge {fmtF (t.charge.toFloat / u) 1}, true mass in [{fmtF (t.lo.toFloat / u) 1}, {fmtF (t.hi.toFloat / u) 1}]; mass / charge in [{ratio t.lo t.charge}, {ratio t.hi t.charge}]"
-  IO.println s!"  straight-line lower bound {fmtF (t.flo.toFloat / u) 1} ({ratio t.flo t.charge} of the charge); F(init) = {fmtF ((fAt e.F PState.init).toFloat / potD.toFloat) 5}, T(init) = {fmtF ((e.pot PState.init).toFloat / potD.toFloat) 5}"
+  IO.println s!"  lower potential potLo {fmtF (t.flo.toFloat / u) 1} ({ratio t.flo t.charge} of the charge); F(init) = {fmtF ((slAt slTable PState.init).toFloat / potD.toFloat) 5}, T(init) = {fmtF ((e.pot PState.init).toFloat / potD.toFloat) 5}"
   IO.println s!"  an ideal potential removes between {fmtF (100 * (1 - t.hi.toFloat / t.charge.toFloat))}% and {fmtF (100 * (1 - t.lo.toFloat / t.charge.toFloat))}% of the open text"
   let ks : List (Nat × Acc) := (← e.byKey.get).toList.mergeSort fun (a b : Nat × Acc) => a.2.charge ≥ b.2.charge
   IO.println s!"by parser key ({ks.length} keys), top {top} by charge: charge, share, mass/charge lo..hi, leaves"

@@ -200,43 +200,45 @@ def chunksWith (m : ChunkCert) (root : System.FilePath) : IO UInt32 := do
 
 /-! ### `u2-estimate-best` -/
 
-/-- Estimate the cost and the result of a chunked certificate (`u2-chunks-best`) with the job
-value `jv` (a `Tally` in units of `2^{-n}` and `2^{-n} / potD`), without running it: build a
-frontier as `u2-chunks-best` does (a finer one, so that the sample has more jobs), time and tally
-every job with `shift` fewer text bits, stratify the jobs by that time, run a random sample
-(seeded) from every stratum at the full depth within a time budget, and scale the sampled times
-and tallies up to all jobs. Every phase stops starting runs at its deadline, and the command stops
-waiting for runs within 3 minutes: it exits with 1 when a run was still going at the end. Untrusted: nothing here is a proof. -/
-def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fuel : Nat) :
-    IO UInt32 := do
-  let hw := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
-  let threads := if threads == 0 then hw else threads
-  let shift := if r ≤ 76 then min 8 r else r - 68
-  let strataWanted := 8
-  let tStart ← IO.monoMsNow
-  let workers := hw
-  IO.println s!"{label}: an untrusted estimate from sampled runs, not a proof"
-  let stragglers ← IO.mkRef false
-  let force (x : Tally) := x.halt + x.text == 0
+/-- Whether a proxy or sampled run of `u2-estimate-best` may be stopped: it found nothing yet. -/
+def estimateForce (x : Tally) : Bool := x.halt + x.text == 0
+
+/-- The proxy of `u2-estimate-best`: the frontier at depth `r` as `u2-chunks-best` builds it (a
+finer one, so that the sample has more jobs), with every job's time and tally with `shift` fewer
+text bits, refined for at most 40 s from `tStart`. `none` when the first round did not finish
+within 60 s; a round cut short sets `stragglers`. -/
+def estimateFrontier (jv : Job → Tally) (r shift workers tStart : Nat)
+    (stragglers : IO.Ref Bool) : IO (Option (List (List Nat) × Array Job × Array (Nat × Tally))) :=
   let measure (todo : Array Job) : IO (Option (Array (Nat × Tally))) := do
     let (out, going) ← pool workers (todo.map (·.dropBits shift))
-      (fun j => jv (freshJob j)) force
+      (fun j => jv (freshJob j)) estimateForce
       (tStart + 40000) (tStart + 60000)
     unless going.isEmpty do stragglers.set true
     return out.mapM id
-  let report (_ _ _ : Nat) : IO Unit := pure ()
   let more (round : Nat) : IO Bool := do return round < 8 && (← IO.monoMsNow) - tStart ≤ 40000
-  let some (splits, jobs, px) ← refineFrontier r 64 measure more report
-    | IO.eprintln s!"the first {shift}-bit proxy round did not finish within 60 s: depth {r} is too deep to estimate"
-      IO.Process.exit 1
-  let tProxy ← IO.monoMsNow
-  let pxTotal := px.foldl (· + ·.1) 0
-  IO.println s!"frontier: {jobs.size} jobs ({splits.length} split prefixes); every job run with {shift} fewer text bits: {pxTotal / 1000000} ms CPU, {tProxy - tStart} ms wall with the refinement"
-  if ← stragglers.get then
-    IO.println "  the last refinement round did not finish in time and was dropped"
-  (← IO.getStdout).flush
-  let scale := jobs.map fun j => 2 ^ (min j.bits shift)
-  let lo0 := (Array.range jobs.size).foldl (fun a i => a + scale[i]! * px[i]!.2.lo potD) 0
+  refineFrontier r 64 measure more fun _ _ _ => pure ()
+
+/-- A sampled run of `u2-estimate-best`: its stratum, its job, its time in nanoseconds and its
+tally (`0` for a run still going). -/
+abbrev SampleRun := Nat × Nat × Nat × Tally
+
+/-- The sample of `u2-estimate-best`. -/
+structure Sample where
+  /-- The jobs sorted by proxy cost. -/
+  order : Array Nat
+  /-- The strata: ranges of `order` of similar total proxy cost. -/
+  strata : Array (Nat × Nat)
+  /-- The runs that finished. -/
+  done : Array SampleRun
+  /-- The runs still going at the end, at their elapsed time: a lower bound on their time. -/
+  going : Array SampleRun
+
+/-- Sort the jobs into 8 strata by their proxy cost `px`, run a random sample (seeded) of about
+`samples` jobs, equally many from every stratum, at the full depth within a time budget, and print
+what was sampled. -/
+def estimateSample (jv : Job → Tally) (jobs : Array Job) (px : Array (Nat × Tally))
+    (samples workers tStart tProxy : Nat) : IO Sample := do
+  let strataWanted := 8
   -- Strata: the jobs sorted by proxy cost, cut into ranges of similar total proxy cost.
   let order := (Array.range jobs.size).qsort fun a b => px[a]!.1 < px[b]!.1
   let strata := (cutSlices (order.map (px[·]!.1)) strataWanted).filter (·.2 > 0)
@@ -255,14 +257,15 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   let budget := min 60000 (max 10000 (110000 - elapsed))
   let deadline := min (tProxy + budget) (tStart + 140000)
   let hard := min (deadline + 25000) (tStart + 165000)
-  let (out, going) ← pool workers queue (fun (_, j) => jv (freshJob jobs[j]!)) force deadline hard
+  let (out, going) ← pool workers queue (fun (_, j) => jv (freshJob jobs[j]!)) estimateForce deadline
+    hard
   let tSample ← IO.monoMsNow
   let now ← IO.monoNanosNow
-  let mut res : Array (Nat × Nat × Nat × Tally) := #[]
+  let mut res : Array SampleRun := #[]
   for (h, j) in queue, o in out do
     if let some (ns, x) := o then res := res.push (h, j, ns, x)
   -- Runs still going: their elapsed time is a lower bound on their time; their tally is unknown.
-  let censored : Array (Nat × Nat × Nat × Tally) := going.map fun (i, t0) =>
+  let censored : Array SampleRun := going.map fun (i, t0) =>
     let (h, j) := queue[i]!
     (h, j, now - t0, 0)
   let unfinished := censored.size
@@ -270,6 +273,16 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   IO.println s!"sampled {res.size} of {queue.size} queued jobs (up to {quota} per stratum) on {workers} threads in {tSample - tProxy} ms; sampling budget {budget / 1000} s{if cut then ", which cut the sample short" else ""}"
   if unfinished > 0 then
     IO.println s!"  {unfinished} runs were still going at {(hard - tProxy) / 1000} s: they count at their elapsed time in the CPU time, which is then a lower bound, and not in the gap (biased low where they are)"
+  return { order, strata, done := res, going := censored }
+
+/-- Print the estimates of `u2-estimate-best` from the sample `smp`: the CPU and wall time, the
+gap, `lo` and the bits fixed, scaled up from the sample to all jobs, and the times by stratum. -/
+def estimateReport (r n shift fuel threads workers : Nat) (jobs : Array Job)
+    (px : Array (Nat × Tally)) (smp : Sample) : IO Unit := do
+  let { order, strata, done := res, going := censored } := smp
+  let unfinished := censored.size
+  let scale := jobs.map fun j => 2 ^ (min j.bits shift)
+  let lo0 := (Array.range jobs.size).foldl (fun a i => a + scale[i]! * px[i]!.2.lo potD) 0
   -- The quantities: full-depth `y` against the proxy `x`, per job.
   -- The width of the charges of the open text and the data leaves, in units of `1 / potD`.
   let wid (t : Tally) : Nat := t.text + t.dhi - t.dlo
@@ -283,18 +296,18 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
       fun j => (scale[j]! * wid px[j]!.2).toFloat / potF),
     ("undec", true, fun _ _ t => t.undec.toFloat, fun j => (scale[j]! * px[j]!.2.undec).toFloat),
     ("gap", true, fun _ _ t => gapOf t, fun j => scale[j]!.toFloat * gapOf px[j]!.2)]
-  let est (smp : Array (Nat × Nat × Nat × Tally))
+  let est (rs : Array SampleRun)
       (q : String × Bool × (Nat → Nat → Tally → Float) × (Nat → Float)) : Est := Id.run do
     let (_, ratio, fy, fx) := q
-    let ys := smp.map fun (_, j, ns, t) => fy j ns t
-    let xs := smp.map fun (_, j, _, _) => fx j
+    let ys := rs.map fun (_, j, ns, t) => fy j ns t
+    let xs := rs.map fun (_, j, _, _) => fx j
     let fb := if ratio then (if sumF xs > 0 then sumF ys / sumF xs else 0)
-      else if smp.isEmpty then 0 else sumF ys / smp.size.toFloat
+      else if rs.isEmpty then 0 else sumF ys / rs.size.toFloat
     let mut e : Est := 0
     for h in [0:strata.size] do
       let (a, m) := strata[h]!
       let X := sumF ((order.extract a (a + m)).map fx)
-      let sel := (Array.range smp.size).filter fun i => smp[i]!.1 == h
+      let sel := (Array.range rs.size).filter fun i => rs[i]!.1 == h
       e := e + stratumEst m X (sel.map (ys[·]!)) (sel.map (xs[·]!)) ratio fb
     return e
   let es := #[est (res ++ censored) qs[0]!] ++ (qs.extract 1 qs.size).map (est res)
@@ -330,10 +343,39 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
     let still := if cs.isEmpty then "" else s!"; {cs.size} still going after {ms (cs.foldl min cs[0]!)} ms or more"
     IO.println s!"  {h}: {m} jobs, proxy {ms (pxs.foldl min pxs[0]!)}–{ms (pxs.foldl max 0)} ms; sampled {ts.size}, mean {ms mean} ms, max {ms (ts.foldl max 0)} ms{still}"
   IO.println s!"a full certificate (lake build of its slices, each computed once): about {fmtF wall 0} s on {threads} threads, which {if wall < 180 then "looks like it fits" else "does not fit"} in 3 minutes; one thread at most about {fmtF cpuS 0} s (a thread running alone is faster than one of {workers}); slices of about a minute: {max 1 (cpuS / sliceSecs).ceil.toUInt64.toNat}"
+
+/-- Estimate the cost and the result of a chunked certificate (`u2-chunks-best`) with the job
+value `jv` (a `Tally` in units of `2^{-n}` and `2^{-n} / potD`), without running it: build a
+frontier and time and tally every job with `shift` fewer text bits (`estimateFrontier`), stratify
+the jobs by that time and run a random sample from every stratum at the full depth
+(`estimateSample`), and scale the sampled times and tallies up to all jobs (`estimateReport`).
+Every phase stops starting runs at its deadline, and the command stops waiting for runs within 3
+minutes: it exits with 1 when a run was still going at the end. Untrusted: nothing here is a
+proof. -/
+def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fuel : Nat) :
+    IO UInt32 := do
+  let hw := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
+  let threads := if threads == 0 then hw else threads
+  let shift := if r ≤ 76 then min 8 r else r - 68
+  let tStart ← IO.monoMsNow
+  let workers := hw
+  IO.println s!"{label}: an untrusted estimate from sampled runs, not a proof"
+  let stragglers ← IO.mkRef false
+  let some (splits, jobs, px) ← estimateFrontier jv r shift workers tStart stragglers
+    | IO.eprintln s!"the first {shift}-bit proxy round did not finish within 60 s: depth {r} is too deep to estimate"
+      IO.Process.exit 1
+  let tProxy ← IO.monoMsNow
+  let pxTotal := px.foldl (· + ·.1) 0
+  IO.println s!"frontier: {jobs.size} jobs ({splits.length} split prefixes); every job run with {shift} fewer text bits: {pxTotal / 1000000} ms CPU, {tProxy - tStart} ms wall with the refinement"
+  if ← stragglers.get then
+    IO.println "  the last refinement round did not finish in time and was dropped"
+  (← IO.getStdout).flush
+  let smp ← estimateSample jv jobs px samples workers tStart tProxy
+  estimateReport r n shift fuel threads workers jobs px smp
   IO.println s!"done in {(← IO.monoMsNow) - tStart} ms"
   (← IO.getStdout).flush
-  if unfinished > 0 then
-    IO.eprintln s!"cut short: {unfinished} sampled runs did not finish"
+  if smp.going.size > 0 then
+    IO.eprintln s!"cut short: {smp.going.size} sampled runs did not finish"
     IO.Process.exit 1
   -- Proxy runs of a dropped round may still be going; exiting stops them.
   if ← stragglers.get then IO.Process.exit 0
