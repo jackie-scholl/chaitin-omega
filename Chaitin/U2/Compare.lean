@@ -24,7 +24,7 @@ A configuration is a comma-separated list of names from `variants` and `key=valu
 
 namespace Chaitin.U2.Compare
 
-open Chaitin.Cli Chaitin.U2.Cli
+open Chaitin.Cli Chaitin.U2.Cli Chaitin.U2.Estimate
 
 /-- The knobs of a job value. `t = none` stands for `R`. -/
 structure Config where
@@ -361,10 +361,7 @@ def compareCommand : Command :=
     run := fun a => compare (a.nat 0) (a.str 1) (a.str 2) (a.nat 3) (a.nat 4) (a.nat 5) (a.nat 6)
       (a.nat 7) }
 
-/-- The commands of `omega`: those of `Chaitin.U2.Cli` and `u2-compare`. -/
-def commands : List Command := Cli.commands ++ [compareCommand]
-
-/-- The entry point of `omega`. -/
-def main (args : List String) : IO UInt32 := dispatch "omega" commands args
+/-- The commands of this module, which `omega` (`Main.lean`) adds to those of `Chaitin.U2.Cli`. -/
+def commands : List Command := [compareCommand]
 
 end Chaitin.U2.Compare
