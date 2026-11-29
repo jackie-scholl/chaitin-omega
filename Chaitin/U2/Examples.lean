@@ -7,7 +7,7 @@ import Chaitin.U2.Digits
 
 Every word of at most `r` bits. Depths 20 to 36 use the plain bounds (`omega2_bounds`), with
 the full weight of each open prefix in the upper bound, and are checked by the kernel
-(`decide +kernel`). Depths 44 to 52 use the check for unreachable `%` and the potential bound on
+(`decide +kernel`); so is `omega2_bounds_28_dead`, with the check for unreachable `%`. Depths 44 to 52 use the check for unreachable `%` and the potential bound on
 open text (`omega2_bounds_pot`) and `native_decide`; the deeper certificates are in
 `Chaitin/Deep/`. Run `lake exe omega u2-bounds r` (or `u2-bounds-plain r`) for the numbers. Ω_U2 starts with 3 zeros (`%` alone has 4 bits), so
 the significant bits are the fixed bits after them.
@@ -34,6 +34,12 @@ theorem omega2_bounds_28 :
 theorem omega2_bounds_36 :
     (4312430100 : ℝ≥0∞) / 2 ^ 36 ≤ Ω_U2 ∧ Ω_U2 ≤ 4312433510 / 2 ^ 36 :=
   omega2_bounds 100 36 4312430100 4312433510 (by decide +kernel)
+
+/-- Every word of at most 28 bits, with the check for unreachable `%`, checked by the kernel. At
+this depth the check removes nothing, so the bounds are those of `omega2_bounds_28`. -/
+theorem omega2_bounds_28_dead :
+    (16845386 : ℝ≥0∞) / 2 ^ 28 ≤ Ω_U2 ∧ Ω_U2 ≤ 16845813 / 2 ^ 28 :=
+  omega2_bounds_dead 1000 28 16845386 16845813 (by decide +kernel)
 
 /-- Every word of at most 44 bits, with the check for unreachable `%` and the potential. Fixes
 32 bits (29 significant): `0.00010000000100001010011101110000`. -/
@@ -132,6 +138,11 @@ info: 'Chaitin.U2.Ω2pre_of_bounds' depends on axioms: [propext, Classical.choic
 info: 'Chaitin.U2.omega2_pre_20' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms omega2_pre_20
+
+/--
+info: 'Chaitin.U2.omega2_bounds_28_dead' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms omega2_bounds_28_dead
 
 /--
 info: 'Chaitin.U2.omega2_bounds_36' depends on axioms: [propext, Classical.choice, Quot.sound]
