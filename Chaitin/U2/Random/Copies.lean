@@ -90,6 +90,7 @@ theorem finishTok_eq : finishTok = finishTokS := by
   funext n t
   cases t <;> rfl
 
+/-- The register of a register argument; `none` for a constant. -/
 def argReg (a : Arg) : Option ℕ := a.elim some fun _ => none
 
 /-- `Op.build` with list lookups in place of list patterns. -/

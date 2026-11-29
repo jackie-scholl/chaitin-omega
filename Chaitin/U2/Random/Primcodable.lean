@@ -25,6 +25,7 @@ theorem elim_primrec {T S : Type*} [Primcodable T] [Primcodable S] {e : T → S}
 
 /-! ## Operands -/
 
+/-- A register as `inl`, a constant as `inr`. -/
 def argEquiv : Arg ≃ ℕ ⊕ ℕ where
   toFun | .reg r => .inl r | .const k => .inr k
   invFun | .inl r => .reg r | .inr k => .const k
@@ -33,6 +34,7 @@ def argEquiv : Arg ≃ ℕ ⊕ ℕ where
 
 instance : Primcodable Arg := Primcodable.ofEquiv _ argEquiv
 
+/-- A non-dependent eliminator for `Arg`. -/
 def Arg.elim {τ : Sort*} (f g : ℕ → τ) : Arg → τ
   | .reg r => f r
   | .const k => g k
@@ -53,8 +55,10 @@ theorem arg_const_primrec : Primrec Arg.const :=
 
 /-! ## Instructions -/
 
+/-- The sum of the fields of `Instr`'s constructors `eq`, `set`, `add`, `read` and `halt`. -/
 abbrev InstrS := (ℕ × Arg × ℕ) ⊕ (ℕ × Arg) ⊕ (ℕ × Arg) ⊕ ℕ ⊕ Unit
 
+/-- Each instruction as its constructor's summand of `InstrS`. -/
 def instrEquiv : Instr ≃ InstrS where
   toFun
     | .eq r x t => .inl (r, x, t)
@@ -123,6 +127,7 @@ theorem instr_read_primrec : Primrec Instr.read :=
 
 /-! ## Programs, configurations and results -/
 
+/-- A program as its body and its number of registers. -/
 def programEquiv : Program ≃ Array Instr × ℕ :=
   ⟨fun P => (P.body, P.nregs), fun p => ⟨p.1, p.2⟩, fun _ => rfl, fun _ => rfl⟩
 
@@ -138,6 +143,7 @@ theorem program_mk_primrec {f : α → Array Instr} {g : α → ℕ} (hf : Primr
     (hg : Primrec g) : Primrec fun a => Program.mk (f a) (g a) :=
   (Primrec.of_equiv_symm (e := programEquiv)).comp (Primrec.pair hf hg)
 
+/-- A configuration as its `pc`, registers and unread input. -/
 def configEquiv : Config ≃ ℕ × Array ℕ × List Bool :=
   ⟨fun c => (c.pc, c.regs, c.input), fun p => ⟨p.1, p.2.1, p.2.2⟩, fun _ => rfl, fun _ => rfl⟩
 
@@ -158,6 +164,7 @@ theorem config_mk_primrec {f : α → ℕ} {g : α → Array ℕ} {h : α → Li
   (Primrec.of_equiv_symm (e := configEquiv)).comp
     (Primrec.pair hf (Primrec.pair hg hh))
 
+/-- `next c` as `inl c`, `halt` and `fatal` as `true` and `false`, `eof` as `()`. -/
 def resultEquiv : Result ≃ Config ⊕ Bool ⊕ Unit where
   toFun
     | .next c => .inl c
@@ -173,6 +180,7 @@ def resultEquiv : Result ≃ Config ⊕ Bool ⊕ Unit where
 
 instance : Primcodable Result := Primcodable.ofEquiv _ resultEquiv
 
+/-- A non-dependent eliminator for `Result`. -/
 def Result.elim {τ : Sort*} (next : Config → τ) (halt fatal eof : τ) : Result → τ
   | .next c => next c
   | .halt => halt
@@ -195,6 +203,7 @@ theorem result_next_primrec : Primrec Result.next :=
 
 /-! ## The parser's types -/
 
+/-- An operation as its index in `allOps`. -/
 def opEquiv : Op ≃ Fin 4 where
   toFun o := ⟨allOps.idxOf o, by cases o <;> decide⟩
   invFun i := allOps.getD i.val .eq
@@ -205,6 +214,7 @@ instance : Primcodable Op := Primcodable.ofEquiv _ opEquiv
 instance : Fintype Op := Fintype.ofEquiv (Fin 4) opEquiv.symm
 instance : Inhabited Op := ⟨.eq⟩
 
+/-- A token as `()` for `none`, its value for `name`, its fields for `num`. -/
 def tokEquiv : Tok ≃ Unit ⊕ ℕ ⊕ (ℕ × Bool) where
   toFun | .none => .inl () | .name v => .inr (.inl v) | .num n z => .inr (.inr (n, z))
   invFun | .inl _ => .none | .inr (.inl v) => .name v | .inr (.inr (n, z)) => .num n z
@@ -213,6 +223,7 @@ def tokEquiv : Tok ≃ Unit ⊕ ℕ ⊕ (ℕ × Bool) where
 
 instance : Primcodable Tok := Primcodable.ofEquiv _ tokEquiv
 
+/-- A non-dependent eliminator for `Tok`. -/
 def Tok.elim {τ : Sort*} (none : τ) (name : ℕ → τ) (num : ℕ → Bool → τ) : Tok → τ
   | .none => none
   | .name v => name v
@@ -239,6 +250,7 @@ theorem tok_num_primrec {n : α → ℕ} {z : α → Bool} (hn : Primrec n) (hz 
   ((Primrec.of_equiv_symm (e := tokEquiv)).comp
     (Primrec.sumInr.comp (Primrec.sumInr.comp (hn.pair hz)))).of_eq fun _ => rfl
 
+/-- A parser mode as `()` for `idle`, or the fields of `ops` or `data`. -/
 def modeEquiv : Mode ≃ Unit ⊕ (Op × List Arg × Tok) ⊕ List Bool where
   toFun | .idle => .inl () | .ops o a t => .inr (.inl (o, a, t)) | .data b => .inr (.inr b)
   invFun | .inl _ => .idle | .inr (.inl (o, a, t)) => .ops o a t | .inr (.inr b) => .data b
@@ -247,6 +259,7 @@ def modeEquiv : Mode ≃ Unit ⊕ (Op × List Arg × Tok) ⊕ List Bool where
 
 instance : Primcodable Mode := Primcodable.ofEquiv _ modeEquiv
 
+/-- A non-dependent eliminator for `Mode`. -/
 def Mode.elim {τ : Sort*} (idle : τ) (ops : Op → List Arg → Tok → τ) (data : List Bool → τ) :
     Mode → τ
   | .idle => idle
@@ -276,6 +289,7 @@ theorem mode_data_primrec : Primrec Mode.data :=
   (Primrec.of_equiv_symm (e := modeEquiv)).comp
     (Primrec.sumInr.comp Primrec.sumInr)
 
+/-- A parser state as its fields. -/
 def pstateEquiv : PState ≃ List Instr × ℕ × Mode :=
   ⟨fun s => (s.done, s.nregs, s.mode), fun p => ⟨p.1, p.2.1, p.2.2⟩, fun _ => rfl, fun _ => rfl⟩
 
@@ -296,6 +310,7 @@ theorem pstate_mk_primrec {f : α → List Instr} {g : α → ℕ} {h : α → M
   (Primrec.of_equiv_symm (e := pstateEquiv)).comp
     (Primrec.pair hf (Primrec.pair hg hh))
 
+/-- A bit-level parser state as its fields. -/
 def bstateEquiv : BState ≃ PState × ℕ × ℕ :=
   ⟨fun s => (s.ps, s.n, s.acc), fun p => ⟨p.1, p.2.1, p.2.2⟩, fun _ => rfl, fun _ => rfl⟩
 

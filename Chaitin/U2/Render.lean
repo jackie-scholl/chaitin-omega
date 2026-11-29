@@ -28,19 +28,24 @@ def nameDigits (v : Nat) : List Nat := digitsF 8 1 v v
 /-- Binary digits. -/
 def binDigits (k : Nat) : List Nat := digitsF 2 0 k k
 
+/-- The letter `a`–`h` for the base-8 digit `d`. -/
 def letterCode (d : Nat) : Code := ⟨d % 8, by omega⟩
 
+/-- The symbol `0` or `1` for the binary digit `d`. -/
 def bitCode (d : Nat) : Code := ⟨14 + d % 2, by omega⟩
 
 /-- The name of register `r`. -/
 def regText (r : Nat) : Text := (nameDigits (r + 1)).map letterCode
 
+/-- The constant `k` in binary. -/
 def constText (k : Nat) : Text := (binDigits k).map bitCode
 
+/-- The text of an argument: a register name or a binary constant. -/
 def Arg.render : Arg → Text
   | .reg r => regText r
   | .const k => constText k
 
+/-- The text of an instruction, e.g. `=a,b,c` or `&a,0`. -/
 def Instr.render : Instr → Text
   | .eq r x t => [10] ++ regText r ++ [9] ++ x.render ++ [9] ++ regText t
   | .set r x => [11] ++ regText r ++ [9] ++ x.render
@@ -48,6 +53,7 @@ def Instr.render : Instr → Text
   | .read r => [12] ++ regText r
   | .halt => [13]
 
+/-- The text of a program: its instructions one after another. -/
 def Program.render (P : Program) : Text := P.body.toList.flatMap Instr.render
 
 /-- `&a,0&b,0…` for `N` registers. -/
@@ -55,6 +61,7 @@ def prologue (N : Nat) : List Instr := (List.range N).map fun r => .set r (.cons
 
 /-! ## Well-formed programs -/
 
+/-- A register argument is below `N`; constants are always fine. -/
 def Arg.ok (N : Nat) : Arg → Bool
   | .reg r => r < N
   | .const _ => true

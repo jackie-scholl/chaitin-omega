@@ -28,17 +28,29 @@ open Chaitin.Cli Chaitin.U2.Cli
 
 /-- The knobs of a job value. `t = none` stands for `R`. -/
 structure Config where
+  /-- Open text stops below `2^-t`. -/
   t : Option Nat := none
+  /-- Data stops below `2^-td`. -/
   td : Nat := 0
+  /-- The steps before a run counts as undecided. -/
   fuel : Nat := 1000
+  /-- Whether the dead check runs. -/
   dead : Bool := true
+  /-- The dead check's cap on abstract values. -/
   dcap : Nat := Chaitin.U2.deadCap
+  /-- The dead check's node budget. -/
   dbudget : Nat := Chaitin.U2.deadBudget
+  /-- Whether the text check runs. -/
   text : Bool := true
+  /-- The text check's cap on abstract values. -/
   tcap : Nat := Chaitin.U2.textCap
+  /-- The text check's node budget. -/
   tbudget : Nat := Chaitin.U2.textBudget
+  /-- Whether `dataBound` charges reads past the data; otherwise they count their full weight. -/
   data : Bool := true
+  /-- The parameters of `dataBound`. -/
   db : DBParams := dbDefault
+  /-- Whether open text gets a lower bound (`potL`); otherwise `potL = 0`. -/
   low : Bool := true
 
 /-- The named configurations: name, what it changes, and the change. -/
@@ -64,6 +76,7 @@ def knobs : List (String × String × (Config → Nat → Config)) := [
   ("dblo", "dataBound: sweeps for lo", fun c v => { c with db.loRounds := v }),
   ("dbhi", "dataBound: sweeps for hi", fun c v => { c with db.hiRounds := v })]
 
+/-- The configuration named by `s`: its variants and knobs applied in order to the default. -/
 def parseConfig (s : String) : Except String Config := do
   let mut c : Config := {}
   for item in s.splitOn "," do
@@ -79,6 +92,7 @@ def parseConfig (s : String) : Except String Config := do
     | _ => throw s!"cannot read {item}"
   return c
 
+/-- The settings of `c`, in one line. -/
 def Config.show (c : Config) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
   s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} budget {c.dbudget}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}"
@@ -117,6 +131,7 @@ def loDiff (x y : Tally) : Float :=
 /-- `x` with `d` decimals and its sign. -/
 def fmtS (x : Float) (d : Nat) : String := if x < 0 then "-" ++ fmtF (-x) d else fmtF x d
 
+/-- `v` with `d` decimals and its 95% interval, for the standard error `s`. -/
 def fmtCI (v s : Float) (d : Nat) : String :=
   s!"{fmtS v d} (95%: {fmtS (v - 1.96 * s) d} to {fmtS (v + 1.96 * s) d})"
 
@@ -152,6 +167,7 @@ def precGainCI (ρ s : Float) : String :=
   let p (x : Float) := if x ≤ 0 then "+∞" else fmtS (-x.log2) 2
   s!"{p ρ} (95%: {p (ρ + 1.96 * s)} to {p (ρ - 1.96 * s)})"
 
+/-- Whether the 95% interval of `est` with standard error `s` contains `exact`. -/
 def covers (est s exact : Float) : String :=
   if (est - exact).abs ≤ 1.96 * s then "covered" else "NOT covered"
 
@@ -336,6 +352,7 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   if !going.isEmpty || (← stragglers.get) then IO.Process.exit (if going.isEmpty then 0 else 1)
   return 0
 
+/-- The table entry of `u2-compare`. -/
 def compareCommand : Command :=
   { names := ["u2-compare"]
     params := [req "R", req "A" .str, req "B" .str, opt "samples" "256", opt "seed" "2026",
@@ -344,8 +361,10 @@ def compareCommand : Command :=
     run := fun a => compare (a.nat 0) (a.str 1) (a.str 2) (a.nat 3) (a.nat 4) (a.nat 5) (a.nat 6)
       (a.nat 7) }
 
+/-- The commands of `omega`: those of `Chaitin.U2.Cli` and `u2-compare`. -/
 def commands : List Command := Cli.commands ++ [compareCommand]
 
+/-- The entry point of `omega`. -/
 def main (args : List String) : IO UInt32 := dispatch "omega" commands args
 
 end Chaitin.U2.Compare

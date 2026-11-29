@@ -45,6 +45,8 @@ inductive BStep where
   /-- One of `L` is the concrete successor, unless `fail` and the step is an illegal branch. -/
   | choice (L : List DConf) (fail : Bool)
 
+/-- The kind of node `a` and its successors, by the instruction at its `pc`; values are capped
+at `T`. -/
 def bstep (P : Program) (T : Nat) (a : DConf) : BStep :=
   match P.body[a.pc]? with
   | none => .choice [] true
@@ -63,19 +65,24 @@ inductive GKind where
   | choice (js : List Nat) (fail : Bool)
   deriving Inhabited
 
+/-- A finite part of the data-mode graph, as parallel arrays indexed by node. -/
 structure DGraph where
+  /-- The abstract configuration of each node; node `0` is the start. -/
   nodes : Array DConf
+  /-- Each node's kind, with its successors as indices into `nodes`. -/
   kinds : Array GKind
 
 /-- Index `j` stands for `b`, or for an unknown node (past the end). -/
 def DGraph.edgeOk (G : DGraph) (b : DConf) (j : Nat) : Bool :=
   decide (G.nodes.size ≤ j) || G.nodes[j]? == some b
 
+/-- `edgeOk` for each successor and its index, the two lists of the same length. -/
 def DGraph.edgesOk (G : DGraph) : List DConf → List Nat → Bool
   | [], [] => true
   | b :: L, j :: js => G.edgeOk b j && G.edgesOk L js
   | _, _ => false
 
+/-- `k` is `bstep` of `a`, with indices that stand for its successors. -/
 def DGraph.kindOk (P : Program) (T : Nat) (G : DGraph) (a : DConf) (k : GKind) : Bool :=
   match bstep P T a, k with
   | .halt, .halt => true
@@ -101,6 +108,7 @@ def bIntern (budget : Nat) (b : DConf) (st : Array DConf × Std.TreeMap (List Na
       (st.1.size, (st.1.push b, st.2.insert b.key st.1.size))
     else (budget, st)
 
+/-- `bIntern` of each configuration of the list in turn, with their indices. -/
 def bInternAll (budget : Nat) :
     List DConf → Array DConf × Std.TreeMap (List Nat) Nat →
       List Nat × (Array DConf × Std.TreeMap (List Nat) Nat)
@@ -135,11 +143,13 @@ def bBuild (P : Program) (T budget : Nat) (a0 : DConf) : DGraph × Std.TreeMap (
 
 /-! ## The lower bound -/
 
+/-- The minimum of a list, `0` for the empty list. -/
 def minL : List Nat → Nat
   | [] => 0
   | [x] => x
   | x :: y :: l => min x (minL (y :: l))
 
+/-- The maximum of a list, `0` for the empty list. -/
 def maxL : List Nat → Nat
   | [] => 0
   | x :: l => max x (maxL l)
@@ -174,16 +184,19 @@ def DGraph.hiAt (G : DGraph) (v : Array Nat) (i : Nat) : Nat :=
   | some (.choice js _) => maxL (js.map (v.getD · potD))
   | none => potD
 
+/-- Update nodes `i - 1, …, 0` in place by `hiAt`. -/
 def DGraph.hiSweep (G : DGraph) : Nat → Array Nat → Array Nat
   | 0, v => v
   | i + 1, v => G.hiSweep i (v.setIfInBounds i (G.hiAt v i))
 
+/-- At most `n` sweeps of `hiSweep`, stopping when one changes nothing. -/
 def DGraph.hiIter (G : DGraph) : Nat → Array Nat → Array Nat
   | 0, v => v
   | n + 1, v =>
     let v' := G.hiSweep G.nodes.size v
     if v' == v then v else G.hiIter n v'
 
+/-- The successor indices of a node. -/
 def GKind.succs : GKind → List Nat
   | .halt => []
   | .read i j => [i, j]
@@ -232,23 +245,34 @@ def DGraph.hiOk (G : DGraph) (v : Array Nat) : Bool :=
 /-- The knobs of `dataBound`: the cap on abstract values, the node budget, and the most sweeps
 for each bound. -/
 structure DBParams where
+  /-- The cap `T` on abstract register values. -/
   cap : Nat
+  /-- The most nodes in the graph. -/
   budget : Nat
+  /-- The most sweeps for the lower bound. -/
   loRounds : Nat
+  /-- The most sweeps for the upper bound. -/
   hiRounds : Nat
   deriving Repr
 
+/-- The parameters the explorers use unless told otherwise. -/
 def dbDefault : DBParams := ⟨64, 2000, 200, 200⟩
 
 /-- Bounds at every node of a graph: `lo[i] ≤ potD · h ≤ hi[i]` for every configuration that
 `nodes[i]` describes, with `0` and `potD` past the ends of the arrays. -/
 structure BTable where
+  /-- The cap on abstract values that the nodes were built with. -/
   cap : Nat
+  /-- The index of each node, by its key (untrusted: `find` checks the node). -/
   idx : Std.TreeMap (List Nat) Nat
+  /-- The abstract configuration of each node. -/
   nodes : Array DConf
+  /-- The lower bound at each node. -/
   lo : Array Nat
+  /-- The upper bound at each node, empty if `hiOk` failed. -/
   hi : Array Nat
 
+/-- The bounds `(lo, hi)` at node `a`, if the table has it. -/
 def BTable.find (tb : BTable) (a : DConf) : Option (Nat × Nat) :=
   match tb.idx[a.key]? with
   | some i => if tb.nodes[i]? == some a then some (tb.lo.getD i 0, tb.hi.getD i potD) else none
@@ -258,6 +282,8 @@ def BTable.find (tb : BTable) (a : DConf) : Option (Nat × Nat) :=
 def BTable.findC (tb : BTable) (pc : Nat) (regs : Array Nat) : Option (Nat × Nat) :=
   tb.find (DConf.ofConcrete tb.cap pc regs)
 
+/-- The table of the graph reachable from the concrete `(pc, regs)`, empty if the graph fails
+`DGraph.ok`. -/
 def mkTable (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTable :=
   let a0 := DConf.ofConcrete prm.cap pc regs
   let (G, idx) := bBuild P prm.cap prm.budget a0

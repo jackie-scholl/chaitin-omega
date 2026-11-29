@@ -32,6 +32,8 @@ theorem LenOK.append {fs gs : List Piece} (hf : LenOK fs) (hg : LenOK gs) : LenO
 /-- The label of piece `i` when the pieces start at `base`. -/
 def addrs (base : Nat) (fs : List Piece) (i : Nat) : Nat := base + ((fs.take i).map plen).sum
 
+/-- The pieces `fs` placed one after another from label `p`, where `A i` is the label of piece
+`i`. -/
 def place (A : Nat → Nat) : Nat → List Piece → List Instr
   | _, [] => []
   | p, f :: fs => f A p ++ place A (p + plen f) fs

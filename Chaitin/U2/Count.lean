@@ -43,23 +43,30 @@ def aT : Nat := deadCap
 /-- An abstract configuration. `rel[i * n + j]`, when known, is the exact difference
 `x_j - x_i` of the registers `i` and `j`, with `|d| ≤ aT`. -/
 structure AConf where
+  /-- The label of the next instruction. -/
   pc : Nat
+  /-- The abstract register values. -/
   regs : Array DVal
+  /-- The known differences between registers, `n × n` row by row. -/
   rel : Array (Option Int)
   deriving DecidableEq, Hashable, Repr
 
+/-- The abstract value of register `r` (exactly `0` if out of range). -/
 def AConf.get (a : AConf) (r : Nat) : DVal := a.regs.getD r (.exact 0)
 
 /-- The known difference `x_j - x_i`. -/
 def AConf.d (a : AConf) (i j : Nat) : Option Int :=
   if i = j then some 0 else (a.rel.getD (i * a.regs.size + j) none)
 
+/-- The abstract value of an operand, a constant widened to the cap `aT`. -/
 def AConf.val (a : AConf) : Arg → DVal
   | .reg r => a.get r
   | .const k => (DVal.exact k).norm aT
 
+/-- Move to the next instruction. -/
 def AConf.adv (a : AConf) : AConf := { a with pc := a.pc + 1 }
 
+/-- Forget a difference larger than the cap `aT`. -/
 def capDiff (e : Option Int) : Option Int :=
   match e with
   | some k => if k.natAbs ≤ aT then some k else none
@@ -100,6 +107,7 @@ def AConf.jumps (a : AConf) (size : Nat) : DVal → List AConf
   | .exact l => if l < size then [{ a with pc := l }] else []
   | .ge l => (List.range' l (size - l)).map fun l => { a with pc := l }
 
+/-- The value, if it is exact. -/
 def DVal.exactVal? : DVal → Option Nat
   | .exact p => some p
   | .ge _ => none
@@ -182,6 +190,8 @@ def aSearch (P : Program) : Nat → List AConf → Std.HashSet AConf → Bool
         if sn.contains b then (st, sn) else (b :: st, sn.insert b)
       aSearch P n stack seen
 
+/-- The abstract configuration of concrete registers at label `pc`, with every difference that is
+within the cap. -/
 def AConf.ofConcrete (pc : Nat) (regs : Array Nat) : AConf :=
   let n := regs.size
   ⟨pc, regs.map fun v => (DVal.exact v).norm aT,
@@ -195,6 +205,8 @@ def aDead (P : Program) (budget pc : Nat) (regs : Array Nat) : Bool :=
 
 /-! ## Running between reads -/
 
+/-- How `runSeg` stops: at `%`, at a read (`pc` is the read's label), at a failure, at a
+repeated configuration, or out of steps. `eqs` counts executions of `=`. -/
 inductive Seg where
   | halt (eqs : Nat)
   | read (r pc : Nat) (regs : Array Nat) (eqs : Nat)
@@ -232,23 +244,28 @@ def runSeg (P : Program) : Nat → Nat → Array Nat → Nat → Array Nat → N
 /-- A halting run with more executions of `=` than this is listed in `Counts.long`. -/
 def longEqs : Nat := 1000
 
+/-- The result of `countU2`. -/
 structure Counts where
   /-- `halts[k]`: halting words of `k` bits. -/
   halts : Array Nat
   /-- `unknown[k]`: runs left undecided at `k` bits; counts from `k` bits on are unproved. -/
   unknown : Array Nat
+  /-- The first 20 words left undecided. -/
   samples : Array String
-  /-- The most executions of `=` in a halting run, and a word with that many. -/
+  /-- The most executions of `=` in a halting run. -/
   maxEqs : Nat
+  /-- A halting word that executes `=` `maxEqs` times. -/
   maxEqsWord : String
   /-- Halting words that execute `=` more than `longEqs` times. -/
   long : Array String
   deriving Repr
 
+/-- No words counted, for lengths up to `maxLen`. -/
 def Counts.empty (maxLen : Nat) : Counts :=
   let z := Array.replicate (maxLen + 1) 0
   ⟨z, z, #[], 0, "", #[]⟩
 
+/-- A word as its program text followed by its data bits as `0`/`1` (both given reversed). -/
 def wordString (text : List Code) (data : List Bool) : String :=
   Text.toString text.reverse ++ String.ofList (data.reverse.map fun b => if b then '1' else '0')
 
@@ -317,6 +334,7 @@ def Counts.exactBelow (r : Counts) : Nat :=
 def haltingWordsU2 (len fuel : Nat) : List String :=
   go (len / 4) 0 [] PState.init
 where
+  /-- Walk the texts below `s` (`k` symbols, `text` reversed), with `budget` more symbols. -/
   go : Nat → Nat → List Code → PState → List String
   | 0, _, _, _ => []
   | b + 1, k, text, s =>
@@ -330,6 +348,7 @@ where
           if base ≤ len then data P (c :: text) base (len - base) [] 0 (Array.replicate P.nregs 0)
           else []
         | none => go b (k + 1) (c :: text) s'
+  /-- The halting data strings of exactly `budget` more bits from `(pc, regs)` (`d` reversed). -/
   data (P : Program) (text : List Code) (base : Nat) :
       Nat → List Bool → Nat → Array Nat → List String
   | budget, d, pc, regs =>
@@ -351,6 +370,8 @@ extension takes the same steps and ends the same way, except that `%` with data 
 def bruteU2 (maxLen fuel : Nat) : Array Nat :=
   go maxLen 0 BState.init (Array.replicate (maxLen + 1) 0)
 where
+  /-- Walk the program texts below the bit parser state `s` of `len` bits, `budget` more bits
+  allowed. -/
   go : Nat → Nat → BState → Array Nat → Array Nat
   | budget, len, s, acc =>
     match s.ps.finish with

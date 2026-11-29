@@ -49,6 +49,7 @@ def cutSlices (costs : Array Nat) (k : Nat) : Array (Nat × Nat) := Id.run do
       start := i + 1
   return slices.push (start, costs.size - start)
 
+/-- `i` in decimal, padded with leading zeros to `w` digits. -/
 def padNum (w i : Nat) : String :=
   let s := toString i
   String.ofList (List.replicate (w - s.length) '0') ++ s
@@ -59,6 +60,7 @@ def writeIfChanged (p : System.FilePath) (s : String) : IO Unit := do
     if (← IO.FS.readFile p) == s then return
   IO.FS.writeFile p s
 
+/-- The names `C000`, `C001`, … of `count` slices, padded to a common width (at least 3). -/
 def sliceNames (count : Nat) : Array String :=
   let w := max 3 (toString (count - 1)).length
   (Array.range count).map fun i => s!"C{padNum w i}"
@@ -66,7 +68,8 @@ def sliceNames (count : Nat) : Array String :=
 /-- The words joined by spaces, in lines of at most `width` columns where the words allow: the
 first line starts with `first`, the others with `indent`. -/
 def wrap (first indent : String) (words : List String) (width : Nat := 100) : String :=
-  let rec go : List String → String → Bool → List String
+  let rec /-- The lines from the remaining words and the current line; `fresh` when the line
+    has no word yet. -/ go : List String → String → Bool → List String
     | [], cur, _ => [cur]
     | w :: ws, cur, fresh =>
       if fresh then go ws (cur ++ w) false
@@ -134,6 +137,7 @@ def pool {α β : Type} (workers : Nat) (items : Array α) (f : α → β) (forc
 
 /-! ### Commands and their arguments -/
 
+/-- What an argument must parse as: a natural number, or any string. -/
 inductive ParamKind where
   | nat
   | str
@@ -141,30 +145,42 @@ inductive ParamKind where
 /-- A positional argument: required when it has no default; the default is a value, or the name
 of an earlier argument whose value it takes. -/
 structure Param where
+  /-- The name shown in the usage text. -/
   name : String
+  /-- What the value must parse as. -/
   kind : ParamKind := .nat
+  /-- The default value, or the name of an earlier argument; `none` when required. -/
   dflt : Option String := none
 
 /-- The arguments of a command, with the defaults filled in. -/
 structure Args where
+  /-- The values, in the order of the command's parameters. -/
   vals : Array String
 
+/-- Argument `i` as a natural number (0 if absent or not a number). -/
 def Args.nat (a : Args) (i : Nat) : Nat := ((a.vals[i]?).bind String.toNat?).getD 0
 
+/-- Argument `i` as a string (empty if absent). -/
 def Args.str (a : Args) (i : Nat) : String := a.vals[i]?.getD ""
 
+/-- An entry of a command table. -/
 structure Command where
   /-- The name, then its aliases. -/
   names : List String
+  /-- The positional arguments. -/
   params : List Param
+  /-- The one-line description in the usage text. -/
   help : String
+  /-- Runs the command on its parsed arguments, returning the exit code. -/
   run : Args → IO UInt32
 
+/-- The argument in the usage text: `name`, or `[name=default]`. -/
 def Param.show (a : Param) : String :=
   match a.dflt with
   | none => a.name
   | some d => s!"[{a.name}={d}]"
 
+/-- The command's name followed by its arguments, as in the usage text. -/
 def Command.synopsis (c : Command) : String :=
   " ".intercalate (c.names.headD "" :: c.params.map Param.show)
 

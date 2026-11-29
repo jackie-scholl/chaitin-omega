@@ -41,6 +41,8 @@ def u2Paper : Array Nat := #[0,
   12432992, 4798158, 15074843, 6900489, 9773970, 12471418, 18254686, 11807337, 531661, 879692,
   5976924]
 
+/-- Prints the halting counts of U2 per length up to `maxLen` bits next to Table 2, and the
+partial sums `Ω^k_U2` in binary. -/
 def u2Table (maxLen fuel : Nat) : IO Unit := do
   let r := countU2 maxLen fuel
   IO.println s!"bits  halting  Table2  unknown(fuel {fuel})  Ω^k_U2"
@@ -69,6 +71,7 @@ def printTally (R fuel : Nat) (x : Tally) (ms : Nat) : IO Unit := do
   IO.println s!"  nodes: text {x.tnodes}, data {x.dnodes}"
   IO.println (sharedLine R lo hi)
 
+/-- Prints the bounds of the combined explorer `u2Tally` at depth `R`. -/
 def u2BestCmd (R t td fuel : Nat) : IO Unit := do
   let (x, ms) ← timed (·.halt == 0) fun _ => u2Tally fuel R (u2Thresh R t) (u2Thresh R td)
   printTally R fuel x ms
@@ -271,7 +274,9 @@ def chunksWith {τ : Type} (m : ChunkMode τ) (root : System.FilePath) (slices :
 
 /-- An estimated total and its variance. -/
 structure Est where
+  /-- The estimated total. -/
   val : Float
+  /-- Its variance. -/
   var : Float
   deriving Inhabited
 
@@ -279,6 +284,7 @@ instance : Add Est := ⟨fun a b => ⟨a.val + b.val, a.var + b.var⟩⟩
 
 instance : Zero Est := ⟨⟨0, 0⟩⟩
 
+/-- The sum of the floats. -/
 def sumF (a : Array Float) : Float := a.foldl (· + ·) 0
 
 /-- A stratum's total of `y` from a sample of `n` of its `N` jobs: `R·X + N·mean(y − R·x)` with
@@ -303,6 +309,7 @@ def stratumEst (N : Nat) (X : Float) (ys xs : Array Float) (ratio : Bool) (fallb
       let s2 := ds.foldl (fun a d => a + (d - md) * (d - md)) 0 / (n - 1).toFloat
       ⟨v, N.toFloat * N.toFloat * (1 - n.toFloat / N.toFloat) * s2 / n.toFloat⟩
 
+/-- A uniformly random permutation of `a` (Fisher–Yates), and the generator after it. -/
 def shuffle (a : Array Nat) (g : StdGen) : Array Nat × StdGen := Id.run do
   let mut a := a
   let mut g := g
@@ -453,6 +460,7 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   if ← stragglers.get then IO.Process.exit 0
   return 0
 
+/-- `u2-estimate-best`: `u2EstimateWith` for the job value of `u2-chunks-best R t td`. -/
 def u2EstimateBest (R t td samples threads fuel : Nat) : IO UInt32 :=
   u2EstimateWith s!"u2-estimate-best R {R} t {t} td {td} fuel {fuel}"
     (u2JobVal fuel (u2Thresh R t) (u2Thresh R td)) R R samples
@@ -460,12 +468,16 @@ def u2EstimateBest (R t td samples threads fuel : Nat) : IO UInt32 :=
 
 /-! ### The command table -/
 
+/-- A required argument. -/
 def req (name : String) (kind : ParamKind := .nat) : Param := { name, kind }
 
+/-- An optional argument with the default `dflt`. -/
 def opt (name dflt : String) (kind : ParamKind := .nat) : Param := { name, kind, dflt }
 
+/-- Runs `act` and exits with 0. -/
 def ok (act : IO Unit) : IO UInt32 := do act; return 0
 
+/-- The command table of `omega`, without `u2-compare`. -/
 def commands : List Command := [
   { names := ["u2-table", "table"], params := [opt "maxBits" "50", opt "fuel" "10000"]
     help := "halting counts of U2 per length, next to Table 2 of the paper"
@@ -497,6 +509,7 @@ def commands : List Command := [
     help := "halting mass below the complete texts of each length (untrusted)"
     run := fun a => ok (Headroom.u2HaltFrac (a.nat 0) (a.nat 1)) }]
 
+/-- Runs the command of `commands` named by the first argument. -/
 def main (args : List String) : IO UInt32 := dispatch "omega" commands args
 
 end Chaitin.U2.Cli

@@ -31,6 +31,7 @@ namespace Chaitin.U2
 
 /-! ## The abstract step on finished code -/
 
+/-- The operand is a constant or a register below `n`. -/
 def Arg.regBelow (n : Nat) : Arg → Bool
   | .reg r => decide (r < n)
   | .const _ => true
@@ -103,8 +104,10 @@ cap are rare: up to 60 bits of text a cap of 8 proves as much as 64, and searche
 smaller. -/
 def textCap : Nat := 8
 
+/-- The search budget of `textCheck`, the same as `deadBudget`. -/
 def textBudget : Nat := 2000
 
+/-- The text check of the combined explorer: `textCheckWith` at `textCap` and `textBudget`. -/
 def textCheck : TextCheck := textCheckWith textCap textBudget
 
 end Chaitin.U2

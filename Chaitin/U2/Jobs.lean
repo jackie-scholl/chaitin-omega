@@ -24,6 +24,7 @@ def u2Pot : PState → Nat :=
   let tb := mkPotTable potRounds
   tb.potIf tb.ok
 
+/-- The dead check of the certificates: `deadFrom` with its default cap and budget. -/
 def u2Dead : DeadCheck := fun P pc regs => deadFrom P deadCap deadBudget pc regs
 
 /-- The frontier below the text prefix at `path` with parser state `s` and `b` bits left, with
@@ -74,6 +75,7 @@ theorem frontier_eq_walkText (chk : TextCheck) (splits : List (List Nat)) :
     · rfl
   | 0, path, s | 1, path, s | 2, path, s | 3, path, s => by simp [frontier, walkText]
 
+/-- The jobs of the whole text tree for words of at most `r` bits, split at `splits`. -/
 def u2Jobs (splits : List (List Nat)) (r : Nat) : List Job :=
   frontier textCheck splits [] r PState.init
 

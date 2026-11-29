@@ -15,7 +15,6 @@ check on unfinished text run it.
 
 namespace Chaitin.U2
 
-deriving instance Hashable for DVal
 deriving instance Hashable for DConf
 
 /-- `wSearch` over a hash set, saying only whether it succeeds. -/
@@ -30,6 +29,7 @@ def wSearchH (succ : DConf → Option (List DConf)) : Nat → List DConf → Std
         if sn.contains b then (st, sn) else (b :: st, sn.insert b)
       wSearchH succ n stack seen
 
+/-- `closedFrom` over a hash set, without the second check. -/
 def closedFromFast (succ : DConf → Option (List DConf)) (budget : Nat) (a0 : DConf) : Bool :=
   wSearchH succ budget [a0] ((∅ : Std.HashSet DConf).insert a0)
 
@@ -56,6 +56,7 @@ def dStepT (p : List DConf × DSet) (b : DConf) : List DConf × DSet :=
 def dStepH (p : List DConf × Std.HashSet DConf) (b : DConf) : List DConf × Std.HashSet DConf :=
   if p.2.contains b then p else (b :: p.1, p.2.insert b)
 
+/-- The tree map `t` and the hash set `h` hold the same configurations. -/
 def SimRel (t : DSet) (h : Std.HashSet DConf) : Prop := ∀ a : DConf, t.contains a.key = h.contains a
 
 theorem SimRel.insert {t : DSet} {h : Std.HashSet DConf} (r : SimRel t h) (b : DConf) :
@@ -278,6 +279,7 @@ theorem closedFrom_eq_fast' (succ : DConf → Option (List DConf)) (budget : Nat
   funext succ budget a0
   exact closedFrom_eq_fast' succ budget a0
 
+/-- `deadFrom` by `closedFromFast`. -/
 def deadFromFast (P : Program) (T budget pc : Nat) (regs : Array Nat) : Bool :=
   closedFromFast (dsucc P T) budget (DConf.ofConcrete T pc regs)
 

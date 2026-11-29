@@ -19,9 +19,11 @@ open Chaitin.U2
 
 /-- Finish a register goal: rewrite `get` of `put`, discharging bounds and inequalities with
 `omega`. -/
-macro "regs_disch" : tactic =>
+macro (name := regsDisch) "regs_disch" : tactic =>
   `(tactic| first | omega | (simp only [size_put, regs_adv, Config.adv]; omega))
 
+/-- Simplify register reads and writes (`get` of `put` and `adv`, sizes, `pc` and `input`),
+with the side conditions discharged by `regs_disch`. -/
 macro "regs" : tactic => `(tactic| simp (disch := regs_disch) only [get_put_self, get_put_ne,
   get_adv, get_mk, size_put, regs_adv, input_put, input_adv, pc_put, pc_adv, val_reg, val_const])
 
@@ -41,6 +43,7 @@ theorem exec_eq_next (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get
 
 /-! ## Jumps -/
 
+/-- Jump to label `v`, using register `M` as scratch. -/
 def jmpTo (M v : Nat) : List Instr := [.set M (.const v), .eq M (.reg M) M]
 
 theorem jmpTo_run {P : Program} {M v q : Nat} (h : CodeAt P q (jmpTo M v)) {c : Config}
@@ -54,6 +57,8 @@ theorem jmpTo_run {P : Program} {M v q : Nat} (h : CodeAt P q (jmpTo M v)) {c : 
 
 /-! ## Division by 128 -/
 
+/-- Code at label `a` that divides register `x` by 128, leaving the quotient in `M + 2` and the
+remainder in `M + 3`, with scratch registers `M` and `M + 4` (see `DivOut`). -/
 def divmod (M a x : Nat) : List Instr :=
   [.set (M + 2) (.const 0), .set (M + 3) (.const 0), .set (M + 4) (.const 0),
    .set M (.const (a + 15)), .eq (M + 4) (.reg x) M,

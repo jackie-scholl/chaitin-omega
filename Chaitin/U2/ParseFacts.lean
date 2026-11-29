@@ -13,6 +13,7 @@ namespace Chaitin.U2
 
 /-! ## Reading symbols -/
 
+/-- The parser state after feeding the symbols of `t` one by one, or `none` on a parse error. -/
 def feedText (s : PState) (t : Text) : Option PState := t.foldlM feed s
 
 theorem feedText_append (s : PState) (a b : Text) :

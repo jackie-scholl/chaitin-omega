@@ -10,12 +10,17 @@ appending data can rescue an `eof` but never a `fatal`.
 
 namespace Chaitin.U2
 
+/-- A configuration of a running program. -/
 structure Config where
+  /-- The label of the next instruction. -/
   pc : Nat
+  /-- The register values; register `r` is `regs[r]`. -/
   regs : Array Nat
+  /-- The data bits not yet read. -/
   input : List Bool
   deriving DecidableEq, Repr
 
+/-- The outcome of one step: the next configuration, or one of the final outcomes. -/
 inductive Result where
   | next (c : Config)
   | halt
@@ -23,16 +28,22 @@ inductive Result where
   | eof
   deriving DecidableEq, Repr
 
+/-- The value of register `r` (`0` if out of range). -/
 def Config.get (c : Config) (r : Nat) : Nat := c.regs.getD r 0
 
+/-- Set register `r` to `v` (no change if out of range). -/
 def Config.put (c : Config) (r v : Nat) : Config := { c with regs := c.regs.setIfInBounds r v }
 
+/-- Move to the next instruction. -/
 def Config.adv (c : Config) : Config := { c with pc := c.pc + 1 }
 
+/-- The value of an operand. -/
 def Config.val (c : Config) : Arg → Nat
   | .reg r => c.get r
   | .const k => k
 
+/-- Execute instruction `i` of `P`. `=` jumps to the label held in its third register, and a
+jump outside the program is `fatal`. -/
 def exec (P : Program) (i : Instr) (c : Config) : Result :=
   match i with
   | .eq r x t =>
@@ -47,6 +58,7 @@ def exec (P : Program) (i : Instr) (c : Config) : Result :=
       | b :: bs => .next { (c.put r b.toNat).adv with input := bs }
   | .halt => if c.input = [] then .halt else .fatal
 
+/-- Execute the instruction at `c.pc`; a `pc` outside the program is `fatal`. -/
 def step (P : Program) (c : Config) : Result :=
   match P.body[c.pc]? with
   | none => .fatal
@@ -60,6 +72,7 @@ def run (P : Program) : Nat → Config → Result
     | .next c' => run P n c'
     | r => r
 
+/-- The initial configuration on data `d`: label 0, every register 0. -/
 def Program.start (P : Program) (d : List Bool) : Config :=
   ⟨0, Array.replicate P.nregs 0, d⟩
 

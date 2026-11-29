@@ -35,15 +35,18 @@ namespace Chaitin.U2
 
 /-! ## Keys from their index -/
 
+/-- The opcode with index `i`, the inverse of `Op.idx`. -/
 def Op.ofIdx : Nat → Op
   | 0 => .eq
   | 1 => .set
   | 2 => .add
   | _ => .read
 
+/-- The token key with index `t`, the inverse of `Tok.idx`. -/
 def Tok.ofIdx (t : Nat) : Tok :=
   if t = 0 then .none else if t ≤ 10 then .name (t - 1) else .num 0 (t == 12)
 
+/-- The mode key with index `j`, the inverse of `Mode.idx`. -/
 def Mode.ofIdx (j : Nat) : Mode :=
   if j = 0 then .idle
   else .ops (Op.ofIdx ((j - 1) / (3 * toksPerSlot)))
@@ -81,6 +84,7 @@ def slNext (F : Array Nat) (s : PState) : Nat :=
 def slStep (F : Array Nat) : Array Nat :=
   (Array.range keyCount).map fun i => slNext F (PState.ofIdx i) / 16
 
+/-- `n` rounds of `slStep`. -/
 def slIter : Nat → Array Nat → Array Nat
   | 0, F => F
   | n + 1, F => slIter n (slStep F)
@@ -88,6 +92,7 @@ def slIter : Nat → Array Nat → Array Nat
 /-- Rounds of value iteration: completions of at most this many symbols count. -/
 def slRounds : Nat := 80
 
+/-- `F`: the straight-line completion mass of each key, from `0` after `slRounds` rounds. -/
 def slTable : Array Nat := slIter slRounds (Array.replicate keyCount 0)
 
 /-! ## The bound at a leaf -/
@@ -115,6 +120,7 @@ def dataLo (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat :=
     (G.loIter prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
   else 0
 
+/-- Whether an instruction is a conditional jump `=`. -/
 def Instr.isEq : Instr → Bool
   | .eq _ _ _ => true
   | _ => false
@@ -148,6 +154,7 @@ def potLoQ (F : Array Nat) (s : PState) (q : Nat) : Nat :=
 def potLoWith (F : Array Nat) (prm : DBParams) (s : PState) : Nat :=
   potLoQ F s (qOf prm s.done)
 
+/-- `potLoWith` with `slTable` and `dbDefault`, the lower bound of the combined explorer. -/
 def potLo (s : PState) : Nat := potLoWith slTable dbDefault s
 
 /-! ## Caching `qOf` -/

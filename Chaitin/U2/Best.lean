@@ -41,7 +41,9 @@ namespace Chaitin.U2
 configuration `c` with all its data read; `charge P x c` gives the bounds `(lo, hi)` on `D` times
 the halting mass at `c`, if it has them, and the state for the nodes below `c`. -/
 structure Charger (α : Type) where
+  /-- The state at the program's first read past the data. -/
   build : Program → Config → α
+  /-- The bounds at a configuration, if any, and the state for the nodes below it. -/
   charge : Program → α → Config → α × Option (Nat × Nat)
 
 /-- No charge: the full weight at every read past the data. -/
@@ -162,6 +164,7 @@ def jobValQ {α : Type} (chk : TextCheck) (ch : Charger α) (pot : PState → Na
     else exploreTextQ u2Dead chk potD ch fuel pot F prm E Ed j.2.1
       (j.2.2.done, qOf prm j.2.2.done) j.2.2
 
+/-- The tally of a job with the default instance of the combined explorer. -/
 def u2JobVal (fuel E Ed : Nat) (j : Job) : Tally :=
   jobValQ textCheck u2Charger u2Pot slTable dbDefault fuel E Ed j
 

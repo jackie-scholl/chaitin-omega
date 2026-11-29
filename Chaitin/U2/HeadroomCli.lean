@@ -22,18 +22,21 @@ namespace Chaitin.U2.Headroom
 
 open Chaitin.U2 Chaitin.Cli
 
-
+/-- `x` as a percentage of `total` (`-` when `total` is not positive). -/
 def pct (x total : Float) : String := if total ≤ 0 then "-" else fmtF (100 * x / total) ++ "%"
 
+/-- `s` padded on the left with spaces to `w` columns. -/
 def pad (w : Nat) (s : String) : String := String.ofList (List.replicate (w - s.length) ' ') ++ s
 
+/-- The register name with the index `v`, in the parser's bijective base 8 over `symbols`. -/
 def nameOf (v : Nat) : String :=
-  let rec go (fuel v : Nat) (acc : List Char) : List Char :=
+  let rec /-- The digits of `v` prepended to `acc`, at most `fuel` of them. -/ go (fuel v : Nat) (acc : List Char) : List Char :=
     match fuel with
     | 0 => acc
     | f + 1 => if v == 0 then acc else go f ((v - 1) / 8) (symbols.getD ((v - 1) % 8) '?' :: acc)
   String.ofList (go 8 v [])
 
+/-- The symbol of the instruction. -/
 def opChar : Op → Char
   | .eq => '=' | .set => '&' | .add => '+' | .read => '!'
 
@@ -51,15 +54,21 @@ def showKey (s : PState) : String :=
       String.ofList [opChar op] ++ String.join (args.map fun _ => "R,") ++ t
   s!"{s.nregs} regs, {m}"
 
+/-- Totals over a set of open text leaves, in the units of `walk`. -/
 structure Acc where
+  /-- The open text charge. -/
   charge : Nat := 0
+  /-- The lower bound on the true mass below the leaves. -/
   lo : Nat := 0
+  /-- The upper bound on the true mass below the leaves. -/
   hi : Nat := 0
+  /-- The number of leaves. -/
   leaves : Nat := 0
   /-- The straight-line lower bound `qlo(B) · F(key)`. -/
   flo : Nat := 0
   deriving Inhabited
 
+/-- The totals of two sets of leaves together. -/
 def Acc.add (a b : Acc) : Acc :=
   ⟨a.charge + b.charge, a.lo + b.lo, a.hi + b.hi, a.leaves + b.leaves, a.flo + b.flo⟩
 
@@ -72,6 +81,8 @@ def fAt (F : Array Nat) (s : PState) : Nat :=
     | some i => F.getD i 0
     | none => 0
 
+/-- `n` rounds of the straight-line lower potential `F` per parser key: the mean of `fAt` over
+the 16 symbols, 0 inside `=`. -/
 def fIter : Nat → Array Nat → Array Nat
   | 0, F => F
   | n + 1, F => fIter n (allKeys.map fun k =>
@@ -85,13 +96,21 @@ def fIter : Nat → Array Nat → Array Nat
 /-- `Q = B ++ [%]` for the finished code `B` of `s`. -/
 def progQ (s : PState) : Program := ⟨(Instr.halt :: s.done).reverse.toArray, s.nregs⟩
 
+/-- The settings and accumulators of `walk`. -/
 structure HEnv where
+  /-- The bits explored below each leaf. -/
   extra : Nat
+  /-- The potential that charges the open text. -/
   pot : PState → Nat
+  /-- The dead check of the explorer below the leaves. -/
   dead : DeadCheck
+  /-- The totals per parser key index (`allKeys.length` for no index). -/
   byKey : IO.Ref (Std.HashMap Nat Acc)
+  /-- The totals per number of finished instructions. -/
   byDone : IO.Ref (Std.HashMap Nat Acc)
+  /-- The totals over all leaves. -/
   total : IO.Ref Acc
+  /-- The straight-line lower potential per parser key, from `fIter`. -/
   F : Array Nat
 
 /-- Walk the text to the leaves of depth `r`; charges in units of `2^{-(r+extra)} / potD`. -/
@@ -117,8 +136,11 @@ partial def walk (e : HEnv) : Nat → PState → IO Unit
     e.byDone.modify fun h => h.alter s.done.length fun o => some ((o.getD {}).add a)
     e.total.modify (·.add a)
 
+/-- `x / y` to three decimals (`-` when `y = 0`). -/
 def ratio (x y : Nat) : String := if y == 0 then "-" else fmtF (x.toFloat / y.toFloat) 3
 
+/-- `u2-headroom`: prints the totals of `walk` to depth `r`, then the `top` parser keys by charge
+and the totals by finished instructions. -/
 def u2Headroom (r extra top : Nat) : IO Unit := do
   let tb := mkPotTable potRounds
   let ok := tb.ok
@@ -145,6 +167,8 @@ def u2Headroom (r extra top : Nat) : IO Unit := do
 
 /-! ## Halting fraction by text length -/
 
+/-- Walk the text for `b` more symbols, `n` so far; at each complete text add its count and the
+bounds on its halting mass to entry `n + 1` of `acc`. -/
 partial def hwalk (dead : DeadCheck) (extra : Nat)
     (acc : IO.Ref (Array (Nat × Nat × Nat))) : Nat → Nat → PState → IO Unit
   | 0, _, _ => pure ()
@@ -159,6 +183,8 @@ partial def hwalk (dead : DeadCheck) (extra : Nat)
           acc.modify fun a => a.modify (n + 1) fun (k, lo, hi) => (k + 1, lo + (potD * t.halt + t.dlo), hi + (potD * (t.halt + t.undec) + t.text + t.dhi))
         | none => hwalk dead extra acc b (n + 1) s'
 
+/-- `u2-hfrac`: prints, per text length up to `L`, the complete texts and the bounds on the
+halting mass below them. -/
 def u2HaltFrac (L extra : Nat) : IO Unit := do
   let acc ← IO.mkRef (Array.replicate (L + 1) (0, 0, 0))
   hwalk u2Dead extra acc L 0 PState.init

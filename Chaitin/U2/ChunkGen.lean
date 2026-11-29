@@ -21,6 +21,7 @@ open Chaitin.Cli
 structure ChunkMode (τ : Type) where
   /-- The module prefix of the certificate. -/
   pkg : String
+  /-- The last component of the certificate's module name. -/
   base : String
   /-- The line of the jobs file that names the settings, to run again only with the same ones. -/
   header : String
@@ -30,6 +31,7 @@ structure ChunkMode (τ : Type) where
   imp : String
   /-- The total exponent `n` of the units `2^{-n}`. -/
   n : Nat
+  /-- The value of a job, computed by each slice. -/
   val : Job → τ
   /-- A deterministic cost of computing a value, to balance the slices. -/
   cost : τ → Nat
@@ -42,13 +44,15 @@ structure ChunkMode (τ : Type) where
 
 /-- The numerals of a string, ignoring everything else. -/
 def numsOf (l : String) : List Nat :=
-  let rec go : List Char → Option Nat → List Nat
+  let rec /-- The numerals of the remaining characters, given the numeral being read. -/
+    go : List Char → Option Nat → List Nat
     | [], cur => cur.toList
     | c :: cs, cur =>
       if c.isDigit then go cs (some (10 * cur.getD 0 + (c.toNat - '0'.toNat)))
       else cur.toList ++ go cs none
   go l.toList none
 
+/-- A frontier path as a Lean list literal. -/
 def showPath (p : List Nat) : String := "[" ++ ", ".intercalate (p.map toString) ++ "]"
 
 /-- The text after `pre` in `s` up to `post`. -/
@@ -57,17 +61,21 @@ def between (s pre post : String) : Option String :=
   | [_, rest] => (rest.splitOn post).head?
   | _ => none
 
+/-- The directory of the jobs and slice modules. -/
 def ChunkMode.dir {τ : Type} (m : ChunkMode τ) : System.FilePath :=
   (⟨m.pkg.replace "." "/"⟩ : System.FilePath) / m.base
 
+/-- The file of the root module. -/
 def ChunkMode.topPath {τ : Type} (m : ChunkMode τ) : System.FilePath :=
   (⟨m.pkg.replace "." "/"⟩ : System.FilePath) / s!"{m.base}.lean"
 
+/-- The module name of the root module. -/
 def ChunkMode.full {τ : Type} (m : ChunkMode τ) : String := s!"{m.pkg}.{m.base}"
 
 /-- The words of `s`, keeping each code span in backticks as one word. -/
 def wordsOf (s : String) : List String :=
-  let rec go : List String → Option String → List String
+  let rec /-- The words from the remaining pieces, given the open code span being joined. -/
+    go : List String → Option String → List String
     | [], cur => cur.toList
     | w :: ws, none =>
       if (w.toList.filter (· == '`')).length % 2 == 1 then go ws (some w) else w :: go ws none
@@ -80,6 +88,7 @@ def wordsOf (s : String) : List String :=
 def doc (s : String) : String :=
   wrap "/-! " "" (wordsOf s) 97 ++ " -/"
 
+/-- The text of the jobs module: the settings header, the cuts and the frontier `splits`. -/
 def jobsFile {τ : Type} (m : ChunkMode τ) (splits : List (List Nat)) (cuts : Array (Nat × Nat)) :
     String :=
   s!"import {m.imp}\n\n" ++
@@ -95,7 +104,7 @@ def parseJobs {τ : Type} (m : ChunkMode τ) (text : String) : Option (List (Lis
   let ls := text.splitOn "\n"
   guard (ls.contains m.header)
   let cutNums := (ls.filterMap fun l => (l.dropPrefix? "-- cuts").map (·.toString)).flatMap numsOf
-  let rec pairs : List Nat → List (Nat × Nat)
+  let rec /-- The numbers taken two at a time. -/ pairs : List Nat → List (Nat × Nat)
     | a :: n :: r => (a, n) :: pairs r
     | _ => []
   let body ← between text "def splits : List (List Nat) := [" s!"end {m.full}"
@@ -105,6 +114,7 @@ def parseJobs {τ : Type} (m : ChunkMode τ) (text : String) : Option (List (Lis
     | _ => none
   return (paths, (pairs cutNums).toArray)
 
+/-- The text of the slice module `c`, number `i` of `count`, for jobs `a` to `a + n - 1`. -/
 def sliceFile {τ : Type} (m : ChunkMode τ) (c : String) (i count a n : Nat) : String :=
   s!"import {m.full}.Jobs\nimport Chaitin.U2.SliceCmd\n\n" ++
   doc s!"Slice {i} of {count} of `{m.full}`, written by `omega {m.cmd}`: jobs {a} to {a + n - 1}, computed once by `u2_slice%` when the module is built." ++

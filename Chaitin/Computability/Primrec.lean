@@ -16,7 +16,7 @@ section Upstream
 
 variable {β : Type*} [Primcodable β]
 
-instance : Primcodable (Array β) := Primcodable.ofEquiv _ (Equiv.arrayEquivList β)
+instance primcodableArray : Primcodable (Array β) := Primcodable.ofEquiv _ (Equiv.arrayEquivList β)
 
 theorem Primrec.array_toList : Primrec (@Array.toList β) :=
   Primrec.of_equiv (e := Equiv.arrayEquivList β)

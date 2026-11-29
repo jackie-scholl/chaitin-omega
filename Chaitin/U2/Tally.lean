@@ -14,6 +14,7 @@ namespace Chaitin.U2
 the numbers of nodes visited. The plain explorer (`Chaitin.U2.exploreT`) uses `D = 1` and counts
 no nodes; the combined explorer (`Chaitin.U2.exploreText`) uses `D = potD`. -/
 structure Tally where
+  /-- Halting words. -/
   halt : Nat
   /-- Runs still going after `fuel` steps. -/
   undec : Nat
@@ -119,10 +120,15 @@ theorem Tally.hiS_zero (D : Nat) : (0 : Tally).hiS D = 0 := by
 
 /-- What the certificates state of a `Tally`: its weights, without the node counts. -/
 structure Weights where
+  /-- `Tally.halt`. -/
   halt : Nat
+  /-- `Tally.undec`. -/
   undec : Nat
+  /-- `Tally.text`. -/
   text : Nat
+  /-- `Tally.dlo`. -/
   dlo : Nat
+  /-- `Tally.dhi`. -/
   dhi : Nat
   deriving DecidableEq, Repr, Inhabited
 
@@ -131,6 +137,7 @@ instance : Add Weights := ⟨fun a b => ⟨a.halt + b.halt, a.undec + b.undec, a
 
 instance : Zero Weights := ⟨⟨0, 0, 0, 0, 0⟩⟩
 
+/-- The weights of a tally, dropping the node counts. -/
 def Tally.weights (t : Tally) : Weights := ⟨t.halt, t.undec, t.text, t.dlo, t.dhi⟩
 
 theorem Tally.weights_add (a b : Tally) : (a + b).weights = a.weights + b.weights := rfl

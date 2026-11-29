@@ -32,11 +32,14 @@ namespace Chaitin.U2
 
 /-! ## Keys -/
 
+/-- The key of an operand in progress: a constant becomes `0`, keeping whether it is the digit
+`0`. -/
 def Tok.key : Tok → Tok
   | .none => .none
   | .name v => .name v
   | .num _ z => .num 0 z
 
+/-- The key of a parser mode: finished operands become placeholders and the data is dropped. -/
 def Mode.key : Mode → Mode
   | .idle => .idle
   | .ops op args tok => .ops op (List.replicate args.length (.reg 0)) tok.key
@@ -45,9 +48,11 @@ def Mode.key : Mode → Mode
 /-- The key of a parser state. -/
 def PState.key (s : PState) : PState := ⟨[], s.nregs, s.mode.key⟩
 
+/-- The position of an opcode in `allOps`. -/
 def Op.idx : Op → Nat
   | .eq => 0 | .set => 1 | .add => 2 | .read => 3
 
+/-- The position of a token's key in `allToks`, if it has one (names of rank at most 9). -/
 def Tok.idx : Tok → Option Nat
   | .none => some 0
   | .name v => if v ≤ 9 then some (v + 1) else Option.none
@@ -56,6 +61,7 @@ def Tok.idx : Tok → Option Nat
 /-- The number of token keys in an operand slot, `allToks.length`. -/
 def toksPerSlot : Nat := 13
 
+/-- The position of a mode's key in `allModes`, if it has one. -/
 def Mode.idx : Mode → Option Nat
   | .idle => some 0
   | .ops op args tok =>
@@ -70,8 +76,10 @@ def modesPerRegs : Nat := 157
 def PState.kidx (s : PState) : Option Nat :=
   if s.nregs ≤ 8 then s.mode.idx.map (s.nregs * modesPerRegs + ·) else none
 
+/-- Every token key with an index, in the order of `Tok.idx`. -/
 def allToks : List Tok := .none :: (List.range 10).map .name ++ [.num 0 false, .num 0 true]
 
+/-- Every mode key with an index, in the order of `Mode.idx`. -/
 def allModes : List Mode :=
   .idle :: allOps.flatMap fun op => (List.range 3).flatMap fun n =>
     allToks.map (.ops op (List.replicate n (.reg 0)))
@@ -92,6 +100,7 @@ from its decimal string at every use. -/
 
 /-- `T[i]`: the bound for key `i` at a symbol boundary, in units of `1 / potD`. -/
 structure PotTable where
+  /-- The bound for each key, by `PState.kidx`. -/
   T : Array Nat
 
 /-- The bound for the words extending a text prefix at a symbol boundary with parser state
@@ -120,6 +129,7 @@ def iterPot : Nat → PotTable → PotTable
 /-- Rounds of value iteration. -/
 def potRounds : Nat := 60
 
+/-- The table after `rounds` rounds of `iterPot` (untrusted: `PotTable.ok` checks it). -/
 def mkPotTable (rounds : Nat) : PotTable :=
   iterPot rounds ⟨Array.replicate allKeys.length potD⟩
 

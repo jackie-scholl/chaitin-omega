@@ -66,6 +66,7 @@ def brentS (P : Program) : Nat → Config → Config → Nat → Nat → Stop
     | .fatal => .fatal
     | .eof => .eof (n + 1) sp c pow lam
 
+/-- Forget the state that `Stop` keeps for resuming. -/
 def Stop.toOutcome : Stop → Outcome
   | .halt => .halt
   | .fatal => .fatal
@@ -133,6 +134,7 @@ for at most `budget` steps. -/
 def u2TallyPlainDeadWith (T budget fuel r : Nat) : Tally :=
   exploreT (fun P pc regs => deadFrom P T budget pc regs) fuel r PState.init
 
+/-- `u2TallyPlainDeadWith` with the default cap and budget of `deadFrom`. -/
 def u2TallyPlainDead (fuel r : Nat) : Tally := u2TallyPlainDeadWith deadCap deadBudget fuel r
 
 /-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_plain_dead_with`). -/

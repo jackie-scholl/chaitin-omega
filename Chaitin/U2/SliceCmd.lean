@@ -63,8 +63,11 @@ unsafe def evalWeights (e : Expr) : MetaM Weights := do
     catch ex =>
       throwError m!"`u2_slice%` failed: could not evaluate the term. Error: {ex.toMessageData}"
 
+/-- `u2_slice% chunk : u2ChunkSum fuel E Ed R splits a n` evaluates the slice once and adds
+`chunk : u2ChunkSum … a n = v` (see the module docstring). -/
 syntax (name := u2Slice) "u2_slice% " ident " : " term : command
 
+/-- The elaborator of `u2_slice%`. -/
 @[command_elab u2Slice] unsafe def elabU2Slice : CommandElab := fun stx => do
   let `(u2_slice% $id : $t) := stx | throwUnsupportedSyntax
   let name := (← getCurrNamespace) ++ id.getId
@@ -113,8 +116,11 @@ def readSlice (c : Name) : MetaM (Array Expr × Nat × Nat × Weights) := do
   let some fs := rhs.getAppArgs.mapM Expr.nat? | bad
   return (args.extract 0 5, a, n, ⟨fs[0]!, fs[1]!, fs[2]!, fs[3]!, fs[4]!⟩)
 
+/-- `u2_total% total, bounds from length c₀ c₁ …` adds up the slice theorems `cᵢ` into `total`
+and the bounds on `Ω_U2` into `bounds` (see the module docstring). -/
 syntax (name := u2Total) "u2_total% " ident ", " ident " from " ident (ppSpace ident)+ : command
 
+/-- The elaborator of `u2_total%`. -/
 @[command_elab u2Total] def elabU2Total : CommandElab := fun stx => do
   let `(u2_total% $tot, $bnd from $len $ids*) := stx | throwUnsupportedSyntax
   let ns ← getCurrNamespace

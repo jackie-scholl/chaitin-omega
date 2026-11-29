@@ -65,20 +65,25 @@ abbrev Word := List Bool
 /-- The symbols, in code order. -/
 def symbols : List Char := "abcdefgh+,=&!%01".toList
 
+/-- The character that spells a symbol. -/
 def Code.toChar (c : Code) : Char := symbols.getD c.val '?'
 
+/-- The symbol a character spells; a character outside the alphabet becomes code 0. -/
 def Code.ofChar (c : Char) : Code :=
   match symbols.idxOf? c with
   | some i => ⟨i % 16, Nat.mod_lt _ (by decide)⟩
   | none => 0
 
+/-- The text spelled by a string, character by character (see `Code.ofChar`). -/
 def Text.ofString (s : String) : Text := s.toList.map Code.ofChar
 
+/-- The string that spells a text. -/
 def Text.toString (t : Text) : String := String.ofList (t.map Code.toChar)
 
 /-- The 4 bits of a symbol, most significant first. -/
 def Code.toBits (c : Code) : Word := (List.range 4).reverse.map fun i => c.val.testBit i
 
+/-- The bits of a text: 4 per symbol. -/
 def Text.toBits (t : Text) : Word := t.flatMap Code.toBits
 
 /-- `u2!"…"` is the bit string of the U2 text spelled by a string. Append data bits with `++`.
@@ -88,11 +93,13 @@ macro:max "u2!" s:str : term => do
   | some c => Lean.Macro.throwErrorAt s s!"u2!: '{c}' is not a U2 symbol"
   | none => `(Text.toBits (Text.ofString $s))
 
+/-- An operand: register `r` (the `r + 1`-th name in shortlex order) or a constant. -/
 inductive Arg where
   | reg (r : Nat)
   | const (k : Nat)
   deriving DecidableEq, Repr, Hashable
 
+/-- A U2 instruction; `halt` is the `%` that ends the program text. -/
 inductive Instr where
   /-- `=R1,X,R3` -/
   | eq (r : Nat) (x : Arg) (t : Nat)
@@ -105,10 +112,12 @@ inductive Instr where
   | halt
   deriving DecidableEq, Repr
 
+/-- The opcodes that take operands (`=`, `&`, `+`, `!`). -/
 inductive Op where
   | eq | set | add | read
   deriving DecidableEq, Repr
 
+/-- Every `Op`. -/
 def allOps : List Op := [.eq, .set, .add, .read]
 
 /-- `true` for a slot that also takes a constant. -/
@@ -117,6 +126,7 @@ def Op.slots : Op → List Bool
   | .set | .add => [false, true]
   | .read => [false]
 
+/-- The instruction of an opcode and its finished operands, if the target slots are registers. -/
 def Op.build : Op → List Arg → Option Instr
   | .eq, [.reg r, x, .reg t] => some (.eq r x t)
   | .set, [.reg r, x] => some (.set r x)
@@ -133,6 +143,7 @@ inductive Tok where
   | num (n : Nat) (zero : Bool)
   deriving DecidableEq, Repr
 
+/-- What the parser is reading. -/
 inductive Mode where
   /-- Expecting an opcode or `%`. -/
   | idle
@@ -142,16 +153,20 @@ inductive Mode where
   | data (bits : List Bool)
   deriving DecidableEq, Repr
 
+/-- The state of the symbol-level parser. -/
 structure PState where
   /-- Finished instructions, most recent first. -/
   done : List Instr
   /-- Number of distinct registers so far; they are the first `nregs` names in shortlex order. -/
   nregs : Nat
+  /-- What is being read. -/
   mode : Mode
   deriving DecidableEq, Repr
 
+/-- The parser before any symbol: nothing finished, no registers, expecting an opcode. -/
 def PState.init : PState := ⟨[], 0, .idle⟩
 
+/-- The opcode a symbol stands for (`=`, `&`, `+`, `!`), if any. -/
 def opOf (c : Code) : Option Op :=
   match c.val with
   | 10 => some .eq
@@ -217,12 +232,15 @@ def feed (s : PState) (c : Code) : Option PState :=
         let s' ← s.close
         s'.start c
 
+/-- A parsed U2 program. -/
 structure Program where
   /-- Label `i` is `body[i]`; the last instruction is `halt`. -/
   body : Array Instr
+  /-- Number of distinct registers it uses. -/
   nregs : Nat
   deriving DecidableEq, Repr
 
+/-- The program and the data bits read so far, once the parser is past `%`. -/
 def PState.finish (s : PState) : Option (Program × List Bool) :=
   match s.mode with
   | .data bits => some (⟨s.done.reverse.toArray, s.nregs⟩, bits)
@@ -230,7 +248,9 @@ def PState.finish (s : PState) : Option (Program × List Bool) :=
 
 /-! ## Reading bits -/
 
+/-- The state of the bit-level parser. -/
 structure BState where
+  /-- The symbol-level parser state. -/
   ps : PState
   /-- In program mode: how many bits of the current symbol have been read (`0`–`3`). -/
   n : Nat
@@ -238,6 +258,7 @@ structure BState where
   acc : Nat
   deriving DecidableEq, Repr
 
+/-- The bit parser before any bit. -/
 def BState.init : BState := ⟨PState.init, 0, 0⟩
 
 /-- Some symbol whose first `n` bits have value `acc` is accepted by `feed s`. -/
@@ -257,6 +278,7 @@ def BState.feedBit (s : BState) (b : Bool) : Option BState :=
   | .data bits => some { s with ps := { s.ps with mode := .data (bits ++ [b]) } }
   | _ => s.feedProg b
 
+/-- Feed every bit of a word; `none` if some prefix has no parsing extension. -/
 def parse (w : Word) : Option BState := w.foldlM BState.feedBit BState.init
 
 /-- Split a word into a program and its data, if it is a U2 program followed by data bits. -/

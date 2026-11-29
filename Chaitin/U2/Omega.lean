@@ -18,6 +18,7 @@ namespace Chaitin.U2
 
 /-! ## Appending data -/
 
+/-- The configuration with the bits `u` appended to its unread input. -/
 def Config.app (c : Config) (u : List Bool) : Config := { c with input := c.input ++ u }
 
 @[simp] theorem Config.app_get (c : Config) (u : List Bool) (r : Nat) :
@@ -136,6 +137,7 @@ theorem halts_prefixFree : PrefixFree Halts := by
   exact run_ne_halt_of_final hf (.inl rfl) m hm
 
 /-- Chaitin's halting probability of U2. -/
+@[nolint defsWithUnderscore]
 noncomputable def Ω_U2 : ℝ≥0∞ := tailOf Halts []
 
 /-! ## `Ω_U2 ≤ 1/2` -/

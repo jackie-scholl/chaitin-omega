@@ -27,18 +27,23 @@ instruction step `DConf.istep`, with a jump that fails where `dsucc` lists every
 
 namespace Chaitin.U2
 
+/-- An abstract register value: exactly `n`, or any value `≥ n`. -/
 inductive DVal where
   | exact (n : Nat)
   | ge (n : Nat)
   deriving DecidableEq, Hashable, Repr, Inhabited
 
+/-- Widen to the cap `T`: an exact value from `T` on, or a lower bound above `T`, becomes
+`≥ T`. -/
 def DVal.norm (T : Nat) : DVal → DVal
   | .exact n => if n < T then .exact n else .ge T
   | .ge n => .ge (min n T)
 
+/-- The least value allowed. -/
 def DVal.lo : DVal → Nat
   | .exact n | .ge n => n
 
+/-- The abstract sum: exact if both are, otherwise at least the sum of the lower bounds. -/
 def DVal.add : DVal → DVal → DVal
   | .exact a, .exact b => .exact (a + b)
   | a, b => .ge (a.lo + b.lo)
@@ -67,11 +72,15 @@ def DVal.avoid : DVal → DVal → DVal
   | .ge p, .exact q => if p = q then .ge (p + 1) else .ge p
   | a, _ => a
 
+/-- An abstract configuration: a label and abstract register values, for any data. -/
 structure DConf where
+  /-- The label of the next instruction. -/
   pc : Nat
+  /-- The abstract register values. -/
   regs : Array DVal
   deriving DecidableEq, Repr
 
+/-- An injective code of a value as a number, for `DConf.key`. -/
 def DVal.code : DVal → Nat
   | .exact n => 2 * n
   | .ge n => 2 * n + 1
@@ -85,12 +94,16 @@ abbrev DSet := Std.TreeMap (List Nat) DConf
 /-- `a` is in `H`. Unlike `H.contains a.key`, this does not rely on the key being injective. -/
 def DSet.has (H : DSet) (a : DConf) : Bool := H[a.key]? == some a
 
+/-- The abstract value of register `r` (exactly `0` if out of range, as in `Config.get`). -/
 def DConf.get (a : DConf) (r : Nat) : DVal := a.regs.getD r (.exact 0)
 
+/-- Set register `r` to `v` (no change if out of range). -/
 def DConf.put (a : DConf) (r : Nat) (v : DVal) : DConf := { a with regs := a.regs.setIfInBounds r v }
 
+/-- Move to the next instruction. -/
 def DConf.adv (a : DConf) : DConf := { a with pc := a.pc + 1 }
 
+/-- The abstract value of an operand. -/
 def DConf.val (a : DConf) : Arg → DVal
   | .reg r => a.get r
   | .const k => .exact k
@@ -170,12 +183,14 @@ def closedFrom (succ : DConf → Option (List DConf)) (budget : Nat) (a0 : DConf
   | none => false
   | some H => H.has a0 && wClosed succ H
 
+/-- The abstract configuration of concrete registers at label `pc`, widened to the cap `T`. -/
 def DConf.ofConcrete (T pc : Nat) (regs : Array Nat) : DConf :=
   ⟨pc, regs.map fun v => (DVal.exact v).norm T⟩
 
-/-- The cap on abstract values and the search budget of `deadFrom` in the explorers. -/
+/-- The cap on abstract values of `deadFrom` in the explorers. -/
 def deadCap : Nat := 64
 
+/-- The search budget of `deadFrom` in the explorers. -/
 def deadBudget : Nat := 2000
 
 /-- No run from `(pc, regs)` halts, for any data (`Chaitin.U2.deadFrom_sound`). -/
