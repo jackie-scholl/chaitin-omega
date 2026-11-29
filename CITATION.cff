@@ -1,7 +1,8 @@
 cff-version: 1.2.0
-message: "If you use this work, please cite it as below."
+message: "If you use this work, please cite it as below. All rights reserved: no license is granted (see LICENSE)."
 title: "Chaitin's Ω in Lean"
 type: software
+version: 0.1.0
 authors:
   - given-names: Jackie
     family-names: Scholl

@@ -1,6 +1,8 @@
 import Chaitin.U2.Count
+import Chaitin.U2.ParRun
 import Chaitin.U2.HeadroomCli
 import Chaitin.U2.ChunkGen
+import Chaitin.U2.Estimate
 
 /-!
 The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists them, from the table
@@ -13,7 +15,7 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
   explorer (`Chaitin.U2.u2Tally`, `omega2_bounds`) with depth at most `R`: a text prefix
   stops when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
 * `u2-run R [t] [td] [fuel] [target]` runs the proved bounds function `u2JobsFrom` with its
-  jobs evaluated in parallel (`omega2_bounds_jobs`, `u2RunValue_eq`).
+  jobs evaluated in parallel (`omega2_bounds_jobs`, `u2RunValue_eq` in `Chaitin.U2.ParRun`).
 * `u2-chunks-best R t td root [slices] [fuel] [module]` writes a chunked certificate for the job
   value `u2JobVal` (`Chaitin.U2.ChunkGen`) without computing it, for `lake build` to compute
   once (`Chaitin.U2.SliceCmd`), and `u2-estimate-best R [t] [td] [samples]
@@ -24,7 +26,7 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
 
 namespace Chaitin.U2.Cli
 
-open Chaitin.Cli Chaitin.U2.ChunkGen
+open Chaitin.Cli Chaitin.U2.ChunkGen Chaitin.U2.Estimate
 
 instance : Inhabited PState := ⟨PState.init⟩
 
@@ -74,76 +76,6 @@ def printTally (R fuel : Nat) (x : Tally) (ms : Nat) : IO Unit := do
 def u2BestCmd (R t td fuel : Nat) : IO Unit := do
   let (x, ms) ← timed (·.halt == 0) fun _ => u2Tally fuel R (u2Thresh R t) (u2Thresh R td)
   printTally R fuel x ms
-
-/-- The parser state after the symbols `p` from `s`. -/
-def feedPath : PState → List Nat → Option PState
-  | s, [] => some s
-  | s, c :: p => (feed s ⟨c % 16, Nat.mod_lt _ (by decide)⟩).bind (feedPath · p)
-
-/-- The job `j` with its parser state rebuilt from its path. A task that values a job from a
-shared list should value its fresh copy: the shared states are marked as shared between threads,
-so that every reference count change on them, and on the instructions of every program built
-from them, is atomic, and contended between the tasks of sibling jobs. -/
-def freshJob (j : Job) : Job :=
-  match feedPath PState.init j.1 with
-  | some s => (j.1, j.2.1, s)
-  | none => j
-
-theorem frontier_feedPath (chk : TextCheck) (splits : List (List Nat)) :
-    ∀ (b : Nat) (path : List Nat) (s : PState) (j : Job), j ∈ frontier chk splits path b s →
-      ∃ q, j.1 = path ++ q ∧ feedPath s q = some j.2.2 := by
-  intro b
-  induction b using Nat.strongRecOn with
-  | _ b ih =>
-  intro path s j h
-  have base : j = (path, b, s) → ∃ q, j.1 = path ++ q ∧ feedPath s q = some j.2.2 := by
-    rintro rfl
-    exact ⟨[], by simp, rfl⟩
-  obtain ⟨n, rfl⟩ | hb : (∃ n, b = n + 4) ∨ b < 4 := by
-    by_cases h4 : 4 ≤ b
-    · exact .inl ⟨b - 4, by omega⟩
-    · exact .inr (by omega)
-  · rw [frontier] at h
-    split at h
-    · simp only [List.mem_flatMap] at h
-      obtain ⟨c, -, hc⟩ := h
-      have hcv : (⟨c.val % 16, Nat.mod_lt _ (by decide)⟩ : Code) = c :=
-        Fin.ext (Nat.mod_eq_of_lt c.isLt)
-      split at hc
-      · simp at hc
-      · rename_i s' hs'
-        split at hc
-        · simp only [List.mem_singleton] at hc
-          subst hc
-          exact ⟨[c.val], by simp, by simp [feedPath, hcv, hs']⟩
-        · split at hc
-          · simp at hc
-          · obtain ⟨q, hq, hf⟩ := ih n (by omega) _ _ _ hc
-            exact ⟨c.val :: q, by simp [hq], by simp [feedPath, hcv, hs', hf]⟩
-    · exact base (List.mem_singleton.mp h)
-  · have : frontier chk splits path b s = [(path, b, s)] := by
-      match b, hb with
-      | 0, _ | 1, _ | 2, _ | 3, _ => simp [frontier]
-    rw [this] at h
-    exact base (List.mem_singleton.mp h)
-
-theorem freshJob_of_mem {splits : List (List Nat)} {R : Nat} {j : Job}
-    (h : j ∈ u2Jobs splits R) : freshJob j = j := by
-  obtain ⟨q, hq, hf⟩ := frontier_feedPath _ _ _ _ _ _ h
-  simp only [List.nil_append] at hq
-  unfold freshJob
-  rw [hq, hf, ← hq]
-
-/-- What `u2-run` computes: the value of every job, in parallel, each on its fresh copy
-(`freshJob`), summed as `u2JobsFrom` sums them. -/
-def u2RunValue (fuel E Ed R : Nat) (splits : List (List Nat)) : Tally :=
-  (parMap (fun j => u2JobVal fuel E Ed (freshJob j)) (u2Jobs splits R)).sum
-
-theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
-    (u2RunValue fuel E Ed R splits).weights = u2JobsFrom fuel E Ed R splits 0 := by
-  simp only [u2RunValue, parMap_eq, u2JobsFrom, List.drop_zero]
-  congr 2
-  exact List.map_congr_left fun j hj => by rw [freshJob_of_mem hj]
 
 /-- The proved program, run: `u2JobsFrom fuel E Ed R splits 0` (the weights of `u2RunValue`, by
 `u2RunValue_eq`) with the jobs evaluated in parallel. `omega2_bounds_jobs` proves that its `lo` and `hi` bound
@@ -234,7 +166,7 @@ def planSlices {τ : Type} (m : ChunkMode τ) (slices : Nat) :
   let some (sp, jobs, px) ← run k | return none
   return some (sp, px, ← predict jobs px)
 
-/-- Write the chunked certificate `m.pkg.m.base` under `root`: refine the frontier where a job's
+/-- Write the chunked certificate `m.pkg.m.base` (root module `m.rootModule`) under `root`: refine the frontier where a job's
 cost (`m.cost` of its value with 8 fewer text bits) is more than a quarter of a slice's share, and
 cut the jobs into slices of similar cost (`planSlices`). It computes no slice value: building the
 certificate computes each slice once (`u2_slice%`), Lake builds the slices in parallel and keeps
@@ -265,60 +197,11 @@ def chunksWith {τ : Type} (m : ChunkMode τ) (root : System.FilePath) (slices :
       pure (splits, cut)
   for (p, s) in certFiles m splits cuts do
     writeIfChanged (root / p) s
-  IO.println s!"wrote {dir}/ and {root / m.topPath}: {cuts.size} slices of {(u2Jobs splits m.n).length} jobs"
-  IO.println s!"build with `lake build {m.full}`: it computes each slice once, keeps the finished ones, and prints the bounds"
+  IO.println s!"wrote {dir}/: {cuts.size} slices of {(u2Jobs splits m.n).length} jobs and the root {m.topPath.fileName.getD ""}"
+  IO.println s!"build with `lake build {m.rootModule}`: it computes each slice once, keeps the finished ones, and prints the bounds"
   return 0
 
 /-! ### `u2-estimate-best` -/
-
-/-- An estimated total and its variance. -/
-structure Est where
-  /-- The estimated total. -/
-  val : Float
-  /-- Its variance. -/
-  var : Float
-  deriving Inhabited
-
-instance : Add Est := ⟨fun a b => ⟨a.val + b.val, a.var + b.var⟩⟩
-
-instance : Zero Est := ⟨⟨0, 0⟩⟩
-
-/-- The sum of the floats. -/
-def sumF (a : Array Float) : Float := a.foldl (· + ·) 0
-
-/-- A stratum's total of `y` from a sample of `n` of its `N` jobs: `R·X + N·mean(y − R·x)` with
-`R = Σy/Σx` when `ratio` (else 0) and `X` the stratum's total of `x`, and variance
-`N²(1 − n/N)/n · s²(y − R·x)`. An empty sample uses `fallback` as `R` (or as the mean of `y`);
-an empty or single sample counts as 100% uncertain. -/
-def stratumEst (N : Nat) (X : Float) (ys xs : Array Float) (ratio : Bool) (fallback : Float) :
-    Est :=
-  let n := ys.size
-  if n == 0 then
-    let v := if ratio then fallback * X else fallback * N.toFloat
-    ⟨v, v * v⟩
-  else
-    let sx := sumF xs
-    let R := if ratio && sx > 0 then sumF ys / sx else 0
-    let ds := (ys.zip xs).map fun (y, x) => y - R * x
-    let md := sumF ds / n.toFloat
-    let v := R * X + N.toFloat * md
-    if n ≥ N then ⟨v, 0⟩
-    else if n < 2 then ⟨v, v * v⟩
-    else
-      let s2 := ds.foldl (fun a d => a + (d - md) * (d - md)) 0 / (n - 1).toFloat
-      ⟨v, N.toFloat * N.toFloat * (1 - n.toFloat / N.toFloat) * s2 / n.toFloat⟩
-
-/-- A uniformly random permutation of `a` (Fisher–Yates), and the generator after it. -/
-def shuffle (a : Array Nat) (g : StdGen) : Array Nat × StdGen := Id.run do
-  let mut a := a
-  let mut g := g
-  for t in [0:a.size] do
-    let i := a.size - 1 - t
-    if i == 0 then break
-    let (j, g') := randNat g 0 i
-    a := a.swapIfInBounds i j
-    g := g'
-  return (a, g)
 
 /-- Estimate the cost and the result of a chunked certificate (`u2-chunks-best`) with the job
 value `jv` (a `Tally` in units of `2^{-n}` and `2^{-n} / potD`), without running it: build a
@@ -492,7 +375,7 @@ def commands : List Command := [
   { names := ["u2-chunks-best"]
     params := [req "R", req "t", req "td", req "root" .str, opt "slices" "0", opt "fuel" "1000",
       opt "module" "Chaitin.U2.Chunks" .str]
-    help := "write the chunked certificate <module>.B<R>T<t>D<td> under `root`, slices of about a minute when slices = 0; lake build computes it"
+    help := "write the chunked certificate <module>.B<R>T<t>D<td> under `root`, slices of about a minute when slices = 0; lake build <module>.B<R>T<t>D<td>.Total computes it"
     run := fun a =>
       chunksWith (u2BestMode (a.str 6) (a.nat 5) (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 4))
         (a.str 3) (a.nat 4) },
@@ -507,8 +390,5 @@ def commands : List Command := [
   { names := ["u2-hfrac"], params := [opt "L" "12", opt "extra" "16"]
     help := "halting mass below the complete texts of each length (untrusted)"
     run := fun a => ok (Headroom.u2HaltFrac (a.nat 0) (a.nat 1)) }]
-
-/-- Runs the command of `commands` named by the first argument. -/
-def main (args : List String) : IO UInt32 := dispatch "omega" commands args
 
 end Chaitin.U2.Cli

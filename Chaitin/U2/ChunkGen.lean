@@ -9,8 +9,9 @@ Lean when they are built.
 A certificate `<pkg>.<base>` has a jobs module `<pkg>.<base>.Jobs` (the frontier `splits` and
 the thresholds), one module per slice `<pkg>.<base>.C<i>`, which states and computes the value of
 a range of jobs with `u2_slice%` (`Chaitin.U2.SliceCmd`) while it is built, and a root module
-`<pkg>.<base>` whose `u2_total%` adds them up with `u2JobsFrom_step` and `u2JobsFrom_of_length`
-into a bound on `Ω_U2` by `omega2_bounds_jobs`. The generator computes no slice value.
+`<pkg>.<base>.Total` whose `u2_total%` (`Chaitin.U2.TotalCmd`) adds them up with
+`u2JobsFrom_step` and `u2JobsFrom_of_length` into a bound on `Ω_U2` by `omega2_bounds_jobs`. The
+generator computes no slice value.
 -/
 
 namespace Chaitin.U2.ChunkGen
@@ -65,12 +66,15 @@ def between (s pre post : String) : Option String :=
 def ChunkMode.dir {τ : Type} (m : ChunkMode τ) : System.FilePath :=
   (⟨m.pkg.replace "." "/"⟩ : System.FilePath) / m.base
 
-/-- The file of the root module. -/
-def ChunkMode.topPath {τ : Type} (m : ChunkMode τ) : System.FilePath :=
-  (⟨m.pkg.replace "." "/"⟩ : System.FilePath) / s!"{m.base}.lean"
+/-- The file of the root module, next to the slices, so that no module of the certificate is a
+prefix of another (`leanchecker` reads its arguments as module prefixes). -/
+def ChunkMode.topPath {τ : Type} (m : ChunkMode τ) : System.FilePath := m.dir / "Total.lean"
+
+/-- The common prefix of the certificate's modules, and the namespace of its definitions. -/
+def ChunkMode.full {τ : Type} (m : ChunkMode τ) : String := s!"{m.pkg}.{m.base}"
 
 /-- The module name of the root module. -/
-def ChunkMode.full {τ : Type} (m : ChunkMode τ) : String := s!"{m.pkg}.{m.base}"
+def ChunkMode.rootModule {τ : Type} (m : ChunkMode τ) : String := s!"{m.full}.Total"
 
 /-- The words of `s`, keeping each code span in backticks as one word. -/
 def wordsOf (s : String) : List String :=
@@ -156,10 +160,10 @@ def u2BestMode (pkg : String) (fuel R t td slices : Nat) : ChunkMode Tally :=
       let imports := String.join (names.toList.map fun c => s!"import {full}.{c}\n")
       let m := names.size
       let thm := s!"{pkg}.omega2_bounds_{base}"
-      s!"import Chaitin.U2.BestSound\nimport Chaitin.U2.SliceCmd\n{imports}\n" ++
+      s!"import Chaitin.U2.TotalCmd\n{imports}\n" ++
       doc (s!"The certificate for Ω_U2 from the combined explorer with depth at most {R}, " ++
         s!"{stopsText t td}, from {m} slices of the {njobs} jobs of `{base}.splits`, written by " ++
-        s!"`omega u2-chunks-best {R} {t} {td}`. Build it with `lake build {full}`: " ++
+        s!"`omega u2-chunks-best {R} {t} {td}`. Build it with `lake build {full}.Total`: " ++
         "`u2_total%` adds up the values of the slices and states the bounds " ++
         s!"`omega2_bounds_{base}`, which it prints.") ++
       s!"\n\nnamespace {pkg}\n\nopen Chaitin.U2\n\n" ++

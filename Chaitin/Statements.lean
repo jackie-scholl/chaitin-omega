@@ -1,4 +1,5 @@
 import Chaitin.U2.Examples
+import Chaitin.U2.ParRun
 import Chaitin.U2.Universal.Turing
 import Chaitin.U2.Random.MartinLof
 import Chaitin.Computability.Measure
@@ -14,9 +15,13 @@ and Lean checks that the theorem proves it. Each definition the statements use i
 axioms are pinned too: the standard three (`propext`, `Classical.choice`, `Quot.sound`), plus,
 for a computed certificate, the one axiom that its `native_decide` call adds.
 
-What remains to be trusted is the definition of the machine: the parser `decode` and the step
-function `run` in `Chaitin/U2/Syntax.lean` and `Chaitin/U2/Machine.lean`, against Calude and
-Dinneen's description, and Mathlib's definitions of `tsum`, `Partrec`, `REPred` and the measure.
+What remains to be trusted is the definition of the machine in `Chaitin/U2/Syntax.lean` and
+`Chaitin/U2/Machine.lean`, against Calude and Dinneen's description, all printed below under
+"The machine": the parser `decode` (`parse`, `BState.feedBit`, `BState.feedProg`, `viable`,
+`feed`, `PState.start`, `opOf`, `Op.slots`, `finishTok`, `PState.close`, `Op.build`,
+`PState.finish`), the run `run` (`Program.start`, `step`, `exec`, `Config.get`, `Config.put`,
+`Config.val`, `Config.adv`) and their types; and Mathlib's definitions of `tsum`, `Partrec`,
+`REPred` and the measure.
 -/
 
 open scoped ENNReal
@@ -55,9 +60,503 @@ fun w ↦ ∃ P d, decode w = some (P, d) ∧ ∃ n, run P n (P.start d) = Resul
 #guard_msgs in
 #print Halts
 
+/-! ### The machine
+
+The definitions that `Halts` depends on, from `Chaitin/U2/Syntax.lean` and
+`Chaitin/U2/Machine.lean`: the types, the parser `decode` and the run `run`. -/
+
+/--
+info: @[reducible] def Chaitin.U2.Word : Type :=
+List Bool
+-/
+#guard_msgs in
+#print Word
+
+/--
+info: @[reducible] def Chaitin.U2.Code : Type :=
+Fin 16
+-/
+#guard_msgs in
+#print Code
+
+/--
+info: inductive Chaitin.U2.Tok : Type
+number of parameters: 0
+constructors:
+Chaitin.U2.Tok.none : Tok
+Chaitin.U2.Tok.name : ℕ → Tok
+Chaitin.U2.Tok.num : ℕ → Bool → Tok
+-/
+#guard_msgs in
+#print Tok
+
+/--
+info: inductive Chaitin.U2.Op : Type
+number of parameters: 0
+constructors:
+Chaitin.U2.Op.eq : Op
+Chaitin.U2.Op.set : Op
+Chaitin.U2.Op.add : Op
+Chaitin.U2.Op.read : Op
+-/
+#guard_msgs in
+#print Op
+
+/--
+info: inductive Chaitin.U2.Arg : Type
+number of parameters: 0
+constructors:
+Chaitin.U2.Arg.reg : ℕ → Arg
+Chaitin.U2.Arg.const : ℕ → Arg
+-/
+#guard_msgs in
+#print Arg
+
+/--
+info: inductive Chaitin.U2.Instr : Type
+number of parameters: 0
+constructors:
+Chaitin.U2.Instr.eq : ℕ → Arg → ℕ → Instr
+Chaitin.U2.Instr.set : ℕ → Arg → Instr
+Chaitin.U2.Instr.add : ℕ → Arg → Instr
+Chaitin.U2.Instr.read : ℕ → Instr
+Chaitin.U2.Instr.halt : Instr
+-/
+#guard_msgs in
+#print Instr
+
+/--
+info: inductive Chaitin.U2.Mode : Type
+number of parameters: 0
+constructors:
+Chaitin.U2.Mode.idle : Mode
+Chaitin.U2.Mode.ops : Op → List Arg → Tok → Mode
+Chaitin.U2.Mode.data : List Bool → Mode
+-/
+#guard_msgs in
+#print Mode
+
+/--
+info: structure Chaitin.U2.PState : Type
+number of parameters: 0
+fields:
+  Chaitin.U2.PState.done : List Instr
+  Chaitin.U2.PState.nregs : ℕ
+  Chaitin.U2.PState.mode : Mode
+constructor:
+  Chaitin.U2.PState.mk (done : List Instr) (nregs : ℕ) (mode : Mode) : PState
+-/
+#guard_msgs in
+#print PState
+
+/--
+info: structure Chaitin.U2.BState : Type
+number of parameters: 0
+fields:
+  Chaitin.U2.BState.ps : PState
+  Chaitin.U2.BState.n : ℕ
+  Chaitin.U2.BState.acc : ℕ
+constructor:
+  Chaitin.U2.BState.mk (ps : PState) (n acc : ℕ) : BState
+-/
+#guard_msgs in
+#print BState
+
+/--
+info: structure Chaitin.U2.Program : Type
+number of parameters: 0
+fields:
+  Chaitin.U2.Program.body : Array Instr
+  Chaitin.U2.Program.nregs : ℕ
+constructor:
+  Chaitin.U2.Program.mk (body : Array Instr) (nregs : ℕ) : Program
+-/
+#guard_msgs in
+#print Program
+
+/--
+info: structure Chaitin.U2.Config : Type
+number of parameters: 0
+fields:
+  Chaitin.U2.Config.pc : ℕ
+  Chaitin.U2.Config.regs : Array ℕ
+  Chaitin.U2.Config.input : List Bool
+constructor:
+  Chaitin.U2.Config.mk (pc : ℕ) (regs : Array ℕ) (input : List Bool) : Config
+-/
+#guard_msgs in
+#print Config
+
+/--
+info: inductive Chaitin.U2.Result : Type
+number of parameters: 0
+constructors:
+Chaitin.U2.Result.next : Config → Result
+Chaitin.U2.Result.halt : Result
+Chaitin.U2.Result.fatal : Result
+Chaitin.U2.Result.eof : Result
+-/
+#guard_msgs in
+#print Result
+
+/-! The parser: `decode` feeds the bits four at a time (`BState`) to the parser of symbols
+(`feed`), and the data bits after `%` as they come. -/
+
+/--
+info: def Chaitin.U2.decode : Word → Option (Program × List Bool) :=
+fun w ↦ (parse w).bind fun x ↦ x.ps.finish
+-/
+#guard_msgs in
+#print decode
+
+/--
+info: def Chaitin.U2.parse : Word → Option BState :=
+fun w ↦ List.foldlM BState.feedBit BState.init w
+-/
+#guard_msgs in
+#print parse
+
+/--
+info: def Chaitin.U2.BState.init : BState :=
+{ ps := PState.init, n := 0, acc := 0 }
+-/
+#guard_msgs in
+#print BState.init
+
+/--
+info: def Chaitin.U2.BState.feedBit : BState → Bool → Option BState :=
+fun s b ↦
+  match s.ps.mode with
+  | Mode.data bits =>
+    some
+      {
+        ps :=
+          have __src := s.ps;
+          { done := __src.done, nregs := __src.nregs, mode := Mode.data (bits ++ [b]) },
+        n := s.n, acc := s.acc }
+  | x => s.feedProg b
+-/
+#guard_msgs in
+#print BState.feedBit
+
+/--
+info: def Chaitin.U2.BState.feedProg : BState → Bool → Option BState :=
+fun s b ↦
+  if s.n + 1 < 4 then
+    if viable s.ps (s.n + 1) (2 * s.acc + b.toNat) = true then
+      some { ps := s.ps, n := s.n + 1, acc := 2 * s.acc + b.toNat }
+    else none
+  else
+    if h : 2 * s.acc + b.toNat < 16 then
+      Option.map (fun x ↦ { ps := x, n := 0, acc := 0 }) (feed s.ps ⟨2 * s.acc + b.toNat, h⟩)
+    else none
+-/
+#guard_msgs in
+#print BState.feedProg
+
+/--
+info: def Chaitin.U2.viable : PState → ℕ → ℕ → Bool :=
+fun s n acc ↦ (List.finRange 16).any fun c ↦ ↑c >>> (4 - n) == acc && (feed s c).isSome
+-/
+#guard_msgs in
+#print viable
+
+/--
+info: def Chaitin.U2.feed : PState → Code → Option PState :=
+fun s c ↦
+  match s.mode with
+  | Mode.data bits => none
+  | Mode.idle => s.start c
+  | Mode.ops op args tok =>
+    have constOk := op.slots[args.length]?.getD false;
+    if ↑c < 8 then
+      have v :=
+        match tok with
+        | Tok.none => some (↑c + 1)
+        | Tok.name v => some (8 * v + ↑c + 1)
+        | Tok.num n zero => none;
+      match v with
+      | some v =>
+        if v ≤ s.nregs + 1 then some { done := s.done, nregs := s.nregs, mode := Mode.ops op args (Tok.name v) }
+        else none
+      | none => none
+    else
+      if ↑c = 14 ∨ ↑c = 15 then
+        have d := ↑c - 14;
+        if (!constOk) = true then none
+        else
+          match tok with
+          | Tok.none => some { done := s.done, nregs := s.nregs, mode := Mode.ops op args (Tok.num d (d == 0)) }
+          | Tok.num n z =>
+            if z = true then none
+            else some { done := s.done, nregs := s.nregs, mode := Mode.ops op args (Tok.num (2 * n + d) false) }
+          | Tok.name v => none
+      else
+        if ↑c = 9 then
+          match finishTok s.nregs tok with
+          | some (a, n) =>
+            if args.length + 1 < op.slots.length then
+              some { done := s.done, nregs := n, mode := Mode.ops op (args ++ [a]) Tok.none }
+            else none
+          | none => none
+        else do
+          let s' ← s.close
+          s'.start c
+-/
+#guard_msgs in
+#print feed
+
+/--
+info: def Chaitin.U2.PState.init : PState :=
+{ done := [], nregs := 0, mode := Mode.idle }
+-/
+#guard_msgs in
+#print PState.init
+
+/--
+info: def Chaitin.U2.PState.start : PState → Code → Option PState :=
+fun s c ↦
+  if ↑c = 13 then some { done := Instr.halt :: s.done, nregs := s.nregs, mode := Mode.data [] }
+  else Option.map (fun op ↦ { done := s.done, nregs := s.nregs, mode := Mode.ops op [] Tok.none }) (opOf c)
+-/
+#guard_msgs in
+#print PState.start
+
+/--
+info: def Chaitin.U2.opOf : Code → Option Op :=
+fun c ↦
+  match ↑c with
+  | 10 => some Op.eq
+  | 11 => some Op.set
+  | 8 => some Op.add
+  | 12 => some Op.read
+  | x => none
+-/
+#guard_msgs in
+#print opOf
+
+/--
+info: def Chaitin.U2.Op.slots : Op → List Bool :=
+fun x ↦
+  match x with
+  | Op.eq => [false, true, false]
+  | Op.set => [false, true]
+  | Op.add => [false, true]
+  | Op.read => [false]
+-/
+#guard_msgs in
+#print Op.slots
+
+/--
+info: def Chaitin.U2.finishTok : ℕ → Tok → Option (Arg × ℕ) :=
+fun nregs x ↦
+  match x with
+  | Tok.none => none
+  | Tok.name v => some (Arg.reg (v - 1), if v = nregs + 1 then nregs + 1 else nregs)
+  | Tok.num n zero => some (Arg.const n, nregs)
+-/
+#guard_msgs in
+#print finishTok
+
+/--
+info: def Chaitin.U2.PState.close : PState → Option PState :=
+fun s ↦
+  match s.mode with
+  | Mode.ops op args tok => do
+    let __x ← finishTok s.nregs tok
+    match __x with
+      | (a, n) => do
+        let i ← op.build (args ++ [a])
+        some { done := i :: s.done, nregs := n, mode := Mode.idle }
+  | x => none
+-/
+#guard_msgs in
+#print PState.close
+
+/--
+info: def Chaitin.U2.Op.build : Op → List Arg → Option Instr :=
+fun x x_1 ↦
+  match x, x_1 with
+  | Op.eq, [Arg.reg r, x, Arg.reg t] => some (Instr.eq r x t)
+  | Op.set, [Arg.reg r, x] => some (Instr.set r x)
+  | Op.add, [Arg.reg r, x] => some (Instr.add r x)
+  | Op.read, [Arg.reg r] => some (Instr.read r)
+  | x, x_2 => none
+-/
+#guard_msgs in
+#print Op.build
+
+/--
+info: def Chaitin.U2.PState.finish : PState → Option (Program × List Bool) :=
+fun s ↦
+  match s.mode with
+  | Mode.data bits => some ({ body := s.done.reverse.toArray, nregs := s.nregs }, bits)
+  | x => none
+-/
+#guard_msgs in
+#print PState.finish
+
+/-! The run: `run P n` makes at most `n` steps of `step`. -/
+
+example (P : Program) (c : Config) : run P 0 c = .next c := rfl
+
+example (P : Program) (n : ℕ) (c : Config) :
+    run P (n + 1) c = match step P c with
+      | .next c' => run P n c'
+      | r => r := rfl
+
+/--
+info: def Chaitin.U2.Program.start : Program → List Bool → Config :=
+fun P d ↦ { pc := 0, regs := Array.replicate P.nregs 0, input := d }
+-/
+#guard_msgs in
+#print Program.start
+
+/--
+info: def Chaitin.U2.step : Program → Config → Result :=
+fun P c ↦
+  match P.body[c.pc]? with
+  | none => Result.fatal
+  | some i => exec P i c
+-/
+#guard_msgs in
+#print step
+
+/--
+info: def Chaitin.U2.exec : Program → Instr → Config → Result :=
+fun P i c ↦
+  match i with
+  | Instr.eq r x t =>
+    if c.get r = c.val x then
+      if c.get t < P.body.size then Result.next { pc := c.get t, regs := c.regs, input := c.input } else Result.fatal
+    else Result.next c.adv
+  | Instr.set r x => Result.next (c.put r (c.val x)).adv
+  | Instr.add r x => Result.next (c.put r (c.get r + c.val x)).adv
+  | Instr.read r =>
+    match c.input with
+    | [] => Result.eof
+    | b :: bs =>
+      Result.next
+        (have __src := (c.put r b.toNat).adv;
+        { pc := __src.pc, regs := __src.regs, input := bs })
+  | Instr.halt => if c.input = [] then Result.halt else Result.fatal
+-/
+#guard_msgs in
+#print exec
+
+/--
+info: def Chaitin.U2.Config.get : Config → ℕ → ℕ :=
+fun c r ↦ c.regs.getD r 0
+-/
+#guard_msgs in
+#print Config.get
+
+/--
+info: def Chaitin.U2.Config.put : Config → ℕ → ℕ → Config :=
+fun c r v ↦ { pc := c.pc, regs := c.regs.setIfInBounds r v, input := c.input }
+-/
+#guard_msgs in
+#print Config.put
+
+/--
+info: def Chaitin.U2.Config.val : Config → Arg → ℕ :=
+fun c x ↦
+  match x with
+  | Arg.reg r => c.get r
+  | Arg.const k => k
+-/
+#guard_msgs in
+#print Config.val
+
+/--
+info: def Chaitin.U2.Config.adv : Config → Config :=
+fun c ↦ { pc := c.pc + 1, regs := c.regs, input := c.input }
+-/
+#guard_msgs in
+#print Config.adv
+
 open Classical in
 /-- `Ω_U2` is the sum of `2^{-|w|}` over the words `w` on which U2 halts. -/
 example : Ω_U2 = ∑' w : List Bool, if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0 := rfl
+
+/-! ### Table 2 of the paper, on `Halts`
+
+U2 halts on the words that Table 2 of Calude & Dinneen (2007) counts at 20, 24 and 28 bits (8, 4
+and 10 of them). `u2!"…"` is the bit string of the text spelled by the string,
+`Text.toBits (Text.ofString "…")`, 4 bits per symbol. -/
+
+/--
+info: def Chaitin.U2.Text.toBits : Text → Word :=
+fun t ↦ List.flatMap Code.toBits t
+-/
+#guard_msgs in
+#print Text.toBits
+
+/--
+info: def Chaitin.U2.Code.toBits : Code → Word :=
+fun c ↦ List.map (fun i ↦ (↑c).testBit i) (List.range 4).reverse
+-/
+#guard_msgs in
+#print Code.toBits
+
+/--
+info: def Chaitin.U2.Text.ofString : String → Text :=
+fun s ↦ List.map Code.ofChar s.toList
+-/
+#guard_msgs in
+#print Text.ofString
+
+/--
+info: def Chaitin.U2.Code.ofChar : Char → Code :=
+fun c ↦
+  match List.idxOf? c symbols with
+  | some i => ⟨i % 16, ⋯⟩
+  | none => 0
+-/
+#guard_msgs in
+#print Code.ofChar
+
+/--
+info: def Chaitin.U2.symbols : List Char :=
+"abcdefgh+,=&!%01".toList
+-/
+#guard_msgs in
+#print symbols
+
+example :
+    let L := [u2!"+a,a%", u2!"+a,b%", u2!"+a,0%", u2!"+a,1%", u2!"&a,a%", u2!"&a,b%",
+      u2!"&a,0%", u2!"&a,1%"]
+    L.Nodup ∧ ∀ w ∈ L, w.length = 20 ∧ Halts w :=
+  halts_table2_20
+
+example :
+    let L := [u2!"+a,10%", u2!"+a,11%", u2!"&a,10%", u2!"&a,11%"]
+    L.Nodup ∧ ∀ w ∈ L, w.length = 24 ∧ Halts w :=
+  halts_table2_24
+
+example :
+    let L := [u2!"+a,100%", u2!"+a,101%", u2!"+a,110%", u2!"+a,111%", u2!"=a,1,a%",
+      u2!"=a,1,b%", u2!"&a,100%", u2!"&a,101%", u2!"&a,110%", u2!"&a,111%"]
+    L.Nodup ∧ ∀ w ∈ L, w.length = 28 ∧ Halts w :=
+  halts_table2_28
+
+/--
+info: 'Chaitin.U2.halts_table2_20' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms halts_table2_20
+
+/--
+info: 'Chaitin.U2.halts_table2_24' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms halts_table2_24
+
+/--
+info: 'Chaitin.U2.halts_table2_28' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms halts_table2_28
 
 /-! ## Bounds -/
 
@@ -71,6 +570,27 @@ example {fuel E Ed R : ℕ} {splits : List (List ℕ)} {t : Weights} {lo hi : �
 /-- info: 'Chaitin.U2.omega2_bounds_jobs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms omega2_bounds_jobs
+
+/-- What `omega u2-run` computes, `u2RunValue` (`Chaitin.U2.ParRun`: the jobs valued in parallel
+tasks), has the weights of `u2JobsFrom … 0`, so the bounds it prints are those above. -/
+example (fuel E Ed R : ℕ) (splits : List (List ℕ)) :
+    (u2RunValue fuel E Ed R splits).weights = u2JobsFrom fuel E Ed R splits 0 :=
+  u2RunValue_eq fuel E Ed R splits
+
+/-- info: 'Chaitin.U2.u2RunValue_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms u2RunValue_eq
+
+/-- A certificate checked by the kernel alone (`decide +kernel`): no axiom beyond the standard
+three. -/
+example : (65800 : ℝ≥0∞) / 2 ^ 20 ≤ Ω_U2 ∧ Ω_U2 ≤ 65858 / 2 ^ 20 :=
+  omega2_bounds_plain_20
+
+/--
+info: 'Chaitin.U2.omega2_bounds_plain_20' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms omega2_bounds_plain_20
 
 open Classical in
 /-- The deepest certificate of the default build. -/

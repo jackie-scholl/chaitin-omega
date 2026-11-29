@@ -1,11 +1,10 @@
-import Chaitin.U2.SliceCmd
-import Chaitin.U2.BestSound
+import Chaitin.U2.TotalCmd
 
 /-!
-Tests of `u2_slice%` and `u2_total%` (`Chaitin.U2.SliceCmd`): their statements agree with
-`native_decide` on the same equations, their axioms are those of `native_decide`, a value
-cannot be supplied, `u2_slice%` takes only `u2ChunkSum` slices, and `u2_total%` rejects slices
-that are not contiguous.
+Tests of `u2_slice%` and `u2_total%` (`Chaitin.U2.SliceCmd`, `Chaitin.U2.TotalCmd`): their
+statements agree with `native_decide` on the same equations, their axioms are those of
+`native_decide`, a value cannot be supplied, `u2_slice%` takes only `u2ChunkSum` slices, and
+`u2_total%` rejects slices that are not contiguous.
 -/
 
 open scoped ENNReal

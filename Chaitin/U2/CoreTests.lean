@@ -12,28 +12,52 @@ import Chaitin.U2.TextDead
 import Chaitin.U2.DataBound
 import Chaitin.U2.LowPot
 import Chaitin.U2.Best
+import Chaitin.Cli
 
 /-!
 The computational core `ChaitinCore` stays free of Mathlib: this module imports every root of
-`ChaitinCore` in `lakefile.toml` (keep the two lists the same) and fails
-if any module they import is part of Mathlib. It also checks that the compiled code of the core is
-the code of its definitions, and that the `@[csimp]` lemmas of `DeadFast` reach every core module
+`ChaitinCore` and fails if any module they import is outside Lean's own `Init`, `Std` and `Lean`
+and the project's `Chaitin`. It reads the roots from `lakefile.toml` while it is built (the
+library `ChaitinCoreTests` depends on it) and fails unless its imports from `Chaitin`, other
+than `Chaitin.Cli`, are those roots. It also checks that the compiled code of the core is the
+code of its definitions, and that the `@[csimp]` lemmas of `DeadFast` reach every core module
 that runs the dead check.
 -/
 
 open Lean in
 run_cmd do
-  let ms := (← getEnv).header.moduleNames.filter (`Mathlib).isPrefixOf
+  let ok := [`Init, `Std, `Lean, `Chaitin]
+  let ms := (← getEnv).header.moduleNames.filter fun m => !ok.contains m.getRoot
   unless ms.isEmpty do
-    throwError "ChaitinCore imports Mathlib: {ms.toList.take 5}"
+    throwError "ChaitinCore imports modules outside {ok}: {ms.toList.take 5}"
 
 namespace Chaitin.U2.CoreTests
 
 open Lean
 
-/-- The modules of `ChaitinCore`: the imports of this module from `Chaitin`. -/
+/-- The modules of `ChaitinCore`: the imports of this module from `Chaitin`, other than
+`Chaitin.Cli` (which this module imports for `repoRoot`). -/
 def coreModules (env : Environment) : List Name :=
-  (env.header.imports.map (·.module)).toList.filter (`Chaitin).isPrefixOf
+  (env.header.imports.map (·.module)).toList.filter fun m =>
+    (`Chaitin).isPrefixOf m && m != `Chaitin.Cli
+
+/-- The `roots` of the library `name` in the text of `lakefile.toml`. -/
+def libRoots (toml name : String) : Option (List Name) := do
+  let lib ← (toml.splitOn "[[").find? fun s =>
+    s.startsWith "lean_lib]]" && (s.splitOn s!"name = \"{name}\"").length > 1
+  let roots ← ((lib.splitOn "roots = [")[1]?).bind fun s => (s.splitOn "]").head?
+  let parts := roots.splitOn "\""
+  return (List.range (parts.length / 2)).map fun i => parts[2 * i + 1]!.toName
+
+-- The roots of `ChaitinCore` in `lakefile.toml` are the core imports of this module.
+run_cmd do
+  let toml ← IO.FS.readFile ((← Chaitin.Cli.repoRoot (← getFileName)) / "lakefile.toml")
+  let some roots := libRoots toml "ChaitinCore"
+    | throwError "lakefile.toml has no roots for ChaitinCore"
+  let imps := coreModules (← getEnv)
+  unless roots.length ≥ 10 && roots.length == imps.length && roots.all imps.contains do
+    throwError "the roots of ChaitinCore in lakefile.toml, {roots}, are not the core imports of \
+      Chaitin.U2.CoreTests, {imps}"
 
 /-- The declarations of the core modules, with the module of each. -/
 def coreDecls (env : Environment) : Array (Name × Name × ConstantInfo) :=

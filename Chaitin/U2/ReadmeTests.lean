@@ -1,17 +1,18 @@
 import Chaitin.U2.Examples
 import Chaitin.U2.BestExamples
+import Chaitin.Cli
 
 /-!
 # The README states the certified bounds in the tree
 
-Reads `README.md` (three directories above this file) while this module is built and checks that
-it states each certificate below as it is: the cells `| lo/2^r | hi/2^r | gap | precision |
-fixed bits |` of its table row, every number derived from the theorem's statement (read from its
-type, not recomputed), and the bits of the `Ω2pre` theorems. A changed certificate without a
-README update fails the build, and so does a README edit that breaks a row (the library
-`ChaitinReadme` depends on `README.md`). The certificates of `ChaitinDeep` and the headline
-`u2-run 72` bounds are not checked: the first are outside the default build and the second are
-not recorded in the tree.
+Reads `README.md` (at the repository root, `Chaitin.Cli.repoRoot`) while this module is built
+and checks that it states each certificate below as it is: the cells
+`| lo/2^r | hi/2^r | gap | precision | fixed bits |` of its table row, every number derived from
+the theorem's statement (read from its type, not recomputed), and the bits of the `Ω2pre`
+theorems. A changed certificate without a README update fails the build, and so does a README
+edit that breaks a row (the library `ChaitinReadme` depends on `README.md`). The certificates of
+`ChaitinDeep` and the headline `u2-run 72` bounds are not checked: the first are outside the
+default build and the second are not recorded in the tree.
 -/
 
 namespace Chaitin.U2.ReadmeTests
@@ -49,21 +50,12 @@ def boundsOf (thm : Name) : MetaM (Nat × Nat × Nat) := do
     | _, _ => throwError "{thm}: not two inequalities"
   | _ => throwError "{thm}: not a conjunction"
 
-/-- The number of leading bits that `lo` and `hi`, as `r`-bit numbers, share. -/
-def fixedBits (r lo hi : Nat) : Nat :=
-  ((List.range (r + 1)).filter fun k => lo / 2 ^ (r - k) == hi / 2 ^ (r - k)).length - 1
-
-/-- `-log2 (gap / 2^r)` to two decimals. -/
-def precision (r gap : Nat) : String :=
-  let c := ((r.toFloat - Float.log2 gap.toFloat) * 100 + 0.5).floor.toUInt64.toNat
-  let d := c % 100
-  s!"{c / 100}.{if d < 10 then "0" else ""}{d}"
-
-/-- The cells of a certificate's table row. -/
+/-- The cells of a certificate's table row, with the precision and fixed bits as `omega` prints
+them (`Chaitin.Cli.precision`, `Chaitin.Cli.sharedBits`). -/
 def row (thm : Name) : MetaM String := do
   let (r, lo, hi) ← boundsOf thm
-  return s!"| `{lo}/2^{r}` | `{hi}/2^{r}` | {hi - lo} | {precision r (hi - lo)} | \
-    {fixedBits r lo hi} |"
+  return s!"| `{lo}/2^{r}` | `{hi}/2^{r}` | {hi - lo} | {Cli.precision r lo hi} | \
+    {Cli.sharedBits r lo hi} |"
 
 /-- The bits of a theorem `Ω2pre k = numeral k N`, as the README writes them. -/
 def preBits (thm : Name) : MetaM String := do
@@ -88,8 +80,7 @@ def prefixes : List Name := [``omega2_pre_20, ``omega2_pre_38]
 
 /-- Fails unless `README.md` contains every expected string. -/
 def check : MetaM Unit := do
-  let cs := (System.FilePath.mk (← getFileName)).components
-  let readme ← IO.FS.readFile (System.mkFilePath (cs.take (cs.length - 3)) / "README.md")
+  let readme ← IO.FS.readFile ((← Cli.repoRoot (← getFileName)) / "README.md")
   let mut missing := #[]
   for thm in certificates do
     let s ← row thm
