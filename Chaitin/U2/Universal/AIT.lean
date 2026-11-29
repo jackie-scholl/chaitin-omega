@@ -137,7 +137,7 @@ the digit `2`; then `a := e`. -/
 def aitOut : Piece := fun _ p =>
   outInit ++ outLoop (outLoopAt p) (outLastAt p) ++ [.set 0 (.reg regE)]
 
-theorem length_aitOut (A : ℕ → ℕ) (p : ℕ) : (aitOut A p).length = plen aitOut := rfl
+theorem outLastAt_succ (p : ℕ) : outLastAt p + 1 = p + plen aitOut := rfl
 
 /-- The search machine: blocks from `pBlocks`, stopping at the test. -/
 def spec₁ (c₁ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') :=
@@ -346,7 +346,7 @@ theorem aitOut_run {P : Program} {A : ℕ → ℕ} {p : ℕ} (h : CodeAt P p (ai
     (by simp only [c1, outInit]; regs; rw [h0, outVal_eq])
   have g : c1.get regE = 0 ∧ c1.get regF = 1 := by simp only [c1, outInit]; regs; simp
   refine ⟨_, r1.trans (r2.trans (Reach.at hl (j := 0) rfl p2 (exec_set _ _ _ _)
-    (Reach.refl _ _))), by simp [p2]; rfl, by simp [i2, c1, outInit], ?_⟩
+    (Reach.refl _ _))), by simpa [p2] using outLastAt_succ p, by simp [i2, c1, outInit], ?_⟩
   regs
   rw [e2, g.1, g.2, ofBits_bits]; simp
 
@@ -432,7 +432,7 @@ theorem ait_start (x : Word) :
   have hcode : CodeAt (aitProg c₁ c₂) (A 0) (aitStart A (A 0)) := codeAt_ait c₁ c₂ 0 (by omega)
   set u1 := execStraight [.set regE (.const 260)] u0
   have r1 : Reach (aitProg c₁ c₂) u0 u1 := straight_run hcode.left rfl p0
-  have r2 := jmpTo_run (codeAt_right hcode rfl) (c := u1) (by simp [u1, p0]; rfl)
+  have r2 := jmpTo_run (codeAt_right hcode rfl) (c := u1) (by simp [u1, p0, A, addrs])
     (by simp [u1, z0]) (addrs_lt aitRegs (lenOK_ait c₁ c₂) pLoop)
   refine ⟨_, r0.trans (r1.trans (Reach.of_reach1 r2)), rfl, by simp [u1, i0],
     by simp [u1, z0], ?_, ?_, ?_, ?_⟩ <;> simp only [Config.get_mk, u1] <;> regs

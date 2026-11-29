@@ -135,8 +135,7 @@ theorem divmod_dispatch_run [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid)
       · simp only [c2, Config.get_adv]
         rw [Config.get_put_ne (by omega)]
         exact hdig
-      · change c2.get (S.reg k) = enc S.sym (T k).tail
-        simp only [c2, Config.get_adv, Config.val_reg]
+      · simp only [↓reduceIte, c2, Config.get_adv, Config.val_reg]
         rw [Config.get_put_self (by rw [ho1.agree.size]; omega), ho1.quot, hT.get k,
           enc_div hS.sym_lt]
   obtain ⟨c3, r3, hc3, a3⟩ := dispatch_spec hS hF (T k).head? S.syms _ c2 hd p2
