@@ -539,7 +539,7 @@ def main (args : List String) : IO Unit := do
   | some "u2-bounds-plain" => u2BoundsCmd .plain (num 1 44) (num 2 1000) 0 0 0
   | some "u2-bounds-x" =>
     u2BoundsXCmd (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) (num 5 0)
-      (num 6 U2.deadCap) (num 7 U2.deadBudget)
+      (num 6 U2.textCap) (num 7 U2.textBudget)
   | some "u2-chunks" =>
     match (args[3]? : Option String) with
     | some root => u2Chunks (num 1 76) (num 2 0) root (num 4 32) (num 5 1000)

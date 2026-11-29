@@ -337,7 +337,8 @@ theorem textDead_sound {T budget : Nat} {s : PState} (h : textDead T budget s = 
   rintro ⟨P, d, hd, m, hm⟩
   obtain ⟨hpre, hn⟩ := done_prefix_body hp hd
   rw [hs] at hpre hn
-  exact textDeadBody_sound h (by simpa using hpre) hn d m hm
+  simp only [textDead, Bool.and_eq_true] at h
+  exact textDeadBody_sound h.2 (by simpa using hpre) hn d m hm
 
 theorem tailOf_textDead {T budget : Nat} {s : PState} (h : textDead T budget s = true)
     {p : Word} {x : BState} (hp : parse p = some x) (hs : x.ps = s) : tailOf Halts p = 0 :=
@@ -358,7 +359,7 @@ theorem textCheckWith_sound (T budget : Nat) : (textCheckWith T budget).Sound :=
   simp only [textCheckWith, Bool.and_eq_true] at h
   exact textDead_sound h.2 hp rfl u
 
-theorem textCheck_sound : textCheck.Sound := textCheckWith_sound deadCap deadBudget
+theorem textCheck_sound : textCheck.Sound := textCheckWith_sound textCap textBudget
 
 theorem textCheckAll_sound : textCheckAll.Sound := by
   intro p s hp h u

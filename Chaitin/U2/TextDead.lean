@@ -122,9 +122,24 @@ from its start (`Chaitin.U2.textDeadBody_sound`). -/
 def textDeadBody (B : Array Instr) (n T budget : Nat) : Bool :=
   closedFrom (tsucc B T) budget (textStart n)
 
+/-- The concrete run of the finished code `B` from its start on the data `d` leaves `B` (an
+illegal branch or a label past `B` in the program `⟨B, n⟩`) or halts within `fuel` steps. -/
+def runEscapes (B : Array Instr) (n fuel : Nat) (d : List Bool) : Bool :=
+  match run ⟨B, n⟩ fuel ⟨0, Array.replicate n 0, d⟩ with
+  | .fatal | .halt => true
+  | _ => false
+
+/-- The concrete run of `B` on all-zero or all-one data leaves `B` within a few steps. Then
+`textDeadBody` fails too, since its abstract configurations cover both runs; this rules out
+most bodies more cheaply. -/
+def textEscapes (B : Array Instr) (n : Nat) : Bool :=
+  let fuel := 2 * B.size + 2
+  runEscapes B n fuel (List.replicate fuel false) || runEscapes B n fuel (List.replicate fuel true)
+
 /-- No word that extends a text prefix with parser state `s` halts (`Chaitin.U2.textDead_sound`). -/
 def textDead (T budget : Nat) (s : PState) : Bool :=
-  textDeadBody s.done.reverse.toArray s.nregs T budget
+  let B := s.done.reverse.toArray
+  !textEscapes B s.nregs && textDeadBody B s.nregs T budget
 
 /-- `feed` just finished an instruction: the finished code differs from the parent state's. -/
 def PState.atBoundary (s : PState) : Bool :=
@@ -142,10 +157,17 @@ abbrev TextCheck := PState → Bool
 budget. -/
 def textCheckWith (T budget : Nat) : TextCheck := fun s => s.atBoundary && textDead T budget s
 
-def textCheck : TextCheck := textCheckWith deadCap deadBudget
+/-- The cap on abstract values and the search budget of `textCheck`. Bodies that need a larger
+cap are rare: up to 60 bits of text a cap of 8 proves as much as 64, and searches with it are
+smaller. -/
+def textCap : Nat := 8
+
+def textBudget : Nat := 2000
+
+def textCheck : TextCheck := textCheckWith textCap textBudget
 
 /-- `textDead` at every state. -/
-def textCheckAll : TextCheck := textDead deadCap deadBudget
+def textCheckAll : TextCheck := textDead textCap textBudget
 
 /-- `exploreTP`, except that a text child on which `chk` holds adds nothing and is not walked. -/
 def exploreTPX (dead : DeadCheck) (chk : TextCheck) (fuel : Nat) (pot : PState → Nat) (k : Nat) :

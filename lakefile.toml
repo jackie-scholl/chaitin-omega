@@ -28,7 +28,7 @@ precompileModules = true
 [[lean_lib]]
 name = "ChaitinTests"
 roots = ["Chaitin.U2.Tests", "Chaitin.U2.Examples", "Chaitin.U2.Universal.Tests",
-  "Chaitin.U2.Random.Tests"]
+  "Chaitin.U2.Random.Tests", "Chaitin.U2.TextDeadTests"]
 
 # Deprecated: the machine U (Calude, Dinneen & Shu 2002), kept for reference and not extended.
 # Still in the default build, so that breakage shows.
