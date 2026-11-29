@@ -94,14 +94,20 @@ def aitTest : Piece := fun A _ =>
 def pushBit (s : ℕ) : Piece := fun A _ =>
   dbl7 regE ++ ([.add regE (.const s)] ++ jmpTo regM (A pLoop))
 
-/-- The output loop of `aitOut` at label `q`: `divmod` of `a`; on the digit `2`, jump to `exit`;
-unless the digit is `3` (then jump to `f := 2 f` at `q + 20`), `e := e + f`; then `f := 2 f`,
+/-- The digit test of `outLoop`: on the digit `2`, jump to `exit`; on `3`, jump to `next`; on
+`4`, `e := e + f`, falling through to `next`. -/
+def outTest (exit next : ℕ) : List Instr :=
+  [.set regM (.const exit), .eq (regM + 3) (.const 2) regM,
+    .set regM (.const next), .eq (regM + 3) (.const 3) regM,
+    .add regE (.reg regF)]
+
+@[simp] theorem length_outTest (exit next : ℕ) : (outTest exit next).length = 5 := rfl
+
+/-- The output loop of `aitOut` at label `q`: `divmod` of `a`, the digit test, then `f := 2 f`,
 `a := Q` and loop. -/
 def outLoop (q exit : ℕ) : List Instr :=
-  divmod regM q 0 ++
-    [.set regM (.const exit), .eq (regM + 3) (.const 2) regM,
-      .set regM (.const (q + 20)), .eq (regM + 3) (.const 3) regM,
-      .add regE (.reg regF)] ++
+  let next := q + (divmod regM q 0 ++ outTest 0 0).length
+  divmod regM q 0 ++ outTest exit next ++
     [.add regF (.reg regF), .set 0 (.reg (regM + 2))] ++ jmpTo regM q
 
 /-- The last piece, falling through to the final `%`: turn `outVal m` in `a` into `m`. With
@@ -170,7 +176,7 @@ theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
   all_goals first
     | exact blocks_ok _ tr hreg (by decide) f hf A p
     | exact List.all_eq_true.1 (by simp [aitStart, aitCall, aitTest, pushBit, aitOut, outLoop,
-        divmod, dbl7, jmpTo, Instr.ok, Arg.ok])
+        outTest, divmod, divInit, divStep, divCarry, dbl7, jmpTo, Instr.ok, Arg.ok])
 
 theorem compiled₁ :
     Compiled (spec₁ c₁) regM tr (aitProg c₁ c₂) (addrs aitRegs (aitPieces c₁ c₂)) := by
@@ -267,17 +273,17 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
     have hz := ho.agree.size
     have r2 := jmpIf_no (h.slice 15 rfl) ho.pc (by regs; rw [hD]; cases b <;> simp)
     set c2 : Config := { c1.put regM exit with pc := q + 15 + 2 }
-    -- at `q + 17`, `M := q + 20`, then the test of the digit `3`; both ways reach `q + 20` with
-    -- `e` increased by `f` exactly when the digit is `4`
+    -- the test of the digit `3`: both ways reach the doubling of `f`, with `e` increased by `f`
+    -- exactly when the digit is `4`
     obtain ⟨c3, r3, p3, e3, a3⟩ : ∃ c3, Reach P c2 c3 ∧ c3.pc = q + 20 ∧
         c3.get regE = c.get regE + (if b then c.get regF else 0) ∧
         Agree c1 c3 fun r => r = regE ∨ r = regM := by
-      have g9 : (c2.put regM (q + 20)).get (regM + 3) = if b then 4 else 3 := by
+      have g9 : ∀ t, (c2.put regM t).get (regM + 3) = if b then 4 else 3 := fun t => by
         simp only [c2]; regs; exact hD
       cases b with
       | false =>
         refine ⟨_, Reach.of_reach1 (jmpIf_yes (h.slice 17 rfl) rfl (by simp [c2]; omega)
-          (by rw [g9]; rfl) (by omega)), rfl, ?_, ⟨rfl, by simp [c2], fun r hr => ?_⟩⟩
+          (by rw [g9]; rfl) (by simp; omega)), rfl, ?_, ⟨rfl, by simp [c2], fun r hr => ?_⟩⟩
         · simp only [get_mk, c2]; regs; simp [hE]
         · simp only [get_mk, c2]; regs
       | true =>

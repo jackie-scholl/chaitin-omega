@@ -55,17 +55,34 @@ theorem jmpIf_no {P : Program} {M t r q : Nat} {x : Arg}
 
 /-! ## Division by 128 -/
 
-/-- Code at label `a` that divides register `x` by 128, leaving the quotient in `M + 2` and the
-remainder in `M + 3`, with scratch registers `M` and `M + 4` (see `DivOut`). The loop test is at
-`a + 3`, the carry (`D := 0`, `Q := Q + 1`) at `a + 11`, and the code ends at `a + 15`. -/
-def divmod (M a x : Nat) : List Instr :=
-  [.set (M + 2) (.const 0), .set (M + 3) (.const 0), .set (M + 4) (.const 0),
-   .set M (.const (a + 15)), .eq (M + 4) (.reg x) M,
+/-- The start of `divmod`: `Q, D, S := 0`. -/
+def divInit (M : Nat) : List Instr :=
+  [.set (M + 2) (.const 0), .set (M + 3) (.const 0), .set (M + 4) (.const 0)]
+
+/-- The loop of `divmod`, at label `loop`: to `done` when `S = x`; otherwise `S, D := S + 1,
+D + 1`, then to `carry` when `D = 128`, and back to `loop` otherwise. -/
+def divStep (M x loop carry done : Nat) : List Instr :=
+  [.set M (.const done), .eq (M + 4) (.reg x) M,
    .add (M + 4) (.const 1), .add (M + 3) (.const 1),
-   .set M (.const (a + 11)), .eq (M + 3) (.const 128) M,
-   .set M (.const (a + 3)), .eq M (.reg M) M,
-   .set (M + 3) (.const 0), .add (M + 2) (.const 1),
-   .set M (.const (a + 3)), .eq M (.reg M) M]
+   .set M (.const carry), .eq (M + 3) (.const 128) M] ++ jmpTo M loop
+
+/-- The carry of `divmod`: `D := 0`, `Q := Q + 1`, and back to `loop`. -/
+def divCarry (M loop : Nat) : List Instr :=
+  [.set (M + 3) (.const 0), .add (M + 2) (.const 1)] ++ jmpTo M loop
+
+@[simp] theorem length_divInit (M : Nat) : (divInit M).length = 3 := rfl
+
+@[simp] theorem length_divStep (M x l c d : Nat) : (divStep M x l c d).length = 8 := rfl
+
+@[simp] theorem length_divCarry (M l : Nat) : (divCarry M l).length = 4 := rfl
+
+/-- Code at label `a` that divides register `x` by 128, leaving the quotient in `M + 2` and the
+remainder in `M + 3`, with scratch registers `M` and `M + 4` (see `DivOut`). -/
+def divmod (M a x : Nat) : List Instr :=
+  let loop := a + (divInit M).length
+  let carry := loop + (divStep M x 0 0 0).length
+  let done := carry + (divCarry M 0).length
+  divInit M ++ divStep M x loop carry done ++ divCarry M loop
 
 @[simp] theorem length_divmod (M a x : Nat) : (divmod M a x).length = 15 := rfl
 
@@ -112,12 +129,12 @@ theorem divmod_loop {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
     by_cases hc : c.get (M + 3) + 1 = 128
     · -- carry: `D := 0`, `Q := Q + 1`, back to the loop
       have r3 := jmpIf_yes (h.slice 7 rfl) p1 (by omega) (by simp only [c1]; regs; omega)
-        (by omega)
+        (by simp; omega)
       let c2 := execStraight [.set (M + 3) (.const 0), .add (M + 2) (.const 1)]
         { c1.put M (a + 11) with pc := a + 11 }
       have r4 : Reach P _ c2 := straight_run (h.slice 11 rfl) rfl rfl
       have r5 := jmpTo_run (h.slice 13 rfl) (c := c2) (by simp [c2]) (by simp [c2]; omega)
-        (by omega)
+        (by simp; omega)
       obtain ⟨c', r6, hout⟩ := ih { c2.put M (a + 3) with pc := a + 3 } rfl
         (hag.trans (g1.trans ⟨by simp [c2], by simp [c2], fun r hr => by
           unfold DivRegs at hr; simp only [c2, get_mk]; regs⟩))
@@ -128,7 +145,7 @@ theorem divmod_loop {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
     · -- no carry: back to the loop
       have r3 := jmpIf_no (h.slice 7 rfl) p1 (by simp only [c1]; regs; omega)
       have r4 := jmpTo_run (h.slice 9 rfl) (c := { c1.put M (a + 11) with pc := a + 7 + 2 })
-        rfl (by simp; omega) (by omega)
+        rfl (by simp; omega) (by simp; omega)
       obtain ⟨c', r6, hout⟩ := ih
         { ({ c1.put M (a + 11) with pc := a + 7 + 2 } : Config).put M (a + 3) with pc := a + 3 } rfl
         (hag.trans (g1.trans ⟨rfl, by simp, fun r hr => by
