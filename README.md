@@ -246,7 +246,8 @@ capped at 64) that finds a closed set of abstract configurations without `%`. Th
 evaluate both, so their certificates are checked by `decide +kernel`; the potential's table
 below is too slow for the kernel, so the certificates that use it rely on `native_decide`.
 Compiled code runs a hash-set version of the dead check, connected by the `@[csimp]` lemmas
-`closedFrom_eq_fast` and `deadFrom_eq_fast` (`Chaitin/U2/DeadFast.lean`).
+`closedFrom_eq_fast` and `deadFrom_eq_fast` (`Chaitin/U2/DeadFast.lean`). Both versions are the
+worklist search of `Chaitin/U2/Search.lean`, generic over the type of abstract configurations.
 
 The plain certificates are `omega2_bounds_plain_20`, `_28`, `_36` and
 `omega2_bounds_plain_28_dead` in `KernelExamples`, and `omega2_bounds_plain_44` and

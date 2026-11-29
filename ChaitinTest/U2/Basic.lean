@@ -109,7 +109,7 @@ some data halts. -/
 
 def deadAtStart (w : Word) : Bool :=
   match decode w with
-  | some (P, _) => aDead P aBudget 0 (Array.replicate P.nregs 0)
+  | some (P, _) => aDead P deadBudget 0 (Array.replicate P.nregs 0)
   | none => false
 
 /- `a` grows forever. -/

@@ -8,7 +8,8 @@ import Chaitin.U2.RunFacts
 whatever its input. The steps: `dsucc_sound` (the abstract step covers the concrete one, for an
 abstract configuration that describes the concrete one, `DConf.Rel`), and the set that
 `closedFrom` checks is closed under the step and contains the start (`closedFrom_never_halts`,
-also used for the dead check on unfinished text).
+also used for the dead check on unfinished text). `never_halts_of_stepClosed` and
+`closedFromH_never_halts` state the last step for any type of abstract configurations.
 -/
 
 namespace Chaitin.U2
@@ -226,42 +227,43 @@ theorem DConf.ofConcrete_rel (T pc : Nat) (regs : Array Nat) (input : List Bool)
 
 /-! ## Closed sets -/
 
-theorem closedFrom_sound {succ : DConf → Option (List DConf)} {budget : Nat} {a0 : DConf}
-    (h : closedFrom succ budget a0 = true) :
-    ∃ H : DSet, H.has a0 = true ∧
-      ∀ a, H.has a = true → ∃ L, succ a = some L ∧ ∀ b ∈ L, H.has b = true := by
-  unfold closedFrom at h
-  split at h
-  · simp at h
-  · next H _ =>
-    simp only [Bool.and_eq_true] at h
-    obtain ⟨h0, hcl⟩ := h
-    refine ⟨H, h0, fun a ha => ?_⟩
-    unfold wClosed at hcl
-    have hm : (a.key, a) ∈ H.toList :=
-      Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr (by simpa [DSet.has] using ha)
-    have hx := List.all_eq_true.mp hcl _ hm
-    dsimp only at hx
-    split at hx
-    · simp at hx
-    · next L hL => exact ⟨L, hL, fun b hb => List.all_eq_true.mp hx b hb⟩
+/-- A set closed under an abstract step that covers the concrete one (through `R`) proves that
+no run from a configuration that one of its members covers halts. The configurations can be of
+any type `α`. -/
+theorem never_halts_of_stepClosed {α : Type} {P : Program} {succ : α → Option (List α)}
+    {R : α → Config → Prop}
+    (hR : ∀ a L c, succ a = some L → R a c →
+      step P c ≠ .halt ∧ ∀ c', step P c = .next c' → ∃ a' ∈ L, R a' c')
+    {S : α → Prop} (hS : StepClosed succ S) {a0 : α} (hS0 : S a0) {c0 : Config}
+    (h0 : R a0 c0) (m : Nat) : run P m c0 ≠ .halt := by
+  refine run_ne_halt_of_inv (fun c => ∃ a, S a ∧ R a c) ?_ ⟨a0, hS0, h0⟩ m
+  rintro c ⟨a, ha, hac⟩
+  obtain ⟨L, hL, hLH⟩ := hS a ha
+  obtain ⟨h1, h2⟩ := hR a L c hL hac
+  refine ⟨h1, fun c' hc' => ?_⟩
+  obtain ⟨a', ha', hr⟩ := h2 c' hc'
+  exact ⟨a', hLH a' ha', hr⟩
 
-/-- A closed set under an abstract step that covers the concrete one (through `R`) proves that
-no run from a configuration that `a0` covers halts. -/
+/-- `never_halts_of_stepClosed` for the hash-set search `closedFromH`, at any type of abstract
+configurations. -/
+theorem closedFromH_never_halts {α : Type} [BEq α] [LawfulBEq α] [Hashable α] {P : Program}
+    {succ : α → Option (List α)} {R : α → Config → Prop}
+    (hR : ∀ a L c, succ a = some L → R a c →
+      step P c ≠ .halt ∧ ∀ c', step P c = .next c' → ∃ a' ∈ L, R a' c')
+    {budget : Nat} {a0 : α} (h : closedFromH succ budget a0 = true) {c0 : Config}
+    (h0 : R a0 c0) (m : Nat) : run P m c0 ≠ .halt := by
+  obtain ⟨S, hS0, hS⟩ := closedFromH_sound h
+  exact never_halts_of_stepClosed hR hS hS0 h0 m
+
+/-- `never_halts_of_stepClosed` for `closedFrom`. -/
 theorem closedFrom_never_halts {P : Program} {succ : DConf → Option (List DConf)}
     {R : DConf → Config → Prop}
     (hR : ∀ a L c, succ a = some L → R a c →
       step P c ≠ .halt ∧ ∀ c', step P c = .next c' → ∃ a' ∈ L, R a' c')
     {budget : Nat} {a0 : DConf} (h : closedFrom succ budget a0 = true) {c0 : Config}
     (h0 : R a0 c0) (m : Nat) : run P m c0 ≠ .halt := by
-  obtain ⟨H, hH0, hcl⟩ := closedFrom_sound h
-  refine run_ne_halt_of_inv (fun c => ∃ a, H.has a = true ∧ R a c) ?_ ⟨a0, hH0, h0⟩ m
-  rintro c ⟨a, ha, hac⟩
-  obtain ⟨L, hL, hLH⟩ := hcl a ha
-  obtain ⟨h1, h2⟩ := hR a L c hL hac
-  refine ⟨h1, fun c' hc' => ?_⟩
-  obtain ⟨a', ha', hr⟩ := h2 c' hc'
-  exact ⟨a', hLH a' ha', hr⟩
+  obtain ⟨H, hH0, hS⟩ := closedFromK_sound h
+  exact never_halts_of_stepClosed hR hS hH0 h0 m
 
 /-- `deadFrom` proves that no run from `(pc, regs)` halts, whatever the input. -/
 theorem deadFrom_sound {P : Program} {T budget pc : Nat} {regs : Array Nat}

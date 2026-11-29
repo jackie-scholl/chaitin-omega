@@ -1,5 +1,5 @@
 import Chaitin.U2.Machine
-import Std.Data.TreeMap
+import Chaitin.U2.Search
 
 /-!
 # A proved check that `%` is unreachable in U2
@@ -17,10 +17,10 @@ covers the concrete one for every data bit:
   `ge n` against `exact n` to `ge (n+1)`;
 * `%` might halt, so `dsucc` gives `none` there.
 
-`deadFrom` is `closedFrom` at `dsucc`: a worklist (`wSearch`) collects the configurations
-reachable from the start, in a tree map keyed by `DConf.key`, so that the kernel can evaluate it
-(a hash set's hash is opaque to the kernel). The proof does not rely on the search: `closedFrom`
-checks that the set it returns contains the start and is closed under the step. The dead check
+`deadFrom` is `closedFrom` at `dsucc`: the worklist search `closedFromK` (`Chaitin.U2.Search`)
+collects the configurations reachable from the start, in a tree map keyed by `DConf.key`, so
+that the kernel can evaluate it. The proof does not rely on the search: `closedFromK` checks that
+the set it returns contains the start and is closed under the step. The dead check
 on unfinished text (`Chaitin.U2.TextDead`) is `closedFrom` at another step: the same
 instruction step `DConf.istep`, with a jump that fails where `dsucc` lists every label.
 -/
@@ -85,14 +85,8 @@ def DVal.code : DVal → Nat
   | .exact n => 2 * n
   | .ge n => 2 * n + 1
 
-/-- An injective key, for `DSet`. -/
+/-- An injective key (`Chaitin.U2.DConf.key_inj`), for `closedFromK`. -/
 def DConf.key (a : DConf) : List Nat := a.pc :: a.regs.toList.map DVal.code
-
-/-- A set of abstract configurations, each stored under its key. -/
-abbrev DSet := Std.TreeMap (List Nat) DConf
-
-/-- `a` is in `H`. Unlike `H.contains a.key`, this does not rely on the key being injective. -/
-def DSet.has (H : DSet) (a : DConf) : Bool := H[a.key]? == some a
 
 /-- The abstract value of register `r` (exactly `0` if out of range, as in `Config.get`). -/
 def DConf.get (a : DConf) (r : Nat) : DVal := a.regs.getD r (.exact 0)
@@ -154,34 +148,10 @@ def dsucc (P : Program) (T : Nat) (a : DConf) : Option (List DConf) :=
 
 /-! ## Closure under an abstract step -/
 
-/-- Worklist search under the abstract step `succ` from `stack`; `seen` holds every
-configuration found so far. `none` if `succ` fails somewhere, or the search runs out of `n`
-steps. -/
-def wSearch (succ : DConf → Option (List DConf)) : Nat → List DConf → DSet → Option DSet
-  | 0, _, _ => none
-  | _ + 1, [], seen => some seen
-  | n + 1, a :: stack, seen =>
-    match succ a with
-    | none => none
-    | some next =>
-      let (stack, seen) := next.foldl (init := (stack, seen)) fun (st, sn) b =>
-        let k := b.key
-        if sn.contains k then (st, sn) else (b :: st, sn.insert k b)
-      wSearch succ n stack seen
-
-/-- Every configuration of `H` has successors, all in `H`. -/
-def wClosed (succ : DConf → Option (List DConf)) (H : DSet) : Bool :=
-  H.toList.all fun (_, a) =>
-    match succ a with
-    | none => false
-    | some L => L.all H.has
-
 /-- A set that contains `a0` and is closed under `succ` was found within `budget` steps
-(`Chaitin.U2.closedFrom_sound`; compiled code runs `Chaitin.U2.closedFromFast`). -/
+(`Chaitin.U2.closedFromK_sound`; compiled code runs `Chaitin.U2.closedFromFast`). -/
 def closedFrom (succ : DConf → Option (List DConf)) (budget : Nat) (a0 : DConf) : Bool :=
-  match wSearch succ budget [a0] ((∅ : DSet).insert a0.key a0) with
-  | none => false
-  | some H => H.has a0 && wClosed succ H
+  closedFromK DConf.key succ budget a0
 
 /-- The abstract configuration of concrete registers at label `pc`, widened to the cap `T`. -/
 def DConf.ofConcrete (T pc : Nat) (regs : Array Nat) : DConf :=

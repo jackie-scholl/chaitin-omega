@@ -1,5 +1,4 @@
 import Chaitin.U2.Dead
-import Std.Data.HashSet
 
 /-!
 # Exact halting counts for U2
@@ -36,12 +35,9 @@ within the budget and none is at `%`, no run from the start ever halts, whatever
 
 namespace Chaitin.U2
 
-/-- The cap for abstract values (`DVal`, `Chaitin.U2.Dead`), the same as `deadFrom`'s in the
-explorer. -/
-def aT : Nat := deadCap
-
-/-- An abstract configuration. `rel[i * n + j]`, when known, is the exact difference
-`x_j - x_i` of the registers `i` and `j`, with `|d| ≤ aT`. -/
+/-- An abstract configuration, with values (`DVal`, `Chaitin.U2.Dead`) capped at `deadCap`, as
+in `deadFrom`. `rel[i * n + j]`, when known, is the exact difference `x_j - x_i` of the registers
+`i` and `j`, with `|d| ≤ deadCap`. -/
 structure AConf where
   /-- The label of the next instruction. -/
   pc : Nat
@@ -58,25 +54,25 @@ def AConf.get (a : AConf) (r : Nat) : DVal := a.regs.getD r (.exact 0)
 def AConf.d (a : AConf) (i j : Nat) : Option Int :=
   if i = j then some 0 else (a.rel.getD (i * a.regs.size + j) none)
 
-/-- The abstract value of an operand, a constant widened to the cap `aT`. -/
+/-- The abstract value of an operand, a constant widened to the cap `deadCap`. -/
 def AConf.val (a : AConf) : Arg → DVal
   | .reg r => a.get r
-  | .const k => (DVal.exact k).norm aT
+  | .const k => (DVal.exact k).norm deadCap
 
 /-- Move to the next instruction. -/
 def AConf.adv (a : AConf) : AConf := { a with pc := a.pc + 1 }
 
-/-- Forget a difference larger than the cap `aT`. -/
+/-- Forget a difference larger than the cap `deadCap`. -/
 def capDiff (e : Option Int) : Option Int :=
   match e with
-  | some k => if k.natAbs ≤ aT then some k else none
+  | some k => if k.natAbs ≤ deadCap then some k else none
   | none => none
 
 /-- Give register `r` the value `v`, with `row j` the known differences `x_j - x_r` after the
 assignment. Differences between exact values are filled in. -/
 def AConf.assign (a : AConf) (r : Nat) (v : DVal) (row : Nat → Option Int) : AConf := Id.run do
   let n := a.regs.size
-  let v := v.norm aT
+  let v := v.norm deadCap
   let regs := a.regs.setIfInBounds r v
   let mut rel := a.rel
   for j in [0:n] do
@@ -177,31 +173,18 @@ def asucc (P : Program) (a : AConf) : Option (List AConf) :=
         | _, _, _ => [a.adv]
     some (eqs ++ neqs)
 
-/-- Worklist search: `true` if the configurations reachable from the stack close within
-`budget` steps and none is at `%`. -/
-def aSearch (P : Program) : Nat → List AConf → Std.HashSet AConf → Bool
-  | 0, _, _ => false
-  | _ + 1, [], _ => true
-  | n + 1, a :: stack, seen =>
-    match asucc P a with
-    | none => false
-    | some succ =>
-      let (stack, seen) := succ.foldl (init := (stack, seen)) fun (st, sn) b =>
-        if sn.contains b then (st, sn) else (b :: st, sn.insert b)
-      aSearch P n stack seen
-
 /-- The abstract configuration of concrete registers at label `pc`, with every difference that is
 within the cap. -/
 def AConf.ofConcrete (pc : Nat) (regs : Array Nat) : AConf :=
   let n := regs.size
-  ⟨pc, regs.map fun v => (DVal.exact v).norm aT,
+  ⟨pc, regs.map fun v => (DVal.exact v).norm deadCap,
     (Array.range (n * n)).map fun k =>
       capDiff (some ((regs.getD (k % n) 0 : Int) - regs.getD (k / n) 0))⟩
 
-/-- No run from `(pc, regs)` halts, for any data. -/
+/-- No run from `(pc, regs)` halts, for any data: the configurations reachable under `asucc`
+close within `budget` steps (`closedFromH`), and none is at `%`. -/
 def aDead (P : Program) (budget pc : Nat) (regs : Array Nat) : Bool :=
-  let a := AConf.ofConcrete pc regs
-  aSearch P budget [a] ((∅ : Std.HashSet AConf).insert a)
+  closedFromH (asucc P) budget (AConf.ofConcrete pc regs)
 
 /-! ## Running between reads -/
 
@@ -272,9 +255,6 @@ def wordString (text : List Code) (data : List Bool) : String :=
 /-- Read nodes with at least this many bits left try `aDead` first. -/
 def pruneAt : Nat := 4
 
-/-- The search budget of `aDead`, the same as `deadFrom`'s in the explorer. -/
-def aBudget : Nat := deadBudget
-
 /-- The halting words below a complete text `text` (reversed) of `base` bits, from a run at
 `(pc, regs)` that has read `depth` bits (`data`, reversed), with `budget` more bits allowed. -/
 def countData (P : Program) (fuel base : Nat) (text : List Code) :
@@ -289,7 +269,7 @@ def countData (P : Program) (fuel base : Nat) (text : List Code) :
       if e > longEqs then { acc with long := acc.long.push (wordString text data) } else acc
     | .fatal | .loops => acc
     | .unknown pc' regs' =>
-      if aDead P aBudget pc' regs' then acc
+      if aDead P deadBudget pc' regs' then acc
       else
         { acc with unknown := acc.unknown.modify (base + depth) (· + 1),
                    samples := if acc.samples.size < 20 then acc.samples.push (wordString text data)
@@ -298,7 +278,7 @@ def countData (P : Program) (fuel base : Nat) (text : List Code) :
       match budget with
       | 0 => acc
       | b + 1 =>
-        if budget ≥ pruneAt && aDead P aBudget pc' regs' then acc
+        if budget ≥ pruneAt && aDead P deadBudget pc' regs' then acc
         else
           let acc := countData P fuel base text b (depth + 1) (false :: data) (pc' + 1)
             (regs'.setIfInBounds r 0) e acc
