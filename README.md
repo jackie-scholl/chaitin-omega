@@ -43,8 +43,11 @@ Lean proves, for every depth and setting, that the bounds functions (`u2BoundsBe
 
 Both trust the Lean compiler and runtime, and nothing else outside the kernel: there is no
 `implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas. A run
-adds only the parallel map in `u2RunCmd` (`Main.lean`), which evaluates the jobs of
-`u2JobsFromBest` and sums them with the same `foldr`. A certificate costs the computation twice
+computes `u2RunValue` (`Chaitin/U2/Cli.lean`): the jobs of `u2JobsFromBest`, evaluated in
+parallel by `parMap` (tasks on the default thread pool) and summed with the same `sumTA`, and
+`u2RunValue_eq` proves it equal to `u2JobsFromBest … 0`. The call it prints names `u2Thresh` and
+`runSplits` of `Chaitin.U2.Best`, so it elaborates as printed (`Chaitin/U2/CliTests.lean` proves
+the one of `u2-run 40`), and the output gives the Lean version. A certificate costs the computation twice
 (once to learn the numbers, once to check them), so new results are runs, and certificates are
 made when a theorem is wanted.
 
@@ -62,30 +65,46 @@ below give precision first and fixed bits second.
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: the kernel-checked ones at depth 44, without the check for unreachable `%` and with it (`U2Omega44`, `U2Omega44Dead`); the ones at depths 56 to 68 with the check (`U2Omega56` to `U2Omega68`) are at the tag `archive/deep-56-68` |
-| `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2; helpers in `Chaitin/Cli.lean`; the untrusted measurements of `u2-headroom` and `u2-hfrac` in `Chaitin/U2/HeadroomCli.lean`; `u2-run`, the proved bounds function run in parallel (`u2RunCmd`) |
+| `Main.lean` | `lake exe omega`: dispatches to the commands of `Chaitin/U2/Cli.lean`, listed in one table (`commands`) that also gives their arguments, defaults and help: halting counts per bit length, bounds, `u2-run` (`u2RunValue`, `u2RunValue_eq`), chunked certificates and estimates; the certificate text of `u2-chunks-best` and its parsers in `Chaitin/U2/ChunkGen.lean`; the argument parser, `parMap` and a worker pool with a deadline in `Chaitin/Cli.lean`; the untrusted measurements of `u2-headroom` and `u2-hfrac` in `Chaitin/U2/HeadroomCli.lean`; tests in `Chaitin/U2/CliTests.lean`, with the small certificate `Chaitin/U2/ChunksTest/` |
 
 ## Building
 
 The Lean libraries (see `lakefile.toml`):
 
 * `Chaitin` (root `Chaitin.lean`): U2, `Chaitin/Computability` and `Chaitin/Compile`. `ChaitinCore` is U2's
-  Mathlib-free computational core, compiled with `precompileModules`.
-* `ChaitinTests`: U2's tests and certificates.
+  Mathlib-free computational core, compiled with `precompileModules`; `Chaitin/U2/CoreTests.lean`
+  fails if it imports Mathlib.
+* `ChaitinTests`: U2's tests and certificates, the tests of `omega` and the small chunked
+  certificate `Chaitin.U2.ChunksTest.B32T32D0`.
+* `omega`: the executable (`Main.lean`).
 * `ChaitinDeep`: U2's slow certificates, not in the default build.
 * `ChaitinChunks`: U2's chunked certificates written by `omega u2-chunks-best` (none at
   present), not in the default build: `lake build Chaitin.U2.Chunks.B<R>T<t>D<td>`.
 
+`lake build` builds the first three, with `omega`. `lake exe omega help` lists the commands with
+their arguments and defaults; a malformed or missing argument is an error. `omega table` is
+`u2-table`, and `omega bounds` and `omega u2-bounds` are `u2-best`.
+
+Quick commands, at small depths:
+
 ```
-lake build                    # U2, Computability and Compile, with their tests
-lake exe omega u2-run 72         # the proved bounds function at depth 72, jobs in parallel
-lake build ChaitinDeep        # the kernel-checked U2 certificates at depth 44
-lake exe omega u2-table 61    # halting counts of U2 per length, next to the paper's Table 2
-lake exe omega u2-best 68 68 0   # the combined explorer: every bound at once, depth ≤ 68
-lake exe omega u2-headroom 48 16 # how much of the open text charge is real mass (untrusted)
-lake exe omega u2-estimate-best 76 76 0  # estimated cost and gap of u2-chunks-best 76 76 0
+lake build                          # the libraries, their tests and omega
+lake exe omega u2-table 40          # halting counts of U2 per length, next to the paper's Table 2
+lake exe omega u2-best 40           # the combined explorer: every bound at once, depth ≤ 40
+lake exe omega u2-run 40            # the proved bounds function at depth 40, jobs in parallel
+lake exe omega u2-headroom 40 16    # how much of the open text charge is real mass (untrusted)
+lake exe omega u2-estimate-best 72  # estimated cost and gap at depth 72; stops within 3 minutes
 ```
 
-`omega table` is `u2-table`, and `omega bounds` and `omega u2-bounds` are `u2-best`.
+Deep commands: estimate them with `u2-estimate-best R t td` first.
+
+```
+lake exe omega u2-run 72                # the headline bounds
+lake exe omega u2-best 68               # the combined explorer at depth 68
+lake exe omega u2-chunks-best 72 72 0 . # a chunked certificate, then lake build Chaitin.U2.Chunks.B72T72D0
+lake exe omega u2-table 61              # the exact counts up to the paper's 61 bits
+lake build ChaitinDeep                  # the kernel-checked U2 certificates at depth 44
+```
 
 ## The machine U2 (Calude & Dinneen 2007)
 
@@ -327,8 +346,10 @@ above and lower potential that bounds it from below (`hlo`, by `tailOf_ge_potLo`
 for its job values `u2JobValBest` of any frontier (`u2ChunkSumBest`, `u2JobsFromBest_step`).
 `BestExamples` has certificates at depths 36, 44 and 48.
 
-`lake exe omega u2-best R t td [fuel]` (also `u2-bounds`, `bounds`) stops text whose open mass is
-below `2^{-t}` and data below `2^{-td}` (`E = 2^{R+32-t}`, `Ed = 2^{R+32-td}`). The data bounds
+`lake exe omega u2-best R [t] [td] [fuel]` (also `u2-bounds`, `bounds`; `t` is `R` and `td` is
+`0` by default) stops text whose open mass is below `2^{-t}` and data below `2^{-td}`
+(`E = u2Thresh R t = 2^{R+32-t}`, `Ed = u2Thresh R td`); with `td = 0` no data bits are walked,
+and every complete program is charged by `dataBound`. The data bounds
 are nearly exact, so a data node almost never needs splitting: `td` changes nothing between `0`
 and `R` (at depth 64 the tally is the same for every `td` from 0 to 64). The potential is close to
 a fixed point, so a text prefix cut early is charged about what its children would be. Text cut
@@ -358,32 +379,42 @@ run.
 
 **Proved-program runs.** `lake exe omega u2-run R [t] [td] [fuel] [target]` evaluates
 `u2JobsFromBest fuel E Ed R splits 0` in the compiled binary, with the jobs in parallel, and
-prints its bounds and the call that `omega2_bounds_jobsBest` covers. `runSplits R target` refines
+prints its bounds and the call that `omega2_bounds_jobsBest` covers (`t` is `R` and `td` is `0`
+by default). `runSplits R target` refines
 the text level by level until there are at least `target` jobs (default 300). Any splits are
 sound, but a job does not apply the text check at its own root, so many jobs widen the gap a
 little: at depth 60, 460 jobs give exactly the bounds of `u2-best 60 60 0`, 1352 a slightly wider
 gap. At depth 72 it gives the headline bounds, precision 53.82; without the lower bound on open
 text it reproduced `omega2_bounds_B72T72D0` exactly.
 
-**Chunked certificates.** `lake exe omega u2-chunks-best R t td root [slices] [fuel]` writes the
-certificate `Chaitin.U2.Chunks.B<R>T<t>D<td>` as modules under `root/Chaitin/U2/Chunks/` (target
-`ChaitinChunks`, not in the default build): `Jobs.lean` holds the frontier, the text prefixes
-that are split into their children (first uniformly, then wherever a job's cost, timed with 8
-fewer text bits, exceeds a quarter of a slice's share), and each slice module `C<i>` proves
-`u2ChunkSumBest … a n = ⟨…⟩` by `native_decide` with the value the generator computed in
-parallel. The top module chains the slices with `u2JobsFromBest_step` and applies
-`omega2_bounds_jobsBest`; any frontier gives sound bounds (`frontier_boundsBest`). Running the
-generator again keeps the frontier, the cuts and every slice already written.
+**Chunked certificates.** `lake exe omega u2-chunks-best R t td root [slices] [fuel] [module]`
+writes the certificate `<module>.B<R>T<t>D<td>` (`module` is `Chaitin.U2.Chunks` by default, the
+target `ChaitinChunks`, not in the default build) as modules under the package root `root`:
+`Jobs.lean` holds the settings, the cuts, the thresholds `E` and `Ed` and the frontier, the text
+prefixes that are split into their children (first uniformly, then wherever a job's cost, the
+nodes its value visits with 8 fewer text bits, exceeds a quarter of a slice's share, so the same
+arguments give the same files), and each slice module `C<i>` proves `u2ChunkSumBest … a n = ⟨…⟩`
+by `native_decide` with the value the generator computed in parallel. The top module chains the
+slices with `u2JobsFromBest_step` and `u2JobsFromBest_of_length`, applies
+`omega2_bounds_jobsBest` (any frontier gives sound bounds, `frontier_boundsBest`) and checks that
+the theorem uses no axioms beyond the standard ones and those of its own `native_decide` calls.
+Running the generator again with the same arguments keeps the frontier, the cuts and every slice
+already written. `Chaitin.U2.ChunksTest.B32T32D0` (written by
+`omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest`) is built by `lake build`, and
+`CliTests` checks that its files are what the templates (`Chaitin/U2/ChunkGen.lean`) write now.
 
-**Estimates.** `lake exe omega u2-estimate-best R t td [samples] [threads]` predicts what
-`u2-chunks-best R t td` would cost and give, without running it. It builds the same frontier,
-runs every job with 8 fewer text bits (with 68 text bits above `R = 76`), sorts the jobs into 8
-strata by that cost and runs a seeded random sample of each stratum (default 256 jobs, under a
+**Estimates.** `lake exe omega u2-estimate-best R [t] [td] [samples] [threads] [fuel]` predicts
+what `u2-chunks-best R t td` would cost and give, without running it. It builds a frontier the
+way `u2-chunks-best` does, finer (so that the sample has more jobs) and with each job's cost
+timed, runs every job with 8 fewer text bits (with 68 text bits above `R = 76`), sorts the jobs
+into 8 strata by that time and runs a seeded random sample of each stratum (default 256 jobs, under a
 time limit) at full depth. It prints the estimated CPU and wall time with 95% intervals, the
 estimated gap and its split (the width of the data leaves counts as open text), a lower bound on
 `lo` that is exact (the halting mass with fewer text bits, scaled) plus a sampled increment, and
 the precision, about `R − log2 gap`. Runs still going when time is up count at their elapsed
-time, and the output then marks the times as lower bounds. It is untrusted: timings and
+time, and the output then marks the times as lower bounds. Every phase stops starting runs at
+its deadline and the command stops within 3 minutes, with exit status 1 when sampled runs were
+still going. It is untrusted: timings and
 sampling, not a proof.
 
 **Earlier explorers.** Before the combined explorer took all of their features as parameters,

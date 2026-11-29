@@ -13,8 +13,11 @@ run would cost, estimate it, don't run it: before any deep run, run
 
 The project's machine is U2 (`Chaitin/U2/`), with the machine-independent theory in
 `Chaitin/Computability/` and the machine-independent compiler pieces (TM2 stacks, the
-`PartrecToTM2` layout) in `Chaitin/Compile/`. The `omega` executable is `Main.lean` (U2's commands), with
-helpers in `Chaitin/Cli.lean`.
+`PartrecToTM2` layout) in `Chaitin/Compile/`. The `omega` executable is `Main.lean`, which runs
+U2's commands from the table in `Chaitin/U2/Cli.lean`, with helpers in `Chaitin/Cli.lean` and the
+certificate text of `u2-chunks-best` in `Chaitin/U2/ChunkGen.lean`. After changing that text,
+rerun `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest` from the repository root,
+or `Chaitin/U2/CliTests.lean` fails.
 
 - Build everything: `lake build` (U2, Computability and Compile, with their tests, and the `omega`
   executable). Then run `.lake/build/bin/omega u2-table N` or `.lake/build/bin/omega u2-best R`.

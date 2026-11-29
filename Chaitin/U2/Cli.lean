@@ -149,6 +149,7 @@ def chunksWith {τ : Type} [Add τ] [Zero τ] (m : ChunkMode τ) (root : System.
   let (splits, cuts) ← match plan with
     | some p =>
       IO.println s!"resuming {m.full}: {p.1.length} split prefixes, {p.2.size} slices"
+      writeIfChanged jobsPath (jobsFile m p.1 p.2)
       pure p
     | none => do
       let shift := min 8 m.n
@@ -175,7 +176,9 @@ def chunksWith {τ : Type} [Add τ] [Zero τ] (m : ChunkMode τ) (root : System.
     let p := dir / s!"{names[i]!}.lean"
     if ← p.pathExists then
       if let some (a, n, v) := m.read (← IO.FS.readFile p) then
-        if (a, n) == cuts[i]! then vals := vals.set! i (some v)
+        if (a, n) == cuts[i]! then
+          vals := vals.set! i (some v)
+          writeIfChanged p (sliceFile m names[i]! i cuts.size a n v)
   let jobsA := (u2Jobs splits m.n).toArray
   let todo := (Array.range cuts.size).filter fun i => vals[i]!.isNone
   IO.println s!"{jobsA.size} jobs; computing {todo.size} of the {cuts.size} slices"
