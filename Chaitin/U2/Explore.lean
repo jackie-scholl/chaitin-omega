@@ -36,7 +36,8 @@ inductive Outcome where
   | undecided (c : Config)
   deriving DecidableEq, Repr
 
-/-- Run from `c` for at most `n` steps, with Brent's cycle detection: `sp` is the saved
+/-- Run from `c` for at most `n` steps, with Brent's cycle detection (R. P. Brent, BIT 20
+(1980), 176–184, doi:10.1007/BF01933190): `sp` is the saved
 configuration, compared with each new one; it is replaced after `pow` steps, and `pow`
 doubles. -/
 def brent (P : Program) : Nat → Config → Config → Nat → Nat → Outcome

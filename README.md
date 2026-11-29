@@ -1,21 +1,22 @@
 # Chaitin's Ω in Lean
 
 Lean 4 + Mathlib proofs about the halting probability `Ω_U2` of the register machine U2 of
-Calude & Dinneen, *Exact Approximations of Omega Numbers* (IJBC 17(6), 2007; CDMTCS report 293),
-who got 40 bits of it from all programs of up to 84 bits, without a proof of non-halting.
+Calude & Dinneen, *Exact Approximations of Omega Numbers* (IJBC 17(6), 2007; CDMTCS report 293;
+see [References](#references)), who got 40 bits of it from all programs of up to 84 bits, without a proof of non-halting.
 
 * **Certified bits of `Ω_U2`.** The bounds at 76 bits fix the first 48 bits of `Ω_U2` (45
   significant): `0.000100000001000010100111011100001111101001011011`. They agree with all 40 bits
   the paper claims.
 * **U2 is universal**, both as a Turing machine (`U2_turing_universal`) and as a prefix-free
   machine (`U2_ait_universal`, with `K_invariance`), so `Ω_U2` is a Chaitin Ω.
-* **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`), with Chaitin's bound
-  `K(Ω↾n) ≥ n − c` (`chaitin`) on the way.
+* **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
+  Chaitin's bound `K(Ω↾n) ≥ n − c` (`chaitin`; Chaitin 1975) on the way.
 
 The approach follows the BB(5)/BB(6) proofs: executable deciders with soundness proofs, run
 by `decide`/`native_decide`, plus hand proofs for the programs the deciders can't settle. The
-theory that does not depend on the machine (Kraft's inequality, prefix complexity, Martin-Löf
-tests, the compilation of Mathlib's `PartrecToTM2` machine) is in `Chaitin/Computability/`.
+theory that does not depend on the machine (Kraft's inequality (Kraft 1949), prefix complexity
+(Chaitin 1975), Martin-Löf tests (Martin-Löf 1966), the compilation of Mathlib's `PartrecToTM2`
+machine) is in `Chaitin/Computability/`.
 
 The project started with a different machine, `U`, after Calude, Dinneen & Shu (2002). `U` is
 **deprecated**: it is kept for reference, still builds and is still tested, but it is not being
@@ -59,7 +60,7 @@ lake exe omega u bounds 49    # bounds on Ω of the deprecated machine U
 ## The machine U2 (Calude & Dinneen 2007)
 
 `Chaitin.U2` is the machine U2 of Calude & Dinneen, *Exact Approximations of Omega Numbers*
-(IJBC 17(6), 2007; CDMTCS report 293): 16 symbols of 4 bits (`a`–`h + , = & ! % 0 1`), the
+(IJBC 17(6), 2007, 1937–1954; CDMTCS report 293; see [References](#references)): 16 symbols of 4 bits (`a`–`h + , = & ! % 0 1`), the
 instructions `=R1,X,R3` (jump to the label held in `R3` if `R1 = X`), `&R1,X`, `+R1,X`, `!R1`
 (read one raw bit) and `%`, and words of `4·|text| + |data|` bits. It is separate from `U`. The
 decisions on what the paper leaves open, each with its evidence from Table 2, are in the
@@ -199,7 +200,7 @@ it fixes 47 bits, as text depth 72 does without a margin. Larger margins gain li
 cost that grows quickly with `k`.
 
 **Resumed data runs.** `exploreDR` continues a run from the configuration at which it read past
-its data, with Brent's cycle detection in the same state (`brentS`), instead of running it again
+its data, with Brent's cycle detection (Brent 1980) in the same state (`brentS`), instead of running it again
 from the start for each longer data prefix. `exploreDR_eq` proves that it gives exactly the
 tally of `exploreD`, so every certificate is unchanged. Most of the remaining time goes to the
 check for unreachable `%` at each read past the data.
@@ -227,7 +228,8 @@ the cuts and every slice already written.
 
 The proof compiles straight to U2 and does not use `U` (no U2 module imports a `U` module).
 It follows `U`'s proof, on the shared pieces of `Chaitin/Computability`: Mathlib's
-`PartrecToTM2` machine is compiled to U2 (`Chaitin.U2.Universal.TM2C`, `stmt_sim`,
+`PartrecToTM2` machine (`Turing.PartrecToTM2` in `Mathlib.Computability.TuringMachine.ToPartrec`,
+a `Turing.TM2` machine from `Mathlib.Computability.TuringMachine.StackTuringMachine`) is compiled to U2 (`Chaitin.U2.Universal.TM2C`, `stmt_sim`,
 `eval_sim`, `diverges_sim`), and a read-on-demand loop over `!f` runs the compiled domain
 search on the prefix read so far, reading one more bit until the search answers that the
 prefix is in the domain, and then runs the compiled machine (`aitProg_spec`). Each TM2 stack
@@ -246,8 +248,9 @@ printed program back.
 read with floors, as for `U`. U2 is a `UniversalMachine` (`U2_universal`): `Uf_partrec`
 (from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree`,
 `K_invariance`, and `omega2_lt_one` (no word starting with the bit `0` is a program, so
-`Ω_U2 ≤ 1/2`). The general theorems then give `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c`,
-`kraft_chaitin` and `mlRandom_of_K` for U2. All use only `propext`, `Classical.choice` and
+`Ω_U2 ≤ 1/2`). The general theorems then give `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c`
+(Chaitin 1975), `kraft_chaitin` (Chaitin 1975) and `mlRandom_of_K` (Schnorr's direction of the
+Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use only `propext`, `Classical.choice` and
 `Quot.sound`.
 
 ## Next steps
@@ -260,6 +263,50 @@ read with floors, as for `U`. U2 is a `UniversalMachine` (`U2_universal`): `Uf_p
   at most `2^{-k}·Ω`, which needs only Kraft's inequality over shortest programs and a missing
   lemma `coverMeasure S ≤ ∑' w, if S w then weight w else 0`.
 
+## References
+
+* **Calude & Dinneen 2007.** C. S. Calude, M. J. Dinneen, *Exact Approximations of Omega
+  Numbers*, International Journal of Bifurcation and Chaos 17(6) (2007), 1937–1954,
+  [doi:10.1142/S0218127407018130](https://doi.org/10.1142/S0218127407018130). Earlier version:
+  CDMTCS Research Report 293 (December 2006), <https://hdl.handle.net/2292/3800>
+  ([PDF](https://researchspace.auckland.ac.nz/server/api/core/bitstreams/d346b274-85c6-4fdc-9f56-573ed3dee009/content)).
+  The machine U2, Table 2 and the bits of `Ω_U2` compared against here.
+* **Calude, Dinneen & Shu 2002.** C. S. Calude, M. J. Dinneen, C.-K. Shu, *Computing a Glimpse
+  of Randomness*, Experimental Mathematics 11(3) (2002), 361–370,
+  [doi:10.1080/10586458.2002.10504481](https://doi.org/10.1080/10586458.2002.10504481);
+  [arXiv nlin/0112022](https://arxiv.org/abs/nlin/0112022). Also CDMTCS Research Report 167
+  (December 2001), <https://hdl.handle.net/2292/3675>. The machine `U`.
+* **Shu 2003.** C.-K. Shu, *Computing exact approximations of a Chaitin omega number*, PhD
+  thesis, University of Auckland, 2003, <https://hdl.handle.net/2292/38> (restricted access).
+* **Chaitin 1975.** G. J. Chaitin, *A Theory of Program Size Formally Identical to Information
+  Theory*, Journal of the ACM 22(3) (1975), 329–340,
+  [doi:10.1145/321892.321894](https://doi.org/10.1145/321892.321894). Ω, prefix complexity,
+  Chaitin's bound `K(Ω↾n) ≥ n − c`, and the Kraft–Chaitin theorem; it also states, credited to
+  Schnorr, that random sequences are those with `K(x↾n) ≥ n − c`.
+* **Martin-Löf 1966.** P. Martin-Löf, *The Definition of Random Sequences*, Information and
+  Control 9(6) (1966), 602–619,
+  [doi:10.1016/S0019-9958(66)80018-9](https://doi.org/10.1016/S0019-9958(66)80018-9).
+  Martin-Löf tests and randomness.
+* **Schnorr 1973.** C. P. Schnorr, *Process Complexity and Effective Random Tests*, Journal of
+  Computer and System Sciences 7(4) (1973), 376–388,
+  [doi:10.1016/S0022-0000(73)80030-3](https://doi.org/10.1016/S0022-0000(73)80030-3). The
+  complexity characterization of Martin-Löf randomness, for process complexity.
+* **Levin 1973.** L. A. Levin, *The concept of a random sequence*, Doklady Akademii Nauk SSSR
+  212(3) (1973), 548–550, <https://www.mathnet.ru/eng/dan50462> (in Russian). The same
+  characterization, found independently.
+* **Kraft 1949.** L. G. Kraft, *A device for quantizing, grouping, and coding amplitude-modulated
+  pulses*, M.S. thesis, Massachusetts Institute of Technology, Department of Electrical
+  Engineering, 1949, <https://hdl.handle.net/1721.1/12390>. Kraft's inequality.
+* **Brent 1980.** R. P. Brent, *An Improved Monte Carlo Factorization Algorithm*, BIT 20(2)
+  (1980), 176–184, [doi:10.1007/BF01933190](https://doi.org/10.1007/BF01933190). The cycle
+  detection in `brent` (`Chaitin/U2/Explore.lean`).
+* **Mathlib.** The mathlib Community, *The Lean Mathematical Library*, Proceedings of the 9th ACM
+  SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020), 367–381,
+  [doi:10.1145/3372885.3373824](https://doi.org/10.1145/3372885.3373824);
+  <https://github.com/leanprover-community/mathlib4> (here `v4.36.0`). The universality proofs
+  build on `Turing.PartrecToTM2` (`Mathlib.Computability.TuringMachine.ToPartrec`) and
+  `Turing.TM2` (`Mathlib.Computability.TuringMachine.StackTuringMachine`).
+
 ## Deprecated: the machine U
 
 **`U` is deprecated.** Everything below is about the project's first machine, kept for
@@ -270,8 +317,8 @@ annoying to maintain. Its headline definitions and theorems carry `@[deprecated]
 `Computability` module imports a `U` module.
 
 `U` is a register machine based on the one that Calude, Dinneen & Shu used in *Computing a
-Glimpse of Randomness* (Experimental Mathematics 11:3, 2002;
-[arXiv nlin/0112022](https://arxiv.org/abs/nlin/0112022)) to get the first 64 bits of their Ω
+Glimpse of Randomness* (Experimental Mathematics 11:3, 2002, 361–370;
+[arXiv nlin/0112022](https://arxiv.org/abs/nlin/0112022); see [References](#references)) to get the first 64 bits of their Ω
 from all programs of up to 84 bits. The certified bounds fix 41 bits of its Ω (35 significant);
 `U` is universal and its Ω is Martin-Löf random, as for U2.
 
@@ -370,7 +417,7 @@ it to the character parser `feed`; in data mode the bit is appended to the data.
   computed by the parallel explorer. To get `lo` and `hi`, run `lake exe omega u bounds r`. For
   every prefix `p` that `C` can't settle, the explorer adds the potential bound on `tail p`
   (below) to the upper bound. `omega_bounds_plain` adds the full weight `2^{-|p|}` instead,
-  which is Kraft's inequality on the prefix-free domain, and gives
+  which is Kraft's inequality (Kraft 1949) on the prefix-free domain, and gives
   `lo / 2^r ≤ Ω ∧ Ω ≤ hi / 2^r`.
 * **The explorer, one character at a time:** `exploreC` walks the tree of prefixes. At a
   character boundary in program text with at least 7 bits left it feeds whole characters to
@@ -465,7 +512,7 @@ then, at the `%` that halts it, register `a` holds `outVal (g n)`. Equivalently
   digits of `m` (lowest first) and then `2`. It is injective (`outVal_injective`).
 
 The proof compiles Mathlib's verified chain `Partrec` → `ToPartrec.Code` → a TM2 machine
-(`Turing.PartrecToTM2`) into `U`. Each of the machine's four stacks is a register holding a
+(`Turing.PartrecToTM2`, in `Mathlib.Computability.TuringMachine.ToPartrec`) into `U`. Each of the machine's four stacks is a register holding a
 base-128 numeral, top symbol lowest, so push is `(R,s`, pop is `)R` and peek is a chain of
 `=R,s,L`. The machine's local state is resolved at compile time, with one code block per
 (label, state). A static prologue `&a,0&b,0…` declares the registers in canonical order, and
@@ -493,19 +540,20 @@ machines is needed.
 ### Ω of U is Martin-Löf random
 
 `Ωpre n` is the first `n` bits of `Ω`, read with floors (`val (Ωpre n) = ⌊2ⁿ Ω⌋`), so no
-dyadic case split is needed. A Martin-Löf test is a uniformly c.e. family `V k` of sets of
+dyadic case split is needed. A Martin-Löf test (Martin-Löf 1966) is a uniformly c.e. family `V k` of sets of
 words whose open sets have measure at most `2^{-k}`, the measure being the weight of the
 minimal elements. Proved, in `Chaitin.U.Random` (the general theory in `Chaitin.Random`):
 
 * `omega_pos`, `omega_lt_one`: `0 < Ω < 1`.
 * `Uf_partrec`, `halts_re`: `U` is partial computable and its domain is c.e., because
   `decode` and `run` are primitive recursive.
-* `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ωpre n)) + c`: from `Ω↾n` a machine finds every
-  halting word shorter than `n` and outputs a number with no shorter program.
-* `kraft_chaitin`: primitive recursive requests `(dᵢ, yᵢ)` with `∑ᵢ 2^{-dᵢ} ≤ 1` are met with
+* `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ωpre n)) + c` (Chaitin 1975): from `Ω↾n` a machine
+  finds every halting word shorter than `n` and outputs a number with no shorter program.
+* `kraft_chaitin` (Chaitin 1975): primitive recursive requests `(dᵢ, yᵢ)` with `∑ᵢ 2^{-dᵢ} ≤ 1` are met with
   `K(yᵢ) ≤ dᵢ + c` for one constant `c`. (The codewords have `dᵢ + 1` bits, one bit of slack,
   which `c` absorbs.)
-* `mlRandom_of_K`: Schnorr's direction of Levin–Schnorr, for every sequence: if
+* `mlRandom_of_K`: Schnorr's direction of Levin–Schnorr (Levin 1973, Schnorr 1973, Chaitin
+  1975), for every sequence: if
   `n ≤ K(x↾n) + c` for all `n`, then `x` is Martin-Löf random, since a test covering `x` would
   compress `x↾m` by any constant.
 * `omega_mlRandom : MLRandom Ωbit`: `mlRandom_of_K chaitin`.
@@ -640,5 +688,6 @@ implementation changed between versions.
 
 Programs that use `=`/`#` all first appear at 49 bits, which makes those instructions the main
 suspect, but no simple reading of them accounts for the counts. The likely sources for the
-missing rule are Shu's thesis, CDMTCS report 167, and the published version; none of them is
-online.
+missing rule are Shu's thesis, CDMTCS report 167, and the published version (see
+[References](#references)). The thesis's record has no public full text; the report and the
+published version are online.
