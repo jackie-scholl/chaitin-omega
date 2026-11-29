@@ -382,6 +382,12 @@ theorem bounds_outcome_dead {dead : DeadCheck} (hdead : dead.Sound) {o : Outcome
     (h : dead P c.pc c.regs = true) (D n : Nat) : (0 : Tally).Bounds D p n :=
   bounds_dead (dead_of_outcome hd ho hoc (hdead _ _ _ h)) rfl n
 
+/-- A data node whose run reads past its data splits over the next bit. -/
+theorem bounds_data_split {c : Config} (ho : outcome P fuel d = .eof c) {D n : Nat} {a b : Tally}
+    (ha : a.Bounds D (p ++ [false]) n) (hb : b.Bounds D (p ++ [true]) n) : (a + b).Bounds D p n :=
+  Tally.Bounds.add ha hb <| by
+    rw [tailOf_eq, ite_eq_right (not_halts_of_outcome_eof hd ho), zero_add]
+
 end DataLeaves
 
 theorem foldr_add_init {α : Type} (l : List α) (X : α → Tally) (z : Tally) :
@@ -522,8 +528,7 @@ theorem exploreD_sound {dead : DeadCheck} (hdead : dead.Sound) (P : Program) (fu
         have h1 := exploreD_sound hdead P fuel b (d ++ [true]) (p ++ [true]) (decode_append hd _)
         simp only [List.length_append, List.length_singleton,
           show p.length + 1 + b = p.length + (b + 1) by omega] at h0 h1
-        exact Tally.Bounds.add h0 h1 (by
-          rw [tailOf_eq, ite_eq_right (not_halts_of_outcome_eof hd ho), zero_add])
+        exact bounds_data_split hd ho h0 h1
 
 /-- The plain explorer bounds the mass below every text prefix at a symbol boundary. -/
 theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) (b : Nat)
