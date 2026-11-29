@@ -14,7 +14,7 @@ jobs:
 
       # Installs elan and the toolchain of `lean-toolchain`, fetches Mathlib's cache
       # (`lake exe cache get`) and runs `lake build` (the default targets: `Chaitin`,
-      # `ChaitinTests` with the certificates and tests, and `omega`).
+      # `ChaitinTests` with the certificates and tests, `ChaitinReadme`, and `omega`).
       - uses: leanprover/lean-action@v1.6.2
         with:
           use-mathlib-cache: true
