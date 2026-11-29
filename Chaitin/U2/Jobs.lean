@@ -9,7 +9,7 @@ work is. Each job is a prefix just after a symbol, with its text bits left. A ch
 text check (`textCheck`) holds gives no job, as the combined explorer drops it, so the jobs of any
 splits give the bounds of the unsplit explorer wherever it expands the split prefixes. The combined explorer
 values the jobs (`Chaitin.U2.u2JobVal`), and the chunked certificates (`omega u2-chunks-best`)
-prove one slice of them per module by `native_decide`.
+prove one slice of them per module by `u2_slice%` (`Chaitin.U2.SliceCmd`).
 
 Also here: the potential `u2Pot` and the dead check `u2Dead` of the certificates.
 -/

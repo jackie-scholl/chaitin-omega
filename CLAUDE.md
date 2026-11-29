@@ -48,7 +48,8 @@ or `Chaitin/U2/CliTests.lean` fails.
   in the `ChaitinCore` roots in `lakefile.toml` and in the imports of that test.
 - Any change to the semantics in U2's `Syntax.lean` or `Machine.lean` must keep its tests
   (`Chaitin/U2/Tests.lean`) passing (via `lake build`), must update the "decisions" list in
-  the `Syntax.lean` docstring and in the README, and must update the hand copies of the
+  the `Syntax.lean` docstring (and the README's one-sentence summary of it, under "The machine
+  U2", if a decision changes), and must update the hand copies of the
   semantics in `Chaitin/U2/Random/Copies.lean` to match: the build checks each copy against
   its original with a `*_eq` lemma there, and the `*_primrec` proofs in `Chaitin/U2/Random/`
   unfold the rest, so fix whatever of these breaks. If the
