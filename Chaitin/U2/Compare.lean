@@ -13,7 +13,8 @@ have passed since the start. With `full = 1` (depth at most 62) it then runs eve
 and checks the intervals against the exact totals. The frontier and the strata depend only on
 `R` and `A` (unless the time limit stops the refinement), and the sample on the seed too. The
 times are wall-clock times per run on `threads` threads (0: all), so they include the slowdown of
-parallel runs in one process, which grows with the load. Untrusted: nothing here is a proof.
+a run when every core is busy, which grows with the load. Each run values its own copy of its job
+(`freshJob`). Untrusted: nothing here is a proof.
 
 A configuration is a comma-separated list of names from `variants` and `key=value` knobs from
 `knobs`, applied in order to the default (the job value `u2JobVal` of the certificates), e.g.
@@ -200,7 +201,7 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   let force (x : Tally) := x.halt + x.text == 0
   let measure (todo : Array Job) : IO (Option (Array (Nat × Tally × Tally))) := do
     let items := todo.flatMap fun (p, b, s) => #[((p, b - shift, s), false), ((p, b - shift, s), true)]
-    let (out, going) ← pool workers items (fun (j, w) => (if w then cb else ca).val (R - shift) j)
+    let (out, going) ← pool workers items (fun (j, w) => (if w then cb else ca).val (R - shift) (freshJob j))
       force (tStart + budget / 4) (tStart + budget / 3)
     unless going.isEmpty do stragglers.set true
     let some xs := out.mapM id | return none
@@ -244,7 +245,7 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
         queue := queue.push (h, j, false) |>.push (h, j, true)
   let deadline := tStart + budget
   let hard := min (deadline + 25000) (tStart + 170000)
-  let (out, going) ← pool workers queue (fun (_, j, w) => (if w then cb else ca).val R jobs[j]!)
+  let (out, going) ← pool workers queue (fun (_, j, w) => (if w then cb else ca).val R (freshJob jobs[j]!))
     force deadline hard
   let tSample ← IO.monoMsNow
   let now ← IO.monoNanosNow
@@ -296,7 +297,7 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   | none => IO.println "            B − A: no gap under A"
   IO.println s!"CPU time:   A {fmtCI (cpuA.val / 1e9) (cpuA.var.sqrt / 1e9) 1} s, B {fmtCI (cpuB.val / 1e9) (cpuB.var.sqrt / 1e9) 1} s, summed over the jobs as timed on {workers} threads"
   if workers > 1 then
-    IO.println s!"            (parallel runs in one process slow each other down, by different factors for different configurations; threads = 1 gives the one-thread ratio)"
+    IO.println s!"            (with every core busy each run is slower, by a factor that grows with the load; threads = 1 gives one-thread times)"
   match rT with
   | some (ρ, s) => IO.println s!"            ratio B / A {fmtCI ρ s 3}"
   | none => IO.println "            ratio B / A: no time under A"
@@ -309,7 +310,7 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
     else
       let tFull ← IO.monoMsNow
       let all := (Array.range jobs.size).flatMap fun j => #[(j, false), (j, true)]
-      let (o2, g2) ← pool workers all (fun (j, w) => (if w then cb else ca).val R jobs[j]!) force
+      let (o2, g2) ← pool workers all (fun (j, w) => (if w then cb else ca).val R (freshJob jobs[j]!)) force
         (tStart + 170000) (tStart + 175000)
       let some r2 := o2.mapM id
         | IO.println s!"full: cut short at 175 s with {g2.size} runs still going; no exact totals"

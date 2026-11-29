@@ -50,7 +50,12 @@ Both trust the Lean compiler and runtime, and nothing else outside the kernel: t
 `implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas. A run
 computes `u2RunValue` (`Chaitin/U2/Cli.lean`): the jobs of `u2JobsFrom`, evaluated in
 parallel by `parMap` (tasks on the default thread pool) and summed with the same `Tally.sum`, and
-`u2RunValue_eq` proves it equal to `u2JobsFrom … 0`. The call it prints names `u2Thresh` and
+`u2RunValue_eq` proves it equal to `u2JobsFrom … 0`. Each task values its own copy of its job,
+with the parser state rebuilt from the job's path (`freshJob`, equal to the job by
+`freshJob_of_mem`): values reachable from several tasks are marked as shared between threads,
+which makes every reference count change on them atomic, and the programs of sibling jobs share
+the instructions of their common prefix. The untrusted runners (`u2-estimate-best`,
+`u2-compare`, `u2-chunks-best`) copy their jobs the same way. The call it prints names `u2Thresh` and
 `runSplits` of `Chaitin.U2.Best`, so it elaborates as printed (`Chaitin/U2/CliTests.lean` proves
 the one of `u2-run 40`), and the output gives the Lean version.
 
@@ -559,9 +564,10 @@ so a read past the data counts its full weight; `nodead`, no dead check) and kno
 (`t`, `td`, `fuel`, `dcap` and `dbudget` of the dead check, `tcap` and `tbudget` of the text
 check, `dbcap`, `dbbudget`, `dblo` and `dbhi` of `dataBound`), applied in order to the default,
 e.g. `notext,tcap=4`. A new variant is one line in `variants` in `Chaitin/U2/Compare.lean`. The
-times are per run on `threads` threads (default all), and parallel runs in one process slow each
-other down by factors that differ between configurations, so the ratio on all threads can differ
-from the one-thread ratio (`threads = 1`). Untrusted: sampling, not a proof.
+times are per run on `threads` threads (default all): with every core busy each run is slower,
+by a factor that depends on the machine and its load, so the CPU times are above those of one
+thread, but at depth 60 the ratio on all threads matched the one-thread ratio (`threads = 1`)
+within its interval. Untrusted: sampling, not a proof.
 At depths 56 to 60 (`full = 1`, four seeds each for `nolow`, `notext` and `nodata`) the
 intervals of the gaps, the gap ratio and `lo` covered the exact totals in 168 of 180 cases, and
 the precision difference was within 0.1 of the exact one. Against `default`, `nolow` loses 2.5

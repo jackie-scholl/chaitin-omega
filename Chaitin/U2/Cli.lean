@@ -74,14 +74,75 @@ def u2BestCmd (R t td fuel : Nat) : IO Unit := do
   let (x, ms) ← timed (·.halt == 0) fun _ => u2Tally fuel R (u2Thresh R t) (u2Thresh R td)
   printTally R fuel x ms
 
-/-- What `u2-run` computes: the value of every job, in parallel, summed as `u2JobsFrom`
-sums them. -/
+/-- The parser state after the symbols `p` from `s`. -/
+def feedPath : PState → List Nat → Option PState
+  | s, [] => some s
+  | s, c :: p => (feed s ⟨c % 16, Nat.mod_lt _ (by decide)⟩).bind (feedPath · p)
+
+/-- The job `j` with its parser state rebuilt from its path. A task that values a job from a
+shared list should value its fresh copy: the shared states are marked as shared between threads,
+so that every reference count change on them, and on the instructions of every program built
+from them, is atomic, and contended between the tasks of sibling jobs. -/
+def freshJob (j : Job) : Job :=
+  match feedPath PState.init j.1 with
+  | some s => (j.1, j.2.1, s)
+  | none => j
+
+theorem frontier_feedPath (chk : TextCheck) (splits : List (List Nat)) :
+    ∀ (b : Nat) (path : List Nat) (s : PState) (j : Job), j ∈ frontier chk splits path b s →
+      ∃ q, j.1 = path ++ q ∧ feedPath s q = some j.2.2 := by
+  intro b
+  induction b using Nat.strongRecOn with
+  | _ b ih =>
+  intro path s j h
+  have base : j = (path, b, s) → ∃ q, j.1 = path ++ q ∧ feedPath s q = some j.2.2 := by
+    rintro rfl
+    exact ⟨[], by simp, rfl⟩
+  obtain ⟨n, rfl⟩ | hb : (∃ n, b = n + 4) ∨ b < 4 := by
+    by_cases h4 : 4 ≤ b
+    · exact .inl ⟨b - 4, by omega⟩
+    · exact .inr (by omega)
+  · rw [frontier] at h
+    split at h
+    · simp only [List.mem_flatMap] at h
+      obtain ⟨c, -, hc⟩ := h
+      have hcv : (⟨c.val % 16, Nat.mod_lt _ (by decide)⟩ : Code) = c :=
+        Fin.ext (Nat.mod_eq_of_lt c.isLt)
+      split at hc
+      · simp at hc
+      · rename_i s' hs'
+        split at hc
+        · simp only [List.mem_singleton] at hc
+          subst hc
+          exact ⟨[c.val], by simp, by simp [feedPath, hcv, hs']⟩
+        · split at hc
+          · simp at hc
+          · obtain ⟨q, hq, hf⟩ := ih n (by omega) _ _ _ hc
+            exact ⟨c.val :: q, by simp [hq], by simp [feedPath, hcv, hs', hf]⟩
+    · exact base (List.mem_singleton.mp h)
+  · have : frontier chk splits path b s = [(path, b, s)] := by
+      match b, hb with
+      | 0, _ | 1, _ | 2, _ | 3, _ => simp [frontier]
+    rw [this] at h
+    exact base (List.mem_singleton.mp h)
+
+theorem freshJob_of_mem {splits : List (List Nat)} {R : Nat} {j : Job}
+    (h : j ∈ u2Jobs splits R) : freshJob j = j := by
+  obtain ⟨q, hq, hf⟩ := frontier_feedPath _ _ _ _ _ _ h
+  simp only [List.nil_append] at hq
+  unfold freshJob
+  rw [hq, hf, ← hq]
+
+/-- What `u2-run` computes: the value of every job, in parallel, each on its fresh copy
+(`freshJob`), summed as `u2JobsFrom` sums them. -/
 def u2RunValue (fuel E Ed R : Nat) (splits : List (List Nat)) : Tally :=
-  Tally.sum (parMap (u2JobVal fuel E Ed) (u2Jobs splits R))
+  Tally.sum (parMap (fun j => u2JobVal fuel E Ed (freshJob j)) (u2Jobs splits R))
 
 theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
     u2RunValue fuel E Ed R splits = u2JobsFrom fuel E Ed R splits 0 := by
-  simp [u2RunValue, parMap_eq, u2JobsFrom]
+  simp only [u2RunValue, parMap_eq, u2JobsFrom, List.drop_zero]
+  congr 1
+  exact List.map_congr_left fun j hj => by rw [freshJob_of_mem hj]
 
 /-- The proved program, run: `u2JobsFrom fuel E Ed R splits 0` (by `u2RunValue_eq`) with the
 jobs evaluated in parallel. `omega2_bounds_jobs` proves that its `lo` and `hi` bound
@@ -146,7 +207,7 @@ def planSlices {τ : Type} (m : ChunkMode τ) (slices : Nat) :
   let shift := min 8 m.n
   let far := (← IO.monoMsNow) + 1000000000000
   let measure (todo : Array Job) : IO (Option (Array (Nat × Nat))) := do
-    let (out, _) ← pool hw (todo.map fun (p, b, s) => (p, b - shift, s)) (fun j => m.cost (m.val j))
+    let (out, _) ← pool hw (todo.map fun (p, b, s) => (p, b - shift, s)) (fun j => m.cost (m.val (freshJob j)))
       (· == 0) far far
     return out.mapM fun o => o.map fun (ns, c) => (c, ns)
   let report (n total big : Nat) : IO Unit := do
@@ -155,7 +216,7 @@ def planSlices {τ : Type} (m : ChunkMode τ) (slices : Nat) :
   let run (share : Nat) := refineFrontier m.n share measure (fun _ => pure true) report
   let predict (jobs : Array Job) (px : Array (Nat × Nat)) : IO Nat := do
     let c1 := px.foldl (· + ·.1) 0
-    let c2 := (parMap (fun (p, b, s) => m.cost (m.val (p, b - 2 * shift, s))) jobs.toList).foldl
+    let c2 := (parMap (fun (p, b, s) => m.cost (m.val (freshJob (p, b - 2 * shift, s)))) jobs.toList).foldl
       (· + ·) 0
     let g := c1.toFloat / (max 1 c2).toFloat
     let ns := px.map (·.2)
@@ -273,7 +334,8 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   let stragglers ← IO.mkRef false
   let force (x : Tally) := x.halt + x.text == 0
   let measure (todo : Array Job) : IO (Option (Array (Nat × Tally))) := do
-    let (out, going) ← pool workers (todo.map fun (p, b, s) => (p, b - shift, s)) jv force
+    let (out, going) ← pool workers (todo.map fun (p, b, s) => (p, b - shift, s))
+      (fun j => jv (freshJob j)) force
       (tStart + 40000) (tStart + 60000)
     unless going.isEmpty do stragglers.set true
     return out.mapM id
@@ -308,7 +370,7 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   let budget := min 60000 (max 10000 (110000 - elapsed))
   let deadline := min (tProxy + budget) (tStart + 140000)
   let hard := min (deadline + 25000) (tStart + 165000)
-  let (out, going) ← pool workers queue (fun (_, j) => jv jobs[j]!) force deadline hard
+  let (out, going) ← pool workers queue (fun (_, j) => jv (freshJob jobs[j]!)) force deadline hard
   let tSample ← IO.monoMsNow
   let now ← IO.monoNanosNow
   let mut res : Array (Nat × Nat × Nat × Tally) := #[]
