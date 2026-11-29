@@ -437,9 +437,15 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
 theorem slSound_iter {B : List Instr} {q : Nat}
     (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
     (hB : q = 0 ∨ (B.all fun i => i.regsBelow (progQ B).nregs && i != .halt) = true) :
-    ∀ n F, LoSound B q F → LoSound B q (slIter n F)
-  | 0, _, h => h
-  | n + 1, _, h => slSound_iter hq hB n _ (slSound_step hq hB h)
+    ∀ n F, LoSound B q F → LoSound B q (slIter n F) := by
+  intro n
+  induction n with
+  | zero => exact fun _ h => h
+  | succ n ih =>
+    intro F h
+    -- Structural recursion or `rw [slIter]` here makes the kernel check very slow; `eq_def` doesn't.
+    rw [show slIter (n + 1) F = slIter n (slStep F) from slIter.eq_def _ _]
+    exact ih _ (slSound_step hq hB h)
 
 /-- **The lower bound on open text.** For every number of rounds `n`, the words extending a text
 prefix `p` at a symbol boundary weigh at least `2^{-|p|} · potLoWith F prm s / potD`, with `F`
