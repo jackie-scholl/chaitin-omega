@@ -1,6 +1,7 @@
 import Chaitin.U2.Omega
 import Chaitin.U2.Explore
 import Chaitin.U2.DeadSound
+import Chaitin.U2.Brackets
 
 /-!
 # Soundness of the plain U2 explorer
@@ -13,8 +14,9 @@ does the same with `deadFrom`. The steps:
   over the 16 symbols, since no word ends inside a symbol (`not_halts_partial`), and the 4 bits
   of a symbol parse as `feed` reads it (`foldlM_toBits`, `Chaitin.U2.ParseFacts`);
 * `Tally.Bounds`: what a tally (`Chaitin.U2.Tally`, in units of `2^{-n} / D`) bounds below a
-  prefix, built from the leaves (`bounds_leaf`, `bounds_open`, `bounds_dead`) and the splits
-  (`bounds_codes`, `Tally.Bounds.add`); `omega2_bounds_of_tally` turns it into bounds on `Ω_U2`.
+  prefix (`Chaitin.U2.Brackets`), built from the leaves (`bounds_leaf`, `bounds_open`,
+  `bounds_dead`) and the splits (`bounds_codes`, `Tally.Bounds.add`); `omega2_bounds_of_tally`
+  turns it into bounds on `Ω_U2`.
   The plain explorer uses `D = 1`, the combined one (`Chaitin.U2.BestSound`) `D = potD`;
 * `exploreD_sound` and `exploreT_sound`, by induction on the bits left; an open prefix counts
   its full weight (`tailOf_le_weight`).
@@ -280,11 +282,6 @@ theorem le_tailOf_mul_of_codes {S : Word → Prop} {p : Word} {K v : ℝ≥0∞}
     _ = _ := (weight_mul_sum_codes p f).symm
     _ ≤ _ := List.sum_le_sum fun c _ => hc c
 
-/-! ## Data prefixes in the explorer -/
-
-private theorem weight_eq (p : Word) (b : Nat) : weight p = 2 ^ b * 2⁻¹ ^ (p.length + b) := by
-  rw [weight, pow_add, mul_left_comm, ENNReal.two_pow_mul_inv_two_pow, mul_one]
-
 /-! ## Bounds from a tally -/
 
 instance : AddCommMonoid Tally where
@@ -328,8 +325,7 @@ theorem cast_foldr {α : Type} (l : List α) (f : α → Nat) :
 
 /-- The bounds a tally gives on the mass below `p`, in units of `2^{-n} / D`. -/
 def Tally.Bounds (D : Nat) (t : Tally) (p : Word) (n : Nat) : Prop :=
-  (t.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ tailOf Halts p * D ∧
-    tailOf Halts p * D ≤ (t.hiS D : ℝ≥0∞) * 2⁻¹ ^ n
+  Brackets (t.loS D) (t.hiS D) D (2 ^ n * tailOf Halts p)
 
 /-- A tally of no weight, such as a node counter (`Tally.tnode`, `Tally.dnode`), adds nothing to
 the bounds. -/
@@ -339,48 +335,41 @@ theorem Tally.Bounds.node {D : Nat} {z t : Tally} {p : Word} {n : Nat} (hl : z.l
   exact h
 
 theorem Tally.Bounds.add {D : Nat} {a b : Tally} {p : Word} {n : Nat}
-    {x y : ℝ≥0∞} (ha : (a.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ x * D ∧ x * D ≤ (a.hiS D : ℝ≥0∞) * 2⁻¹ ^ n)
-    (hb : (b.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ y * D ∧ y * D ≤ (b.hiS D : ℝ≥0∞) * 2⁻¹ ^ n)
-    (hp : tailOf Halts p = x + y) : (a + b).Bounds D p n := by
-  rw [Tally.Bounds, Tally.loS_add, Tally.hiS_add, hp]
-  push_cast
-  rw [add_mul, add_mul, add_mul]
-  exact ⟨add_le_add ha.1 hb.1, add_le_add ha.2 hb.2⟩
+    {x y : ℝ≥0∞} (ha : Brackets (a.loS D) (a.hiS D) D (2 ^ n * x))
+    (hb : Brackets (b.loS D) (b.hiS D) D (2 ^ n * y)) (hp : tailOf Halts p = x + y) :
+    (a + b).Bounds D p n := by
+  rw [Tally.Bounds, Tally.loS_add, Tally.hiS_add, hp, mul_add]
+  exact ha.add hb
 
 theorem bounds_dead {D : Nat} {t : Tally} {p : Word} (h : ∀ u, ¬ Halts (p ++ u))
     (ht : t.loS D = 0) (n : Nat) : t.Bounds D p n := by
-  rw [Tally.Bounds, tailOf_of_dead h, ht]
-  simp
+  rw [Tally.Bounds, tailOf_of_dead h, ht, mul_zero]
+  exact Brackets.zero
 
 /-- A leaf charged `lo` and `hi` in units of `1 / D` of its weight `2^{-|p|} = 2^b · 2^{-n}`. -/
-theorem bounds_leaf {D : Nat} {t : Tally} {p : Word} {b : Nat} {lo hi : ℝ≥0∞}
-    (h1 : lo * weight p ≤ tailOf Halts p * D) (h2 : tailOf Halts p * D ≤ hi * weight p)
-    (hl : (t.loS D : ℝ≥0∞) ≤ 2 ^ b * lo) (hh : 2 ^ b * hi ≤ (t.hiS D : ℝ≥0∞)) :
-    t.Bounds D p (p.length + b) := by
-  rw [weight_eq p b] at h1 h2
-  constructor
-  · calc (t.loS D : ℝ≥0∞) * 2⁻¹ ^ (p.length + b) ≤ 2 ^ b * lo * 2⁻¹ ^ (p.length + b) := by
-          gcongr
-      _ = lo * (2 ^ b * 2⁻¹ ^ (p.length + b)) := by ring
-      _ ≤ _ := h1
-  · calc tailOf Halts p * D ≤ hi * (2 ^ b * 2⁻¹ ^ (p.length + b)) := h2
-      _ = 2 ^ b * hi * 2⁻¹ ^ (p.length + b) := by ring
-      _ ≤ _ := by gcongr
+theorem bounds_leaf {D : Nat} {t : Tally} {p : Word} {b lo hi : Nat}
+    (h : Brackets lo hi D (2 ^ p.length * tailOf Halts p)) (hl : t.loS D ≤ 2 ^ b * lo)
+    (hh : 2 ^ b * hi ≤ t.hiS D) : t.Bounds D p (p.length + b) := by
+  have h' := h.mul (2 ^ b)
+  push_cast at h'
+  rw [Tally.Bounds, pow_add, mul_comm (2 ^ p.length), mul_assoc]
+  exact h'.mono hl hh
 
 /-- A halting word: its weight from below and from above. -/
 theorem bounds_halts {D : Nat} {t : Tally} {p : Word} (h : Halts p) (b : Nat)
     (hl : t.loS D ≤ D * 2 ^ b) (hh : D * 2 ^ b ≤ t.hiS D) : t.Bounds D p (p.length + b) := by
-  have ht := tailOf_of_mem halts_prefixFree h
-  exact bounds_leaf (lo := D) (hi := D) (by rw [ht, mul_comm]) (by rw [ht, mul_comm])
-    (by rw [mul_comm]; exact_mod_cast hl) (by rw [mul_comm]; exact_mod_cast hh)
+  refine bounds_leaf (lo := D) (hi := D) ?_ (by rw [mul_comm]; exact hl)
+    (by rw [mul_comm]; exact hh)
+  rw [tailOf_of_mem halts_prefixFree h, two_pow_length_mul_weight]
+  exact ⟨by simp, by simp⟩
 
 /-- An open leaf: nothing from below, its full weight from above. -/
 theorem bounds_open {D : Nat} {t : Tally} (p : Word) (b : Nat) (ht : t.loS D = 0)
     (hb : 2 ^ b * D ≤ t.hiS D) : t.Bounds D p (p.length + b) := by
-  refine bounds_leaf (lo := 0) (hi := D) (by simp) ?_ (by simp [ht]) (by exact_mod_cast hb)
-  rw [mul_comm]
-  gcongr
-  exact tailOf_le_weight halts_prefixFree p
+  refine bounds_leaf (lo := 0) (hi := D) (.of_le_one ?_) (by simp [ht]) hb
+  calc 2 ^ p.length * tailOf Halts p ≤ 2 ^ p.length * weight p := by
+        gcongr; exact tailOf_le_weight halts_prefixFree p
+    _ = 1 := two_pow_length_mul_weight p
 
 section DataLeaves
 
@@ -423,10 +412,9 @@ theorem bounds_codes {D : Nat} {p : Word} {s : PState} (ho : OpenText p s) {n : 
     (hX : ∀ c, (X c).Bounds D (p ++ c.toBits) n) :
     ((List.finRange 16).foldr (init := z) fun c acc => X c + acc).Bounds D p n := by
   rw [foldr_add_eq_sum, Tally.Bounds, Tally.loS_add, Tally.hiS_add, hzl, hzh, Nat.add_zero,
-    Nat.add_zero, tailOf_eq_codes ho, Tally.loS_sum, Tally.hiS_sum]
-  push_cast
-  simp only [List.map_map, Function.comp_def, ← List.sum_map_mul_right]
-  exact ⟨List.sum_le_sum fun c _ => (hX c).1, List.sum_le_sum fun c _ => (hX c).2⟩
+    Nat.add_zero, tailOf_eq_codes ho, Tally.loS_sum, Tally.hiS_sum, List.map_map, List.map_map,
+    ← List.sum_map_mul_left]
+  exact Brackets.sum _ fun c _ => hX c
 
 /-- **The walk of the text bounds the mass below its root**, valued by an additive `v` in
 tallies: if `skip` holds only where no word halts below (a potential of `0` that also prunes,
@@ -482,7 +470,6 @@ theorem walkText_bounds {β M : Type} {zero : M} {add : M → M → M} {node : M
 theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
     (hs : t.Bounds D [] n) :
     (t.lo D : ℝ≥0∞) / 2 ^ n ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi D : ℝ≥0∞) / 2 ^ n := by
-  simp only [Ω_U2, div_eq_mul_inv, ENNReal.inv_pow]
   have hD0 : (D : ℝ≥0∞) ≠ 0 := by exact_mod_cast hD.ne'
   have hDt : (D : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
   have hlo : D * t.lo D ≤ t.loS D := by
@@ -495,16 +482,19 @@ theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
     have h2 := Nat.mod_lt (t.text + t.dhi + D - 1) hD
     simp only [Tally.hi, Weights.hi, Tally.weights, Tally.hiS, Nat.mul_add]
     omega
+  have h2 : (2 : ℝ≥0∞) ^ n ≠ 0 := pow_ne_zero _ two_ne_zero
+  have h2t : (2 : ℝ≥0∞) ^ n ≠ ⊤ := ENNReal.pow_ne_top ENNReal.ofNat_ne_top
   constructor
-  · refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
-    calc (t.lo D : ℝ≥0∞) * 2⁻¹ ^ n * D = ((D * t.lo D : Nat) : ℝ≥0∞) * 2⁻¹ ^ n := by
-          push_cast; ring
-      _ ≤ (t.loS D : ℝ≥0∞) * 2⁻¹ ^ n := by gcongr
+  · rw [ENNReal.div_le_iff h2 h2t, mul_comm]
+    refine (ENNReal.mul_le_mul_iff_right hD0 hDt).mp ?_
+    calc (D : ℝ≥0∞) * t.lo D = ((D * t.lo D : Nat) : ℝ≥0∞) := by push_cast; rfl
+      _ ≤ t.loS D := by exact_mod_cast hlo
       _ ≤ _ := hs.1
-  · refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
-    calc tailOf Halts [] * D ≤ (t.hiS D : ℝ≥0∞) * 2⁻¹ ^ n := hs.2
-      _ ≤ ((D * t.hi D : Nat) : ℝ≥0∞) * 2⁻¹ ^ n := by gcongr
-      _ = _ := by push_cast; ring
+  · rw [ENNReal.le_div_iff_mul_le (.inl h2) (.inl h2t), mul_comm]
+    refine (ENNReal.mul_le_mul_iff_right hD0 hDt).mp ?_
+    calc _ ≤ (t.hiS D : ℝ≥0∞) := hs.2
+      _ ≤ ((D * t.hi D : Nat) : ℝ≥0∞) := by exact_mod_cast hhi
+      _ = _ := by push_cast; rfl
 
 /-- `omega2_bounds_of_tally` for bounds below the root as the explorers state them. -/
 theorem omega2_bounds_of_root {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}

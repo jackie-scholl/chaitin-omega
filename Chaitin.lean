@@ -12,6 +12,7 @@ import Chaitin.U2.ParseFacts
 import Chaitin.U2.Render
 import Chaitin.U2.Omega
 import Chaitin.U2.Uf
+import Chaitin.U2.Brackets
 import Chaitin.U2.Bounds
 import Chaitin.U2.HaltsAt
 import Chaitin.U2.CountSound

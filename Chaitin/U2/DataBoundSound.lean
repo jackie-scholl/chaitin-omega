@@ -1,6 +1,7 @@
 import Chaitin.U2.DataBound
 import Chaitin.U2.DeadSound
 import Chaitin.U2.HaltMass
+import Chaitin.U2.Brackets
 
 /-!
 # Soundness of the data-mode bounds
@@ -322,8 +323,7 @@ theorem loInv_init (P : Program) (G : DGraph) : LoInv P G (Array.replicate G.nod
 
 /-- Every bound the table gives holds. -/
 def BTable.Sound (P : Program) (tb : BTable) : Prop :=
-  ∀ pc regs lo hi, tb.findC pc regs = some (lo, hi) →
-    (lo : ℝ≥0∞) ≤ potD * hmass P ⟨pc, regs, []⟩ ∧ (potD : ℝ≥0∞) * hmass P ⟨pc, regs, []⟩ ≤ hi
+  ∀ pc regs lo hi, tb.findC pc regs = some (lo, hi) → Brackets lo hi potD (hmass P ⟨pc, regs, []⟩)
 
 theorem BTable.find_some {tb : BTable} {a : DConf} {lo hi : Nat}
     (h : tb.find a = some (lo, hi)) :
@@ -362,12 +362,11 @@ theorem mkTable_sound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Na
 /-- **`dataBound` is sound**: `lo ≤ potD · h(pc, regs) ≤ hi`, where `h` is the halting mass from
 `(pc, regs)` over fair-coin input. -/
 theorem dataBound_sound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) :
-    ((dataBound P prm pc regs).1 : ℝ≥0∞) ≤ potD * hmass P ⟨pc, regs, []⟩ ∧
-      (potD : ℝ≥0∞) * hmass P ⟨pc, regs, []⟩ ≤ (dataBound P prm pc regs).2 := by
+    Brackets (dataBound P prm pc regs).1 (dataBound P prm pc regs).2 potD
+      (hmass P ⟨pc, regs, []⟩) := by
   unfold dataBound
   cases h : (mkTable P prm pc regs).findC pc regs with
-  | none =>
-    exact ⟨by simp, mul_hmass_le_self _ P _⟩
+  | none => exact .of_le_one (hmass_le_one P _)
   | some lh =>
     obtain ⟨lo, hi⟩ := lh
     exact mkTable_sound P prm pc regs pc regs lo hi h
@@ -378,12 +377,9 @@ its data read, the halting words below `p` weigh between `2^{-|p|} · lo / potD`
 theorem tailOf_mem_dataBound {p : Word} {P : Program} {d : List Bool}
     (hd : decode p = some (P, d)) {j : Nat} {c : Config} (hj : run P j (P.start d) = .next c)
     (hc : c.input = []) (prm : DBParams) :
-    weight p * (dataBound P prm c.pc c.regs).1 ≤ tailOf Halts p * potD ∧
-      tailOf Halts p * potD ≤ weight p * (dataBound P prm c.pc c.regs).2 := by
-  rw [tailOf_eq_hmass hd hj hc]
-  have hm : hmass P c = hmass P ⟨c.pc, c.regs, []⟩ := rfl
-  obtain ⟨h1, h2⟩ := dataBound_sound P prm c.pc c.regs
-  rw [hm, mul_assoc, mul_comm (hmass P _)]
-  exact ⟨by gcongr, by gcongr⟩
+    Brackets (dataBound P prm c.pc c.regs).1 (dataBound P prm c.pc c.regs).2 potD
+      (2 ^ p.length * tailOf Halts p) := by
+  rw [tailOf_eq_hmass hd hj hc, ← mul_assoc, two_pow_length_mul_weight, one_mul]
+  exact dataBound_sound P prm c.pc c.regs
 
 end Chaitin.U2

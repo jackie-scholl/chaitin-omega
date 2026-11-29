@@ -72,8 +72,7 @@ def Charger.SoundWith {α : Type} (ch : Charger α) (Good : Program → α → P
   (∀ P c, Good P (ch.build P c)) ∧
     ∀ P x c, Good P x → Good P (ch.charge P x c).1 ∧
       ∀ d j lo hi, run P j (P.start d) = .next c → c.input = [] →
-        (ch.charge P x c).2 = some (lo, hi) →
-          (lo : ℝ≥0∞) ≤ potD * hmass P c ∧ (potD : ℝ≥0∞) * hmass P c ≤ hi
+        (ch.charge P x c).2 = some (lo, hi) → Brackets lo hi potD (hmass P c)
 
 /-- Some invariant on the states makes `ch` sound (`Charger.SoundWith`). -/
 def Charger.Sound {α : Type} (ch : Charger α) : Prop :=
@@ -99,12 +98,12 @@ theorem charge_getD_sound {α : Type} {ch : Charger α} {Good : Program → α �
     (hch : ch.SoundWith Good) {P : Program} {x : α} (hx : Good P x) {c : Config} {d : List Bool}
     {j : Nat} (hj : run P j (P.start d) = .next c) (hin : c.input = []) :
     let q := (ch.charge P x c).2.getD (0, potD)
-    (q.1 : ℝ≥0∞) ≤ potD * hmass P c ∧ (potD : ℝ≥0∞) * hmass P c ≤ q.2 := by
+    Brackets q.1 q.2 potD (hmass P c) := by
   cases hr : (ch.charge P x c).2 with
   | some q =>
     obtain ⟨lo, hi⟩ := q
     exact (hch.2 P x c hx).2 d j lo hi hj hin hr
-  | none => exact ⟨by simp, mul_hmass_le_self _ P c⟩
+  | none => exact .of_le_one (hmass_le_one P c)
 
 /-! ## The checks as charges
 
@@ -176,18 +175,11 @@ theorem u2Kit_potL : u2Kit.potL = potLoWith slTable dbDefault := rfl
 /-- A data leaf charged `(lo, hi)` at a configuration `c` of the run with all its data read. -/
 theorem bounds_charge {D : Nat} {p : Word} {P : Program} {d : List Bool}
     (hd : decode p = some (P, d)) {c : Config} {j : Nat} (hj : run P j (P.start d) = .next c)
-    (hin : c.input = []) {lo hi : Nat} (hl : (lo : ℝ≥0∞) ≤ D * hmass P c)
-    (hh : (D : ℝ≥0∞) * hmass P c ≤ hi) (b : Nat) {t : Tally} (htl : t.loS D ≤ 2 ^ b * lo)
-    (hth : 2 ^ b * hi ≤ t.hiS D) : t.Bounds D p (p.length + b) := by
-  refine bounds_leaf (lo := lo) (hi := hi) ?_ ?_ (by exact_mod_cast htl) (by exact_mod_cast hth)
-  · rw [tailOf_eq_hmass hd hj hin]
-    calc (lo : ℝ≥0∞) * weight p = weight p * lo := mul_comm _ _
-      _ ≤ weight p * (D * hmass P c) := by gcongr
-      _ = _ := by ring
-  · rw [tailOf_eq_hmass hd hj hin]
-    calc weight p * hmass P c * D = weight p * (D * hmass P c) := by ring
-      _ ≤ weight p * hi := by gcongr
-      _ = _ := mul_comm _ _
+    (hin : c.input = []) {lo hi : Nat} (h : Brackets lo hi D (hmass P c)) (b : Nat) {t : Tally}
+    (htl : t.loS D ≤ 2 ^ b * lo) (hth : 2 ^ b * hi ≤ t.hiS D) : t.Bounds D p (p.length + b) := by
+  refine bounds_leaf (lo := lo) (hi := hi) ?_ htl hth
+  rw [tailOf_eq_hmass hd hj hin, ← mul_assoc, two_pow_length_mul_weight, one_mul]
+  exact h
 
 theorem exploreData_sound {α : Type} (K : Kit α) {Good : Program → α → Prop}
     (hch : K.ch.SoundWith Good) (Ed : Nat) (P : Program) (fuel : Nat) :
@@ -227,8 +219,8 @@ theorem exploreData_sound {α : Type} (K : Kit α) {Good : Program → α → Pr
         split
         · next q hq =>
           obtain ⟨lo, hi⟩ := q
-          obtain ⟨h1, h2⟩ := ((hch.2 P _ c' (hst c')).2 d j lo hi hj hin' hq)
-          exact bounds_charge hd hj hin' h1 h2 b (by simp) (by simp)
+          exact bounds_charge hd hj hin' ((hch.2 P _ c' (hst c')).2 d j lo hi hj hin' hq) b
+            (by simp) (by simp)
         · exact full
       · exact full
     | eof m sp' c' pow' lam' =>
@@ -244,7 +236,7 @@ theorem exploreData_sound {α : Type} (K : Kit α) {Good : Program → α → Pr
       generalize K.ch.charge P (K.ch.state P x c') c' = r at hgood hq ⊢
       generalize r.2.getD (0, potD) = q at hq ⊢
       match b with
-      | 0 => exact bounds_charge hd hj hin hq.1 hq.2 0 (by simp) (by simp)
+      | 0 => exact bounds_charge hd hj hin hq 0 (by simp) (by simp)
       | b + 1 =>
         simp only
         split
@@ -255,7 +247,7 @@ theorem exploreData_sound {α : Type} (K : Kit α) {Good : Program → α → Pr
               (fun y hy => by cases hy; exact hgood) (hI.push hb z)
             simpa [show p.length + 1 + b = p.length + (b + 1) by omega] using this
           exact bounds_data_split hd ho (hx' false) (hx' true)
-        · exact bounds_charge hd hj hin hq.1 hq.2 (b + 1) (by simp) (by simp)
+        · exact bounds_charge hd hj hin hq (b + 1) (by simp) (by simp)
 
 theorem exploreDataS_sound {α : Type} (K : Kit α) (Ed : Nat) (P : Program) (fuel b : Nat)
     (d : List Bool) (p : Word) (hd : decode p = some (P, d)) :
@@ -271,8 +263,7 @@ theorem bounds_textL {pot potL : PState → Nat} (hpot : Pot.UpperSound pot)
     (hlo : Pot.LowerSound potL) {p : Word} {s : PState} (ho : OpenText p s) (b : Nat) :
     (Tally.tnode + .ofText (2 ^ b * potL s) (2 ^ b * pot s)).Bounds potD p (p.length + b) :=
   Tally.Bounds.node rfl rfl <| bounds_leaf (lo := potL s) (hi := pot s)
-    (by rw [mul_comm (potL s : ℝ≥0∞)]; exact hlo p s ho)
-    (by rw [mul_comm (pot s : ℝ≥0∞)]; exact hpot p s ho) (by simp) (by simp)
+    (brackets_of_weight (hlo p s ho) (hpot p s ho)) (by simp) (by simp)
 
 /-- The combined walk with a state carried down: sound when the state keeps an invariant under
 which its lower potential is the kit's. -/
