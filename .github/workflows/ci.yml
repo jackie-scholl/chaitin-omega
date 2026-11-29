@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Installs elan and the toolchain of `lean-toolchain`, fetches Mathlib's cache
+      # (`lake exe cache get`), runs `lake build` (the default targets: `Chaitin`, `ChaitinTests`
+      # with the certificates and tests, and `omega`), then replays every module's declarations
+      # in the toolchain's `leanchecker`. `LEAN_NUM_THREADS` caps the parallel checks, each of
+      # which loads its module's imports, Mathlib included.
+      - uses: leanprover/lean-action@v1.6.2
+        env:
+          LEAN_NUM_THREADS: "1"
+        with:
+          use-mathlib-cache: true
+          build: true
+          test: false
+          lint: false
+          leanchecker: true
+
+      # `sorry` is only a warning, so the build passes with one. Lake replays the messages of
+      # every module, so the no-op rebuild below lists them all.
+      - name: no sorry
+        run: |
+          set -o pipefail
+          lake build 2>&1 | tee build.log
+          if grep -n "declaration uses 'sorry'" build.log; then
+            echo "::error::a declaration uses sorry"
+            exit 1
+          fi

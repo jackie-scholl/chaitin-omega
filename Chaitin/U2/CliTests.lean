@@ -110,6 +110,16 @@ theorem omega2_bounds_run_40 :
     (t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (runSplits 40 4096) 0) rfl
     (by native_decide) (by native_decide)
 
+/--
+info: 'Chaitin.U2.CliTests.omega2_bounds_run_40' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega2_bounds_run_40._native.native_decide.ax_1_1,
+ omega2_bounds_run_40._native.native_decide.ax_1_2]
+-/
+#guard_msgs in
+#print axioms omega2_bounds_run_40
+
 /-- Any splits give the bounds of the unsplit explorer: the frontier drops the children on which
 the text check holds, as the explorer does. -/
 example : let t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (runSplits 40 300) 0

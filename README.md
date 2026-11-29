@@ -37,6 +37,9 @@ The earlier machine `U` (Calude, Dinneen & Shu 2002) lives at the tag `archive/u
 
 ## How results are trusted
 
+`Chaitin/Statements.lean` restates each headline theorem with the definitions unfolded, for an
+auditor, with the definitions it uses and the axioms of each theorem pinned.
+
 Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 `u2JobsFrom`, …) return a lower and an upper bound on `Ω_U2`. A result is either:
 
@@ -47,7 +50,8 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
   printing its result (`omega u2-run R`), with the theorem it relies on named in the output.
 
 Both trust the Lean compiler and runtime, and nothing else outside the kernel: there is no
-`implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas. A run
+`implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas
+(`Chaitin/U2/CoreTests.lean` checks both for the core). A run
 computes `u2RunValue` (`Chaitin/U2/Cli.lean`): the jobs of `u2JobsFrom`, evaluated in
 parallel by `parMap` (tasks on the default thread pool) and summed with the same `Tally.sum`, and
 `u2RunValue_eq` proves it equal to `u2JobsFrom … 0`. Each task values its own copy of its job,
@@ -191,8 +195,8 @@ The Lean libraries (see `lakefile.toml`):
 * `Chaitin` (root `Chaitin.lean`): U2, `Chaitin/Computability` and `Chaitin/Compile`. `ChaitinCore` is U2's
   Mathlib-free computational core, compiled with `precompileModules`; `Chaitin/U2/CoreTests.lean`
   fails if it imports Mathlib.
-* `ChaitinTests`: U2's tests and certificates, the tests of `omega` and of `u2_slice%`, and the
-  small chunked certificate `Chaitin.U2.ChunksTest.B32T32D0`.
+* `ChaitinTests`: U2's tests and certificates, the tests of `omega` and of `u2_slice%`, the
+  small chunked certificate `Chaitin.U2.ChunksTest.B32T32D0`, and `Chaitin/Statements.lean`.
 * `omega`: the executable (`Main.lean`).
 * `ChaitinDeep`: U2's slow certificates, not in the default build.
 * `ChaitinChunks`: U2's chunked certificates written by `omega u2-chunks-best` (none at
@@ -202,9 +206,14 @@ The Lean libraries (see `lakefile.toml`):
 their arguments and defaults; a malformed or missing argument is an error. `omega table` is
 `u2-table`, and `omega bounds` and `omega u2-bounds` are `u2-best`.
 
+The toolchain (Lean 4.36, from `lean-toolchain`) comes from elan; if `~/.elan/bin` is not on
+`PATH`, run `export PATH=$HOME/.elan/bin:$PATH` first. Before the first build, fetch Mathlib's
+compiled files with `lake exe cache get`, or `lake build` compiles all of Mathlib.
+
 Quick commands, at small depths:
 
 ```
+lake exe cache get                  # Mathlib's compiled files, once
 lake build                          # the libraries, their tests and omega
 lake exe omega u2-table 40          # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-best 40           # the combined explorer: every bound at once, depth ≤ 40
