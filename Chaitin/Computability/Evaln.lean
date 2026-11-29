@@ -1,4 +1,5 @@
 import Mathlib.Computability.RE
+import Chaitin.Computability.Primrec
 
 /-!
 # Running a partial computable function for a bounded time
@@ -58,6 +59,11 @@ theorem boundedEval_primrec : Primrec₂ (boundedEval hf) :=
     (Primrec.pair Primrec.fst (Primrec.const _)) (Primrec.encode.comp Primrec.snd)))
     (Primrec.decode.comp Primrec.snd).to₂
 
+@[fun_prop]
+theorem boundedEval_primrec' {γ : Type*} [Primcodable γ] {s : γ → ℕ} {a : γ → α} (hs : Primrec s)
+    (ha : Primrec a) : Primrec fun c => boundedEval hf (s c) (a c) :=
+  (boundedEval_primrec hf).comp hs ha
+
 theorem dom_iff_boundedEval {a : α} : (f a).Dom ↔ ∃ s, (boundedEval hf s a).isSome := by
   constructor
   · intro h
@@ -91,8 +97,13 @@ theorem enumAt_mono {s s' : ℕ} {a : α} (hs : s ≤ s') (h : enumAt hp s a = t
   obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 h
   exact Option.isSome_iff_exists.2 ⟨u, boundedEval_mono hp hs hu⟩
 
-theorem enumAt_primrec : Primrec₂ (enumAt hp) :=
-  Primrec.option_isSome.comp (boundedEval_primrec hp)
+theorem enumAt_primrec : Primrec₂ (enumAt hp) := by
+  unfold enumAt; primrec
+
+@[fun_prop]
+theorem enumAt_primrec' {γ : Type*} [Primcodable γ] {s : γ → ℕ} {a : γ → α} (hs : Primrec s)
+    (ha : Primrec a) : Primrec fun c => enumAt hp (s c) (a c) :=
+  (enumAt_primrec hp).comp hs ha
 
 end Enum
 

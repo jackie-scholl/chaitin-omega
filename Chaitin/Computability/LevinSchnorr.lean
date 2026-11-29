@@ -55,14 +55,8 @@ private theorem compressible_re (hM : IsOptimal M) :
     REPred fun p : ℕ × List Bool => compressible M p.1 p.2 := by
   have hb : Primrec₂ fun (p : ℕ × List Bool) (q : List Bool × ℕ) =>
       decide (boundedEval hM.partrec q.2 q.1 = some (Encodable.encode p.2)) &&
-        decide (q.1.length + p.1 ≤ p.2.length) :=
-    Primrec.and.comp
-      (Primrec.eq.comp ((boundedEval_primrec hM.partrec).comp (Primrec.snd.comp Primrec.snd)
-        (Primrec.fst.comp Primrec.snd))
-        (Primrec.option_some.comp (Primrec.encode.comp (Primrec.snd.comp Primrec.fst)))).decide
-      (Primrec.nat_le.comp (Primrec.nat_add.comp (Primrec.list_length.comp
-        (Primrec.fst.comp Primrec.snd)) (Primrec.fst.comp Primrec.fst))
-        (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst))).decide
+        decide (q.1.length + p.1 ≤ p.2.length) := by
+    primrec
   refine (REPred.of_exists_computable hb.to_comp).of_eq fun p => ⟨?_, ?_⟩
   · rintro ⟨⟨w, s⟩, hws⟩
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hws

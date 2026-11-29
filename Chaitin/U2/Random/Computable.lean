@@ -14,8 +14,9 @@ namespace Chaitin.U2
 /-- Register `a`, if `w` halts at step `s + 1`. -/
 def haltReg (s : ℕ) (w : Word) : Option ℕ :=
   (decode w).bind fun x =>
-    (run x.1 s (x.1.start x.2)).elim
-      (fun c => if U2.step x.1 c = .halt then some (c.get 0) else none) none none none
+    match run x.1 s (x.1.start x.2) with
+    | .next c => if U2.step x.1 c = .halt then some (c.get 0) else none
+    | _ => none
 
 theorem haltReg_eq_some {s : ℕ} {w : Word} {y : ℕ} : haltReg s w = some y ↔
     ∃ P d, decode w = some (P, d) ∧ ∃ c, run P s (P.start d) = .next c ∧
@@ -27,14 +28,13 @@ theorem haltReg_eq_some {s : ℕ} {w : Word} {y : ℕ} : haltReg s w = some y �
     refine ⟨P, d, hd, ?_⟩
     cases hc : run P s (P.start d) with
     | next c =>
-      rw [hc] at h
-      simp only [Result.elim] at h
+      simp only [hc] at h
       split at h
       · next hs => exact ⟨c, rfl, hs, Option.some.inj h⟩
       · cases h
     | _ => rw [hc] at h; cases h
   · rintro ⟨P, d, hd, c, hc, hs, rfl⟩
-    simp [hd, hc, hs, Result.elim]
+    simp [hd, hc, hs]
 
 theorem haltsWith_iff {w : Word} {y : ℕ} : HaltsWith w y ↔ ∃ s, haltReg s w = some y := by
   simp only [HaltsWith, haltReg_eq_some]

@@ -33,12 +33,8 @@ noncomputable def search (N : ℕ) : Part ℕ := Nat.rfindOpt (searchStep hC N)
 
 include hC
 
-theorem searchStep_primrec : Primrec₂ (searchStep hC) :=
-  Primrec.option_bind (Primrec.decode.comp Primrec.snd)
-    (Primrec.option_map ((boundedEval_primrec hC).comp (Primrec.snd.comp Primrec.snd)
-      (Primrec.list_append.comp (pre_primrec.comp (Primrec.fst.comp Primrec.fst))
-        (Primrec.fst.comp Primrec.snd)))
-      (Primrec.list_length.comp (Primrec.fst.comp (Primrec.snd.comp Primrec.fst))).to₂).to₂
+theorem searchStep_primrec : Primrec₂ (searchStep hC) := by
+  unfold searchStep; primrec
 
 theorem search_partrec : Partrec (search hC) := Partrec.rfindOpt (searchStep_primrec hC).to_comp
 

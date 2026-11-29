@@ -5,10 +5,11 @@ import Chaitin.U2.Machine
 # `Primcodable` structure on the types of U2
 
 Each type gets its `Primcodable` instance from an equivalence with sums and products of `ℕ`,
-lists and finite types. Each type with data gets a non-dependent eliminator `T.elim`, with a
-lemma `t_elim_primrec`, and lemmas for its constructors and fields (`config_regs_primrec`,
-`pstate_mk_primrec`, …). All of them are `fun_prop` rules, in the compositional form of
-`Chaitin.Computability.Primrec`, so the `primrec` tactic can use them.
+lists and finite types. Each inductive type gets a lemma `t_casesOn_primrec` for `T.casesOn` with
+a constant motive (what `cases_matchers` turns a `match` into), and each type lemmas for its
+constructors and fields (`config_regs_primrec`, `pstate_mk_primrec`, …). All of them are
+`fun_prop` rules, in the compositional form of `Chaitin.Computability.Primrec`, so the `primrec`
+tactic can use them.
 -/
 
 namespace Chaitin.U2
@@ -34,15 +35,10 @@ def argEquiv : Arg ≃ ℕ ⊕ ℕ where
 
 instance : Primcodable Arg := Primcodable.ofEquiv _ argEquiv
 
-/-- A non-dependent eliminator for `Arg`. -/
-def Arg.elim {τ : Sort*} (f g : ℕ → τ) : Arg → τ
-  | .reg r => f r
-  | .const k => g k
-
 @[fun_prop]
-theorem arg_elim_primrec {x : α → Arg} {f g : α → ℕ → σ} (hx : Primrec x)
+theorem arg_casesOn_primrec {x : α → Arg} {f g : α → ℕ → σ} (hx : Primrec x)
     (hf : Primrec fun q : α × ℕ => f q.1 q.2) (hg : Primrec fun q : α × ℕ => g q.1 q.2) :
-    Primrec fun a => (x a).elim (f a) (g a) :=
+    Primrec fun a => Arg.casesOn (motive := fun _ => σ) (x a) (f a) (g a) :=
   elim_primrec .of_equiv hx (sum_elim₂ hf hg) fun _ x => by cases x <;> rfl
 
 @[fun_prop]
@@ -77,23 +73,15 @@ def instrEquiv : Instr ≃ InstrS where
 
 instance : Primcodable Instr := Primcodable.ofEquiv _ instrEquiv
 
-/-- A non-dependent eliminator for `Instr`. -/
-def Instr.elim {τ : Sort*} (eq : ℕ → Arg → ℕ → τ) (set add : ℕ → Arg → τ) (read : ℕ → τ)
-    (halt : τ) : Instr → τ
-  | .eq r x t => eq r x t
-  | .set r x => set r x
-  | .add r x => add r x
-  | .read r => read r
-  | .halt => halt
-
 @[fun_prop]
-theorem instr_elim_primrec {i : α → Instr} {eq : α → ℕ → Arg → ℕ → σ}
+theorem instr_casesOn_primrec {i : α → Instr} {eq : α → ℕ → Arg → ℕ → σ}
     {set add : α → ℕ → Arg → σ} {read : α → ℕ → σ} {halt : α → σ} (hi : Primrec i)
     (heq : Primrec fun q : α × ℕ × Arg × ℕ => eq q.1 q.2.1 q.2.2.1 q.2.2.2)
     (hset : Primrec fun q : α × ℕ × Arg => set q.1 q.2.1 q.2.2)
     (hadd : Primrec fun q : α × ℕ × Arg => add q.1 q.2.1 q.2.2)
     (hread : Primrec fun q : α × ℕ => read q.1 q.2) (hhalt : Primrec halt) :
-    Primrec fun a => (i a).elim (eq a) (set a) (add a) (read a) (halt a) := by
+    Primrec fun a =>
+      Instr.casesOn (motive := fun _ => σ) (i a) (eq a) (set a) (add a) (read a) (halt a) := by
   have hu : Primrec₂ fun a (_ : Unit) => halt a := (hhalt.comp Primrec.fst).to₂
   exact elim_primrec .of_equiv hi
     (sum_elim₂ (g := fun a (p : ℕ × Arg × ℕ) => eq a p.1 p.2.1 p.2.2) heq <|
@@ -180,18 +168,12 @@ def resultEquiv : Result ≃ Config ⊕ Bool ⊕ Unit where
 
 instance : Primcodable Result := Primcodable.ofEquiv _ resultEquiv
 
-/-- A non-dependent eliminator for `Result`. -/
-def Result.elim {τ : Sort*} (next : Config → τ) (halt fatal eof : τ) : Result → τ
-  | .next c => next c
-  | .halt => halt
-  | .fatal => fatal
-  | .eof => eof
-
 @[fun_prop]
-theorem result_elim_primrec {r : α → Result} {next : α → Config → σ} {halt fatal eof : α → σ}
+theorem result_casesOn_primrec {r : α → Result} {next : α → Config → σ} {halt fatal eof : α → σ}
     (hr : Primrec r) (hnext : Primrec fun q : α × Config => next q.1 q.2) (hhalt : Primrec halt)
     (hfatal : Primrec fatal) (heof : Primrec eof) :
-    Primrec fun a => (r a).elim (next a) (halt a) (fatal a) (eof a) := by
+    Primrec fun a =>
+      Result.casesOn (motive := fun _ => σ) (r a) (next a) (halt a) (fatal a) (eof a) := by
   have hb : Primrec₂ fun a (b : Bool) => bif b then halt a else fatal a :=
     Primrec.cond Primrec.snd (hhalt.comp Primrec.fst) (hfatal.comp Primrec.fst)
   have he : Primrec₂ fun a (_ : Unit) => eof a := (heof.comp Primrec.fst).to₂
@@ -214,6 +196,13 @@ instance : Primcodable Op := Primcodable.ofEquiv _ opEquiv
 instance : Fintype Op := Fintype.ofEquiv (Fin 4) opEquiv.symm
 instance : Inhabited Op := ⟨.eq⟩
 
+@[fun_prop]
+theorem op_casesOn_primrec {o : α → Op} {e s d r : α → σ} (ho : Primrec o) (he : Primrec e)
+    (hs : Primrec s) (hd : Primrec d) (hr : Primrec r) :
+    Primrec fun a => Op.casesOn (motive := fun _ => σ) (o a) (e a) (s a) (d a) (r a) :=
+  Primrec.finite_cases (F := fun o a => Op.casesOn (motive := fun _ => σ) o (e a) (s a) (d a) (r a))
+    ho fun o => by cases o <;> assumption
+
 /-- A token as `()` for `none`, its value for `name`, its fields for `num`. -/
 def tokEquiv : Tok ≃ Unit ⊕ ℕ ⊕ (ℕ × Bool) where
   toFun | .none => .inl () | .name v => .inr (.inl v) | .num n z => .inr (.inr (n, z))
@@ -223,18 +212,12 @@ def tokEquiv : Tok ≃ Unit ⊕ ℕ ⊕ (ℕ × Bool) where
 
 instance : Primcodable Tok := Primcodable.ofEquiv _ tokEquiv
 
-/-- A non-dependent eliminator for `Tok`. -/
-def Tok.elim {τ : Sort*} (none : τ) (name : ℕ → τ) (num : ℕ → Bool → τ) : Tok → τ
-  | .none => none
-  | .name v => name v
-  | .num n z => num n z
-
 @[fun_prop]
-theorem tok_elim_primrec {t : α → Tok} {none : α → σ} {name : α → ℕ → σ}
+theorem tok_casesOn_primrec {t : α → Tok} {none : α → σ} {name : α → ℕ → σ}
     {num : α → ℕ → Bool → σ} (ht : Primrec t) (hnone : Primrec none)
     (hname : Primrec fun q : α × ℕ => name q.1 q.2)
     (hnum : Primrec fun q : α × ℕ × Bool => num q.1 q.2.1 q.2.2) :
-    Primrec fun a => (t a).elim (none a) (name a) (num a) := by
+    Primrec fun a => Tok.casesOn (motive := fun _ => σ) (t a) (none a) (name a) (num a) := by
   have hu : Primrec₂ fun a (_ : Unit) => none a := (hnone.comp Primrec.fst).to₂
   exact elim_primrec .of_equiv ht
     (sum_elim₂ hu (sum_elim₂ hname (h := fun a (p : ℕ × Bool) => num a p.1 p.2) hnum))
@@ -259,20 +242,13 @@ def modeEquiv : Mode ≃ Unit ⊕ (Op × List Arg × Tok) ⊕ List Bool where
 
 instance : Primcodable Mode := Primcodable.ofEquiv _ modeEquiv
 
-/-- A non-dependent eliminator for `Mode`. -/
-def Mode.elim {τ : Sort*} (idle : τ) (ops : Op → List Arg → Tok → τ) (data : List Bool → τ) :
-    Mode → τ
-  | .idle => idle
-  | .ops o a t => ops o a t
-  | .data b => data b
-
 @[fun_prop]
-theorem mode_elim_primrec {m : α → Mode} {idle : α → σ}
+theorem mode_casesOn_primrec {m : α → Mode} {idle : α → σ}
     {ops : α → Op → List Arg → Tok → σ} {data : α → List Bool → σ} (hm : Primrec m)
     (hidle : Primrec idle)
     (hops : Primrec fun q : α × Op × List Arg × Tok => ops q.1 q.2.1 q.2.2.1 q.2.2.2)
     (hdata : Primrec fun q : α × List Bool => data q.1 q.2) :
-    Primrec fun a => (m a).elim (idle a) (ops a) (data a) := by
+    Primrec fun a => Mode.casesOn (motive := fun _ => σ) (m a) (idle a) (ops a) (data a) := by
   have hu : Primrec₂ fun a (_ : Unit) => idle a := (hidle.comp Primrec.fst).to₂
   exact elim_primrec .of_equiv hm
     (sum_elim₂ hu (sum_elim₂ (g := fun a (p : Op × List Arg × Tok) => ops a p.1 p.2.1 p.2.2) hops

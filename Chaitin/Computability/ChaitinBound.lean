@@ -28,18 +28,16 @@ open Chaitin
 /-- The word coded by `y` (or `[]`). -/
 private def wordOf (y : ℕ) : List Bool := (Encodable.decode (α := List Bool) y).getD []
 
-private theorem wordOf_primrec : Primrec wordOf :=
-  Primrec.option_getD.comp Primrec.decode (Primrec.const [])
+@[fun_prop]
+private theorem wordOf_primrec : Primrec wordOf := by
+  unfold wordOf; primrec
 
 /-- `x` is `1ᵐ0` for some `m`. -/
 private def isUnary (x : List Bool) : Bool :=
   decide (x = (List.range (x.length - 1)).map (fun _ => true) ++ [false])
 
-private theorem isUnary_primrec : Primrec isUnary :=
-  (Primrec.eq.comp Primrec.id (Primrec.list_append.comp
-    (Primrec.list_map (Primrec.list_range.comp
-      (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1)))
-      (Primrec.const true).to₂) (Primrec.const [false]))).decide
+private theorem isUnary_primrec : Primrec isUnary := by
+  unfold isUnary; primrec
 
 private theorem isUnary_replicate (m : ℕ) : isUnary (List.replicate m true ++ [false]) = true := by
   simp [isUnary, List.map_const']
@@ -75,8 +73,6 @@ private noncomputable def out (s : ℕ) (w : List Bool) : Option ℕ := boundedE
 
 private theorem out_sound {s : ℕ} {w : List Bool} {y : ℕ} (h : hM.out s w = some y) : y ∈ M w :=
   boundedEval_sound hM.partrec h
-
-private theorem out_primrec : Primrec₂ hM.out := boundedEval_primrec hM.partrec
 
 private theorem dom_iff {w : List Bool} : (M w).Dom ↔ ∃ s, (hM.out s w).isSome :=
   dom_iff_boundedEval hM.partrec
@@ -155,46 +151,22 @@ private theorem chaitinM_prefixFree : PrefixFree fun x => (hM.chaitinM x).Dom :=
   intro u v hu huv
   exact hM.prefixFree u v (Part.Dom.of_bind hu) (Part.Dom.of_bind huv)
 
+@[fun_prop]
 private theorem found_primrec : Primrec hM.found := by
-  refine Primrec.listFilterMap Primrec.list_range ?_
-  refine Primrec.option_bind (Primrec.decode₂.comp Primrec.snd) ?_
-  refine Primrec.cond ?_ (Primrec.option_some.comp Primrec.snd) (Primrec.const none)
-  exact Primrec.list_any (Primrec.list_range.comp (Primrec.fst.comp Primrec.fst))
-    (Primrec.option_isSome.comp
-      (hM.out_primrec.comp Primrec.snd (Primrec.snd.comp Primrec.fst))).to₂
+  unfold found out; primrec
 
-private theorem foundMass_primrec : Primrec hM.foundMass :=
-  Primrec.list_sum (Primrec.list_map hM.found_primrec
-    (Primrec.nat_pow.comp (Primrec.const 2)
-      (Primrec.nat_sub.comp Primrec.fst (Primrec.list_length.comp Primrec.snd))).to₂)
+@[fun_prop]
+private theorem foundMass_primrec : Primrec hM.foundMass := by
+  unfold foundMass; primrec
 
-private theorem stageOK_primrec : Primrec fun p : (ℕ × ℕ) × ℕ => hM.stageOK p.1.1 p.1.2 p.2 := by
-  unfold stageOK
-  refine Primrec.and.comp
-    (Primrec.nat_le.comp (Primrec.fst.comp Primrec.fst) Primrec.snd).decide
-    (Primrec.nat_le.comp
-      (Primrec.nat_mul.comp (Primrec.nat_sub.comp (Primrec.snd.comp Primrec.fst) (Primrec.const 1))
-        (Primrec.nat_pow.comp (Primrec.const 2) Primrec.snd))
-      (Primrec.nat_mul.comp (hM.foundMass_primrec.comp Primrec.snd)
-        (Primrec.nat_pow.comp (Primrec.const 2) (Primrec.fst.comp Primrec.fst)))).decide
-
-private theorem outSum_primrec : Primrec₂ hM.outSum := by
-  refine Primrec.list_sum (Primrec.list_map (hM.found_primrec.comp Primrec.snd) ?_)
-  refine Primrec.cond
-    (Primrec.nat_lt.comp (Primrec.list_length.comp Primrec.snd)
-      (Primrec.fst.comp Primrec.fst)).decide ?_ (Primrec.const 0)
-  exact Primrec.list_sum (Primrec.listFilterMap
-    (Primrec.list_range.comp (Primrec.snd.comp Primrec.fst))
-    (hM.out_primrec.comp Primrec.snd (Primrec.snd.comp Primrec.fst)).to₂)
-
-private theorem searchOut_partrec : Partrec hM.searchOut :=
-  Partrec.map (rfindB_partrec hM.stageOK_primrec.to_comp)
-    (Primrec.succ.comp (hM.outSum_primrec.comp (Primrec.fst.comp Primrec.fst)
-      Primrec.snd)).to_comp.to₂
+private theorem searchOut_partrec : Partrec hM.searchOut := by
+  refine Partrec.map (rfindB_partrec (Primrec₂.to_comp ?_)) (Primrec₂.to_comp ?_)
+  · unfold stageOK; primrec
+  · unfold outSum out; primrec
 
 private theorem chaitinG_partrec : Partrec hM.chaitinG :=
-  hM.searchOut_partrec.comp (Primrec.pair (Primrec.list_length.comp wordOf_primrec)
-    (val_primrec.comp wordOf_primrec)).to_comp
+  hM.searchOut_partrec.comp
+    (by primrec : Primrec fun y => ((wordOf y).length, val (wordOf y))).to_comp
 
 private theorem chaitinM_partrec : Partrec hM.chaitinM :=
   hM.partrec.bind (hM.chaitinG_partrec.comp Computable.snd).to₂
@@ -313,11 +285,10 @@ If `Ω = 1`, then `binA Ω n = 2ⁿ`, and `searchOut` for `n = 2^{m+1}` and
 private noncomputable def unaryM (x : List Bool) : Part ℕ :=
   bif isUnary x then hM.searchOut (2 ^ x.length, 2 ^ 2 ^ x.length) else Part.none
 
-private theorem unaryM_partrec : Partrec hM.unaryM := by
-  have hn : Primrec fun x : List Bool => 2 ^ x.length :=
-    Primrec.nat_pow.comp (Primrec.const 2) Primrec.list_length
-  exact Partrec.cond isUnary_primrec.to_comp (hM.searchOut_partrec.comp
-    (Primrec.pair hn (Primrec.nat_pow.comp (Primrec.const 2) hn)).to_comp) Partrec.none
+private theorem unaryM_partrec : Partrec hM.unaryM :=
+  Partrec.cond isUnary_primrec.to_comp (hM.searchOut_partrec.comp
+    (by primrec : Primrec fun x : List Bool => (2 ^ x.length, 2 ^ 2 ^ x.length)).to_comp)
+    Partrec.none
 
 private theorem unaryM_prefixFree : PrefixFree fun x => (hM.unaryM x).Dom := by
   have hd : ∀ {x}, (hM.unaryM x).Dom → isUnary x = true := by

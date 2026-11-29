@@ -58,7 +58,7 @@ theorem MLRandom.not_computable {x : ℕ → Bool} (hx : MLRandom x) : ¬ Comput
   classical
   intro hc
   have he : Computable₂ fun a b : List Bool => decide (a = b) :=
-    (Primrec.eq.comp Primrec.fst Primrec.snd).decide.to_comp.to₂
+    (by primrec : Primrec₂ fun a b : List Bool => decide (a = b)).to_comp
   let T : MLTest :=
     { V := fun k σ => σ = prefixOf x k
       re := ComputablePred.to_re ⟨inferInstance,
@@ -83,9 +83,7 @@ private theorem binBit_computable_of_rat {x : ℝ≥0∞} {q : ℚ} (hq : (q : �
   have : binBit x = fun n => decide ((q.num.toNat * 2 ^ (n + 1) / q.den) % 2 = 1) :=
     funext fun n => by simp [binBit, hA]
   rw [this]
-  exact (Primrec.eq.comp (Primrec.nat_mod.comp (Primrec.nat_div.comp (Primrec.nat_mul.comp
-    (Primrec.const _) (Primrec.nat_pow.comp (Primrec.const 2) Primrec.succ)) (Primrec.const _))
-    (Primrec.const 2)) (Primrec.const 1)).decide.to_comp
+  exact (by primrec : Primrec fun n => decide ((q.num.toNat * 2 ^ (n + 1) / q.den) % 2 = 1)).to_comp
 
 /-- **The halting probability of an optimal machine is irrational.** -/
 theorem IsOptimal.omega_irrational (hM : IsOptimal M) : Irrational (ΩOf M).toReal := by

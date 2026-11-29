@@ -139,33 +139,14 @@ private theorem exists_firstCovered_prefixOf (x : ℕ → Bool) {j n : ℕ}
 
 /-! ## The requests -/
 
-private theorem coveredAt_primrec : Primrec₂ (coveredAt T) :=
-  Primrec.list_any (Primrec.list_range.comp (Primrec.succ.comp
-    (Primrec.list_length.comp Primrec.snd)))
-    ((enumAt_primrec T.re).comp (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst))
-      (Primrec.pair (Primrec.fst.comp Primrec.fst)
-        (Primrec.list_take.comp Primrec.snd (Primrec.snd.comp Primrec.fst)))).to₂
-
-private theorem firstCovered_primrec : Primrec₂ (firstCovered T) :=
-  Primrec.and.comp (coveredAt_primrec T) (Primrec.list_all (Primrec.list_range.comp
-    (Primrec.list_length.comp Primrec.snd))
-    (Primrec.not.comp ((coveredAt_primrec T).comp (Primrec.fst.comp Primrec.fst)
-      (Primrec.list_take.comp Primrec.snd (Primrec.snd.comp Primrec.fst)))).to₂)
-
 /-- Request `(|τ| − k, encode τ)` for each `τ` with `firstCovered T (2k) τ` and `k ≥ 1`. -/
 private noncomputable def testReq (p : ℕ × List Bool) : Option (ℕ × ℕ) :=
   bif decide (1 ≤ p.1) && firstCovered T (2 * p.1) p.2 then
     some (p.2.length - p.1, Encodable.encode p.2)
   else none
 
-private theorem testReq_primrec : Primrec (testReq T) :=
-  Primrec.cond
-    (Primrec.and.comp (Primrec.nat_le.comp (Primrec.const 1) Primrec.fst).decide
-      ((firstCovered_primrec T).comp (Primrec.nat_mul.comp (Primrec.const 2) Primrec.fst)
-        Primrec.snd))
-    (Primrec.option_some.comp (Primrec.pair (Primrec.nat_sub.comp
-      (Primrec.list_length.comp Primrec.snd) Primrec.fst) (Primrec.encode.comp Primrec.snd)))
-    (Primrec.const none)
+private theorem testReq_primrec : Primrec (testReq T) := by
+  unfold testReq firstCovered coveredAt; primrec
 
 open Classical in
 private theorem testReq_elim (k : ℕ) (τ : List Bool) :
