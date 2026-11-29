@@ -2,7 +2,7 @@ import Mathlib.Computability.TuringMachine.ToPartrec
 import Mathlib.Computability.PartrecBasis
 import Mathlib.Computability.Primrec.List
 import Chaitin.Compile.TM2
-import Chaitin.Computability.Search
+import Chaitin.Computability.Words
 
 /-!
 # The `PartrecToTM2` machine as compiler input
@@ -16,7 +16,7 @@ Universal programs run Mathlib's `PartrecToTM2` machine for a `ToPartrec.Code`, 
   first, are `4` or `3` for the binary digits of `m` (lowest first), then `2`. `outDec` reads it
   back (`outDec_outVal`).
 * **Registers.** `a b c d` hold the machine's stacks `main rev aux stack` (`regK`).
-* **Prefixes.** Appending a bit to the prefix `p` (as `num p`, `Chaitin.Computability.Search`)
+* **Prefixes.** Appending a bit to the prefix `p` (as `num p`, `Chaitin.Computability.Words`)
   is a push on the stack `trList [num p]` (`enc_num`).
 -/
 
@@ -68,19 +68,15 @@ theorem symΓ_lt (x : Γ') : symΓ x < 128 := by cases x <;> decide
 
 theorem outVal_mod (m : ℕ) : outVal m % 128 = 2 ↔ m = 0 := by
   rw [outVal, enc_mod symΓ_lt, trList, trNat_eq]
-  rcases m with _ | m
-  · simp [topCode, symΓ]
-  · have hb : (m + 1).bits ≠ [] := by
-      intro h
-      have := Nat.eq_of_testBit_eq (x := m + 1) (y := 0) fun i => by
-        rw [Nat.testBit_eq_inth, h]; simp [List.getI]
-      omega
-    obtain ⟨b, l, hbl⟩ := List.exists_cons_of_ne_nil hb
-    rw [hbl]
-    cases b <;> simp [topCode, symΓ, bitΓ]
+  rcases Nat.even_or_odd' m with ⟨k, rfl | rfl⟩
+  · rcases eq_or_ne k 0 with rfl | hk
+    · simp [topCode, symΓ]
+    · rw [Nat.bit0_bits k hk]; simp [topCode, symΓ, bitΓ, hk]
+  · rw [Nat.bit1_bits]; simp [topCode, symΓ, bitΓ]
 
 theorem trList_push (N : ℕ) (b : Bool) (hN : 1 ≤ N) :
-    enc symΓ (trList [2 * N + b.toNat]) = enc symΓ (trList [N]) * 128 + symΓ (bitΓ b) % 128 := by
+    enc symΓ (trList [2 * N + b.toNat]) =
+      enc symΓ (trList [N]) * 128 + symΓ (bitΓ b) % 128 := by
   rw [enc_cons symΓ_lt]
   simp only [trList, trNat_eq]
   cases b
@@ -121,15 +117,6 @@ def outDec (y : ℕ) : ℕ :=
   if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0
 decreasing_by omega
 
-theorem outDec_le (y : ℕ) : outDec y ≤ y := by
-  induction y using Nat.strong_induction_on with
-  | _ y ih =>
-    rw [outDec]
-    split
-    · have := ih (y / 128) (by omega)
-      omega
-    · omega
-
 theorem outDec_primrec : Primrec outDec := by
   have hg : Primrec₂ fun (_ : Unit) (L : List ℕ) =>
       if L.length % 128 = 3 ∨ L.length % 128 = 4 then
@@ -138,7 +125,8 @@ theorem outDec_primrec : Primrec outDec := by
     have hmod : Primrec fun p : Unit × List ℕ => p.2.length % 128 :=
       Primrec.nat_mod.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)
     refine Primrec.ite
-      (PrimrecPred.or (Primrec.eq.comp hmod (Primrec.const 3)) (Primrec.eq.comp hmod (Primrec.const 4)))
+      (PrimrecPred.or (Primrec.eq.comp hmod (Primrec.const 3))
+        (Primrec.eq.comp hmod (Primrec.const 4)))
       (Primrec.option_map
         (Primrec.list_getElem?.comp Primrec.snd
           (Primrec.nat_div.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)))
@@ -155,63 +143,44 @@ theorem outDec_primrec : Primrec outDec := by
     · rfl
   exact this.comp (Primrec.const ()) Primrec.id
 
-/-- `outVal m`, computed digit by digit. -/
-private def ov (m : ℕ) : ℕ := if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2)
-decreasing_by omega
-
 theorem enc_bits (l : List Bool) :
-    TM2C.enc symΓ (l.map bitΓ ++ [Γ'.cons]) = l.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 := by
+    TM2C.enc symΓ (l.map bitΓ ++ [Γ'.cons]) =
+      l.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 := by
   induction l with
   | nil => rfl
   | cons b l ih =>
     simp only [List.map_cons, List.cons_append, List.foldr_cons, TM2C.enc, ih]
     cases b <;> rfl
 
-private theorem outVal_eq_ov (m : ℕ) : outVal m = ov m := by
-  rw [outVal, show trList [m] = trNat m ++ [Γ'.cons] by simp [trList], trNat_eq, enc_bits]
-  induction m using Nat.strong_induction_on with
-  | _ m ih =>
-    rw [ov]
-    by_cases h0 : m = 0
-    · subst h0; simp
-    · simp only [h0, ↓reduceIte]; rw [← ih (m / 2) (by omega)]
-      rcases Nat.mod_two_eq_zero_or_one m with hm | hm
-      · have hk : m / 2 ≠ 0 := by omega
-        have : m = 2 * (m / 2) := by omega
-        conv_lhs => rw [this, Nat.bit0_bits _ hk]
-        simp [hm]
-      · have : m = 2 * (m / 2) + 1 := by omega
-        conv_lhs => rw [this, Nat.bit1_bits]
-        simp [hm]
-
 theorem outDec_outVal (m : ℕ) : outDec (outVal m) = m := by
-  rw [outVal_eq_ov]
-  induction m using Nat.strong_induction_on with
-  | _ m ih =>
-    rw [ov]
-    by_cases h0 : m = 0
-    · subst h0; simp only [↓reduceIte]; rw [outDec]; simp
-    · simp only [h0, ↓reduceIte]
-      have h1 : (3 + m % 2 + 128 * ov (m / 2)) % 128 = 3 + m % 2 := by omega
-      have h2 : (3 + m % 2 + 128 * ov (m / 2)) / 128 = ov (m / 2) := by omega
-      have h3 : 3 + m % 2 = 3 ∨ 3 + m % 2 = 4 := by omega
-      rw [outDec, h1, h2]
-      simp only [h3, ↓reduceIte]
-      rw [ih _ (by omega)]
-      omega
-
-theorem outVal_injective : Function.Injective outVal := fun m m' h => by
-  rw [← outDec_outVal m, h, outDec_outVal]
+  rw [outVal, show trList [m] = trNat m ++ [Γ'.cons] by simp [trList], trNat_eq, enc_bits]
+  have h2 : outDec 2 = 0 := by rw [outDec]; norm_num
+  induction m using Nat.binaryRec' with
+  | zero => simpa using h2
+  | bit b n hb ih =>
+    rw [Nat.bits_append_bit n b hb, List.foldr_cons, Nat.bit_val]
+    conv_rhs => rw [← ih]
+    generalize n.bits.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 = v
+    rw [outDec]
+    cases b
+    · have h1 : (3 + 128 * v) % 128 = 3 := by omega
+      have h3 : (3 + 128 * v) / 128 = v := by omega
+      simp [h1, h3]
+    · have h1 : (4 + 128 * v) % 128 = 4 := by omega
+      have h3 : (4 + 128 * v) / 128 = v := by omega
+      simp [h1, h3]
 
 theorem enc_num (p : List Bool) (b : Bool) :
-    enc symΓ (trList [num (p ++ [b])]) = enc symΓ (trList [num p]) * 128 + symΓ (bitΓ b) % 128 := by
+    enc symΓ (trList [num (p ++ [b])]) =
+      enc symΓ (trList [num p]) * 128 + symΓ (bitΓ b) % 128 := by
   rw [num_append, trList_push _ _ (one_le_num p)]
 
 /-- The number of blocks of the compiled machine for `c`. -/
 noncomputable def nblk (c : ToPartrec.Code) : ℕ :=
   (codeSupp c Cont'.halt).toList.length * statesΓ.length
 
-theorem length_blocksOf_specAt {α : Type} (c : ToPartrec.Code) (b h : ℕ) (g : Λ' → Option Γ' → α) :
+theorem length_blocksOf_specAt {α : Type} (c : ToPartrec.Code) (b h : ℕ)
+    (g : Λ' → Option Γ' → α) :
     ((specAt c b h).blocksOf g).length = nblk c :=
   (Spec.length_blocksOf _ g).trans rfl
 

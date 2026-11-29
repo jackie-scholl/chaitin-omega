@@ -1,5 +1,5 @@
 import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
-import Mathlib.Data.Fintype.Fin
+import Mathlib.InformationTheory.Coding.Kraft
 
 /-!
 # Prefix-free sets of words and Kraft's inequality
@@ -7,8 +7,9 @@ import Mathlib.Data.Fintype.Fin
 Facts about bit strings that hold for any machine:
 
 * `weight w = 2^{-|w|}`, and `PrefixFree S`: no word of `S` is a proper prefix of another.
-* `kraft`: a prefix-free set of bit strings has mass at most `1` (`kraft_list` for any finite
-  alphabet).
+* `kraft`: a prefix-free set of bit strings has mass at most `1`. `PrefixFree S` is Mathlib's
+  `InformationTheory.IsPrefixFree` (`prefixFree_iff`), and the proof is Mathlib's Kraft
+  inequality.
 * `tailOf S p`: the mass of the words of `S` that extend `p`, bounded by `weight p` when `S` is
   prefix-free (`tailOf_le_weight`) and split over the next bit by `tailOf_eq`.
 -/
@@ -25,66 +26,31 @@ def weight (w : List Bool) : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ w.length
 /-- No word of `S` is a proper prefix of another. -/
 def PrefixFree {α : Type*} (S : List α → Prop) : Prop := ∀ u v, S u → S (u ++ v) → v = []
 
-/-! ## Splitting a sum over strings by the first letter -/
-
-theorem tsum_list {α : Type*} [Fintype α] (f : List α → ℝ≥0∞) :
-    ∑' w, f w = f [] + ∑ a : α, ∑' u, f (a :: u) := by
-  rw [tsum_eq_add_tsum_ite []]
-  congr 1
-  have hinj : Function.Injective (fun p : α × List α => p.1 :: p.2) := by
-    intro x y h; simp only [List.cons.injEq] at h; exact Prod.ext h.1 h.2
-  let g : List α → ℝ≥0∞ := fun w => if w = [] then 0 else f w
-  have hsupp : Function.support g ⊆ Set.range (fun p : α × List α => p.1 :: p.2) := by
-    intro w hw
-    cases w with
-    | nil => simp [g] at hw
-    | cons a u => exact ⟨(a, u), rfl⟩
-  have key := hinj.tsum_eq hsupp
-  rw [tsum_prod', tsum_fintype] at key
-  convert key.symm using 1
-  · exact tsum_congr fun x => by congr
-  · simp [g]
-
-/-! ## Kraft's inequality over a finite alphabet
-
-Over an alphabet of `k` letters, a string `w` weighs `k^{-|w|}`. For bits this is `weight`. -/
-
-/-- The weight of a string over an alphabet of `Fintype.card α` letters. -/
-def lweight {α : Type*} [Fintype α] (w : List α) : ℝ≥0∞ := (Fintype.card α : ℝ≥0∞)⁻¹ ^ w.length
+theorem prefixFree_iff {α : Type*} {S : List α → Prop} :
+    PrefixFree S ↔ InformationTheory.IsPrefixFree {w | S w} := by
+  constructor
+  · rintro h x hx _ hy ⟨v, rfl⟩
+    rw [h x v hx hy, List.append_nil]
+  · intro h u v hu huv
+    simpa using h u hu (u ++ v) huv (List.prefix_append u v)
 
 open Classical in
-/-- Kraft's inequality for the words of length at most `n`. -/
-theorem kraft_bounded {α : Type*} [Fintype α] (n : Nat) : ∀ S : List α → Prop, PrefixFree S →
-    ∑' w, (if S w ∧ w.length ≤ n then lweight w else 0) ≤ 1 := by
-  induction n with
-  | zero =>
-    intro S _
-    rw [tsum_list]
-    simp only [List.length_nil, le_refl, and_true, List.length_cons, Nat.le_zero,
-      Nat.add_one_ne_zero, and_false, ite_false, tsum_zero, Finset.sum_const_zero, add_zero]
-    split <;> simp [lweight]
-  | succ n ih =>
-    intro S hS
-    rw [tsum_list]
-    by_cases h0 : S []
-    · have hrest : ∀ a u, ¬ S (a :: u) := fun a u h => by
-        have := hS [] (a :: u) h0 h; simp at this
-      simp [h0, hrest, lweight]
-    · simp only [h0, false_and, ite_false, zero_add, List.length_cons, Nat.add_le_add_iff_right]
-      calc ∑ a : α, ∑' u, (if S (a :: u) ∧ u.length ≤ n then lweight (a :: u) else 0)
-          = ∑ a : α, (Fintype.card α : ℝ≥0∞)⁻¹ *
-              ∑' u, (if S (a :: u) ∧ u.length ≤ n then lweight u else 0) := by
-            refine Finset.sum_congr rfl fun a _ => ?_
-            rw [← ENNReal.tsum_mul_left]
-            refine tsum_congr fun u => ?_
-            split <;> simp [lweight, pow_succ, mul_comm]
-        _ ≤ ∑ _a : α, (Fintype.card α : ℝ≥0∞)⁻¹ * 1 := by
-            refine Finset.sum_le_sum fun a _ => ?_
-            gcongr
-            exact ih (fun u => S (a :: u)) fun u v hu huv => hS (a :: u) v hu huv
-        _ ≤ 1 := by
-            simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-            exact ENNReal.mul_inv_le_one _
+/-- **Kraft's inequality** for bit strings, from Mathlib's
+`InformationTheory.IsPrefixFree.finsetSum_one_div_card_pow_length_le_one`. -/
+theorem kraft (S : List Bool → Prop) (hS : PrefixFree S) :
+    ∑' w, (if S w then weight w else 0) ≤ 1 := by
+  rw [tsum_eq_iSup_sum]
+  refine iSup_le fun F => ?_
+  have hF : InformationTheory.IsPrefixFree ((F.filter S : Finset (List Bool)) : Set (List Bool)) :=
+    (prefixFree_iff.1 hS).anti fun w hw => (Finset.mem_filter.1 hw).2
+  have h := hF.finsetSum_one_div_card_pow_length_le_one
+  rw [← Finset.sum_filter, ← ENNReal.ofReal_one]
+  refine le_trans (le_of_eq ?_) (ENNReal.ofReal_le_ofReal h)
+  rw [ENNReal.ofReal_sum_of_nonneg fun _ _ => by positivity]
+  refine Finset.sum_congr rfl fun w _ => ?_
+  rw [weight, ENNReal.ofReal_pow (by positivity)]
+  rw [Fintype.card_bool, one_div, ENNReal.ofReal_inv_of_pos (by norm_num)]
+  simp
 
 open Classical in
 /-- A sum over strings that is bounded on the strings of length at most `n`, for every `n`, is
@@ -102,25 +68,24 @@ theorem tsum_le_of_length_le {α : Type*} {S : List α → Prop} {g : List α �
     _ ≤ _ := sum_le_tsum _
     _ ≤ x := h _
 
-open Classical in
-/-- Kraft's inequality over a finite alphabet. -/
-theorem kraft_list {α : Type*} [Fintype α] (S : List α → Prop) (hS : PrefixFree S) :
-    ∑' w, (if S w then lweight w else 0) ≤ 1 :=
-  tsum_le_of_length_le fun n => kraft_bounded n S hS
-
-theorem lweight_bool (w : List Bool) : lweight w = weight w := by
-  simp [lweight, weight]
-
-open Classical in
-/-- Kraft's inequality for bit strings. -/
-theorem kraft (S : List Bool → Prop) (hS : PrefixFree S) :
-    ∑' w, (if S w then weight w else 0) ≤ 1 := by
-  simpa [lweight_bool] using kraft_list S hS
-
 /-- Split a sum over bit strings on the first bit. -/
 theorem tsum_word (f : List Bool → ℝ≥0∞) :
     ∑' w, f w = f [] + (∑' u, f (false :: u) + ∑' u, f (true :: u)) := by
-  rw [tsum_list, Fintype.sum_bool, add_comm (∑' u, f (true :: u))]
+  rw [tsum_eq_add_tsum_ite []]
+  congr 1
+  have hinj : Function.Injective (fun p : Bool × List Bool => p.1 :: p.2) := by
+    intro x y h; simp only [List.cons.injEq] at h; exact Prod.ext h.1 h.2
+  let g : List Bool → ℝ≥0∞ := fun w => if w = [] then 0 else f w
+  have hsupp : Function.support g ⊆ Set.range (fun p : Bool × List Bool => p.1 :: p.2) := by
+    intro w hw
+    cases w with
+    | nil => simp [g] at hw
+    | cons a u => exact ⟨(a, u), rfl⟩
+  have key := hinj.tsum_eq hsupp
+  rw [tsum_prod', tsum_fintype, Fintype.sum_bool] at key
+  convert key.symm using 1
+  · exact tsum_congr fun x => by congr
+  · simp [g, add_comm]
 
 theorem weight_append (u v : List Bool) : weight (u ++ v) = weight u * weight v := by
   simp [weight, pow_add]
@@ -137,7 +102,8 @@ theorem pow_mul_mul_inv_pow (w : ℝ≥0∞) (r : Nat) : (2 : ℝ≥0∞) ^ r * 
 theorem two_pow_mul_inv_pow {n k : ℕ} (h : k ≤ n) : (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2 ^ (n - k) := by
   conv_lhs => rw [← Nat.sub_add_cancel h, pow_add, mul_assoc, pow_mul_inv_pow, mul_one]
 
-theorem two_pow_mul_inv_pow' {n k : ℕ} (h : n ≤ k) : (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2⁻¹ ^ (k - n) := by
+theorem two_pow_mul_inv_pow' {n k : ℕ} (h : n ≤ k) :
+    (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2⁻¹ ^ (k - n) := by
   conv_lhs => rw [← Nat.sub_add_cancel h, pow_add, mul_left_comm, pow_mul_inv_pow, mul_one]
 
 theorem inv_pow_sub_le (a k : ℕ) : (2 : ℝ≥0∞)⁻¹ ^ (a - k) ≤ 2 ^ k * 2⁻¹ ^ a := by
@@ -192,12 +158,14 @@ theorem tailOf_of_mem {S : List Bool → Prop} (hS : PrefixFree S) {p : List Boo
     have : ¬ S (p ++ u) := fun h' => hu (hS p u h h')
     simp [this]
 
-theorem tailOf_of_dead {S : List Bool → Prop} {p : List Bool} (h : ∀ u, ¬ S (p ++ u)) : tailOf S p = 0 := by
+theorem tailOf_of_dead {S : List Bool → Prop} {p : List Bool} (h : ∀ u, ¬ S (p ++ u)) :
+    tailOf S p = 0 := by
   classical
   simp [tailOf, h]
 
 /-- A lower bound from explicit words of `S`. -/
-theorem weight_le_tailOf_nil_of_finset {S : List Bool → Prop} (F : Finset (List Bool)) (hF : ∀ w ∈ F, S w) :
+theorem weight_le_tailOf_nil_of_finset {S : List Bool → Prop} (F : Finset (List Bool))
+    (hF : ∀ w ∈ F, S w) :
     ∑ w ∈ F, weight w ≤ tailOf S [] := by
   classical
   calc ∑ w ∈ F, weight w = ∑ w ∈ F, (if S w then weight w else 0) :=

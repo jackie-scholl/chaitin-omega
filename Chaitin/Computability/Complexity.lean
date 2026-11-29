@@ -5,7 +5,8 @@ import Mathlib.Data.PFun
 # Prefix complexity
 
 `K V y` is the prefix complexity of `y` for a machine `V : List Bool →. ℕ`. A machine `M` that
-runs `C` after a fixed prefix `σ` has `K M y ≤ K C y + |σ|` (`K_le_of_prefix`).
+runs `C` after a fixed prefix `σ` has `K M y ≤ K C y + |σ|` (`K_le_of_prefix`), so `K M` is at
+most `K C` up to a constant (`K_le_of_computes`).
 -/
 
 namespace Chaitin
@@ -29,5 +30,12 @@ theorem le_K_iff {n : ℕ∞} : n ≤ K V y ↔ ∀ w, y ∈ V w → n ≤ w.len
 theorem K_le_of_prefix {M C : List Bool →. ℕ} (σ : List Bool) (h : ∀ x, M (σ ++ x) = C x)
     (y : ℕ) : K M y ≤ K C y + σ.length :=
   le_K_add_iff.2 fun w hw => (K_le_length (by rw [h]; exact hw)).trans (by simp [add_comm])
+
+/-- A machine that runs `C` after some fixed prefix has complexity at most `K C` plus a
+constant. -/
+theorem K_le_of_computes {M C : List Bool →. ℕ} (h : ∃ σ : List Bool, ∀ x, M (σ ++ x) = C x) :
+    ∃ c : ℕ, ∀ y, K M y ≤ K C y + c :=
+  let ⟨σ, hσ⟩ := h
+  ⟨σ.length, K_le_of_prefix σ hσ⟩
 
 end Chaitin

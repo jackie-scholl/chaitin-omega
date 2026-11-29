@@ -15,7 +15,8 @@ import Chaitin.U2.TextDeadSound
 import Chaitin.U2.Adaptive
 import Chaitin.U2.AdaptiveSound
 import Chaitin.Computability.Kraft
-import Chaitin.Computability.Output
+import Chaitin.Computability.Words
+import Chaitin.Computability.Complexity
 import Chaitin.Computability.Evaln
 import Chaitin.Compile.TM2
 import Chaitin.Computability.Search
@@ -31,6 +32,7 @@ import Chaitin.U2.Universal.Partrec
 import Chaitin.U2.Universal.AIT
 import Chaitin.U2.Universal.Turing
 import Chaitin.Computability.Random
+import Chaitin.Computability.Binary
 import Chaitin.Computability.Measure
 import Chaitin.Computability.Primrec
 import Chaitin.Computability.ChaitinBound

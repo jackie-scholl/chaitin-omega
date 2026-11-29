@@ -99,7 +99,8 @@ theorem getElem?_flatMap_map {α β γ : Type} (L : List α) (V : List β) (g : 
     | zero =>
       rw [Nat.zero_mul, Nat.zero_add, List.flatMap_cons,
         List.getElem?_append_left (by simpa using hj)]
-      simp only [List.getElem?_map, List.getElem?_eq_getElem hj, Option.map_some, List.getElem_cons_zero]
+      simp only [List.getElem?_map, List.getElem?_eq_getElem hj, Option.map_some,
+        List.getElem_cons_zero]
     | succ i =>
       rw [List.flatMap_cons, Nat.succ_mul, Nat.add_right_comm,
         List.getElem?_append_right (by simp)]
