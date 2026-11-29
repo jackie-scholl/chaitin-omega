@@ -74,7 +74,9 @@ probability `Ω_U2`, the explorers that bound it with their soundness proofs, it
 (`Chaitin.U2.Universal.U2_turing_universal`, `Chaitin.U2.Universal.U2_ait_universal`) and randomness
 (`Chaitin.U2.omega_mlRandom`); the theory that does not depend on the machine
 (`Chaitin/Computability/`); and the pieces of the compilers from Mathlib's machines
-(`Chaitin/Compile/`). The tests, the certificates, the commands of the chunked certificates
-(`ChaitinCert`, with their `unsafe` elaborator) and the `omega` commands are outside it (see
-`lakefile.toml` and the README).
+(`Chaitin/Compile/`). Outside it (see `lakefile.toml` and the README): the commands of the
+chunked certificates (`ChaitinCert`, with their `unsafe` elaborator) and the `omega` commands
+(`Chaitin.U2.Cli`, `Chaitin.U2.Compare`), also in `Chaitin/`; the certificates
+(`Certificates/`); the auditor's statements (`Statements.lean`); and the tests (`ChaitinTest/`
+and `ChaitinFileTest/`, run by `lake test`).
 -/

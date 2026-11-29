@@ -26,7 +26,7 @@ a proof of non-halting.
   Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_Ω2pre_add`; Chaitin 1975) on the way, and so
   irrational (`omega2_irrational`).
 
-To audit the statements, read `Chaitin/Statements.lean`: it restates each headline theorem with
+To audit the statements, read `Statements.lean`: it restates each headline theorem with
 the definitions unfolded, prints the definitions it uses and pins the axioms of each theorem.
 
 The approach follows the BB(5)/BB(6) proofs: executable deciders with soundness proofs, run by
@@ -48,15 +48,15 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 
 Both trust the Lean compiler and runtime, and nothing else outside the kernel: there is no
 `implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas
-(`Chaitin/U2/CoreTests.lean` checks both for the core).
+(`ChaitinFileTest/Core.lean` checks both for the core).
 
 A run computes `u2RunValue` (`Chaitin/U2/ParRun.lean`, in the library): the jobs of `u2JobsFrom`, evaluated in
 parallel by `parMap` and summed with the same `List.sum`; `u2RunValue_eq` proves its weights
 equal to `u2JobsFrom … 0`. Each task values its own copy of its job (`freshJob`, equal to the
 job by `freshJob_of_mem`), so that no value is shared between threads. The call a run prints
 names `u2Thresh` and `runSplits` of `Chaitin.U2.Best`, so it elaborates as printed
-(`Chaitin/U2/CliTests.lean` proves the one of `u2-run 40`), and the output gives the Lean
-version. `Chaitin/Statements.lean` restates `u2RunValue_eq`.
+(`ChaitinTest/U2/Cli.lean` proves the one of `u2-run 40`), and the output gives the Lean
+version. `Statements.lean` restates `u2RunValue_eq`.
 
 A slice of a chunked certificate is computed once, while its module is built, by
 `u2_slice%`, which states the slice's value with an auxiliary axiom of exactly that statement,
@@ -75,7 +75,7 @@ depends on, Mathlib included, and `nanoda_bin c.json` checks it, where `c.json` 
 **Terms.** *Depth `r`*: every program text of up to `r` bits is explored. *Precision*:
 `-log2(hi - lo)` of the bounds. *Fixed bits*: the leading bits that `lo` and `hi` share;
 Ω_U2 starts with 3 zeros (`%` has 4 bits), so the *significant* bits are the fixed bits after
-them, 3 fewer. `Chaitin/U2/ReadmeTests.lean` checks the certificate rows of the tables below
+them, 3 fewer. `ChaitinFileTest/Readme.lean` checks the certificate rows of the tables below
 against the theorems.
 
 ## Building
@@ -84,27 +84,36 @@ The toolchain (Lean 4.36, from `lean-toolchain`) comes from elan; if `~/.elan/bi
 `PATH`, run `export PATH=$HOME/.elan/bin:$PATH` first. Before the first build, fetch Mathlib's
 compiled files with `lake exe cache get`, or `lake build` compiles all of Mathlib.
 
-The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the first six:
+The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the first five:
 
 * `Chaitin` (root `Chaitin.lean`): U2, `Chaitin/Computability` and `Chaitin/Compile`. Its
   sub-library `ChaitinCore` is U2's Mathlib-free computational core, compiled to native code.
 * `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
   and `u2_total%`) and the generator of their text.
-* `ChaitinTests`: the tests, the certificates and `Chaitin/Statements.lean`.
-* `ChaitinCoreTests`: `Chaitin/U2/CoreTests.lean`, the checks of the core, rerun whenever
-  `lakefile.toml` changes.
-* `ChaitinReadme`: `Chaitin/U2/ReadmeTests.lean`, rerun whenever `README.md` changes.
+* `Certificates` (root `Certificates.lean`): the certificates in `Certificates/`.
+* `Statements`: `Statements.lean`, the headline statements.
 * `omega`: the executable (`Main.lean`). `lake exe omega help` lists the commands with their
   arguments and defaults.
-* `ChaitinDeep`: the slow kernel-checked certificates at depth 44, not in the default build.
+* `ChaitinTest`: the tests in `ChaitinTest/`, built by `lake test`, which also builds the next
+  two.
+* `ChaitinCoreTests`: `ChaitinFileTest/Core.lean`, the checks of the core, rerun whenever
+  `lakefile.toml` changes.
+* `ChaitinReadme`: `ChaitinFileTest/Readme.lean`, rerun whenever `README.md` changes.
+* `ChaitinDeep`: the slow kernel-checked certificates at depth 44 in `Certificates/Deep/`, not
+  in the default build.
 * `ChaitinChunks`: chunked certificates written by `omega u2-chunks-best` (none at present),
   not in the default build: `lake build Chaitin.U2.Chunks.B<R>T<t>D<td>.Total`.
+
+`lake lint` runs Batteries' environment linters (`runLinter`) on the library and the `omega`
+commands.
 
 Quick commands, at small depths:
 
 ```
 lake exe cache get                  # Mathlib's compiled files, once
-lake build                          # the libraries, their tests and omega
+lake build                          # the libraries, the certificates and omega
+lake test                           # the tests
+lake lint                           # Batteries' linters
 lake exe omega u2-table 40          # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-best 40           # the combined explorer: every bound at once, depth ≤ 40
 lake exe omega u2-run 40            # the proved bounds function at depth 40, jobs in parallel
@@ -126,19 +135,26 @@ lake build ChaitinDeep                  # the kernel-checked certificates at dep
 
 ## Layout
 
-`Chaitin.lean` imports the library; each module's docstring describes it.
+`Chaitin.lean` imports the library; each module's docstring describes it. The library is in
+`Chaitin/`, and the rest is outside it, as in Mathlib (`Mathlib/`, `MathlibTest/`, `Archive/`):
 
 * `Chaitin/Computability/`: the theory that does not depend on the machine: Kraft's inequality,
   prefix complexity, optimal machines, Martin-Löf tests and randomness.
 * `Chaitin/Compile/`: the machine-independent compiler pieces: TM2 stacks as numbers and the
   layout of Mathlib's `PartrecToTM2` machine.
 * `Chaitin/U2/`: the machine U2, its halting counts, `Ω_U2`, the explorers that bound it with
-  their soundness proofs, the certificates, and the `omega` commands (`Cli`, `Compare`).
+  their soundness proofs, and the `omega` commands (`Cli`, `Compare`).
 * `Chaitin/U2/Universal/`: universality of U2.
 * `Chaitin/U2/Random/`: randomness of `Ω_U2`.
-* `Chaitin/Deep/`: the certificates of `ChaitinDeep`.
 * `Chaitin/Cli.lean`: the argument parser, number formatting and a worker pool with a deadline.
-* `Chaitin/Statements.lean`: the headline statements, for an auditor.
+* `Certificates/`: the certificates (`KernelExamples`, `Examples`, `BestExamples`), and in
+  `Certificates/Deep/` those of `ChaitinDeep`.
+* `Statements.lean`: the headline statements, for an auditor.
+* `ChaitinTest/`: the tests, with their helpers in `ChaitinTest/Helpers.lean` and the small
+  chunked certificate in `ChaitinTest/Chunks/`.
+* `ChaitinFileTest/`: the tests that read `lakefile.toml` and `README.md`, each a library of its
+  own.
+* `Main.lean`: the `omega` executable.
 
 ## The machine U2
 
@@ -358,7 +374,7 @@ its bounds and the call that `omega2_bounds_jobs` covers. `runSplits R target` r
 level by level until there are at least `target` jobs (default 4096). A child on which the text
 check holds gives no job (`frontier`), as the explorer drops it, so any splits give exactly the
 bounds of `u2-best R t td`: at depths 60 and 64, 432 and 11060 jobs give the bounds of
-`u2-best`, and `CliTests` checks it at depth 40. At depth 72 it gives the headline bounds,
+`u2-best`, and `ChaitinTest/U2/Cli.lean` checks it at depth 40. At depth 72 it gives the headline bounds,
 precision 53.82; without the lower bound on open text it reproduced `omega2_bounds_B72T72D0`
 exactly.
 
@@ -373,9 +389,9 @@ picks the number). A `#guard_msgs` check on `#print axioms` requires exactly the
 the `native_decide` axiom of the number of jobs and one `u2_slice%` axiom per slice. `lake build`
 builds the slices in parallel and keeps each finished one in its `.olean`, so an interrupted
 build computes only the missing slices, and running the generator again with the same arguments
-rewrites no unchanged file. `Chaitin.U2.ChunksTest.B32T32D0` (written by
-`omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest`) is built by `lake build`, and
-`CliTests` checks that its files are what the templates write now and that its bounds are those
+rewrites no unchanged file. `ChaitinTest.Chunks.B32T32D0` (written by
+`omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks` from the repository root) is built by
+`lake test`, and `ChaitinTest/U2/Cli.lean` checks that its files are what the templates write now and that its bounds are those
 of `omega u2-run 32`.
 
 **Estimates.** `omega u2-estimate-best R [t] [td] [samples] [threads] [fuel]` predicts what

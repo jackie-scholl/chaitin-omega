@@ -13,7 +13,8 @@ jobs:
       - uses: actions/checkout@v4
 
       # Installs elan and the toolchain of `lean-toolchain` and fetches Mathlib's cache
-      # (`lake exe cache get`); the build is the next step.
+      # (`lake exe cache get`). The build, the tests and the lint are the steps below, which also
+      # fail on warnings.
       - uses: leanprover/lean-action@v1.6.2
         with:
           use-mathlib-cache: true
@@ -21,16 +22,17 @@ jobs:
           test: false
           lint: false
 
-      # `lake build`: the default targets (`Chaitin`, `ChaitinCert`, `ChaitinTests` with the
-      # certificates and tests, `ChaitinCoreTests`, `ChaitinReadme`, and `omega`). `sorry` and the
-      # linters only warn, so the step fails on any warning. `lake build --wfail` cannot be used:
-      # Lake warns on every import of Mathlib from a module without a `module` header, and
-      # Mathlib's `requiresModuleSystem` cannot be turned off downstream, so those warnings are
-      # the only ones allowed.
-      - name: build
+      # `lake build`: the default targets (`Chaitin`, `ChaitinCert`, `Certificates`, `Statements`
+      # and `omega`), then `lake test`: the library `ChaitinTest` with the tests, which needs
+      # `ChaitinCoreTests` and `ChaitinReadme`. `sorry` and the linters only warn, so the step
+      # fails on any warning. `lake build --wfail` cannot be used: Lake warns on every import of
+      # Mathlib from a module without a `module` header, and Mathlib's `requiresModuleSystem`
+      # cannot be turned off downstream, so those warnings are the only ones allowed.
+      - name: build and test
         run: |
           set -o pipefail
           lake build 2>&1 | tee build.log
+          lake test 2>&1 | tee -a build.log
           if grep -n "declaration uses 'sorry'" build.log; then
             echo "::error::a declaration uses sorry"
             exit 1
@@ -41,7 +43,7 @@ jobs:
           fi
 
       # The compiled `omega` binary runs the proved bounds function and prints the bounds that
-      # `Chaitin.U2.CliTests.omega2_bounds_run_40` proves.
+      # `Chaitin.U2.CliTests.omega2_bounds_run_40` (in `ChaitinTest/U2/Cli.lean`) proves.
       - name: omega u2-run 40
         run: |
           set -o pipefail
@@ -50,23 +52,21 @@ jobs:
 
       # Replays each built module's declarations in the toolchain's kernel checker, one process
       # per module: `leanchecker` given two modules that import Mathlib segfaults. It reads each
-      # argument as a module prefix, so a module that prefixes others (`Chaitin`) would check them
-      # together and is left out. The modules of `ChaitinDeep` and `ChaitinChunks` are not built
-      # by default, so they are left out too.
+      # argument as a module prefix, so a module that prefixes others (`Chaitin`, `Certificates`)
+      # would check them together and is left out. The modules of `ChaitinDeep` and
+      # `ChaitinChunks` are not built by default, so they are left out too.
       - name: leanchecker
         run: |
-          git ls-files 'Chaitin/*.lean' \
-            | grep -v -e '^Chaitin/Deep/' -e '^Chaitin/U2/Chunks/' \
+          git ls-files 'Chaitin/*.lean' 'Certificates/*.lean' 'ChaitinTest/*.lean' \
+              'ChaitinFileTest/*.lean' Statements.lean \
+            | grep -v -e '^Certificates/Deep/' -e '^Chaitin/U2/Chunks/' \
             | sed -e 's/\.lean$//' -e 's|/|.|g' > modules.txt
           awk 'NR == FNR { all[$0]; next }
                { for (m in all) if (index(m, $0 ".") == 1) next; print }' \
             modules.txt modules.txt \
             | xargs -P 3 -I{} sh -c 'lake env leanchecker {} > /dev/null || { echo "::error::leanchecker failed on {}"; exit 255; }'
 
-      # Batteries' environment linters (`simpNF`, `unusedArguments`, `docBlame`, …), which
-      # `linter.mathlibStandardSet` does not run, on the library, on the commands of the chunked
-      # certificates (`Chaitin.U2.TotalCmd` imports `SliceCmd`) and on the `omega` commands
-      # (`Chaitin.U2.Compare` imports them all). The tests are left out: `docBlame` on their
-      # helpers is noise, and the chunk certificate is generated.
-      - name: runLinter
-        run: lake exe runLinter Chaitin Chaitin.U2.TotalCmd Chaitin.U2.Compare
+      # `lake lint`: Batteries' environment linters on the modules given by `lintDriverArgs` in
+      # `lakefile.toml`.
+      - name: lint
+        run: lake lint

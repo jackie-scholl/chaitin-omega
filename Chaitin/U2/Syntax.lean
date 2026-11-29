@@ -27,7 +27,7 @@ Instructions are labelled `0, 1, …` in order, `%` included, and there are no s
 instructions.
 
 Decisions on points the paper leaves open, with the evidence from Table 2 (lengths in bits;
-the derivations are in `Chaitin.U2.Tests`):
+the derivations are in `ChaitinTest/U2/Basic.lean`):
 * Registers start at `0`, and a register may be read before it is written. Evidence: 20 bits
   has 8 halting words only if `&a,b%` and `+a,b%` are programs.
 * A register name is a nonempty string over `a`–`h`, and the `k`-th distinct register to appear
