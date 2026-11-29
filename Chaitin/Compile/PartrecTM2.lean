@@ -162,13 +162,7 @@ theorem outDec_outVal (m : ℕ) : outDec (outVal m) = m := by
     conv_rhs => rw [← ih]
     generalize n.bits.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 = v
     rw [outDec]
-    cases b
-    · have h1 : (3 + 128 * v) % 128 = 3 := by omega
-      have h3 : (3 + 128 * v) / 128 = v := by omega
-      simp [h1, h3]
-    · have h1 : (4 + 128 * v) % 128 = 4 := by omega
-      have h3 : (4 + 128 * v) / 128 = v := by omega
-      simp [h1, h3]
+    cases b <;> simp [Nat.add_mul_mod_self_left, Nat.add_mul_div_left]
 
 theorem enc_num (p : List Bool) (b : Bool) :
     enc symΓ (trList [num (p ++ [b])]) =

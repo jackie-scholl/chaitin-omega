@@ -40,7 +40,8 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
     (¬ (g n).Dom → ∀ k, run P k u ≠ .halt) ∧
     ∀ m ∈ g n, ∃ u', Reach P u u' ∧ MachineOut M A onHalt u u' m := by
   set S := specAt c base onHalt
-  have hreg : ∀ k, S.reg k < M := fun k => by cases k <;> simp [S, specAt, regK] <;> omega
+  have hreg4 : ∀ k, regK k < 4 := fun k => by cases k <;> decide
+  have hreg : ∀ k, S.reg k < M := fun k => (hreg4 k).trans_le hM
   have hrel : Rel S M A u (PartrecToTM2.init c [n]) u := by
     refine ⟨?_, ?_, ?_, ?_⟩
     · intro l hl
@@ -62,12 +63,9 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
         StateTransition.eval (TM2.step tr) (PartrecToTM2.init c [n]) := by
       rw [hev]; exact Part.mem_map _ (Part.mem_map _ hm)
     obtain ⟨u', hr, _, hpc', hT, hF⟩ := eval_sim (specAt_valid c _ _) hreg hsz hC hmem hrel
-    refine ⟨u', hr, ⟨by simpa [PartrecToTM2.halt, target, S, specAt] using hpc', ?_, ?_, ?_,
-      ?_, hF.1, hF.2.1, fun r hr4 hrM => hF.2.2 r hrM ?_⟩⟩
-    · simpa [PartrecToTM2.halt, S, specAt, regK, outVal] using (hT .main).2
-    · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .rev).2
-    · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .aux).2
-    · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .stack).2
-    · intro k; cases k <;> simp [specAt, regK] <;> omega
+    refine ⟨u', hr, ⟨by simpa [PartrecToTM2.halt, target, S, specAt] using hpc',
+      (hT .main).2.trans ?_, (hT .rev).2.trans ?_, (hT .aux).2.trans ?_, (hT .stack).2.trans ?_,
+      hF.1, hF.2.1, fun r hr4 hrM => hF.2.2 r hrM fun k => ((hreg4 k).trans_le hr4).ne⟩⟩
+    all_goals simp [PartrecToTM2.halt, specAt, outVal, enc]
 
 end Chaitin.U2.Universal
