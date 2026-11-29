@@ -1,6 +1,6 @@
 name = "chaitin"
 version = "0.1.0"
-defaultTargets = ["Chaitin", "ChaitinTests"]
+defaultTargets = ["Chaitin", "ChaitinTests", "omega"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -17,7 +17,8 @@ name = "Chaitin"
 
 # The Mathlib-free computational core of U2, compiled to native code so that `native_decide` in
 # modules importing it runs the explorer natively instead of in the interpreter. It is listed
-# after `Chaitin`, so it owns these modules.
+# after `Chaitin`, so it owns these modules. `Chaitin/U2/CoreTests.lean` imports these roots and
+# fails if any of them imports Mathlib: a new root goes in both lists.
 [[lean_lib]]
 name = "ChaitinCore"
 roots = ["Chaitin.U2.Syntax", "Chaitin.U2.Machine", "Chaitin.U2.Count", "Chaitin.U2.Dead",
@@ -31,7 +32,7 @@ precompileModules = true
 name = "ChaitinTests"
 roots = ["Chaitin.U2.Tests", "Chaitin.U2.Examples", "Chaitin.U2.BestExamples",
   "Chaitin.U2.Universal.Tests", "Chaitin.U2.Random.Tests", "Chaitin.U2.TextDeadTests",
-  "Chaitin.U2.LowPotTests"]
+  "Chaitin.U2.LowPotTests", "Chaitin.U2.CoreTests"]
 
 [[lean_exe]]
 name = "omega"
