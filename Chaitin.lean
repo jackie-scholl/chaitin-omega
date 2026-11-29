@@ -12,6 +12,8 @@ import Chaitin.U2.Jobs
 import Chaitin.U2.JobsSound
 import Chaitin.U2.TextDead
 import Chaitin.U2.TextDeadSound
+import Chaitin.U2.Adaptive
+import Chaitin.U2.AdaptiveSound
 import Chaitin.Computability.Kraft
 import Chaitin.Computability.Output
 import Chaitin.Computability.Evaln

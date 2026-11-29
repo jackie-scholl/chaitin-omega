@@ -22,14 +22,14 @@ name = "Chaitin"
 name = "ChaitinCore"
 roots = ["Chaitin.U2.Syntax", "Chaitin.U2.Machine", "Chaitin.U2.Count", "Chaitin.U2.Dead",
   "Chaitin.U2.DeadFast", "Chaitin.U2.Explore", "Chaitin.U2.Potential", "Chaitin.U2.Jobs",
-  "Chaitin.U2.TextDead", "Chaitin.U2.DataBound"]
+  "Chaitin.U2.TextDead", "Chaitin.U2.DataBound", "Chaitin.U2.Adaptive"]
 precompileModules = true
 
 # Tests and certificates for U2, built by default but not imported by `Chaitin`.
 [[lean_lib]]
 name = "ChaitinTests"
-roots = ["Chaitin.U2.Tests", "Chaitin.U2.Examples", "Chaitin.U2.Universal.Tests",
-  "Chaitin.U2.Random.Tests", "Chaitin.U2.TextDeadTests"]
+roots = ["Chaitin.U2.Tests", "Chaitin.U2.Examples", "Chaitin.U2.AdaptiveExamples",
+  "Chaitin.U2.Universal.Tests", "Chaitin.U2.Random.Tests", "Chaitin.U2.TextDeadTests"]
 
 # Deprecated: the machine U (Calude, Dinneen & Shu 2002), kept for reference and not extended.
 # Still in the default build, so that breakage shows.
