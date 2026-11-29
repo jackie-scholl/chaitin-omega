@@ -82,13 +82,13 @@ theorem dispatch_spec {S : Spec K Γ Λ σ} (hS : S.Valid) {P : Program} {M : Na
     have hFγ : CodeAt P t (F (some γ) t) := codeAt_right h (by simp [t]; omega)
     have ht : t < P.body.size := by
       have := hFγ.lt_size (j := 0) (List.length_pos_iff.2 (hF _ _)); omega
-    have g : (c.put M t).get (M + 3) = c.get (M + 3) := get_put_ne (by omega)
+    have g : (c.put M t).get (M + 3) = c.get (M + 3) := Config.get_put_ne (by omega)
     by_cases hoγ : o = some γ
     · subst hoγ
       exact ⟨_, Reach.of_reach1 (jmpIf_yes h2 hc (by omega) (by rw [g, ho]; rfl) ht), hFγ,
         agree_put (W := (· = M)) c t rfl t⟩
     · obtain ⟨c', r3, hc', k3⟩ := dispatch_spec hS hF o gs (p + 2)
-        { c.put M t with pc := p + 2 } hd rfl (by simp; omega) (by rw [get_mk, g, ho])
+        { c.put M t with pc := p + 2 } hd rfl (by simp; omega) (by rw [Config.get_mk, g, ho])
         (fun γ' hγ' => by
           rcases List.mem_cons.1 (hmem γ' hγ') with rfl | h'
           · exact absurd hγ' hoγ
@@ -131,12 +131,13 @@ theorem divmod_dispatch_run [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid)
       have r2 : Reach P c1 c2 := Reach.at (codeAt_right h.left rfl) (j := 0) rfl
         (by simp [ho1.pc]) (exec_set _ _ _ _) (Reach.refl _ _)
       refine ⟨c2, r2, by simp [q, c2, ho1.pc], ?_, ?_, a1.trans (agree_put c1 _ (.inr rfl) _)⟩
-      · simp only [c2, get_adv]
-        rw [get_put_ne (by omega)]
+      · simp only [c2, Config.get_adv]
+        rw [Config.get_put_ne (by omega)]
         exact hdig
       · change c2.get (S.reg k) = enc S.sym (T k).tail
-        simp only [c2, get_adv, val_reg]
-        rw [get_put_self (by rw [ho1.agree.size]; omega), ho1.quot, hT.get k, enc_div hS.sym_lt]
+        simp only [c2, Config.get_adv, Config.val_reg]
+        rw [Config.get_put_self (by rw [ho1.agree.size]; omega), ho1.quot, hT.get k,
+          enc_div hS.sym_lt]
   obtain ⟨c3, r3, hc3, a3⟩ := dispatch_spec hS hF (T k).head? S.syms _ c2 hd p2
     (by rw [a2.size]; omega) d2 (fun γ _ => hS.syms_complete γ)
   obtain ⟨hT3, hF3⟩ := stk_frame_update hS hM hT hFr k (if pop then (T k).tail else T k)

@@ -94,7 +94,7 @@ theorem Agree.trans {a b c : Config} {W : Nat → Prop} (h1 : Agree a b W) (h2 :
 theorem agree_put {W : Nat → Prop} (c : Config) {r : Nat} (v : Nat) (hr : W r) (p : Nat) :
     Agree c { c.put r v with pc := p } W :=
   ⟨rfl, by simp, fun r' hr' => by
-    simp only [get_mk]; exact get_put_ne fun e => hr' (e ▸ hr)⟩
+    simp only [Config.get_mk]; exact Config.get_put_ne fun e => hr' (e ▸ hr)⟩
 
 /-! ## Straight-line code -/
 

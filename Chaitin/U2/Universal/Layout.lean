@@ -179,8 +179,8 @@ theorem layout_start (N : Nat) (fs : List Piece) (d : List Bool) :
       refine ⟨_, r1.trans (Reach.step hs (Reach.refl _ _)), by simp [p1], by simp [i1],
         by simp [z1], fun r => ?_⟩
       by_cases e : r = k
-      · subst e; rw [get_adv, get_put_self (by omega)]
-      · rw [get_adv, get_put_ne (Ne.symm e), g1]
+      · subst e; rw [Config.get_adv, Config.get_put_self (by omega)]
+      · rw [Config.get_adv, Config.get_put_ne (Ne.symm e), g1]
   exact key N (Nat.le_refl N)
 
 end Chaitin.U2.Universal

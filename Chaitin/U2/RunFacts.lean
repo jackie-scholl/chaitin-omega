@@ -11,10 +11,12 @@ namespace Chaitin.U2
 
 /-! ## Registers -/
 
-theorem get_put_self {c : Config} {r v : Nat} (h : r < c.regs.size) : (c.put r v).get r = v := by
+theorem Config.get_put_self {c : Config} {r v : Nat} (h : r < c.regs.size) :
+    (c.put r v).get r = v := by
   simp [Config.get, Config.put, Array.getElem?_setIfInBounds_self_of_lt h]
 
-theorem get_put_ne {c : Config} {r r' v : Nat} (h : r ≠ r') : (c.put r v).get r' = c.get r' := by
+theorem Config.get_put_ne {c : Config} {r r' v : Nat} (h : r ≠ r') :
+    (c.put r v).get r' = c.get r' := by
   simp [Config.get, Config.put, Array.getElem?_setIfInBounds_ne h]
 
 theorem Config.put_get_self (c : Config) (r : Nat) : c.put r (c.get r) = c := by
@@ -31,19 +33,20 @@ theorem Config.put_get_self (c : Config) (r : Nat) : c.put r (c.get r) = c := by
     · simp [hr]
   · rfl
 
-@[simp] theorem size_put (c : Config) (r v : Nat) : (c.put r v).regs.size = c.regs.size := by
+@[simp] theorem Config.size_put (c : Config) (r v : Nat) :
+    (c.put r v).regs.size = c.regs.size := by
   simp [Config.put]
 
-@[simp] theorem input_put (c : Config) (r v : Nat) : (c.put r v).input = c.input := rfl
-@[simp] theorem pc_put (c : Config) (r v : Nat) : (c.put r v).pc = c.pc := rfl
-@[simp] theorem get_adv (c : Config) (r : Nat) : c.adv.get r = c.get r := rfl
-@[simp] theorem regs_adv (c : Config) : c.adv.regs = c.regs := rfl
-@[simp] theorem input_adv (c : Config) : c.adv.input = c.input := rfl
-@[simp] theorem pc_adv (c : Config) : c.adv.pc = c.pc + 1 := rfl
-@[simp] theorem get_mk (c : Config) (q : Nat) (i : List Bool) (r : Nat) :
+@[simp] theorem Config.input_put (c : Config) (r v : Nat) : (c.put r v).input = c.input := rfl
+@[simp] theorem Config.pc_put (c : Config) (r v : Nat) : (c.put r v).pc = c.pc := rfl
+@[simp] theorem Config.get_adv (c : Config) (r : Nat) : c.adv.get r = c.get r := rfl
+@[simp] theorem Config.regs_adv (c : Config) : c.adv.regs = c.regs := rfl
+@[simp] theorem Config.input_adv (c : Config) : c.adv.input = c.input := rfl
+@[simp] theorem Config.pc_adv (c : Config) : c.adv.pc = c.pc + 1 := rfl
+@[simp] theorem Config.get_mk (c : Config) (q : Nat) (i : List Bool) (r : Nat) :
     (⟨q, c.regs, i⟩ : Config).get r = c.get r := rfl
-@[simp] theorem val_reg (c : Config) (r : Nat) : c.val (.reg r) = c.get r := rfl
-@[simp] theorem val_const (c : Config) (k : Nat) : c.val (.const k) = k := rfl
+@[simp] theorem Config.val_reg (c : Config) (r : Nat) : c.val (.reg r) = c.get r := rfl
+@[simp] theorem Config.val_const (c : Config) (k : Nat) : c.val (.const k) = k := rfl
 
 /-! ## Runs -/
 
@@ -186,13 +189,15 @@ end Straight
 `omega`. -/
 macro (name := regsDisch) "regs_disch" : tactic =>
   `(tactic| first | omega |
-    (simp only [size_put, regs_adv, Config.adv, size_stepStraight, size_execStraight]; omega))
+    (simp only [Config.size_put, Config.regs_adv, Config.adv, size_stepStraight,
+      size_execStraight]; omega))
 
 /-- Simplify register reads and writes (`get` of `put` and `adv`, sizes, `pc` and `input`),
 with the side conditions discharged by `regs_disch`. -/
-macro "regs" : tactic => `(tactic| simp (disch := regs_disch) only [get_put_self, get_put_ne,
-  get_adv, get_mk, size_put, regs_adv, input_put, input_adv, pc_put, pc_adv, val_reg, val_const,
-  execStraight_nil, execStraight_cons, execStraight_append, stepStraight_set, stepStraight_add,
+macro "regs" : tactic => `(tactic| simp (disch := regs_disch) only [Config.get_put_self,
+  Config.get_put_ne, Config.get_adv, Config.get_mk, Config.size_put, Config.regs_adv,
+  Config.input_put, Config.input_adv, Config.pc_put, Config.pc_adv, Config.val_reg,
+  Config.val_const, execStraight_nil, execStraight_cons, execStraight_append, stepStraight_set, stepStraight_add,
   size_execStraight, input_execStraight, pc_execStraight])
 
 theorem exec_set (P : Program) (r : Nat) (x : Arg) (c : Config) :

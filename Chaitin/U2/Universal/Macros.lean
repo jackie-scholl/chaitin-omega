@@ -137,9 +137,9 @@ theorem divmod_loop {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
         (by simp; omega)
       obtain ⟨c', r6, hout⟩ := ih { c2.put M (a + 3) with pc := a + 3 } rfl
         (hag.trans (g1.trans ⟨by simp [c2], by simp [c2], fun r hr => by
-          unfold DivRegs at hr; simp only [c2, get_mk]; regs⟩))
-        (by simp only [c2, get_mk]; regs; omega) (by simp only [c2, c1, get_mk]; regs; omega)
-        (by simp only [c2, c1, get_mk]; regs; omega)
+          unfold DivRegs at hr; simp only [c2, Config.get_mk]; regs⟩))
+        (by simp only [c2, Config.get_mk]; regs; omega) (by simp only [c2, c1, Config.get_mk]; regs; omega)
+        (by simp only [c2, c1, Config.get_mk]; regs; omega)
       exact ⟨c', r1.trans (r2.trans (Reach.of_reach1 (r3.trans (r4.trans
         (Reach.of_reach1 (r5.trans (Reach.of_reach1 r6))))))), hout⟩
     · -- no carry: back to the loop
@@ -149,9 +149,9 @@ theorem divmod_loop {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
       obtain ⟨c', r6, hout⟩ := ih
         { ({ c1.put M (a + 11) with pc := a + 7 + 2 } : Config).put M (a + 3) with pc := a + 3 } rfl
         (hag.trans (g1.trans ⟨rfl, by simp, fun r hr => by
-          unfold DivRegs at hr; simp only [get_mk]; regs⟩))
-        (by simp only [get_mk, c1]; regs; omega) (by simp only [get_mk, c1]; regs; omega)
-        (by simp only [get_mk, c1]; regs; omega)
+          unfold DivRegs at hr; simp only [Config.get_mk]; regs⟩))
+        (by simp only [Config.get_mk, c1]; regs; omega) (by simp only [Config.get_mk, c1]; regs; omega)
+        (by simp only [Config.get_mk, c1]; regs; omega)
       exact ⟨c', r1.trans (r2.trans (Reach.of_reach1 (r3.trans (Reach.of_reach1 (r4.trans
         (Reach.of_reach1 r6)))))), hout⟩
 
@@ -175,10 +175,11 @@ theorem get_execStraight_dbl {r : Nat} (k : Nat) {c : Config} (hr : r < c.regs.s
     rw [List.replicate_succ, execStraight_cons, ih (by simpa using hr)]
     by_cases e : r' = r
     · subst r'
-      simp only [↓reduceIte, stepStraight_add, get_adv, val_reg, get_put_self hr]
+      simp only [↓reduceIte, stepStraight_add, Config.get_adv, Config.val_reg,
+        Config.get_put_self hr]
       rw [Nat.pow_succ, Nat.mul_comm (2 ^ k) 2, ← Nat.mul_assoc, Nat.mul_two]
-    · simp only [e, ↓reduceIte, stepStraight_add, get_adv]
-      exact get_put_ne (Ne.symm e)
+    · simp only [e, ↓reduceIte, stepStraight_add, Config.get_adv]
+      exact Config.get_put_ne (Ne.symm e)
 
 /-- `k` doublings of register `r`. -/
 theorem dbl_run {P : Program} {r k q : Nat}

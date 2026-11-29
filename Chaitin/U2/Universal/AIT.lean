@@ -256,7 +256,7 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
     have hz := ho.agree.size
     refine ⟨_, (Reach.of_reach1 r1).trans (Reach.of_reach1 (jmpIf_yes (h.slice 15 rfl) ho.pc
       (by omega) (by regs; exact hD) hex)), rfl, ho.agree.input, by simp [hz, hsz], ?_⟩
-    simp only [get_mk]; regs
+    simp only [Config.get_mk]; regs
     rw [ho.get_lt (by omega)]
     simp [ofBits]
   | cons b l ih =>
@@ -284,8 +284,8 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
       | false =>
         refine ⟨_, Reach.of_reach1 (jmpIf_yes (h.slice 17 rfl) rfl (by simp [c2]; omega)
           (by rw [g9]; rfl) (by simp; omega)), rfl, ?_, ⟨rfl, by simp [c2], fun r hr => ?_⟩⟩
-        · simp only [get_mk, c2]; regs; simp [hE]
-        · simp only [get_mk, c2]; regs
+        · simp only [Config.get_mk, c2]; regs; simp [hE]
+        · simp only [Config.get_mk, c2]; regs
       | true =>
         have r := jmpIf_no (h.slice 17 rfl) (c := c2) rfl (by rw [g9]; simp)
         refine ⟨_, (Reach.of_reach1 r).trans
@@ -299,12 +299,12 @@ theorem outLoop_run {P : Program} {q exit : ℕ} (h : CodeAt P q (outLoop q exit
     have r5 := jmpTo_run hj (c := c4) (by simp [c4, p3]) (by simp [c4, z3]) (by omega)
     obtain ⟨c', r6, p6, i6, z6, e6⟩ := ih { c4.put regM q with pc := q } rfl
       (by simp [c4, z3])
-      (by simp only [get_mk, c4]; regs; rw [a3.get (regM + 2) (by omega), hQ])
+      (by simp only [Config.get_mk, c4]; regs; rw [a3.get (regM + 2) (by omega), hQ])
     refine ⟨c', (Reach.of_reach1 r1).trans (Reach.of_reach1 r2 |>.trans (r3.trans (r4.trans
       ((Reach.of_reach1 r5).trans r6)))), p6,
       by rw [i6]; simp [c4, a3.input, ho.agree.input], z6, ?_⟩
     rw [e6]
-    simp only [get_mk, c4]; regs
+    simp only [Config.get_mk, c4]; regs
     rw [e3, a3.get regF (by omega), hF]
     cases b <;> simp only [ofBits, List.foldr_cons, Bool.toNat_true, Bool.toNat_false,
       Bool.false_eq_true, ↓reduceIte] <;> ring
@@ -369,8 +369,8 @@ theorem call_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n]
     (by simp [u1, hpc]) (by simp [u1, hu.size]) (hC.blk_lt _ _)
   set u2 : Config := { u1.put regM (A k) with pc := A k }
   have hu2 : Clean u2 p rest := hu.of_agree ⟨by simp [u2, u1], by simp [u2, u1], fun r hr => by
-    simp only [u2, u1, get_mk]; regs⟩
-  have g0 : u2.get 0 = u.get regE := by have := hu.size; simp only [u2, u1, get_mk]; regs
+    simp only [u2, u1, Config.get_mk]; regs⟩
+  have g0 : u2.get 0 = u.get regE := by have := hu.size; simp only [u2, u1, Config.get_mk]; regs
   obtain ⟨hd, hv⟩ := machine_run hc (M := regM) (by omega) hC (u := u2) (n := prefixNum p) rfl
     (by rw [hu2.size]; omega) (by rw [g0, hu.get_e]) hu2.get_b hu2.get_c hu2.get_d
   have r12 : Reach P u u2 := r1.trans (Reach.of_reach1 r2)
@@ -391,7 +391,7 @@ theorem pushBit_run {P : Program} {A : ℕ → ℕ} {q s : ℕ} (h : CodeAt P q 
   have r2 := jmpTo_run (codeAt_right h' rfl) (c := u1) (by simp [u1, hpc, dbl7])
     (by simp [u1, hsz]) hA
   refine ⟨_, r1.trans (Reach.of_reach1 r2), rfl, ?_, ⟨by simp [u1], by simp [u1],
-    fun r hr => ?_⟩⟩ <;> simp only [get_mk, u1] <;> regs
+    fun r hr => ?_⟩⟩ <;> simp only [Config.get_mk, u1] <;> regs
   · rw [dbl7, get_execStraight_dbl (c := u) 7 (by omega)]; simp
   · rw [dbl7, get_execStraight_dbl (c := u) 7 (by omega)]; simp only [not_or] at hr; simp [hr.1]
 
@@ -410,7 +410,7 @@ theorem ait_start (x : Word) :
   have r2 := jmpTo_run (codeAt_right hcode rfl) (c := u1) (by simp [u1, p0]; rfl)
     (by simp [u1, z0]) (addrs_lt aitRegs (lenOK_ait c₁ c₂) pLoop)
   refine ⟨_, r0.trans (r1.trans (Reach.of_reach1 r2)), rfl, by simp [u1, i0],
-    by simp [u1, z0], ?_, ?_, ?_, ?_⟩ <;> simp only [get_mk, u1] <;> regs
+    by simp [u1, z0], ?_, ?_, ?_, ?_⟩ <;> simp only [Config.get_mk, u1] <;> regs
   · exact g0 1
   · exact g0 2
   · exact g0 3
@@ -487,13 +487,13 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
   obtain ⟨u4, r4, p4, g4, a4⟩ := pushBit_run hq (addrs_lt aitRegs (lenOK_ait c₁ c₂) pLoop)
     (u := { u2.put regM (A pPush1) with pc := q }) rfl (by simp [u2, u1, hz])
   have gr : ∀ r, r ≠ regE → r ≠ regF → r ≠ regM → u4.get r = u.get r := fun r he hf hm => by
-    rw [a4.get r (by omega)]; simp only [get_mk, u2, u1]; regs
+    rw [a4.get r (by omega)]; simp only [Config.get_mk, u2, u1]; regs
   refine ⟨u4, (Reach.of_reach1 r0).trans (Reach.step s2' (r1.trans r4)), p4, a4.input,
     by rw [a4.size]; simp [u2, u1, hz], ?_, ?_, ?_, ?_⟩
   · rw [gr 1 (by omega) (by omega) (by omega), hu.get_b]
   · rw [gr 2 (by omega) (by omega) (by omega), hu.get_c]
   · rw [gr 3 (by omega) (by omega) (by omega), hu.get_d]
-  · rw [g4]; simp only [get_mk, u2, u1]; regs
+  · rw [g4]; simp only [Config.get_mk, u2, u1]; regs
     rw [hu.get_e, enc_prefixNum, Nat.mod_eq_of_lt (symΓ_lt _)]
 
 /-- The final `%`: it halts exactly when all the data has been read. -/
