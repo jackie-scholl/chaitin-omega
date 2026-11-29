@@ -1,27 +1,64 @@
-import Mathlib.Computability.PartrecCode
+import Chaitin.Computability.Evaln
 import Chaitin.Computability.Kraft
 
 /-!
 # Searching the domain of a partial computable machine
 
 For a partial computable `C : List Bool →. ℕ`, `search` finds, by dovetailing over
-`Nat.Partrec.Code.evaln`, some extension `p ++ u` of a prefix `p` on which `C` halts, and returns
-`u.length`. A prefix `p` is passed as the number `num p`: the binary digits `1`, then `p`, so
-appending a bit `b` is `N ↦ 2N + b` and `pre` reads `p` back.
+`boundedEval`, some extension `p ++ u` of a prefix `p` on which `C` halts, and returns
+`u.length`. A prefix `p` is passed as the number `num p = 2^|p| + val p`: the binary digits `1`,
+then `p`, so appending a bit `b` is `N ↦ 2N + b` and `pre` reads `p` back.
 
 When the domain of `C` is prefix-free, the search on `p` returns `0` exactly when `C` halts on
 `p` itself (`exists_domSearch`). This is the test that lets a universal machine read its input
 one bit at a time and stop exactly at the end of a word in the domain of `C`.
 -/
 
-namespace Chaitin.Universal
+namespace Chaitin
 
 open Encodable (encode encodek)
 
-/-! ## Prefixes as numbers -/
+/-! ## Words as numbers -/
+
+/-- A word as a binary numeral, most significant bit first. -/
+def val (w : List Bool) : ℕ := w.foldl (fun a b => 2 * a + b.toNat) 0
+
+theorem foldl_val (w : List Bool) (a : ℕ) :
+    w.foldl (fun a b => 2 * a + b.toNat) a = a * 2 ^ w.length + val w := by
+  induction w generalizing a with
+  | nil => simp [val]
+  | cons b w ih =>
+    simp only [List.foldl_cons, val, List.length_cons]
+    rw [ih, ih (2 * 0 + b.toNat)]
+    ring
+
+theorem val_append (u v : List Bool) : val (u ++ v) = val u * 2 ^ v.length + val v := by
+  rw [val, List.foldl_append, foldl_val]; rfl
+
+theorem val_append_singleton (w : List Bool) (b : Bool) : val (w ++ [b]) = 2 * val w + b.toNat := by
+  rw [val_append, List.length_singleton, pow_one, mul_comm]; simp [val]
+
+theorem val_cons (b : Bool) (w : List Bool) : val (b :: w) = b.toNat * 2 ^ w.length + val w := by
+  rw [show b :: w = [b] ++ w from rfl, val_append]; simp [val]
+
+theorem val_lt (w : List Bool) : val w < 2 ^ w.length := by
+  induction w with
+  | nil => simp [val]
+  | cons b w ih =>
+    rw [val_cons, List.length_cons, pow_succ]
+    cases b <;> grind
+
+/-- The dyadic interval of `u` contains that of `u ++ v`. -/
+theorem val_append_mem (u v : List Bool) :
+    val u * 2 ^ v.length ≤ val (u ++ v) ∧ val (u ++ v) < (val u + 1) * 2 ^ v.length := by
+  rw [val_append, add_one_mul]
+  exact ⟨Nat.le_add_right _ _, Nat.add_lt_add_left (val_lt v) _⟩
 
 /-- The prefix `p` as a number: the binary digits `1`, then `p`. -/
 def num (p : List Bool) : ℕ := p.foldl (fun n b => 2 * n + b.toNat) 1
+
+theorem num_eq (p : List Bool) : num p = 2 ^ p.length + val p := by
+  rw [num, foldl_val, one_mul]
 
 /-- The prefix that a number encodes: its binary digits after the leading `1`. -/
 def pre (N : ℕ) : List Bool :=
@@ -29,12 +66,11 @@ def pre (N : ℕ) : List Bool :=
 decreasing_by rw [Nat.div2_val]; omega
 
 theorem num_append (p : List Bool) (b : Bool) : num (p ++ [b]) = 2 * num p + b.toNat := by
-  simp [num, List.foldl_append]
+  rw [num_eq, num_eq, val_append_singleton, List.length_append, List.length_singleton, pow_succ]
+  ring
 
 theorem one_le_num (p : List Bool) : 1 ≤ num p := by
-  induction p using List.reverseRecOn with
-  | nil => simp [num]
-  | append_singleton p b ih => rw [num_append]; omega
+  rw [num_eq]; exact le_add_right Nat.one_le_two_pow
 
 theorem pre_bit (N : ℕ) (b : Bool) (hN : 1 ≤ N) : pre (2 * N + b.toNat) = pre N ++ [b] := by
   have h1 : ¬ 2 * N + b.toNat ≤ 1 := by cases b <;> simp <;> omega
@@ -89,71 +125,53 @@ theorem pre_computable : Computable pre := by
 
 /-! ## The search -/
 
-/-- Try the pair `(u, k)` coded by `n`: if code `c` halts on `encode (pre N ++ u)` within `k`
-steps, return `u.length`. -/
-def searchStep (c : Nat.Partrec.Code) (N n : ℕ) : Option ℕ :=
+variable {C : List Bool →. ℕ} (hC : Partrec C)
+
+/-- Try the pair `(u, k)` coded by `n`: if `C` halts on `pre N ++ u` within `k` steps, return
+`u.length`. -/
+noncomputable def searchStep (N n : ℕ) : Option ℕ :=
   (Encodable.decode (α := List Bool × ℕ) n).bind fun uk =>
-    (Nat.Partrec.Code.evaln uk.2 c (encode (pre N ++ uk.1))).map fun _ => uk.1.length
+    (boundedEval hC uk.2 (pre N ++ uk.1)).map fun _ => uk.1.length
 
 /-- The first success of `searchStep` in the order of `n`. -/
-def search (c : Nat.Partrec.Code) (N : ℕ) : Part ℕ := Nat.rfindOpt (searchStep c N)
+noncomputable def search (N : ℕ) : Part ℕ := Nat.rfindOpt (searchStep hC N)
 
-theorem search_partrec (c : Nat.Partrec.Code) : Partrec (search c) := by
+include hC
+
+theorem search_partrec : Partrec (search hC) := by
   have hev : Computable fun a : (ℕ × ℕ) × (List Bool × ℕ) =>
-      Nat.Partrec.Code.evaln a.2.2 c (encode (pre a.1.1 ++ a.2.1)) := by
-    have hin : Computable fun a : (ℕ × ℕ) × (List Bool × ℕ) =>
-        ((a.2.2, c), encode (pre a.1.1 ++ a.2.1)) :=
-      Computable.pair (Computable.pair (Computable.snd.comp Computable.snd) (Computable.const c))
-        (Computable.encode.comp (Computable.list_append.comp
-          (pre_computable.comp (Computable.fst.comp Computable.fst))
-          (Computable.fst.comp Computable.snd)))
-    exact Nat.Partrec.Code.primrec_evaln.to_comp.comp hin
+      boundedEval hC a.2.2 (pre a.1.1 ++ a.2.1) :=
+    (boundedEval_primrec hC).to_comp.comp (Computable.snd.comp Computable.snd)
+      (Computable.list_append.comp (pre_computable.comp (Computable.fst.comp Computable.fst))
+        (Computable.fst.comp Computable.snd))
   have hlen : Computable₂ fun (a : (ℕ × ℕ) × (List Bool × ℕ)) (_ : ℕ) => a.2.1.length :=
     (Computable.list_length.comp (Computable.fst.comp (Computable.snd.comp Computable.fst))).to₂
   exact Partrec.rfindOpt (Computable.option_bind
     ((Computable.decode (α := List Bool × ℕ)).comp Computable.snd) (Computable.option_map hev hlen).to₂)
 
-/-- `c` computes `C`, in the sense of `Partrec`. -/
-def Computes (c : Nat.Partrec.Code) (C : List Bool →. ℕ) : Prop := ∀ q, Nat.Partrec.Code.eval c (encode q) = (C q).map encode
-
-theorem exists_computes {C : List Bool →. ℕ} (hC : Partrec C) : ∃ c, Computes c C := by
-  obtain ⟨c, hc⟩ := Nat.Partrec.Code.exists_code.1 hC
-  exact ⟨c, fun q => by rw [hc]; simp⟩
-
-theorem Computes.dom_iff {c : Nat.Partrec.Code} {C : List Bool →. ℕ} (h : Computes c C) (q : List Bool) :
-    (C q).Dom ↔ ∃ k x, x ∈ Nat.Partrec.Code.evaln k c (encode q) := by
-  have : (C q).Dom ↔ (Nat.Partrec.Code.eval c (encode q)).Dom := by rw [h]; rfl
-  rw [this, Part.dom_iff_mem]
-  constructor
-  · rintro ⟨x, hx⟩
-    obtain ⟨k, hk⟩ := Nat.Partrec.Code.evaln_complete.1 hx
-    exact ⟨k, x, hk⟩
-  · rintro ⟨k, x, hk⟩
-    exact ⟨x, Nat.Partrec.Code.evaln_sound hk⟩
-
-theorem mem_searchStep {c : Nat.Partrec.Code} {C : List Bool →. ℕ} (h : Computes c C) {N n m : ℕ}
-    (hm : m ∈ searchStep c N n) : ∃ u, m = u.length ∧ (C (pre N ++ u)).Dom := by
+theorem mem_searchStep {N n m : ℕ} (hm : m ∈ searchStep hC N n) :
+    ∃ u, m = u.length ∧ (C (pre N ++ u)).Dom := by
   simp only [searchStep, Option.mem_def, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hm
   obtain ⟨⟨u, k⟩, _, x, hx, rfl⟩ := hm
-  exact ⟨u, rfl, (h.dom_iff _).2 ⟨k, x, hx⟩⟩
+  exact ⟨u, rfl, Part.dom_iff_mem.2 ⟨x, boundedEval_sound hC hx⟩⟩
 
-theorem search_dom {c : Nat.Partrec.Code} {C : List Bool →. ℕ} (h : Computes c C) (N : ℕ) :
-    (search c N).Dom ↔ ∃ u, (C (pre N ++ u)).Dom := by
+theorem search_dom (N : ℕ) : (search hC N).Dom ↔ ∃ u, (C (pre N ++ u)).Dom := by
   rw [search, Nat.rfindOpt_dom]
   constructor
   · rintro ⟨n, m, hm⟩
-    obtain ⟨u, _, hu⟩ := mem_searchStep h hm
+    obtain ⟨u, _, hu⟩ := mem_searchStep hC hm
     exact ⟨u, hu⟩
   · rintro ⟨u, hu⟩
-    obtain ⟨k, x, hk⟩ := (h.dom_iff _).1 hu
+    obtain ⟨k, x, hk⟩ := (dom_iff_boundedEval hC).1 hu |>.imp fun _ => Option.isSome_iff_exists.1
     refine ⟨encode (u, k), u.length, ?_⟩
     simp only [searchStep, encodek, Option.mem_def, Option.bind_some, Option.map_eq_some_iff]
     exact ⟨x, hk, trivial⟩
 
-theorem mem_search {c : Nat.Partrec.Code} {C : List Bool →. ℕ} (h : Computes c C) {N m : ℕ}
-    (hm : m ∈ search c N) : ∃ u, m = u.length ∧ (C (pre N ++ u)).Dom := by
+theorem mem_search {N m : ℕ} (hm : m ∈ search hC N) : ∃ u, m = u.length ∧ (C (pre N ++ u)).Dom := by
   obtain ⟨n, hn⟩ := Nat.rfindOpt_spec hm
-  exact mem_searchStep h hn
+  exact mem_searchStep hC hn
+
+omit hC
 
 /-- `s` is a domain search for `C`: it is defined on `N` when some extension of `pre N` is in
 the domain of `C`, and returns `0` exactly when `pre N` itself is. -/
@@ -166,9 +184,8 @@ computable domain search: it returns the length of some extension of `pre N` in 
 which is `0` only for `pre N` itself. -/
 theorem exists_domSearch {C : List Bool →. ℕ} (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ s : ℕ →. ℕ, Partrec s ∧ DomSearch C s := by
-  obtain ⟨c, hc⟩ := exists_computes hC
-  refine ⟨search c, search_partrec c, search_dom hc, fun N m hm => ?_⟩
-  obtain ⟨u, rfl, hu⟩ := mem_search hc hm
+  refine ⟨search hC, search_partrec hC, search_dom hC, fun N m hm => ?_⟩
+  obtain ⟨u, rfl, hu⟩ := mem_search hC hm
   constructor
   · intro h0
     rw [List.length_eq_zero_iff] at h0
@@ -177,4 +194,4 @@ theorem exists_domSearch {C : List Bool →. ℕ} (hC : Partrec C) (hpf : Prefix
     rw [hpf _ _ hp hu]
     rfl
 
-end Chaitin.Universal
+end Chaitin

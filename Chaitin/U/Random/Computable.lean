@@ -53,18 +53,6 @@ theorem haltsWith_iff {w : Word} {y : ℕ} : HaltsWith w y ↔ ∃ s, haltReg s 
   · rintro ⟨P, d, hd, n, c, h1, h2, h3⟩; exact ⟨n, P, d, hd, c, h1, h2, h3⟩
   · rintro ⟨n, P, d, hd, c, h1, h2, h3⟩; exact ⟨P, d, hd, n, c, h1, h2, h3⟩
 
-theorem haltReg_unique {s s' : ℕ} {w : Word} {y y' : ℕ} (h : haltReg s w = some y)
-    (h' : haltReg s' w = some y') : s = s' ∧ y = y' := by
-  obtain ⟨P, d, hd, c, hc, hs, rfl⟩ := haltReg_eq_some.1 h
-  obtain ⟨P', d', hd', c', hc', hs', rfl⟩ := haltReg_eq_some.1 h'
-  rw [hd] at hd'; cases hd'
-  obtain ⟨rfl, rfl⟩ := halt_config_unique hc hs hc' hs'
-  exact ⟨rfl, rfl⟩
-
-theorem halts_iff {w : Word} : Halts w ↔ ∃ s y, haltReg s w = some y := by
-  simp only [halts_iff_haltsWith, haltsWith_iff]
-  exact exists_comm
-
 /-! ## `haltReg` is primitive recursive -/
 
 theorem haltReg_primrec : Primrec₂ haltReg := by
@@ -82,30 +70,15 @@ theorem haltReg_primrec : Primrec₂ haltReg := by
 
 /-! ## `U` is partial computable -/
 
-theorem Uf_eq (w : Word) : Uf w = (Nat.rfindOpt fun s => haltReg s w).map outDec := by
-  refine Part.ext fun m => ?_
-  rw [mem_Uf, Part.mem_map_iff]
-  constructor
-  · rintro ⟨y, hy, rfl⟩
-    obtain ⟨s, hs⟩ := haltsWith_iff.1 hy
-    obtain ⟨r, hr⟩ := Part.dom_iff_mem.1 ((Nat.rfindOpt_dom (f := fun s => haltReg s w)).2 ⟨s, y, hs⟩)
-    obtain ⟨s', hs'⟩ := Nat.rfindOpt_spec hr
-    obtain ⟨-, rfl⟩ := haltReg_unique hs hs'
-    exact ⟨_, hr, rfl⟩
-  · rintro ⟨r, hr, rfl⟩
-    obtain ⟨s, hs⟩ := Nat.rfindOpt_spec hr
-    exact ⟨r, haltsWith_iff.2 ⟨s, hs⟩, rfl⟩
-
 /-- `U` is a partial computable function. -/
 @[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
-theorem Uf_partrec : Partrec Uf := by
-  rw [funext Uf_eq]
-  exact (Partrec.rfindOpt (haltReg_primrec.to_comp.comp Computable.snd Computable.fst).to₂).map
-    (outDec_primrec.to_comp.comp Computable.snd).to₂
+theorem Uf_partrec : Partrec Uf :=
+  HaltSpec.fn_partrec (H := haltSpec) (fun _ _ => haltsWith_iff) haltReg_primrec
 
 /-- The domain of `U` is computably enumerable. -/
 @[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
-theorem halts_re : REPred Halts := Uf_partrec.dom_re.of_eq fun _ => Uf_dom
+theorem halts_re : REPred Halts :=
+  HaltSpec.halts_re (H := haltSpec) (fun _ _ => haltsWith_iff) haltReg_primrec
 
 @[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
 theorem U_universal : UniversalMachine Uf where

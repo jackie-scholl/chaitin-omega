@@ -1,4 +1,3 @@
-import Mathlib.Computability.PartrecCode
 import Chaitin.Computability.Random
 import Chaitin.Computability.Primrec
 
@@ -22,7 +21,7 @@ open scoped ENNReal
 
 namespace Chaitin.Random
 
-open Chaitin Chaitin.Universal
+open Chaitin
 
 /-- The word coded by `y` (or `[]`). -/
 def wordOf (y : ℕ) : List Bool := (Encodable.decode (α := List Bool) y).getD []
@@ -72,42 +71,16 @@ theorem omega_ne_top : ΩOf M ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top 
 
 /-! ## Running the machine for a bounded time -/
 
-/-- A code for `M`. -/
-noncomputable def code : Nat.Partrec.Code :=
-  Classical.choose (Nat.Partrec.Code.exists_code.1 hM.partrec)
-
-theorem code_eval (w : List Bool) : hM.code.eval (Encodable.encode w) = M w := by
-  have h := Classical.choose_spec (Nat.Partrec.Code.exists_code.1 hM.partrec)
-  unfold code
-  rw [h]
-  simp only [Encodable.encodek, Part.coe_some, Part.bind_some]
-  exact Part.map_id' (fun _ => rfl) _
-
 /-- The output of `M` on `w`, if it is computed within `s` steps. -/
-noncomputable def out (s : ℕ) (w : List Bool) : Option ℕ :=
-  Nat.Partrec.Code.evaln s hM.code (Encodable.encode w)
+noncomputable def out (s : ℕ) (w : List Bool) : Option ℕ := boundedEval hM.partrec s w
 
-theorem out_sound {s : ℕ} {w : List Bool} {y : ℕ} (h : hM.out s w = some y) : y ∈ M w := by
-  have := Nat.Partrec.Code.evaln_sound h
-  rwa [code_eval] at this
+theorem out_sound {s : ℕ} {w : List Bool} {y : ℕ} (h : hM.out s w = some y) : y ∈ M w :=
+  boundedEval_sound hM.partrec h
 
-theorem out_complete {w : List Bool} {y : ℕ} (h : y ∈ M w) : ∃ s, hM.out s w = some y := by
-  rw [← hM.code_eval] at h
-  exact Nat.Partrec.Code.evaln_complete.1 h
+theorem out_primrec : Primrec₂ hM.out := boundedEval_primrec hM.partrec
 
-theorem out_primrec : Primrec₂ hM.out :=
-  Nat.Partrec.Code.primrec_evaln.comp (Primrec.pair (Primrec.pair Primrec.fst (Primrec.const _))
-    (Primrec.encode.comp Primrec.snd))
-
-theorem dom_iff {w : List Bool} : (M w).Dom ↔ ∃ s, (hM.out s w).isSome := by
-  constructor
-  · intro h
-    obtain ⟨y, hy⟩ := Part.dom_iff_mem.1 h
-    obtain ⟨s, hs⟩ := hM.out_complete hy
-    exact ⟨s, by simp [hs]⟩
-  · rintro ⟨s, hs⟩
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 hs
-    exact Part.dom_iff_mem.2 ⟨y, hM.out_sound hy⟩
+theorem dom_iff {w : List Bool} : (M w).Dom ↔ ∃ s, (hM.out s w).isSome :=
+  dom_iff_boundedEval hM.partrec
 
 /-! ## Enumerating the halting words -/
 
@@ -387,6 +360,7 @@ theorem omega_lt_one : ΩOf M < 1 := by
   rw [pow_succ] at h3
   omega
 
+/-- On the code of `Ω↾n`, `chaitinG` outputs a number with no `M`-program shorter than `n`. -/
 theorem exists_mem_chaitinG_le_K (n : ℕ) :
     ∃ z, z ∈ hM.chaitinG (Encodable.encode (binPre (ΩOf M) n)) ∧ (n : ℕ∞) ≤ K M z := by
   have hword : wordOf (Encodable.encode (binPre (ΩOf M) n)) = binPre (ΩOf M) n := by
@@ -397,8 +371,7 @@ theorem exists_mem_chaitinG_le_K (n : ℕ) :
   · rw [chaitinG, hword, show (binPre (ΩOf M) n).length = n from length_prefixOf _ _,
       val_binPre hM.omega_lt_one]
     exact Part.mem_map _ hs
-  · refine le_iInf₂ fun w hw => ?_
-    exact_mod_cast hM.le_length_of_mem hspec hw
+  · exact le_K_iff.2 fun w hw => by exact_mod_cast hM.le_length_of_mem hspec hw
 
 /-- **Chaitin's theorem** for a universal machine `M`: the first `n` bits of its halting
 probability have prefix complexity at least `n − c`. -/
@@ -406,15 +379,10 @@ theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.enco
   obtain ⟨c, hc⟩ := hM.invariance hM.chaitinM hM.chaitinM_partrec hM.chaitinM_prefixFree
   refine ⟨c, fun n => ?_⟩
   obtain ⟨z, hz, hK⟩ := hM.exists_mem_chaitinG_le_K n
-  unfold Chaitin.Universal.K
-  rw [ENat.iInf₂_add]
-  refine le_iInf₂ fun x hx => ?_
-  have hxz : z ∈ hM.chaitinM x := Part.mem_bind_iff.2 ⟨_, hx, hz⟩
+  refine le_K_add_iff.2 fun x hx => ?_
   calc (n : ℕ∞) ≤ K M z := hK
     _ ≤ K hM.chaitinM z + c := hc z
-    _ ≤ x.length + c := by
-        gcongr
-        exact iInf₂_le x hxz
+    _ ≤ x.length + c := by gcongr; exact K_le_length (Part.mem_bind_iff.2 ⟨_, hx, hz⟩)
 
 end UniversalMachine
 

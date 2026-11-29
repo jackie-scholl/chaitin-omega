@@ -1,3 +1,4 @@
+import Chaitin.Computability.Output
 import Chaitin.U.Universal.Partrec
 
 /-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
@@ -384,10 +385,6 @@ program text `σ` with `K_U(y) ≤ K_C(y) + 7·|σ|` for every `y`. -/
 theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 7 * σ.length := by
   obtain ⟨σ, hσ⟩ := U_ait_computes C hC hpf
-  refine ⟨σ, fun y => ?_⟩
-  rw [K, ENat.iInf₂_add]
-  refine le_iInf₂ fun w hw => ?_
-  refine (iInf₂_le (σ.toBits ++ w) (by rw [hσ]; exact hw)).trans ?_
-  simp [length_toBits, add_comm]
+  exact ⟨σ, fun y => by simpa [length_toBits] using K_le_of_prefix _ hσ y⟩
 
 end Chaitin.U.Universal

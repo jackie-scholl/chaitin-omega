@@ -62,30 +62,8 @@ theorem not_halts_nul_append (v : Word) : ¬ Halts (nul ++ v) := by
   simp [decode, parse_eq_none_append parse_nul] at hd
 
 @[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
-theorem omega_lt_one : Ω < 1 := by
-  classical
-  let S : Word → Prop := fun w => Halts w ∨ w = nul
-  have hS : PrefixFree S := by
-    rintro u v (hu | rfl) (huv | huv)
-    · exact halts_prefixFree u v hu huv
-    · exact absurd hu (not_halts_of_prefix_nul huv)
-    · exact absurd huv (not_halts_nul_append v)
-    · simpa using huv
-  have hk := kraft S hS
-  have hsplit : ∀ w, (if S w then weight w else 0) =
-      (if Halts w then weight w else 0) + (if w = nul then weight w else 0) := by
-    intro w
-    by_cases hw : w = nul
-    · subst hw
-      have : ¬ Halts nul := by simpa using not_halts_nul_append []
-      simp [S, this]
-    · simp [S, hw]
-  have hΩ : ∑' w, (if Halts w then weight w else 0) = Ω := by simp [Ω, tail]
-  have heq : Ω + weight nul = ∑' w, (if S w then weight w else 0) := by
-    rw [tsum_congr hsplit, tsum_add, hΩ, tsum_ite_eq]
-  have hle : Ω + weight nul ≤ 1 := by rw [heq]; convert hk
-  refine lt_of_lt_of_le (ENNReal.lt_add_right omega_ne_top ?_) hle
-  simp [weight, nul]
+theorem omega_lt_one : Ω < 1 :=
+  tailOf_nil_lt_one halts_prefixFree (fun _ _ h => not_halts_of_prefix_nul h) not_halts_nul_append
 
 /-! ## The binary expansion of `Ω` -/
 

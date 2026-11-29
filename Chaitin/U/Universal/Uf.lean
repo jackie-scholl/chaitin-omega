@@ -1,4 +1,4 @@
-import Chaitin.Computability.Output
+import Chaitin.Computability.Machine
 import Chaitin.U.Run
 
 /-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
@@ -41,20 +41,17 @@ theorem halts_iff_haltsWith {w : Word} : Halts w ↔ ∃ y, HaltsWith w y := by
 
 /-! ## `U` as a partial function -/
 
+/-- `U`'s halting behaviour. -/
+def haltSpec : HaltSpec := ⟨Halts, HaltsWith, fun _ => halts_iff_haltsWith, HaltsWith.unique⟩
+
 /-- `U` as a partial function: defined exactly when `w` halts, with value `outDec` of register
 `a` at the halt. -/
 @[deprecated "The machine U is deprecated in favour of U2 (Chaitin.U2); it is not being extended." (since := "2026-11-28")]
-noncomputable def Uf (w : Word) : Part ℕ :=
-  ⟨Halts w, fun h => outDec (Classical.choose (halts_iff_haltsWith.1 h))⟩
+noncomputable def Uf : Word →. ℕ := haltSpec.fn
 
 theorem Uf_dom {w : Word} : (Uf w).Dom ↔ Halts w := Iff.rfl
 
-theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m := by
-  constructor
-  · rintro ⟨h, rfl⟩
-    exact ⟨_, Classical.choose_spec (halts_iff_haltsWith.1 h), rfl⟩
-  · rintro ⟨y, hy, rfl⟩
-    exact ⟨hy.halts,
-      congrArg outDec ((Classical.choose_spec (halts_iff_haltsWith.1 hy.halts)).unique hy)⟩
+theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m :=
+  HaltSpec.mem_fn
 
 end Chaitin.U.Universal

@@ -1,4 +1,3 @@
-import Mathlib.Computability.PartrecCode
 import Chaitin.Computability.Random
 import Chaitin.Computability.Primrec
 
@@ -20,7 +19,7 @@ open scoped ENNReal
 
 namespace Chaitin.Random
 
-open Chaitin Chaitin.Universal
+open Chaitin
 
 /-! ## Numerals -/
 
@@ -62,18 +61,19 @@ noncomputable def reqWt (i : ℕ) : ℝ := if (req i).isSome then (2 : ℝ)⁻¹
 noncomputable def reqMass (i : ℕ) : ℝ := ∑ j ∈ Finset.range i, reqWt req j
 
 /-- A common denominator exponent for the requests up to `i`. -/
-def bigE (i : ℕ) : ℕ := reqLen req i + 1 + ((List.range i).map (reqLen req)).sum
+def commonExp (i : ℕ) : ℕ := reqLen req i + 1 + ((List.range i).map (reqLen req)).sum
 
-/-- `2^{bigE i} · Sᵢ`. -/
-def numN (i : ℕ) : ℕ :=
-  ((List.range i).map fun j => bif (req j).isSome then 2 ^ (bigE req i - reqLen req j) else 0).sum
+/-- `2^{commonExp i} · Sᵢ`. -/
+def scaledMass (i : ℕ) : ℕ :=
+  ((List.range i).map fun j => bif (req j).isSome then 2 ^ (commonExp req i - reqLen req j) else 0).sum
 
 /-- `⌈Sᵢ 2^{dᵢ+1}⌉`. -/
-def codeT (i : ℕ) : ℕ :=
-  (numN req i + 2 ^ (bigE req i - (reqLen req i + 1)) - 1) / 2 ^ (bigE req i - (reqLen req i + 1))
+def codeVal (i : ℕ) : ℕ :=
+  (scaledMass req i + 2 ^ (commonExp req i - (reqLen req i + 1)) - 1) /
+    2 ^ (commonExp req i - (reqLen req i + 1))
 
 /-- The codeword of request `i`. -/
-def cw (i : ℕ) : List Bool := numeral (reqLen req i + 1) (codeT req i)
+def cw (i : ℕ) : List Bool := numeral (reqLen req i + 1) (codeVal req i)
 
 theorem length_cw (i : ℕ) : (cw req i).length = reqLen req i + 1 := length_numeral _ _
 
@@ -103,59 +103,59 @@ theorem reqMass_le_one (h : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0�
   simp only [ofReal_reqWt]
   exact (sum_le_tsum _).trans h
 
-theorem reqLen_le_bigE {i j : ℕ} (h : j < i) : reqLen req j ≤ bigE req i := by
+theorem reqLen_le_commonExp {i j : ℕ} (h : j < i) : reqLen req j ≤ commonExp req i := by
   have : reqLen req j ≤ ((List.range i).map (reqLen req)).sum :=
     List.le_sum_of_mem (List.mem_map.2 ⟨j, List.mem_range.2 h, rfl⟩)
-  unfold bigE; omega
+  unfold commonExp; omega
 
-theorem le_bigE (i : ℕ) : reqLen req i + 1 ≤ bigE req i := by unfold bigE; omega
+theorem le_commonExp (i : ℕ) : reqLen req i + 1 ≤ commonExp req i := by unfold commonExp; omega
 
-theorem numN_cast (i : ℕ) : (numN req i : ℝ) = 2 ^ bigE req i * reqMass req i := by
-  rw [numN, Nat.cast_list_sum, List.map_map, reqMass, Finset.mul_sum, ← List.sum_toFinset _
+theorem scaledMass_cast (i : ℕ) : (scaledMass req i : ℝ) = 2 ^ commonExp req i * reqMass req i := by
+  rw [scaledMass, Nat.cast_list_sum, List.map_map, reqMass, Finset.mul_sum, ← List.sum_toFinset _
     (List.nodup_range), List.toFinset_range]
   refine Finset.sum_congr rfl fun j hj => ?_
-  have hj' := reqLen_le_bigE req (Finset.mem_range.1 hj)
+  have hj' := reqLen_le_commonExp req (Finset.mem_range.1 hj)
   simp only [Function.comp_apply, reqWt]
   cases (req j).isSome
   · simp
   · simp only [Bool.cond_true, Nat.cast_pow, Nat.cast_ofNat, ite_true]
-    rw [show bigE req i = (bigE req i - reqLen req j) + reqLen req j by omega, pow_add,
+    rw [show commonExp req i = (commonExp req i - reqLen req j) + reqLen req j by omega, pow_add,
       Nat.add_sub_cancel, mul_assoc, ← mul_pow, mul_inv_cancel₀ (by norm_num : (2 : ℝ) ≠ 0),
       one_pow, mul_one]
 
-/-- `codeT` is `⌈Sᵢ 2^{dᵢ+1}⌉`. -/
-theorem codeT_bounds (i : ℕ) :
-    reqMass req i * 2 ^ (reqLen req i + 1) ≤ codeT req i ∧
-      (codeT req i : ℝ) < reqMass req i * 2 ^ (reqLen req i + 1) + 1 := by
+/-- `codeVal` is `⌈Sᵢ 2^{dᵢ+1}⌉`. -/
+theorem codeVal_bounds (i : ℕ) :
+    reqMass req i * 2 ^ (reqLen req i + 1) ≤ codeVal req i ∧
+      (codeVal req i : ℝ) < reqMass req i * 2 ^ (reqLen req i + 1) + 1 := by
   set l := reqLen req i + 1
-  set E := bigE req i
+  set E := commonExp req i
   set K := 2 ^ (E - l) with hK
   have hK1 : 1 ≤ K := Nat.one_le_two_pow
-  have hdm := Nat.div_add_mod (numN req i + K - 1) K
-  have hml := Nat.mod_lt (numN req i + K - 1) (by omega : K > 0)
-  have key : codeT req i * K + (numN req i + K - 1) % K = numN req i + K - 1 := by
-    simp only [codeT]; rw [← hK, mul_comm]; exact hdm
-  have h1 : numN req i ≤ codeT req i * K := by
-    generalize codeT req i * K = P at key ⊢; omega
-  have h2 : codeT req i * K < numN req i + K := by
-    generalize codeT req i * K = P at key ⊢; omega
+  have hdm := Nat.div_add_mod (scaledMass req i + K - 1) K
+  have hml := Nat.mod_lt (scaledMass req i + K - 1) (by omega : K > 0)
+  have key : codeVal req i * K + (scaledMass req i + K - 1) % K = scaledMass req i + K - 1 := by
+    simp only [codeVal]; rw [← hK, mul_comm]; exact hdm
+  have h1 : scaledMass req i ≤ codeVal req i * K := by
+    generalize codeVal req i * K = P at key ⊢; omega
+  have h2 : codeVal req i * K < scaledMass req i + K := by
+    generalize codeVal req i * K = P at key ⊢; omega
   have hE : (2 : ℝ) ^ E = (K : ℝ) * 2 ^ l := by
-    rw [hK, Nat.cast_pow, Nat.cast_ofNat, ← pow_add, Nat.sub_add_cancel (le_bigE req i)]
+    rw [hK, Nat.cast_pow, Nat.cast_ofNat, ← pow_add, Nat.sub_add_cancel (le_commonExp req i)]
   have hKpos : (0 : ℝ) < K := by exact_mod_cast hK1
-  have hN := numN_cast req i
+  have hN := scaledMass_cast req i
   constructor
-  · have : (numN req i : ℝ) ≤ codeT req i * K := by exact_mod_cast h1
+  · have : (scaledMass req i : ℝ) ≤ codeVal req i * K := by exact_mod_cast h1
     rw [hN, hE] at this
     nlinarith
-  · have : (codeT req i : ℝ) * K < numN req i + K := by exact_mod_cast h2
+  · have : (codeVal req i : ℝ) * K < scaledMass req i + K := by exact_mod_cast h2
     rw [hN, hE] at this
     nlinarith
 
-theorem codeT_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
-    (codeT req i : ℝ) + 1 ≤ reqMass req (i + 1) * 2 ^ (d + 1) := by
+theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
+    (codeVal req i : ℝ) + 1 ≤ reqMass req (i + 1) * 2 ^ (d + 1) := by
   have hd : reqLen req i = d := by simp [reqLen, hi]
   have hw : reqWt req i = (2 : ℝ)⁻¹ ^ d := by simp [reqWt, hi, hd]
-  have := (codeT_bounds req i).2
+  have := (codeVal_bounds req i).2
   rw [hd] at this
   rw [reqMass_succ, hw, add_mul, show (2 : ℝ)⁻¹ ^ d * 2 ^ (d + 1) = 2 by
     rw [pow_succ, ← mul_assoc, ← mul_pow, inv_mul_cancel₀ (by norm_num : (2 : ℝ) ≠ 0), one_pow,
@@ -163,17 +163,17 @@ theorem codeT_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
   linarith
 
 theorem val_cw {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req i = some (d, y)) :
-    val (cw req i) = codeT req i := by
+    val (cw req i) = codeVal req i := by
   have hd : reqLen req i = d := by simp [reqLen, hi]
   rw [cw, val_numeral, hd]
   refine Nat.mod_eq_of_lt ?_
-  have h1 := codeT_succ_le req hi
+  have h1 := codeVal_succ_le req hi
   have h2 := hS (i + 1)
-  have : (codeT req i : ℝ) + 1 ≤ 2 ^ (d + 1) := by
+  have : (codeVal req i : ℝ) + 1 ≤ 2 ^ (d + 1) := by
     calc _ ≤ reqMass req (i + 1) * 2 ^ (d + 1) := h1
       _ ≤ 1 * 2 ^ (d + 1) := by gcongr
       _ = _ := one_mul _
-  exact_mod_cast (by linarith : (codeT req i : ℝ) < 2 ^ (d + 1))
+  exact_mod_cast (by linarith : (codeVal req i : ℝ) < 2 ^ (d + 1))
 
 /-- No codeword is a prefix of the codeword of another request. -/
 theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ} (hi : req i = some (di, yi))
@@ -188,21 +188,21 @@ theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ} (hi 
   rw [h, val_cw req hS hi, val_cw req hS hj] at hlo hhi
   rcases Nat.lt_or_gt_of_ne hne with hl | hl
   · -- `i < j`: `(Aᵢ + 1) 2^m ≤ Sᵢ₊₁ 2^{lᵢ} 2^m ≤ Sⱼ 2^{lⱼ} ≤ Aⱼ < (Aᵢ + 1) 2^m`
-    have : ((codeT req i : ℝ) + 1) * 2 ^ v.length ≤ codeT req j :=
+    have : ((codeVal req i : ℝ) + 1) * 2 ^ v.length ≤ codeVal req j :=
       calc _ ≤ reqMass req (i + 1) * 2 ^ (di + 1) * 2 ^ v.length := by
-            gcongr; exact codeT_succ_le req hi
+            gcongr; exact codeVal_succ_le req hi
         _ ≤ reqMass req j * 2 ^ (dj + 1) := by
             rw [hX, ← mul_assoc]; gcongr; exact reqMass_mono req hl
-        _ ≤ codeT req j := hdj ▸ (codeT_bounds req j).1
-    have : (codeT req j : ℝ) < (codeT req i + 1) * 2 ^ v.length := by exact_mod_cast hhi
+        _ ≤ codeVal req j := hdj ▸ (codeVal_bounds req j).1
+    have : (codeVal req j : ℝ) < (codeVal req i + 1) * 2 ^ v.length := by exact_mod_cast hhi
     linarith
   · -- `j < i`: `Aⱼ + 1 ≤ Sⱼ₊₁ 2^{lⱼ} ≤ Sᵢ 2^{lᵢ} 2^m ≤ Aᵢ 2^m ≤ Aⱼ`
-    have : (codeT req j : ℝ) + 1 ≤ codeT req i * 2 ^ v.length :=
-      calc _ ≤ reqMass req (j + 1) * 2 ^ (dj + 1) := codeT_succ_le req hj
+    have : (codeVal req j : ℝ) + 1 ≤ codeVal req i * 2 ^ v.length :=
+      calc _ ≤ reqMass req (j + 1) * 2 ^ (dj + 1) := codeVal_succ_le req hj
         _ ≤ reqMass req i * 2 ^ (di + 1) * 2 ^ v.length := by
             rw [hX, ← mul_assoc]; gcongr; exact reqMass_mono req hl
-        _ ≤ codeT req i * 2 ^ v.length := by gcongr; exact hdi ▸ (codeT_bounds req i).1
-    have : (codeT req i : ℝ) * 2 ^ v.length ≤ codeT req j := by exact_mod_cast hlo
+        _ ≤ codeVal req i * 2 ^ v.length := by gcongr; exact hdi ▸ (codeVal_bounds req i).1
+    have : (codeVal req i : ℝ) * 2 ^ v.length ≤ codeVal req j := by exact_mod_cast hlo
     linarith
 
 /-! ## The machine -/
@@ -248,23 +248,23 @@ theorem reqLen_primrec : Primrec (reqLen req) :=
   Primrec.option_getD.comp (Primrec.option_map hreq (Primrec.fst.comp Primrec.snd).to₂)
     (Primrec.const 0)
 
-theorem bigE_primrec : Primrec (bigE req) :=
+theorem commonExp_primrec : Primrec (commonExp req) :=
   Primrec.nat_add.comp (Primrec.succ.comp (reqLen_primrec hreq))
     (Primrec.list_sum (Primrec.list_map Primrec.list_range ((reqLen_primrec hreq).comp
       Primrec.snd).to₂))
 
-theorem numN_primrec : Primrec (numN req) :=
+theorem scaledMass_primrec : Primrec (scaledMass req) :=
   Primrec.list_sum (Primrec.list_map Primrec.list_range
     (Primrec.cond (Primrec.option_isSome.comp (hreq.comp Primrec.snd))
       (Primrec.nat_pow.comp (Primrec.const 2) (Primrec.nat_sub.comp
-        ((bigE_primrec hreq).comp Primrec.fst) ((reqLen_primrec hreq).comp Primrec.snd)))
+        ((commonExp_primrec hreq).comp Primrec.fst) ((reqLen_primrec hreq).comp Primrec.snd)))
       (Primrec.const 0)).to₂)
 
 theorem cw_primrec : Primrec (cw req) := by
-  have hK := Primrec.nat_pow.comp (Primrec.const 2) (Primrec.nat_sub.comp (bigE_primrec hreq)
+  have hK := Primrec.nat_pow.comp (Primrec.const 2) (Primrec.nat_sub.comp (commonExp_primrec hreq)
     (Primrec.succ.comp (reqLen_primrec hreq)))
   exact numeral_primrec.comp (Primrec.succ.comp (reqLen_primrec hreq))
-    (Primrec.nat_div.comp (Primrec.nat_sub.comp (Primrec.nat_add.comp (numN_primrec hreq) hK)
+    (Primrec.nat_div.comp (Primrec.nat_sub.comp (Primrec.nat_add.comp (scaledMass_primrec hreq) hK)
       (Primrec.const 1)) hK)
 
 theorem kcM_partrec : Partrec (kcM req) := by
@@ -285,7 +285,7 @@ at most `1` are met by `M` up to a constant.
 
 The textbook version takes a c.e. set of requests. Asking for `Primrec req` loses nothing: a c.e.
 set is enumerated with `none` at the stages where nothing new appears, and that padded
-enumeration is primitive recursive. `mlReq` is built this way, running the test's enumeration
+enumeration is primitive recursive. `testReq` is built this way, running the test's enumeration
 for a bounded number of steps. -/
 theorem UniversalMachine.kraft_chaitin {M : List Bool →. ℕ} (hM : UniversalMachine M)
     {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
@@ -295,7 +295,7 @@ theorem UniversalMachine.kraft_chaitin {M : List Bool →. ℕ} (hM : UniversalM
   obtain ⟨c, hc⟩ := hM.invariance (kcM req) (kcM_partrec hreq) (kcM_prefixFree req hS)
   refine ⟨1 + c, fun i d y hi => ?_⟩
   have hK : K (kcM req) y ≤ (d + 1 : ℕ) := by
-    refine (iInf₂_le (cw req i) (mem_kcM req hS hi)).trans ?_
+    refine (K_le_length (mem_kcM req hS hi)).trans ?_
     rw [length_cw]
     simp [reqLen, hi]
   calc K M y ≤ K (kcM req) y + c := hc y

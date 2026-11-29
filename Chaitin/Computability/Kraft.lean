@@ -19,8 +19,10 @@ namespace Chaitin
 
 noncomputable section
 
+/-- The weight `2^{-|w|}` of a word: the measure of the sequences that start with `w`. -/
 def weight (w : List Bool) : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ w.length
 
+/-- No word of `S` is a proper prefix of another. -/
 def PrefixFree {α : Type*} (S : List α → Prop) : Prop := ∀ u v, S u → S (u ++ v) → v = []
 
 /-! ## Splitting a sum over strings by the first letter -/
@@ -51,6 +53,7 @@ Over an alphabet of `k` letters, a string `w` weighs `k^{-|w|}`. For bits this i
 def lweight {α : Type*} [Fintype α] (w : List α) : ℝ≥0∞ := (Fintype.card α : ℝ≥0∞)⁻¹ ^ w.length
 
 open Classical in
+/-- Kraft's inequality for the words of length at most `n`. -/
 theorem kraft_bounded {α : Type*} [Fintype α] (n : Nat) : ∀ S : List α → Prop, PrefixFree S →
     ∑' w, (if S w ∧ w.length ≤ n then lweight w else 0) ≤ 1 := by
   induction n with
@@ -100,6 +103,7 @@ theorem tsum_le_of_length_le {α : Type*} {S : List α → Prop} {g : List α �
     _ ≤ x := h _
 
 open Classical in
+/-- Kraft's inequality over a finite alphabet. -/
 theorem kraft_list {α : Type*} [Fintype α] (S : List α → Prop) (hS : PrefixFree S) :
     ∑' w, (if S w then lweight w else 0) ≤ 1 :=
   tsum_le_of_length_le fun n => kraft_bounded n S hS
@@ -113,6 +117,7 @@ theorem kraft (S : List Bool → Prop) (hS : PrefixFree S) :
     ∑' w, (if S w then weight w else 0) ≤ 1 := by
   simpa [lweight_bool] using kraft_list S hS
 
+/-- Split a sum over bit strings on the first bit. -/
 theorem tsum_word (f : List Bool → ℝ≥0∞) :
     ∑' w, f w = f [] + (∑' u, f (false :: u) + ∑' u, f (true :: u)) := by
   rw [tsum_list, Fintype.sum_bool, add_comm (∑' u, f (true :: u))]
@@ -199,6 +204,33 @@ theorem weight_le_tailOf_nil_of_finset {S : List Bool → Prop} (F : Finset (Lis
         Finset.sum_congr rfl fun w hw => by simp [hF w hw]
     _ ≤ ∑' w, (if S w then weight w else 0) := sum_le_tsum _
     _ = tailOf S [] := by simp [tailOf]
+
+/-- A prefix-free set `S` has mass below `1` when it leaves room for a word `w`: no prefix of `w`
+and no extension of `w` is in `S`. -/
+theorem tailOf_nil_lt_one {S : List Bool → Prop} (hS : PrefixFree S) {w : List Bool}
+    (hpre : ∀ u v, u ++ v = w → ¬ S u) (hext : ∀ v, ¬ S (w ++ v)) : tailOf S [] < 1 := by
+  classical
+  let S' : List Bool → Prop := fun u => S u ∨ u = w
+  have hS' : PrefixFree S' := by
+    rintro u v (hu | rfl) (huv | huv)
+    · exact hS u v hu huv
+    · exact absurd hu (hpre u v huv)
+    · exact absurd huv (hext v)
+    · simpa using huv
+  have hw : ¬ S w := by simpa using hext []
+  have hsplit : ∀ u, (if S' u then weight u else 0) =
+      (if S u then weight u else 0) + (if u = w then weight u else 0) := by
+    intro u
+    by_cases hu : u = w
+    · subst hu; simp [S', hw]
+    · simp [S', hu]
+  have heq : tailOf S [] + weight w = ∑' u, (if S' u then weight u else 0) := by
+    rw [tsum_congr hsplit, tsum_add, tsum_ite_eq]
+    simp [tailOf]
+  have hle : tailOf S [] + weight w ≤ 1 := by rw [heq]; convert kraft S' hS'
+  have hT : tailOf S [] ≠ ⊤ :=
+    ne_top_of_le_ne_top ENNReal.one_ne_top ((tailOf_le_weight hS []).trans (by simp [weight]))
+  exact lt_of_lt_of_le (ENNReal.lt_add_right hT (by simp [weight])) hle
 
 end
 

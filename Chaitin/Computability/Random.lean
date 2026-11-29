@@ -3,6 +3,7 @@ import Mathlib.Algebra.Order.Floor.Semifield
 import Mathlib.Basic.Real.Basic
 import Chaitin.Computability.Kraft
 import Chaitin.Computability.Output
+import Chaitin.Computability.Search
 
 /-!
 # Randomness: the statements
@@ -23,7 +24,7 @@ open scoped ENNReal
 
 namespace Chaitin.Random
 
-open Chaitin Chaitin.Universal
+open Chaitin
 
 /-! ## Words -/
 
@@ -39,40 +40,6 @@ theorem prefixOf_succ (x : ℕ → Bool) (n : ℕ) : prefixOf x (n + 1) = prefix
 theorem take_prefixOf (x : ℕ → Bool) {m n : ℕ} (h : m ≤ n) :
     (prefixOf x n).take m = prefixOf x m := by
   simp [prefixOf, ← List.map_take, List.take_range, min_eq_left h]
-
-/-- A word as a binary numeral, most significant bit first. -/
-def val (w : List Bool) : ℕ := w.foldl (fun a b => 2 * a + b.toNat) 0
-
-theorem foldl_val (w : List Bool) (a : ℕ) :
-    w.foldl (fun a b => 2 * a + b.toNat) a = a * 2 ^ w.length + val w := by
-  induction w generalizing a with
-  | nil => simp [val]
-  | cons b w ih =>
-    simp only [List.foldl_cons, val, List.length_cons]
-    rw [ih, ih (2 * 0 + b.toNat)]
-    ring
-
-theorem val_append (u v : List Bool) : val (u ++ v) = val u * 2 ^ v.length + val v := by
-  rw [val, List.foldl_append, foldl_val]; rfl
-
-theorem val_append_singleton (w : List Bool) (b : Bool) : val (w ++ [b]) = 2 * val w + b.toNat := by
-  rw [val_append, List.length_singleton, pow_one, mul_comm]; simp [val]
-
-theorem val_cons (b : Bool) (w : List Bool) : val (b :: w) = b.toNat * 2 ^ w.length + val w := by
-  rw [show b :: w = [b] ++ w from rfl, val_append]; simp [val]
-
-theorem val_lt (w : List Bool) : val w < 2 ^ w.length := by
-  induction w with
-  | nil => simp [val]
-  | cons b w ih =>
-    rw [val_cons, List.length_cons, pow_succ]
-    cases b <;> grind
-
-/-- The dyadic interval of `u` contains that of `u ++ v`. -/
-theorem val_append_mem (u v : List Bool) :
-    val u * 2 ^ v.length ≤ val (u ++ v) ∧ val (u ++ v) < (val u + 1) * 2 ^ v.length := by
-  rw [val_append, add_one_mul]
-  exact ⟨Nat.le_add_right _ _, Nat.add_lt_add_left (val_lt v) _⟩
 
 /-! ## Unbounded search for a total test -/
 
@@ -129,10 +96,12 @@ theorem ofReal_toReal_mul (hx : x ≠ ⊤) (n : ℕ) :
   rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg, ENNReal.ofReal_toReal hx]
   norm_num
 
+/-- `⌊2ⁿ x⌋ ≤ 2ⁿ x`. -/
 theorem binA_le (hx : x ≠ ⊤) (n : ℕ) : (binA x n : ℝ≥0∞) ≤ x * 2 ^ n := by
   rw [← ofReal_toReal_mul hx, ← ENNReal.ofReal_natCast]
   exact ENNReal.ofReal_le_ofReal (Nat.floor_le (by positivity [ENNReal.toReal_nonneg (a := x)]))
 
+/-- `2ⁿ x < ⌊2ⁿ x⌋ + 1`. -/
 theorem lt_binA (hx : x ≠ ⊤) (n : ℕ) : x * 2 ^ n < binA x n + 1 := by
   rw [← ofReal_toReal_mul hx]
   have := Nat.lt_floor_add_one (x.toReal * 2 ^ n)

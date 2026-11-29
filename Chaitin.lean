@@ -12,10 +12,12 @@ import Chaitin.U2.Jobs
 import Chaitin.U2.JobsSound
 import Chaitin.Computability.Kraft
 import Chaitin.Computability.Output
+import Chaitin.Computability.Evaln
 import Chaitin.Computability.TM2
 import Chaitin.Computability.Search
 import Chaitin.Computability.PartrecTM2
 import Chaitin.Computability.EncIn
+import Chaitin.Computability.Machine
 import Chaitin.U2.Universal.Render
 import Chaitin.U2.Universal.Run
 import Chaitin.U2.Universal.Macros

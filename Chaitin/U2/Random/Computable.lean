@@ -6,16 +6,14 @@ import Chaitin.U2.Universal.AIT
 /-!
 # U2 is effective
 
-As for `U`: `haltReg s w` is register `a` when `w` halts at step
-`s + 1`, and `none` otherwise. It is primitive recursive (from `decode_primrec` and
-`run_primrec`), so U2 is a partial computable function (`Uf_partrec`) and its domain is c.e.
-(`halts_re`).
+`haltReg s w` is register `a` when `w` halts at step `s + 1`, and `none` otherwise. It is
+primitive recursive (from `decode_primrec` and `run_primrec`), so U2 is a partial computable
+function (`Uf_partrec`) and its domain is c.e. (`halts_re`).
 -/
 
 namespace Chaitin.U2
 
 open Chaitin.U2.Universal
-open Chaitin.Universal (outDec)
 
 /-- Register `a`, if `w` halts at step `s + 1`. -/
 def haltReg (s : ℕ) (w : Word) : Option ℕ :=
@@ -48,10 +46,6 @@ theorem haltsWith_iff {w : Word} {y : ℕ} : HaltsWith w y ↔ ∃ s, haltReg s 
   · rintro ⟨P, d, hd, n, c, h1, h2, h3⟩; exact ⟨n, P, d, hd, c, h1, h2, h3⟩
   · rintro ⟨n, P, d, hd, c, h1, h2, h3⟩; exact ⟨P, d, hd, n, c, h1, h2, h3⟩
 
-theorem haltReg_unique {s s' : ℕ} {w : Word} {y y' : ℕ} (h : haltReg s w = some y)
-    (h' : haltReg s' w = some y') : y = y' :=
-  (haltsWith_iff.2 ⟨s, h⟩).unique (haltsWith_iff.2 ⟨s', h'⟩)
-
 theorem haltReg_primrec : Primrec₂ haltReg := by
   refine Primrec.option_bind (decode_primrec.comp Primrec.snd) ?_
   have hP : Primrec fun q : (ℕ × Word) × (Program × List Bool) => q.2.1 :=
@@ -65,27 +59,12 @@ theorem haltReg_primrec : Primrec₂ haltReg := by
       (config_regs_primrec.comp Primrec.snd) (Primrec.const 0)))
     (Primrec.const none)
 
-theorem Uf_eq (w : Word) : Uf w = (Nat.rfindOpt fun s => haltReg s w).map outDec := by
-  refine Part.ext fun m => ?_
-  rw [mem_Uf, Part.mem_map_iff]
-  constructor
-  · rintro ⟨y, hy, rfl⟩
-    obtain ⟨s, hs⟩ := haltsWith_iff.1 hy
-    obtain ⟨r, hr⟩ := Part.dom_iff_mem.1 ((Nat.rfindOpt_dom (f := fun s => haltReg s w)).2 ⟨s, y, hs⟩)
-    obtain ⟨s', hs'⟩ := Nat.rfindOpt_spec hr
-    obtain rfl := haltReg_unique hs hs'
-    exact ⟨_, hr, rfl⟩
-  · rintro ⟨r, hr, rfl⟩
-    obtain ⟨s, hs⟩ := Nat.rfindOpt_spec hr
-    exact ⟨r, haltsWith_iff.2 ⟨s, hs⟩, rfl⟩
-
 /-- U2 is a partial computable function. -/
-theorem Uf_partrec : Partrec Uf := by
-  rw [funext Uf_eq]
-  exact (Partrec.rfindOpt (haltReg_primrec.to_comp.comp Computable.snd Computable.fst).to₂).map
-    (Chaitin.Random.outDec_primrec.to_comp.comp Computable.snd).to₂
+theorem Uf_partrec : Partrec Uf :=
+  HaltSpec.fn_partrec (H := haltSpec) (fun _ _ => haltsWith_iff) haltReg_primrec
 
 /-- The domain of U2 is computably enumerable. -/
-theorem halts_re : REPred Halts := Uf_partrec.dom_re.of_eq fun _ => Iff.rfl
+theorem halts_re : REPred Halts :=
+  HaltSpec.halts_re (H := haltSpec) (fun _ _ => haltsWith_iff) haltReg_primrec
 
 end Chaitin.U2
