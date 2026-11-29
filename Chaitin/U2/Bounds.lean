@@ -1,4 +1,3 @@
-import Mathlib.Tactic.FinCases
 import Chaitin.U2.Omega
 import Chaitin.U2.Explore
 import Chaitin.U2.DeadSound
@@ -11,8 +10,8 @@ import Chaitin.U2.DeadSound
 does the same with `deadFrom`. The steps:
 * `brent_holds`: each outcome of `brent` is what the run does (`Outcome.Holds`);
 * `tailOf_eq_codes`: at a symbol boundary in program text, the mass below a prefix is the sum
-  over the 16 symbols, since no word ends inside a symbol (`not_halts_partial`), and
-  `parse_toBits`: the 4 bits of a symbol parse as `feed` does;
+  over the 16 symbols, since no word ends inside a symbol (`not_halts_partial`), and the 4 bits
+  of a symbol parse as `feed` reads it (`foldlM_toBits`, `Chaitin.U2.ParseFacts`);
 * `Tally.Bounds`: what a tally (`Chaitin.U2.Tally`, in units of `2^{-n} / D`) bounds below a
   prefix, built from the leaves (`bounds_leaf`, `bounds_open`, `bounds_dead`) and the splits
   (`bounds_codes`, `Tally.Bounds.add`); `omega2_bounds_of_tally` turns it into bounds on `Ω_U2`.
@@ -220,35 +219,6 @@ end Data
 
 /-! ## Program text -/
 
-theorem feedBit_text {s : PState} (hm : ∀ bits, s.mode ≠ .data bits) (n acc : Nat) (b : Bool) :
-    BState.feedBit ⟨s, n, acc⟩ b =
-      if n + 1 < 4 then
-        (if viable s (n + 1) (2 * acc + b.toNat) then some ⟨s, n + 1, 2 * acc + b.toNat⟩
-          else none)
-      else if h : 2 * acc + b.toNat < 16 then (feed s ⟨_, h⟩).map (⟨·, 0, 0⟩) else none := by
-  unfold BState.feedBit
-  cases hmd : s.mode with
-  | data bits => exact absurd hmd (hm bits)
-  | _ => rfl
-
-/-- Fewer than 4 bits after a symbol boundary leave the parser inside the symbol. -/
-theorem foldlM_partial {s : PState} (hm : ∀ bits, s.mode ≠ .data bits) :
-    ∀ (q : Word) (n acc : Nat), n + q.length < 4 → ∀ t,
-      q.foldlM BState.feedBit ⟨s, n, acc⟩ = some t → t.ps = s := by
-  intro q
-  induction q with
-  | nil =>
-    intro n acc _ t ht
-    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at ht
-    rw [← ht]
-  | cons b q ih =>
-    intro n acc hl t ht
-    simp only [List.length_cons] at hl
-    rw [List.foldlM_cons, feedBit_text hm, ite_eq_left (by omega)] at ht
-    split_ifs at ht
-    · exact ih (n + 1) _ (by omega) t (by simpa using ht)
-    · simp at ht
-
 theorem not_halts_partial {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
     (hm : ∀ bits, s.mode ≠ .data bits) (q : Word) (hq : q.length < 4) : ¬ Halts (p ++ q) := by
   apply not_halts_of_decode_none
@@ -261,58 +231,7 @@ theorem not_halts_partial {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 
     have := foldlM_partial hm q 0 0 (by omega) t ht
     simp only [Option.bind_some, PState.finish, this]
 
-theorem viable_of_feed {s : PState} {c : Code} {x : PState} (h : feed s c = some x) (n : Nat) :
-    viable s n (c.val >>> (4 - n)) = true := by
-  unfold viable
-  rw [List.any_eq_true]
-  exact ⟨c, List.mem_finRange c, by simp [h]⟩
-
-theorem toBits_eq (c : Code) : c.toBits =
-    [decide (c.val / 8 % 2 = 1), decide (c.val / 4 % 2 = 1), decide (c.val / 2 % 2 = 1),
-      decide (c.val % 2 = 1)] := by
-  fin_cases c <;> decide
-
-/-- After each bit of a symbol, the parser's accumulator holds the leading bits of its code. -/
-theorem toBits_acc (c : Code) :
-    (decide (c.val / 8 % 2 = 1)).toNat = c.val >>> 3 ∧
-    2 * (c.val >>> 3) + (decide (c.val / 4 % 2 = 1)).toNat = c.val >>> 2 ∧
-    2 * (c.val >>> 2) + (decide (c.val / 2 % 2 = 1)).toNat = c.val >>> 1 ∧
-    2 * (c.val >>> 1) + (decide (c.val % 2 = 1)).toNat = c.val := by
-  revert c
-  decide
-
-theorem parse_toBits {s : PState} (hm : ∀ bits, s.mode ≠ .data bits) (c : Code) :
-    c.toBits.foldlM BState.feedBit ⟨s, 0, 0⟩ = (feed s c).map (⟨·, 0, 0⟩) := by
-  obtain ⟨e1, e2, e3, e4⟩ := toBits_acc c
-  rw [toBits_eq]
-  cases hf : feed s c with
-  | none => simp [feedBit_text hm, e1, e2, e3, e4, hf]
-  | some x =>
-    have h1 := viable_of_feed hf 1
-    have h2 := viable_of_feed hf 2
-    have h3 := viable_of_feed hf 3
-    simp only [Nat.reduceSub] at h1 h2 h3
-    simp [feedBit_text hm, e1, e2, e3, e4, h1, h2, h3, hf]
-
-theorem parse_append_code {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) (c : Code) :
-    parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
-  rw [parse_append, hp, Option.bind_some, parse_toBits hm]
-
-theorem length_append_code (p : Word) (c : Code) (b : Nat) :
-    p.length + (b + 4) = (p ++ c.toBits).length + b := by
-  simp [Code.toBits_length]; omega
-
-theorem PState.finish_eq_none_iff {s : PState} : s.finish = none ↔ ∀ bits, s.mode ≠ .data bits := by
-  unfold PState.finish
-  split <;> simp_all
-
 /-! ## Splitting the mass over the next symbol -/
-
-/-- Every bit string of length `k`, in lexicographic order. -/
-def bitStrings : Nat → List Word
-  | 0 => [[]]
-  | k + 1 => (bitStrings k).map (false :: ·) ++ (bitStrings k).map (true :: ·)
 
 theorem tailOf_eq_bitStrings (S : Word → Prop) : ∀ k p, (∀ v : Word, v.length < k → ¬ S (p ++ v)) →
     tailOf S p = ((bitStrings k).map fun v => tailOf S (p ++ v)).sum := by
@@ -326,8 +245,6 @@ theorem tailOf_eq_bitStrings (S : Word → Prop) : ∀ k p, (∀ v : Word, v.len
       ih (p ++ [true]) (fun v hv => by simpa using h (true :: v) (by simp; omega))]
     simp only [bitStrings, List.map_append, List.map_map, List.sum_append, Function.comp_def,
       List.append_assoc, List.singleton_append]
-
-theorem bitStrings_four : bitStrings 4 = (List.finRange 16).map Code.toBits := by decide
 
 theorem tailOf_eq_codes {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
     (hm : ∀ bits, s.mode ≠ .data bits) :

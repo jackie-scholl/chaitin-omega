@@ -91,9 +91,6 @@ theorem run_app (P : Program) (u : List Bool) :
 
 /-! ## Reading data after `%` -/
 
-theorem parse_append (w u : Word) : parse (w ++ u) = (parse w).bind (u.foldlM BState.feedBit) := by
-  simp [parse, List.foldlM_append]
-
 theorem decode_append {w : Word} {P : Program} {d : List Bool} (h : decode w = some (P, d))
     (u : Word) : decode (w ++ u) = some (P, d ++ u) := by
   unfold decode at h ⊢
