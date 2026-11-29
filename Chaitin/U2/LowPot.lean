@@ -147,6 +147,59 @@ def qOf (prm : DBParams) (B : List Instr) : Nat :=
     | _ => 0
   else 0
 
+/-- The lower end of the table `tb` at `a0` if `a0` is its node `0`, as `dataLo` takes it
+(`lo0_mkTable`). -/
+def BTable.lo0 (tb : BTable) (a0 : DConf) : Nat :=
+  if tb.nodes[0]? == some a0 then tb.lo.getD 0 0 else 0
+
+theorem lo0_mkTable (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) :
+    (mkTable P prm pc regs).lo0 (DConf.ofConcrete prm.cap pc regs) = dataLo P prm pc regs := by
+  unfold mkTable dataLo BTable.lo0
+  rcases hB : bBuild P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs) with ⟨G, idx⟩
+  by_cases hok : G.ok P prm.cap = true <;> simp [hB, hok]
+
+/-- `qOf`, with the table of `Q` at its first read where `qOf` takes `dataLo` there, built once
+for both: the full table `mkTable`, whose lower end at its first node is `dataLo`
+(`qOfTab_fst`, `qOfTab_snd`). -/
+def qOfTab (prm : DBParams) (B : List Instr) : Nat × Option (Config × BTable) :=
+  let Q := progQ B
+  if B.all fun i => i.regsBelow Q.nregs && i != .halt then
+    match outcome Q qFuel [] with
+    | .halt => (potD, none)
+    | .eof c =>
+      if (Q.body.toList.drop c.pc).all (!·.isEq) then (potD, none)
+      else
+        let tb := mkTable Q prm c.pc c.regs
+        (tb.lo0 (DConf.ofConcrete prm.cap c.pc c.regs), some (c, tb))
+    | _ => (0, none)
+  else (0, none)
+
+theorem qOfTab_fst (prm : DBParams) (B : List Instr) : (qOfTab prm B).1 = qOf prm B := by
+  unfold qOfTab qOf
+  simp only
+  split
+  · split <;> (try split) <;> simp [lo0_mkTable]
+  · rfl
+
+/-- The table of `qOfTab` is `mkTable` of `Q` at the configuration where its run on the empty data
+first reads. -/
+theorem qOfTab_snd {prm : DBParams} {B : List Instr} {c : Config} {tb : BTable}
+    (h : (qOfTab prm B).2 = some (c, tb)) :
+    outcome (progQ B) qFuel [] = .eof c ∧ tb = mkTable (progQ B) prm c.pc c.regs := by
+  unfold qOfTab at h
+  simp only at h
+  split at h
+  · split at h
+    · simp at h
+    · next c' hc =>
+      split at h
+      · simp at h
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨hc, rfl⟩
+    · simp at h
+  · simp at h
+
 /-- The straight-line bound at `s` given `q`, the value of `qOf` at `s.done`. -/
 def potLoQ (F : Array Nat) (s : PState) (q : Nat) : Nat :=
   let f := slAt F s

@@ -295,6 +295,10 @@ its bound:
   the text right there (`hmass_straight`), so the open text is charged from below too (`potLo`).
   What it misses is the text inside an unfinished `=` and the completions through `=`.
 
+The children of a text node that finish the same instruction share one text check, one `qOf`
+and the data table of `%` (`exploreTextS`), which gives the same tally as computing them per
+child (`exploreTextS_eq`).
+
 `omega2_bounds_with` gives bounds for any `Kit`: explorer `Parts` (a dead check, text check, leaf
 charger, upper and lower potential, and which open text to expand) with their soundness; `omega2_bounds` is the default `u2Bounds fuel R E Ed`, and `omega2_bounds_jobs` the
 same for its job values `u2JobVal` over any frontier of the text tree. The thresholds stop text

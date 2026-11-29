@@ -4,7 +4,9 @@ import Chaitin.U2.Compare
 # `omega u2-study`: where the gap and the time of `u2-run` go
 
 `u2-study R [every] [seed] [extra] [msample] [target]` values the jobs of `u2-run R` (the splits
-`runSplits R target`) with an instrumented copy of the job value `u2JobVal` and prints:
+`runSplits R target`) with an instrumented copy of the job value `u2JobVal` and prints (the copy
+computes the text check and `qOf` per child, as `jobValQ` does, with the same values as
+`u2JobVal` by `Chaitin.U2.u2JobVal_eq`):
 
 * the gap split into open text (upper charge `2^b · pot`, lower charge `2^b · potL`), data leaves
   and undecided runs, which `Tally` cannot do since it merges the lower charges of open text into

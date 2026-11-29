@@ -24,7 +24,8 @@ and the open text leaves (`exploreTextWith_sound`), and, for the jobs, with the 
   sound charger, a potential that bounds open text from above (`PotUpper`) and a lower potential
   that bounds it from below (`PotLower`), all in units of `1 / potD`;
 * `omega2_bounds` for `u2Bounds` (with `u2Kit`, whose `potLo` is sound by `tailOf_ge_potLo`, and
-  `qOf` cached: `exploreTextQ_sound`), and `omega2_bounds_jobs` for its jobs.
+  `qOf` cached: `exploreTextQ_sound`, and shared among siblings: `exploreTextS_eq`), and
+  `omega2_bounds_jobs` for its jobs.
 -/
 
 open scoped ENNReal
@@ -297,6 +298,129 @@ theorem exploreTextQ_sound {α : Type} (K : Kit α) {F : Array Nat} {prm : DBPar
     rw [h]
   · rfl
 
+/-! ## Sharing among siblings -/
+
+/-- At an instruction boundary the text check depends only on the finished code and the
+registers. -/
+def TextCheck.Keyed (chk : TextCheck) : Prop :=
+  ∀ s t, s.atBoundary = true → t.atBoundary = true → s.done = t.done → s.nregs = t.nregs →
+    chk s = chk t
+
+theorem textCheckWith_keyed (T budget : Nat) : (textCheckWith T budget).Keyed := by
+  intro s t hs ht hd hn
+  simp only [textCheckWith, textDead, hs, ht, hd, hn]
+
+theorem textCheck_keyed : textCheck.Keyed := textCheckWith_keyed _ _
+
+theorem brentS_of_outcome_eof {P : Program} {fuel : Nat} {d : List Bool} {c : Config}
+    (h : outcome P fuel d = .eof c) :
+    ∃ m sp pow lam, brentS P fuel (P.start d) (P.start d) 1 0 = .eof m sp c pow lam := by
+  unfold outcome at h
+  generalize brentS P fuel (P.start d) (P.start d) 1 0 = r at h ⊢
+  cases r <;> simp_all [Stop.toOutcome]
+
+/-- A data node whose run reads past its data at `c'` gives the same tally from the state built
+at `c'` as from none. -/
+theorem exploreData_build {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat)
+    (P : Program) (b : Nat) {n : Nat} {sp c : Config} {pow lam m : Nat} {sp' c' : Config}
+    {pow' lam' : Nat} (h : brentS P n sp c pow lam = .eof m sp' c' pow' lam') :
+    exploreData dead D ch Ed P (some (ch.build P c')) b n sp c pow lam =
+      exploreData dead D ch Ed P none b n sp c pow lam := by
+  rw [exploreData, exploreData, h]
+  rfl
+
+theorem exploreDataM_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = chargerTable prm)
+    (fuel Ed : Nat) {m : Option Memo} (hm : ∀ mm, m = some mm → mm.q.get = qOfTab prm mm.key.1)
+    (P : Program) (b : Nat) (d : List Bool) :
+    exploreDataM K fuel Ed m P b d = exploreDataS K.dead potD K.ch Ed P fuel b d := by
+  unfold exploreDataM exploreDataS
+  simp only
+  split
+  · next mm =>
+    split
+    · next hc =>
+      obtain ⟨rfl, rfl, rfl, -⟩ := hc
+      rw [hm mm rfl]
+      cases hq : (qOfTab prm mm.key.1).2 with
+      | none => rfl
+      | some ct =>
+        obtain ⟨cf, tb⟩ := ct
+        obtain ⟨ho, rfl⟩ := qOfTab_snd hq
+        obtain ⟨_, _, _, _, hb⟩ := brentS_of_outcome_eof ho
+        have := exploreData_build K.dead potD K.ch Ed (progQ mm.key.1) b hb
+        rw [hch] at this ⊢
+        exact this
+    · rfl
+  · rfl
+
+theorem memoAt_spec {chk : TextCheck} {prm : DBParams} {s : PState} {mm : Memo}
+    (h : memoAt chk prm s = some mm) :
+    ∃ s0, s0.atBoundary = true ∧ mm.key = (s0.done, s0.nregs) ∧ mm.dead = chk s0 ∧
+      mm.q.get = qOfTab prm s0.done := by
+  unfold memoAt at h
+  obtain ⟨s0, hs0, rfl⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some hs0
+  obtain ⟨-, hf⟩ := Option.filter_eq_some_iff.mp hc
+  simp only [Bool.and_eq_true] at hf
+  exact ⟨s0, hf.2, rfl, rfl, rfl⟩
+
+theorem qCache_eq {prm : DBParams} {qc : List Instr × Nat} {s : PState}
+    (hq : qc = (s.done, qOf prm s.done)) (B : List Instr) : qCache prm qc B = (B, qOf prm B) := by
+  unfold qCache
+  split
+  · next h => subst hq; simp only at h; rw [h]
+  · rfl
+
+/-- **Sharing among siblings changes nothing**: `exploreTextS` is `exploreTextQ`, for a text
+check that depends only on the finished code and the registers at an instruction boundary and
+the charger `chargerTable`. -/
+theorem exploreTextS_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = chargerTable prm)
+    (hchk : K.chk.Keyed) (fuel : Nat) (F : Array Nat) (E Ed : Nat) :
+    ∀ (b : Nat) (qc : List Instr × Nat) (s : PState), qc = (s.done, qOf prm s.done) →
+      exploreTextS K fuel F prm E Ed b qc s = exploreTextQ K fuel F prm E Ed b qc s
+  | b + 4, qc, s, hq => by
+    rw [exploreTextS, exploreTextQ, exploreTextWith, walkText]
+    split
+    · refine congrArg (fun f => List.foldr f Tally.tnode (List.finRange 16))
+        (funext fun c => funext fun acc => congrArg (· + acc) ?_)
+      cases hf : feed s c with
+      | none => rfl
+      | some s' =>
+        simp only
+        cases hfin : s'.finish with
+        | some x =>
+          obtain ⟨P, d⟩ := x
+          simp only [Thunk.get]
+          refine exploreDataM_eq hch fuel Ed (fun mm h => ?_) P b d
+          obtain ⟨s0, -, hk, -, hq⟩ := memoAt_spec h
+          rw [hq, hk]
+        | none =>
+          simp only
+          split
+          · next mm hmm =>
+            have hmm : Memo.for (memoAt K.chk prm s) s' = some mm := by
+              split at hmm
+              · exact hmm
+              · cases hmm
+            obtain ⟨hb, hk⟩ := Option.filter_eq_some_iff.mp hmm |>.2 |> fun h => by
+              simpa only [Bool.and_eq_true, decide_eq_true_eq] using h
+            obtain ⟨s0, hs0, hkey, hdead, hqq⟩ := memoAt_spec (Option.filter_eq_some_iff.mp hmm).1
+            rw [hkey] at hk
+            simp only [Prod.mk.injEq] at hk
+            have hd : mm.dead = K.chk s' := by rw [hdead]; exact hchk _ _ hs0 hb hk.1 hk.2
+            rw [hd]
+            split
+            · rfl
+            · rw [hqq, qOfTab_fst, hkey, hk.1, qCache_eq hq,
+                exploreTextS_eq hch hchk fuel F E Ed b _ s' rfl]
+              rfl
+          · split
+            · rfl
+            · rw [qCache_eq hq, exploreTextS_eq hch hchk fuel F E Ed b _ s' rfl]
+              rfl
+    · rfl
+  | 0, qc, s, _ | 1, qc, s, _ | 2, qc, s, _ | 3, qc, s, _ => rfl
+
 /-! ## Bounds on `Ω_U2` -/
 
 /-- **Bounds on `Ω_U2` from the combined explorer**, for any kit: a sound dead check, a sound
@@ -316,7 +440,7 @@ theorem omega2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo,
   simp only [u2Bounds, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   have hs := exploreTextQ_sound u2Kit u2Kit_potL fuel E Ed R _ PState.init [] rfl OpenText.init
-  rw [u2Kit_parts] at hs
+  rw [u2Kit_parts, ← exploreTextS_eq rfl textCheck_keyed fuel slTable E Ed R _ _ rfl] at hs
   exact omega2_bounds_of_root (by simp [potD]) hs
 
 /-! ## Jobs -/
@@ -334,6 +458,21 @@ theorem jobValQ_sound {α : Type} (K : Kit α) {F : Array Nat} {prm : DBParams}
     split
     · next hk => exact bounds_dead (K.chk_ok _ _ hp hk) rfl _
     · exact exploreTextQ_sound K hF fuel E Ed _ _ s p rfl ⟨hp, PState.finish_eq_none_iff.mp hfin⟩
+
+/-- `jobValS` is `jobValQ`, as `exploreTextS_eq`. -/
+theorem jobValS_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = chargerTable prm)
+    (hchk : K.chk.Keyed) (F : Array Nat) (fuel E Ed : Nat) (j : Job) :
+    jobValS K F prm fuel E Ed j = jobValQ K F prm fuel E Ed j := by
+  unfold jobValS jobValQ
+  split
+  · rfl
+  · split
+    · rfl
+    · exact exploreTextS_eq hch hchk fuel F E Ed _ _ _ rfl
+
+theorem u2JobVal_eq (fuel E Ed : Nat) (j : Job) :
+    u2JobVal fuel E Ed j = jobValQ u2Parts slTable dbDefault fuel E Ed j :=
+  jobValS_eq rfl textCheck_keyed slTable fuel E Ed j
 
 /-- The values `f` of the jobs of any frontier bound the mass below its root, if each bounds the
 mass below its job. -/
@@ -362,6 +501,7 @@ theorem omega2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : W
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
   have hj := jobValQ_sound u2Kit u2Kit_potL fuel E Ed
   rw [u2Kit_parts] at hj
+  simp only [← u2JobVal_eq] at hj
   have hs := frontier_bounds textCheck_sound hj splits R [] PState.init [] OpenText.init
   rw [u2JobsFrom, List.drop_zero] at h
   subst h hlo hhi
