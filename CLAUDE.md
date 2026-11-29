@@ -27,6 +27,10 @@ keep it building and its tests passing, but don't extend it.
   `Chaitin/U2/Tests.lean`, `Chaitin/U/Tests.lean` and the other test modules) and `lake build omega`,
   if `Main.lean`, a `Cli.lean` or a core changed, succeed, commit right away with a short message. Never commit
   an untested or failing tree. Subagents follow the same rule unless their brief says otherwise.
+- Remove a worktree (e.g. under `~/wt/`) as soon as nobody is changing it any more, i.e. once its
+  branch is merged or abandoned. Keep the branch, or a tag for unmerged work (e.g.
+  `archive/<name>`), in git so nothing is lost. Before removing a worktree, commit or archive any
+  uncommitted work in it.
 - No `sorry` in committed code. Run `#print axioms` on new headline theorems. `native_decide` is
   fine for certificates; prefer `decide` for small facts.
 - Keep the computational cores free of Mathlib: U2's `Syntax`, `Machine`, `Count`, `Dead`,
