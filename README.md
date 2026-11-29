@@ -122,6 +122,7 @@ One line per module; the module docstrings have the details.
 * `RunFacts`, `ParseFacts`, `FeedFacts`: facts about runs (`Reach`, `halt_config_unique`), the
   parser (`feedText`, `foldlM_toBits`, `foldlM_text`, `foldlM_data`, `parse_append_code`) and `feed` (`feed_ops`, `feed_map_key`,
   `feed_key`).
+* `Render`: printing U2 programs, read back by `decode` (`decode_render`).
 * `Uf`: U2 as a partial function (`HaltsWith`, `mem_Uf`).
 * `Omega`: `Ω_U2`, `halts_prefixFree`, `omega2_le_half`.
 * `HaltMass`: the halting mass of a configuration (`hmass`, `tailOf_eq_hmass`).
@@ -160,7 +161,6 @@ One line per module; the module docstrings have the details.
 
 `Chaitin/U2/Universal/`, universality of U2 (namespace `Chaitin.U2.Universal`):
 
-* `Render`: printing U2 programs (`decode_render`).
 * `Run`: code at a label (`CodeAt`).
 * `Macros`: the jump and division macros.
 * `Layout`: programs laid out by label.
