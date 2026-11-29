@@ -41,13 +41,6 @@ theorem length_toBits (t : Text) : t.toBits.length = 4 * t.length := by
     simp only [Text.toBits, List.flatMap_cons, List.length_append, List.length_cons] at ih ⊢
     rw [Code.toBits_length, ih]; omega
 
-/-- `BState.feedBit` in program text: collect 4 bits, then `feed` the symbol. -/
-def BState.feedProg (s : BState) (b : Bool) : Option BState :=
-  if s.n + 1 < 4 then
-    (if viable s.ps (s.n + 1) (2 * s.acc + b.toNat) then
-      some ⟨s.ps, s.n + 1, 2 * s.acc + b.toNat⟩ else none)
-  else if h : 2 * s.acc + b.toNat < 16 then (feed s.ps ⟨_, h⟩).map (⟨·, 0, 0⟩) else none
-
 theorem feedBit_prog {s : BState} (hs : ∀ bits, s.ps.mode ≠ .data bits) (b : Bool) :
     s.feedBit b = s.feedProg b := by
   unfold BState.feedBit

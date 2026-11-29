@@ -8,8 +8,8 @@ Copies of U2's `exec`, `Op.build`, `PState.close`, `feed` and `BState.feedBit` w
 eliminators of `Chaitin.U2.Random.Primcodable` (and list lookups for `Op.build`) in place of
 `match`, so that each is visibly primitive recursive. Each `*_eq` lemma states that the copy is
 the core function, by cases and `rfl`; a change to the semantics in `Syntax.lean` or
-`Machine.lean` breaks it. `BState.feedProg` (`Chaitin.U2.ParseFacts`, linked by
-`feedBit_prog`) is the program-text branch of `BState.feedBit`.
+`Machine.lean` breaks it. `feedBitS` reuses `BState.feedProg`, the program-text branch of
+`BState.feedBit`, which has no `match`.
 -/
 
 namespace Chaitin.U2

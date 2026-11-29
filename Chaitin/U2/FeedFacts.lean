@@ -138,7 +138,7 @@ theorem feedBit_ext {x y : BState} {b : Bool} (h : x.feedBit b = some y) : x.ps.
   unfold BState.feedBit at h
   split at h
   · cases h; exact ⟨⟨[], rfl⟩, Nat.le_refl _⟩
-  · dsimp only at h
+  · unfold BState.feedProg at h
     split at h
     · split at h
       · cases h; exact PState.Ext.refl _
@@ -213,7 +213,7 @@ theorem feedBit_wf {x y : BState} {b : Bool} (hx : x.ps.WF) (h : x.feedBit b = s
     cases h
     intro op args tok hm'
     simp at hm'
-  · dsimp only at h
+  · unfold BState.feedProg at h
     split at h
     · split at h
       · cases h; exact hx

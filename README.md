@@ -116,7 +116,7 @@ One line per module; the module docstrings have the details.
   with the decisions on what the paper leaves open.
 * `Count`: the exact halting counts `countU2` (unproved dead check).
 * `RunFacts`, `ParseFacts`, `FeedFacts`: facts about runs (`Reach`, `halt_config_unique`), the
-  parser (`feedText`, `BState.feedProg`, `feedBit_prog`) and `feed` (`feed_ops`, `feed_map_key`,
+  parser (`feedText`, `foldlM_text`, `foldlM_data`) and `feed` (`feed_ops`, `feed_map_key`,
   `feed_key`).
 * `Uf`: U2 as a partial function (`HaltsWith`, `mem_Uf`).
 * `Omega`: `Ω_U2`, `halts_prefixFree`, `omega2_le_half`.

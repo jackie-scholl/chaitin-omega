@@ -46,7 +46,7 @@ the derivations are in `Chaitin.U2.Tests`):
 * The data must be read exactly: halting with unread data is not a halt.
 
 The parser is a symbol-at-a-time state machine (`feed`) under a bit-at-a-time one
-(`BState.feedBit`). A register name is rejected as soon as it can no longer become an allowed
+(`BState.feedBit`, through `BState.feedProg` in program text). A register name is rejected as soon as it can no longer become an allowed
 name, and a partial symbol as soon as no symbol with those leading bits is accepted, so "no
 extension of this prefix parses" follows from the parser failing on the prefix.
 -/
@@ -244,16 +244,18 @@ def BState.init : BState := ⟨PState.init, 0, 0⟩
 def viable (s : PState) (n acc : Nat) : Bool :=
   (List.finRange 16).any fun c => c.val >>> (4 - n) == acc && (feed s c).isSome
 
+/-- Read one bit of program text: collect 4 bits, then `feed` the symbol. -/
+def BState.feedProg (s : BState) (b : Bool) : Option BState :=
+  if s.n + 1 < 4 then
+    (if viable s.ps (s.n + 1) (2 * s.acc + b.toNat) then
+      some ⟨s.ps, s.n + 1, 2 * s.acc + b.toNat⟩ else none)
+  else if h : 2 * s.acc + b.toNat < 16 then (feed s.ps ⟨_, h⟩).map (⟨·, 0, 0⟩) else none
+
 /-- Read one bit. `none` means no extension parses. -/
 def BState.feedBit (s : BState) (b : Bool) : Option BState :=
   match s.ps.mode with
   | .data bits => some { s with ps := { s.ps with mode := .data (bits ++ [b]) } }
-  | _ =>
-    let acc := 2 * s.acc + b.toNat
-    if s.n + 1 < 4 then
-      if viable s.ps (s.n + 1) acc then some ⟨s.ps, s.n + 1, acc⟩ else none
-    else if h : acc < 16 then (feed s.ps ⟨acc, h⟩).map (⟨·, 0, 0⟩)
-    else none
+  | _ => s.feedProg b
 
 def parse (w : Word) : Option BState := w.foldlM BState.feedBit BState.init
 
