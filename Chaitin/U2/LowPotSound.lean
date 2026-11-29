@@ -322,6 +322,60 @@ theorem slStep_le {F : Array Nat} {s : PState} (hwf : s.WF) (hm : ∀ bits, s.mo
     all_goals exact gen
   · exact absurd hs (hm bits)
 
+/-- A list `a :: l` that splits as `R ++ B` with `a ∉ B` has `R` starting with `a`. -/
+private theorem eq_cons_of_cons_eq_append {α : Type} {a : α} {l R B : List α} (h : a :: l = R ++ B)
+    (ha : a ∉ B) : ∃ R', R = a :: R' := by
+  cases R with
+  | nil =>
+    rw [List.nil_append] at h
+    exact absurd (h ▸ List.mem_cons_self) ha
+  | cons b R' =>
+    simp only [List.cons_append, List.cons.injEq] at h
+    exact ⟨R', by rw [h.1]⟩
+
+/-- **The child of `slSound_step` that ends the text with `%`**: the program `t.done` with no
+data halts with at least the mass of `Q = B %`. -/
+theorem slChild_data {B : List Instr} {q : Nat} {F : Array Nat}
+    (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
+    (hB : q = 0 ∨ (B.all fun i => i.regsBelow (progQ B).nregs && i != .halt) = true)
+    {p : Word} {s t : PState} {c : Code} (hpc : parse (p ++ c.toBits) = some ⟨t, 0, 0⟩)
+    (hf : feed s c = some t) (hb : t.mode = .data []) (hsl : SLFrom B t)
+    (hn : regsNeeded B ≤ t.nregs) :
+    weight (p ++ c.toBits) * ((q * slAt F t : Nat) : ℝ≥0∞) ≤
+      tailOf Halts (p ++ c.toBits) * (potD * potD) := by
+  have hsl0 : slAt F t = potD := by simp [slAt, hb]
+  rw [hsl0]
+  rcases hB with hq0 | hBc
+  · simp [hq0]
+  obtain ⟨l, hl⟩ := feed_data hf hb
+  set P : Program := ⟨t.done.reverse.toArray, t.nregs⟩ with hP
+  have hdec : decode (p ++ c.toBits) = some (P, []) := by
+    simp [decode, hpc, PState.finish, hb, hP]
+  have htail := tailOf_eq_hmass hdec (j := 0) (c := P.start []) rfl rfl
+  obtain ⟨R1, hR1, hR1e⟩ := hsl
+  have hnoh : Instr.halt ∉ B := by
+    intro hm'
+    have := List.all_eq_true.mp hBc _ hm'
+    simp at this
+  obtain ⟨R2, rfl⟩ := eq_cons_of_cons_eq_append (hl ▸ hR1) hnoh
+  have hmono := hmass_straight (Bl := B.reverse) (Rl := (Instr.halt :: R2).reverse)
+    (n := regsNeeded B) (P := P)
+    (by simp [hP, hR1]) (by simpa [hP] using hn)
+    (fun i hi => by
+      have := List.all_eq_true.mp hBc i (List.mem_reverse.mp hi)
+      simp only [Bool.and_eq_true] at this
+      exact this.1)
+    (fun i hi => hR1e i (List.mem_reverse.mp hi)) (by simp)
+  have hQ : progQ B = ⟨(B.reverse ++ [Instr.halt]).toArray, regsNeeded B⟩ := by
+    simp [progQ]
+  rw [← hQ] at hmono
+  rw [htail]
+  calc weight (p ++ c.toBits) * ((q * potD : Nat) : ℝ≥0∞)
+      = weight (p ++ c.toBits) * (q : ℝ≥0∞) * potD := by push_cast; ring
+    _ ≤ weight (p ++ c.toBits) * (potD * hmass P (P.start [])) * potD := by
+        gcongr; exact hq.trans (by gcongr)
+    _ = _ := by ring
+
 /-- One round of `slStep` keeps the bound: the straight-line mass satisfies the equations that
 the round rounds down. -/
 theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
@@ -357,46 +411,7 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
       · obtain ⟨bits, hb⟩ := hd
         have hb0 := hdata bits hb
         subst hb0
-        have hsl0 : slAt F t = potD := by simp [slAt, hb]
-        rw [hsl0]
-        rcases hB with hq0 | hBc
-        · simp [hq0]
-        obtain ⟨l, hl⟩ := feed_data hf hb
-        set P : Program := ⟨t.done.reverse.toArray, t.nregs⟩ with hP
-        have hdec : decode (p ++ c.toBits) = some (P, []) := by
-          simp [decode, hpc, PState.finish, hb, hP]
-        have htail := tailOf_eq_hmass hdec (j := 0) (c := P.start []) rfl rfl
-        -- `t.done = halt :: l = R1 ++ B` with `R1` starting with `%`.
-        obtain ⟨R1, hR1, hR1e⟩ := hsl'
-        have hnoh : Instr.halt ∉ B := by
-          intro hm'
-          have := List.all_eq_true.mp hBc _ hm'
-          simp at this
-        obtain ⟨R2, rfl⟩ : ∃ R2, R1 = .halt :: R2 := by
-          cases R1 with
-          | nil =>
-            rw [hl] at hR1; simp only [List.nil_append] at hR1
-            exact absurd (hR1 ▸ List.mem_cons_self) hnoh
-          | cons a R2 =>
-            rw [hl] at hR1; simp only [List.cons_append, List.cons.injEq] at hR1
-            exact ⟨R2, by rw [hR1.1]⟩
-        have hmono := hmass_straight (Bl := B.reverse) (Rl := (Instr.halt :: R2).reverse)
-          (n := regsNeeded B) (P := P)
-          (by simp [hP, hR1]) (by simpa [hP] using hn')
-          (fun i hi => by
-            have := List.all_eq_true.mp hBc i (List.mem_reverse.mp hi)
-            simp only [Bool.and_eq_true] at this
-            exact this.1)
-          (fun i hi => hR1e i (List.mem_reverse.mp hi)) (by simp)
-        have hQ : progQ B = ⟨(B.reverse ++ [Instr.halt]).toArray, regsNeeded B⟩ := by
-          simp [progQ]
-        rw [← hQ] at hmono
-        rw [htail]
-        calc weight (p ++ c.toBits) * ((q * potD : Nat) : ℝ≥0∞)
-            = weight (p ++ c.toBits) * (q : ℝ≥0∞) * potD := by push_cast; ring
-          _ ≤ weight (p ++ c.toBits) * (potD * hmass P (P.start [])) * potD := by
-              gcongr; exact hq.trans (by gcongr)
-          _ = _ := by ring
+        exact slChild_data hq hB (by simpa using hpc) hf hb hsl' hn'
       · simp only [not_exists] at hd
         exact h _ _ ⟨by simpa using hpc, hd⟩ hsl' hn'
   refine le_tailOf_mul_of_codes _ (tailOf_eq_codes ho) hc ?_
