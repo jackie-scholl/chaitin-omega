@@ -205,4 +205,22 @@ theorem u2JobsFromBest_of_length {fuel E Ed R : Nat} {splits : List (List Nat)} 
     (h : (u2Jobs splits R).length ≤ a) : u2JobsFromBest fuel E Ed R splits a = 0 := by
   simp [u2JobsFromBest, List.drop_eq_nil_of_le h, sumTA]
 
+/-- The threshold for open mass below `2^{-t}`, in the units `2^{-R} / potD` of `exploreTB`
+(`omega u2-best R t td` runs `u2TallyBest fuel R (u2Thresh R t) (u2Thresh R td)`). -/
+def u2Thresh (R t : Nat) : Nat := 2 ^ (R + 32) / 2 ^ t
+
+/-- The splits of `omega u2-run`: refine every unfinished job with at least 8 text bits left,
+level by level, until there are at least `target` jobs. Any splits give sound bounds
+(`omega2_bounds_jobsBest`), but a job does not apply the text check at its own root, so finer
+splits lose a little. -/
+def runSplits (R target : Nat) : List (List Nat) := Id.run do
+  let mut splits : List (List Nat) := []
+  for _ in [0:R / 4] do
+    let jobs := u2Jobs splits R
+    if jobs.length ≥ target then break
+    let more := jobs.filter fun (_, b, s) => b ≥ 8 && s.finish.isNone
+    if more.isEmpty then break
+    splits := splits ++ more.map (·.1)
+  return splits
+
 end Chaitin.U2

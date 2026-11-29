@@ -1,5 +1,7 @@
 /-!
-Helpers for the commands of `omega` (`Main.lean`).
+Helpers for the commands of `omega` (`Chaitin/U2/Cli.lean`): number formatting, the argument
+parser driven by a command table, timing, a parallel map with its proof, and a worker pool with a
+deadline.
 -/
 
 namespace Chaitin.Cli
@@ -12,13 +14,19 @@ def binDigits (n d k : Nat) : String :=
 def sharedBits (n lo hi : Nat) : Nat :=
   ((List.range (n + 1)).takeWhile fun j => lo * 2 ^ j / 2 ^ n = hi * 2 ^ j / 2 ^ n).length - 1
 
+/-- `x` with `d` decimals (negative numbers print as 0). -/
+def fmtF (x : Float) (d : Nat := 2) : String :=
+  let m := 10 ^ d
+  let i := (x * m.toFloat).round.toUInt64.toNat
+  if d == 0 then toString i
+  else
+    let f := toString (i % m)
+    s!"{i / m}.{String.ofList (List.replicate (d - f.length) '0')}{f}"
+
 /-- `-log2` of the width of `[lo / 2^n, hi / 2^n]`, to two decimals: the precision of the bounds,
 which moves with every improvement, unlike the shared bits. -/
 def precision (n lo hi : Nat) : String :=
-  if hi ≤ lo then "∞"
-  else
-    let c := ((n.toFloat - Float.log2 (hi - lo).toFloat) * 100).round.toUInt64.toNat
-    s!"{c / 100}.{if c % 100 < 10 then "0" else ""}{c % 100}"
+  if hi ≤ lo then "∞" else fmtF (n.toFloat - Float.log2 (hi - lo).toFloat) 2
 
 /-- The line that gives the precision of `lo / 2^n` and `hi / 2^n`, how many leading bits they
 share, and how many of those come after the leading zeros. -/
@@ -54,5 +62,159 @@ def writeIfChanged (p : System.FilePath) (s : String) : IO Unit := do
 def sliceNames (count : Nat) : Array String :=
   let w := max 3 (toString (count - 1)).length
   (Array.range count).map fun i => s!"C{padNum w i}"
+
+/-- The words joined by spaces, in lines of at most `width` columns where the words allow: the
+first line starts with `first`, the others with `indent`. -/
+def wrap (first indent : String) (words : List String) (width : Nat := 100) : String :=
+  let rec go : List String → String → Bool → List String
+    | [], cur, _ => [cur]
+    | w :: ws, cur, fresh =>
+      if fresh then go ws (cur ++ w) false
+      else if (cur ++ " " ++ w).length ≤ width then go ws (cur ++ " " ++ w) false
+      else cur :: go ws (indent ++ w) false
+  "\n".intercalate (go words first true)
+
+/-- The items separated by commas, wrapped as by `wrap`. -/
+def wrapList (first indent : String) (items : List String) (width : Nat := 100) : String :=
+  let n := items.length
+  wrap first indent (items.zipIdx.map fun (s, i) => if i + 1 < n then s ++ "," else s) width
+
+/-! ### Timing and parallel evaluation -/
+
+/-- The value of `x ()` and the milliseconds it took; `force` branches on the value so that it is
+computed before the second clock read. -/
+def timed {α : Type} (force : α → Bool) (x : Unit → α) : IO (α × Nat) := do
+  let t0 ← IO.monoMsNow
+  let v := x ()
+  let t1 ← if force v then IO.monoMsNow else IO.monoMsNow
+  return (v, t1 - t0)
+
+/-- `l.map f`, with every element evaluated in a task on the default thread pool. -/
+def parMap {α β : Type} (f : α → β) (l : List α) : List β :=
+  (l.map fun a => Task.spawn fun _ => f a).map Task.get
+
+theorem parMap_eq {α β : Type} (f : α → β) (l : List α) : parMap f l = l.map f := by
+  simp [parMap, Task.spawn]
+
+/-- Runs `f` on the `items` on `workers` dedicated threads, starting none after the monotonic
+time `deadline` (ms) and waiting for the ones still going until `hard`. For each item: its
+nanoseconds and value, or `none` if it was not run or did not finish. Also the items still going
+at `hard`, with their start times (ns). The threads of those keep running: the caller exits the
+process to stop them. -/
+def pool {α β : Type} (workers : Nat) (items : Array α) (f : α → β) (force : β → Bool)
+    (deadline hard : Nat) : IO (Array (Option (Nat × β)) × Array (Nat × Nat)) := do
+  let refs ← (Array.range workers).mapM fun _ => IO.mkRef (#[] : Array (Nat × Nat × β))
+  let curs ← (Array.range workers).mapM fun _ => IO.mkRef (none : Option (Nat × Nat))
+  let next ← IO.mkRef 0
+  let tasks ← (refs.zip curs).mapM fun (rf, cur) => IO.asTask (prio := .dedicated) do
+    repeat
+      if (← IO.monoMsNow) ≥ deadline then break
+      let i ← next.modifyGet fun i => (i, i + 1)
+      if h : i < items.size then
+        let t0 ← IO.monoNanosNow
+        cur.set (some (i, t0))
+        let x := f items[i]
+        let t1 ← if force x then IO.monoNanosNow else IO.monoNanosNow
+        rf.modify (·.push (i, t1 - t0, x))
+        cur.set none
+      else break
+  repeat
+    if ← tasks.allM fun t => (IO.hasFinished t : IO Bool) then break
+    if (← IO.monoMsNow) ≥ hard then break
+    IO.sleep 50
+  let mut out : Array (Option (Nat × β)) := items.map fun _ => none
+  for rf in refs do
+    for (i, ns, x) in ← rf.get do
+      out := out.set! i (some (ns, x))
+  let mut going : Array (Nat × Nat) := #[]
+  for t in tasks, cur in curs do
+    if !(← IO.hasFinished t) then
+      if let some c ← cur.get then going := going.push c
+  return (out, going)
+
+/-! ### Commands and their arguments -/
+
+inductive ParamKind where
+  | nat
+  | str
+
+/-- A positional argument: required when it has no default; the default is a value, or the name
+of an earlier argument whose value it takes. -/
+structure Param where
+  name : String
+  kind : ParamKind := .nat
+  dflt : Option String := none
+
+/-- The arguments of a command, with the defaults filled in. -/
+structure Args where
+  vals : Array String
+
+def Args.nat (a : Args) (i : Nat) : Nat := ((a.vals[i]?).bind String.toNat?).getD 0
+
+def Args.str (a : Args) (i : Nat) : String := a.vals[i]?.getD ""
+
+structure Command where
+  /-- The name, then its aliases. -/
+  names : List String
+  params : List Param
+  help : String
+  run : Args → IO UInt32
+
+def Param.show (a : Param) : String :=
+  match a.dflt with
+  | none => a.name
+  | some d => s!"[{a.name}={d}]"
+
+def Command.synopsis (c : Command) : String :=
+  " ".intercalate (c.names.headD "" :: c.params.map Param.show)
+
+/-- The usage text from the command table. -/
+def usage (prog : String) (cmds : List Command) : String :=
+  s!"usage: {prog} COMMAND [ARGS]\n" ++
+  String.join (cmds.map fun c =>
+    let aliases := match c.names.tail with
+      | [] => ""
+      | al => s!" (also {", ".intercalate al})"
+    s!"  {c.synopsis}{aliases}\n      {c.help}\n")
+
+/-- The arguments of `c` from `argv`, or an error. -/
+def parseArgs (c : Command) (argv : List String) : Except String Args := do
+  let name := c.names.headD ""
+  if argv.length > c.params.length then
+    throw s!"{name}: too many arguments (usage: {c.synopsis})"
+  let mut vals : Array String := #[]
+  let mut i := 0
+  for a in c.params do
+    let v ← match argv[i]?, a.dflt with
+      | some v, _ => pure v
+      | none, some d =>
+        match (c.params.take i).findIdx? (·.name == d) with
+        | some j => pure vals[j]!
+        | none => pure d
+      | none, none => throw s!"{name}: missing argument {a.name} (usage: {c.synopsis})"
+    if let .nat := a.kind then
+      if v.toNat?.isNone then
+        throw s!"{name}: {a.name} must be a natural number, not \"{v}\""
+    vals := vals.push v
+    i := i + 1
+  return ⟨vals⟩
+
+/-- Runs the command of the table named by the first argument. -/
+def dispatch (prog : String) (cmds : List Command) (args : List String) : IO UInt32 := do
+  match args with
+  | [] | ["help"] | ["--help"] | ["-h"] =>
+    IO.println (usage prog cmds)
+    return 0
+  | name :: rest =>
+    match cmds.find? (·.names.contains name) with
+    | none =>
+      IO.eprintln s!"{prog}: unknown command {name}\n{usage prog cmds}"
+      return 2
+    | some c =>
+      match parseArgs c rest with
+      | .error e =>
+        IO.eprintln s!"{prog} {e}"
+        return 2
+      | .ok a => c.run a
 
 end Chaitin.Cli

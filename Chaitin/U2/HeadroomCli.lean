@@ -1,3 +1,4 @@
+import Chaitin.Cli
 import Chaitin.U2.Best
 import Std.Data.HashMap
 
@@ -19,16 +20,10 @@ texts and the interval on the halting mass below them (data walked `extra` bits 
 
 namespace Chaitin.U2.Headroom
 
-open Chaitin.U2
+open Chaitin.U2 Chaitin.Cli
 
-/-- `x` with `d` decimals. -/
-def fmt (x : Float) (d : Nat := 2) : String :=
-  let m := 10 ^ d
-  let i := (x * m.toFloat).round.toUInt64.toNat
-  let f := toString (i % m)
-  s!"{i / m}.{String.ofList (List.replicate (d - f.length) '0')}{f}"
 
-def pct (x total : Float) : String := if total ≤ 0 then "-" else fmt (100 * x / total) ++ "%"
+def pct (x total : Float) : String := if total ≤ 0 then "-" else fmtF (100 * x / total) ++ "%"
 
 def pad (w : Nat) (s : String) : String := String.ofList (List.replicate (w - s.length) ' ') ++ s
 
@@ -122,7 +117,7 @@ partial def walk (e : HEnv) : Nat → PState → IO Unit
     e.byDone.modify fun h => h.alter s.done.length fun o => some ((o.getD {}).add a)
     e.total.modify (·.add a)
 
-def ratio (x y : Nat) : String := if y == 0 then "-" else fmt (x.toFloat / y.toFloat) 3
+def ratio (x y : Nat) : String := if y == 0 then "-" else fmtF (x.toFloat / y.toFloat) 3
 
 def u2Headroom (r extra top : Nat) : IO Unit := do
   let tb := mkPotTable potRounds
@@ -135,18 +130,18 @@ def u2Headroom (r extra top : Nat) : IO Unit := do
   let t ← e.total.get
   let u := (potD * 2 ^ extra).toFloat
   IO.println s!"u2-headroom r {r} extra {extra}: open text leaves {t.leaves}, units 2^-{r}"
-  IO.println s!"  charge {fmt (t.charge.toFloat / u) 1}, true mass in [{fmt (t.lo.toFloat / u) 1}, {fmt (t.hi.toFloat / u) 1}]; mass / charge in [{ratio t.lo t.charge}, {ratio t.hi t.charge}]"
-  IO.println s!"  straight-line lower bound {fmt (t.flo.toFloat / u) 1} ({ratio t.flo t.charge} of the charge); F(init) = {fmt ((fAt e.F PState.init).toFloat / potD.toFloat) 5}, T(init) = {fmt ((e.pot PState.init).toFloat / potD.toFloat) 5}"
-  IO.println s!"  an ideal potential removes between {fmt (100 * (1 - t.hi.toFloat / t.charge.toFloat))}% and {fmt (100 * (1 - t.lo.toFloat / t.charge.toFloat))}% of the open text"
+  IO.println s!"  charge {fmtF (t.charge.toFloat / u) 1}, true mass in [{fmtF (t.lo.toFloat / u) 1}, {fmtF (t.hi.toFloat / u) 1}]; mass / charge in [{ratio t.lo t.charge}, {ratio t.hi t.charge}]"
+  IO.println s!"  straight-line lower bound {fmtF (t.flo.toFloat / u) 1} ({ratio t.flo t.charge} of the charge); F(init) = {fmtF ((fAt e.F PState.init).toFloat / potD.toFloat) 5}, T(init) = {fmtF ((e.pot PState.init).toFloat / potD.toFloat) 5}"
+  IO.println s!"  an ideal potential removes between {fmtF (100 * (1 - t.hi.toFloat / t.charge.toFloat))}% and {fmtF (100 * (1 - t.lo.toFloat / t.charge.toFloat))}% of the open text"
   let ks : List (Nat × Acc) := (← e.byKey.get).toList.mergeSort fun (a b : Nat × Acc) => a.2.charge ≥ b.2.charge
   IO.println s!"by parser key ({ks.length} keys), top {top} by charge: charge, share, mass/charge lo..hi, leaves"
   for (i, a) in ks.take top do
     let name := if i < allKeys.length then showKey (allKeys.getD i PState.init) else "no index"
-    IO.println s!"  {pad 10 (fmt (a.charge.toFloat / u) 1)} {pad 8 (pct a.charge.toFloat t.charge.toFloat)}  {ratio a.lo a.charge}..{ratio a.hi a.charge}  flo {ratio a.flo a.charge}  {pad 7 (toString a.leaves)}  {name}"
+    IO.println s!"  {pad 10 (fmtF (a.charge.toFloat / u) 1)} {pad 8 (pct a.charge.toFloat t.charge.toFloat)}  {ratio a.lo a.charge}..{ratio a.hi a.charge}  flo {ratio a.flo a.charge}  {pad 7 (toString a.leaves)}  {name}"
   let ds : List (Nat × Acc) := (← e.byDone.get).toList.mergeSort fun (a b : Nat × Acc) => a.1 ≤ b.1
   IO.println "by finished instructions: charge, share, mass/charge lo..hi, leaves"
   for (n, a) in ds do
-    IO.println s!"  {pad 3 (toString n)} {pad 10 (fmt (a.charge.toFloat / u) 1)} {pad 8 (pct a.charge.toFloat t.charge.toFloat)}  {ratio a.lo a.charge}..{ratio a.hi a.charge}  flo {ratio a.flo a.charge}  {pad 7 (toString a.leaves)}"
+    IO.println s!"  {pad 3 (toString n)} {pad 10 (fmtF (a.charge.toFloat / u) 1)} {pad 8 (pct a.charge.toFloat t.charge.toFloat)}  {ratio a.lo a.charge}..{ratio a.hi a.charge}  flo {ratio a.flo a.charge}  {pad 7 (toString a.leaves)}"
 
 /-! ## Halting fraction by text length -/
 
