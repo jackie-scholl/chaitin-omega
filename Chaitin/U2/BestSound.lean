@@ -92,6 +92,46 @@ theorem charge_getD_sound {α : Type} {ch : Charger α} {Good : Program → α �
     exact (hch.2 P x c hx).2 d j lo hi hj hin hr
   | none => exact ⟨by simp, mul_hmass_le_self _ P c⟩
 
+/-! ## The checks as charges
+
+A sound dead check is a charge of `(0, 0)` at every configuration it accepts, and a sound text
+check a potential of `0` at every state it accepts; the explorers also prune there. -/
+
+theorem hmass_eq_zero_iff {P : Program} {c : Config} :
+    hmass P c = 0 ↔ ∀ input m, run P m { c with input := input } ≠ .halt := by
+  classical
+  unfold hmass hmassOf
+  rw [tsum_eq_zero_iff]
+  refine forall_congr' fun x => ?_
+  rw [ite_eq_right_iff]
+  simp [weight, HaltsFrom]
+
+theorem DeadCheck.sound_iff_hmass {dead : DeadCheck} :
+    dead.Sound ↔ ∀ P pc regs, dead P pc regs = true → hmass P ⟨pc, regs, []⟩ = 0 := by
+  simp only [hmass_eq_zero_iff]
+  rfl
+
+theorem tailOf_eq_zero_iff {p : Word} : tailOf Halts p = 0 ↔ ∀ u, ¬ Halts (p ++ u) := by
+  classical
+  unfold tailOf
+  rw [tsum_eq_zero_iff]
+  refine forall_congr' fun u => ?_
+  simp [weight]
+
+theorem TextCheck.sound_iff_tailOf {chk : TextCheck} :
+    chk.Sound ↔ ∀ p s, parse p = some ⟨s, 0, 0⟩ → chk s = true → tailOf Halts p = 0 := by
+  simp only [tailOf_eq_zero_iff]
+  rfl
+
+/-- A potential, set to `0` where a sound text check holds, still bounds open text from above. -/
+theorem TextCheck.Sound.potUpper {chk : TextCheck} (hchk : chk.Sound) {pot : PState → Nat}
+    (hpot : PotUpper pot) : PotUpper fun s => if chk s then 0 else pot s := by
+  intro p s ho
+  change _ ≤ weight p * ((if chk s then 0 else pot s : Nat) : ℝ≥0∞)
+  split
+  · next h => rw [TextCheck.sound_iff_tailOf.mp hchk p s ho.parse_eq h]; simp
+  · exact hpot p s ho
+
 /-! ## Kits -/
 
 /-- **The parts of the combined explorer**, with their soundness: a dead check, a text check, a

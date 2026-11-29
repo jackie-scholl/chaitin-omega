@@ -125,7 +125,8 @@ theorem RunAt.push {P : Program} {fuel : Nat} {d : List Bool} {n : Nat} {sp c : 
 
 /-! ## Data prefixes -/
 
-/-- `dead` accepts only configurations from which no run halts, on any input. -/
+/-- `dead` accepts only configurations from which no run halts, on any input: a charge of `0`
+that also prunes (`Chaitin.U2.DeadCheck.sound_iff_hmass`). -/
 def DeadCheck.Sound (dead : DeadCheck) : Prop :=
   ∀ P pc regs, dead P pc regs = true → ∀ input m, run P m ⟨pc, regs, input⟩ ≠ .halt
 
@@ -418,9 +419,10 @@ theorem foldr_hom {α M : Type} (v : M → Tally) (add : M → M → M)
   | cons c l ih => rw [List.foldr_cons, List.foldr_cons, hadd, ih]
 
 /-- **The walk of the text bounds the mass below its root**, valued by an additive `v` in
-tallies: if `skip` holds only where no word halts below, `node` has no weight, every leaf and
-every complete program gets bounds, and the states carried down keep an invariant `Inv`, then
-the walk below every text prefix at a symbol boundary gets bounds. -/
+tallies: if `skip` holds only where no word halts below (a potential of `0` that also prunes,
+`Chaitin.U2.TextCheck.sound_iff_tailOf`), `node` has no weight, every leaf and every complete
+program gets bounds, and the states carried down keep an invariant `Inv`, then the walk below
+every text prefix at a symbol boundary gets bounds. -/
 theorem walkText_bounds {β M : Type} {zero : M} {add : M → M → M} {node : M}
     {skip : PState → Bool} {expand : Nat → β → PState → Bool} {leaf : Nat → β → PState → M}
     {prog : Nat → β → Code → PState → Program → List Bool → M} {next : β → Code → PState → β}
