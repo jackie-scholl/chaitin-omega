@@ -1,4 +1,4 @@
-import Chaitin.U2.Machine
+import Chaitin.U2.Syntax
 
 /-!
 # Facts about U2's parser

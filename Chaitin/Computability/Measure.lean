@@ -1,5 +1,4 @@
 import Mathlib.Probability.ProductMeasure
-import Mathlib.Probability.UniformOn
 import Chaitin.Computability.Random
 
 /-!

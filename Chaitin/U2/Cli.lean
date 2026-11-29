@@ -1,7 +1,6 @@
 import Chaitin.U2.Count
 import Chaitin.U2.HeadroomCli
 import Chaitin.U2.ChunkGen
-import Std.Data.HashMap
 
 /-!
 The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists them, from the table

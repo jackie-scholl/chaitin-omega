@@ -1,4 +1,3 @@
-import Mathlib.Analysis.SpecificLimits.Basic
 import Chaitin.Computability.ChaitinBound
 import Chaitin.Computability.KraftChaitin
 

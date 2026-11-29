@@ -1,4 +1,3 @@
-import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 import Mathlib.InformationTheory.Coding.Kraft
 
 /-!

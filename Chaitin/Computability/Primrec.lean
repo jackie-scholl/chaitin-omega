@@ -1,5 +1,4 @@
 import Mathlib.Computability.Primrec.List
-import Mathlib.Data.Fintype.EquivFin
 import Mathlib.Logic.Equiv.Array
 
 /-!

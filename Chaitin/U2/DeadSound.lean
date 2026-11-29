@@ -1,5 +1,4 @@
 import Chaitin.U2.Dead
-import Std.Data.TreeMap.Lemmas
 
 /-!
 # Soundness of `deadFrom`

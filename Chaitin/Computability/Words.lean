@@ -1,5 +1,4 @@
 import Mathlib.Computability.Partrec
-import Mathlib.Data.Nat.Bits
 import Mathlib.Tactic.Ring
 import Chaitin.Computability.Primrec
 
