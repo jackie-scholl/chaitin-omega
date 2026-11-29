@@ -354,7 +354,7 @@ checked by `native_decide`:
 
 `Ω2pre_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds `lo/2^r ≤ Ω_U2 ≤ hi/2^r` with
 `lo / 2^(r-k) = hi / 2^(r-k) = N` into `Ω2pre k = numeral k N`, the first `k` bits of Ω_U2
-(`Ω2pre`, from `Chaitin/U2/Random/MartinLof.lean`); `hi / 2^(r-k) = N` gives
+(`Ω2pre`, also in `Digits`); `hi / 2^(r-k) = N` gives
 `hi < (N+1)·2^(r-k)`, so the top endpoint cannot carry into bit `k`. `Examples` applies it to
 the kernel-checked `omega2_bounds_plain_36` (`omega2_pre_20`, 20 bits) and to `omega2_bounds_56`
 (`omega2_pre_38`, 38 bits).
