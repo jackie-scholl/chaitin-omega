@@ -111,9 +111,11 @@ One line per module; the module docstrings have the details.
 * `HaltMass`: the halting mass of a configuration (`hmass`, `tailOf_eq_hmass`).
 * `Dead`, `DeadSound`, `DeadFast`: the check for unreachable `%` (`deadFrom`), its soundness
   (`deadFrom_sound`) and its compiled form (`deadFrom_eq_fast`).
-* `Explore`, `Bounds`: the plain explorer, the kernel-checked reference (`exploreT`,
-  `u2TallyPlain`, `u2BoundsPlain`, `u2BoundsPlainDead`), and its soundness (`exploreT_sound`,
-  `omega2_bounds_plain`, `omega2_bounds_plain_dead`).
+* `Explore`, `Bounds`: the tally of both explorers (`Tally`, in units of `2^{-R} / D`; the plain
+  explorer uses `D = 1`) and what it bounds (`Tally.Bounds`, `omega2_bounds_of_tally`), the
+  plain explorer, the kernel-checked reference (`exploreT`, `u2TallyPlain`, `u2BoundsPlain`,
+  `u2BoundsPlainDead`), and its soundness (`exploreT_sound`, `omega2_bounds_plain`,
+  `omega2_bounds_plain_dead`).
 * `Potential`, `PotentialSound`: the potential bound on open text (`PotTable`, `tailOf_le_pot`).
 * `TextDead`, `TextDeadSound`, `TextDeadTests`: the dead check on unfinished text (`textDead`,
   `textCheck`, `textDead_sound`, `textCheck_sound`).
@@ -126,7 +128,7 @@ One line per module; the module docstrings have the details.
   and `u2Dead`.
 * `Best`, `BestSound`: the combined explorer, the production one (`Tally`, `exploreText`,
   `exploreTextQ`, `exploreData`, `Charger`, `u2Tally`, `u2Bounds`, `u2JobVal`, `u2JobsFrom`,
-  `runSplits`), and its soundness (`Tally.Bounds`, `omega2_bounds`, `omega2_bounds_jobs`).
+  `runSplits`), and its soundness (`omega2_bounds`, `frontier_bounds`, `omega2_bounds_jobs`).
 * `Digits`: the first bits of Ω_U2 from bounds (`Ω2bit`, `Ω2pre`, `Ω2pre_of_bounds`).
 * `Examples`, `BestExamples`: certificates.
 * `Tests`, `CoreTests`: tests by hand derivation and frozen values; `CoreTests` checks that the
@@ -492,13 +494,12 @@ run.
 `u2JobsFrom fuel E Ed R splits 0` in the compiled binary, with the jobs in parallel, and
 prints its bounds and the call that `omega2_bounds_jobs` covers (`t` is `R` and `td` is `0`
 by default). `runSplits R target` refines
-the text level by level until there are at least `target` jobs (default 300). Any splits are
-sound, but many jobs widen the gap a little: each job applies the text check at its own root,
-but `frontier` applies none at the prefixes it splits, and since `textCheck` holds only where an
-instruction was just finished (`PState.atBoundary`), the jobs below a split prefix that the
-check would have removed mostly escape it. At depth 60, 460 jobs give exactly the bounds of `u2-best 60 60 0`, 1352 a slightly wider
-gap. At depth 72 it gives the headline bounds, precision 53.82; without the lower bound on open
-text it reproduced `omega2_bounds_B72T72D0` exactly.
+the text level by level until there are at least `target` jobs (default 1024). A child on which
+the text check holds gives no job (`frontier`), as the explorer drops it, so any splits give
+exactly the bounds of `u2-best R t td`: at depths 60 and 64, 432 and 11060 jobs give the bounds of
+`u2-best`, and `CliTests` checks it at depth 40. At depth 72 it gives the headline bounds,
+precision 53.82; without the lower bound on open text it reproduced `omega2_bounds_B72T72D0`
+exactly.
 
 **Chunked certificates.** `lake exe omega u2-chunks-best R t td root [slices] [fuel] [module]`
 writes the certificate `<module>.B<R>T<t>D<td>` (`module` is `Chaitin.U2.Chunks` by default, the

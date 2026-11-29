@@ -206,8 +206,7 @@ def u2Thresh (R t : Nat) : Nat := 2 ^ (R + 32) / 2 ^ t
 
 /-- The splits of `omega u2-run`: refine every unfinished job with at least 8 text bits left,
 level by level, until there are at least `target` jobs. Any splits give sound bounds
-(`omega2_bounds_jobs`), but `frontier` applies no text check at the prefixes it splits (see
-`Chaitin.U2.Jobs`), so finer splits lose a little. -/
+(`omega2_bounds_jobs`). -/
 def runSplits (R target : Nat) : List (List Nat) := Id.run do
   let mut splits : List (List Nat) := []
   for _ in [0:R / 4] do

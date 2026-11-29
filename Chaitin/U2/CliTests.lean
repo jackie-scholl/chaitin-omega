@@ -24,8 +24,8 @@ def cmd (name : String) : Command :=
 def parsed (name : String) (args : List String) : Option (List String) :=
   (parseArgs (cmd name) args).toOption.map (·.vals.toList)
 
-#guard parsed "u2-run" ["76"] == some ["76", "76", "0", "1000", "300"]
-#guard parsed "u2-run" ["76", "70", "4"] == some ["76", "70", "4", "1000", "300"]
+#guard parsed "u2-run" ["76"] == some ["76", "76", "0", "1000", "1024"]
+#guard parsed "u2-run" ["76", "70", "4"] == some ["76", "70", "4", "1000", "1024"]
 #guard parsed "u2-run" ["76x"] == none
 #guard parsed "u2-run" [] == none
 #guard parsed "u2-run" ["1", "2", "3", "4", "5", "6"] == none
@@ -106,7 +106,13 @@ end Compare
 theorem omega2_bounds_run_40 :
     (68998885614 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
   omega2_bounds_jobs
-    (t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (runSplits 40 300) 0) rfl
+    (t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (runSplits 40 1024) 0) rfl
     (by native_decide) (by native_decide)
+
+/-- Any splits give the bounds of the unsplit explorer: the frontier drops the children on which
+the text check holds, as the explorer does. -/
+example : let t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (runSplits 40 4096) 0
+    (t.lo potD, t.hi potD) = u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0) := by
+  native_decide
 
 end Chaitin.U2.CliTests

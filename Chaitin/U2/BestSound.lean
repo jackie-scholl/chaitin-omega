@@ -332,8 +332,8 @@ theorem frontier_bounds {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch : C
       weight p * potL s ≤ tailOf Halts p * potD) (fuel E Ed : Nat) (splits : List (List Nat)) :
     ∀ (b : Nat) (path : List Nat) (s : PState) (p : Word),
     parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      (Tally.sum ((frontier splits path b s).map (jobVal chk ch pot potL fuel E Ed))).Bounds potD p
-        (p.length + b)
+      (Tally.sum ((frontier chk splits path b s).map (jobVal chk ch pot potL fuel E Ed))).Bounds
+        potD p (p.length + b)
   | b + 4, path, s, p, hp, hm => by
     rw [frontier]
     split
@@ -356,8 +356,12 @@ theorem frontier_bounds {α : Type} {chk : TextCheck} (hchk : chk.Sound) {ch : C
           simp only [jobVal, hfin]
           exact exploreDataS_sound u2Dead_sound hch Ed P fuel b d _ (by simp [decode, hpc, hfin])
         | none =>
-          exact frontier_bounds hchk hch hpot hlo fuel E Ed splits b _ s' _ (by simpa using hpc)
-            (PState.finish_eq_none_iff.mp hfin)
+          have hpc' : parse (p ++ c.toBits) = some ⟨s', 0, 0⟩ := by simpa using hpc
+          simp only
+          split
+          · next hk => exact bounds_dead (hchk _ _ hpc' hk) rfl _
+          · exact frontier_bounds hchk hch hpot hlo fuel E Ed splits b _ s' _ hpc'
+              (PState.finish_eq_none_iff.mp hfin)
     · show (jobVal chk ch pot potL fuel E Ed _ + 0).Bounds _ _ _
       rw [Tally.add_zero]
       exact job path (b + 4) s p hp hm (PState.finish_eq_none_iff.mpr hm)
@@ -387,7 +391,7 @@ theorem omega2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : T
     PState.init [] rfl (by intro bits h; cases h)
   simp only [List.length_nil, zero_add] at hs
   rw [u2JobsFrom, List.drop_zero] at h
-  have e : Tally.sum ((frontier splits [] R PState.init).map
+  have e : Tally.sum ((frontier textCheck splits [] R PState.init).map
       (jobVal textCheck u2Charger u2Pot (potLoWith slTable dbDefault) fuel E Ed)) = t := by
     rw [← h]
     congr 1

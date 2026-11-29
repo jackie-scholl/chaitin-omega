@@ -4,7 +4,7 @@ import Chaitin.U2.Best
 the text prefixes split into their children, and the thresholds. -/
 
 -- u2-chunks-best R 32 t 32 td 0 slices 3 fuel 1000
--- cuts 0 172 172 144 316 144
+-- cuts 0 144 144 144 288 144
 
 namespace Chaitin.U2.ChunksTest.B32T32D0
 
