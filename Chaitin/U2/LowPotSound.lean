@@ -443,7 +443,8 @@ theorem slSound_iter {B : List Instr} {q : Nat}
   | zero => exact fun _ h => h
   | succ n ih =>
     intro F h
-    -- Structural recursion or `rw [slIter]` here makes the kernel check very slow; `eq_def` doesn't.
+    -- Structural recursion or `rw [slIter]` here makes the kernel check very slow;
+    -- `eq_def` doesn't.
     rw [show slIter (n + 1) F = slIter n (slStep F) from slIter.eq_def _ _]
     exact ih _ (slSound_step hq hB h)
 

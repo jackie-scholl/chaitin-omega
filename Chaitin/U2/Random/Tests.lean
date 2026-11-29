@@ -64,4 +64,8 @@ example : decode [false, true, false, true] = none := by decide
 #guard_msgs in
 #print axioms omega_mlRandom
 
+/-- info: 'Chaitin.U2.omega_mlRandom_cantor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms omega_mlRandom_cantor
+
 end Chaitin.U2.Tests
