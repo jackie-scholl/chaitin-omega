@@ -5,7 +5,7 @@ Calude & Dinneen, *Exact Approximations of Omega Numbers* (IJBC 17(6), 2007; CDM
 see [References](#references)), who got 40 bits of it from all programs of up to 84 bits, without
 a proof of non-halting.
 
-* **Bounds on `Ω_U2` to precision 53.82**:
+* <!-- pending: refresh after wave 4 --> **Bounds on `Ω_U2` to precision 53.82**:
   `296347957225654340258/2^72 ≤ Ω_U2 ≤ 296347957225654637094/2^72`, from `omega u2-run 72`,
   the compiled run of a function whose output Lean proves to bound `Ω_U2`
   (`omega2_bounds_jobs`; see [How results are trusted](#how-results-are-trusted)), with the
@@ -16,8 +16,8 @@ a proof of non-halting.
   `0.00010000000100001010011101110000111110100101101111001`. They agree with all 40 bits the
   paper claims.
 * **Certificates** (Lean theorems) in the tree go to depth 56: `omega2_bounds_56`, precision
-  44.85, fixes 44 bits (41 significant), and `omega2_pre_38` states 38 of them as a theorem about
-  the first bits of `Ω_U2`. The kernel-checked ones (no `native_decide`) go to depth 44 and fix
+  44.85, fixes 44 bits (41 significant), and `omega2_pre_44` states them as a theorem about the
+  first bits of `Ω_U2`; `omega2_pre_40` states that the first 40 are the 40 the paper claims. The kernel-checked ones (no `native_decide`) go to depth 44 and fix
   29 bits (`omega2_bounds_plain_44_dead`). The deeper chunked certificates `omega2_bounds_B72T72D0`
   (depth 72, precision 50.74, 49 fixed bits) and `omega2_bounds_D72K4` (49.36, 48 fixed bits)
   are at the tag `archive/explorers-v1`.
@@ -326,18 +326,20 @@ has `omega2_bounds_44_thresh` and `omega2_bounds_48_jobs`), checked by `native_d
 **Fixed bits.** `Ω2pre_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds whose first `k` bits
 agree into a theorem about `Ω2pre k`, the first `k` bits of Ω_U2. `Examples` applies it to the
 kernel-checked `omega2_bounds_plain_36`, giving `omega2_pre_20`, `00010000000100001010`, and to
-`omega2_bounds_56`, giving `omega2_pre_38`, `00010000000100001010011101110000111110`. The paper
+`omega2_bounds_56`, giving `omega2_pre_44`, `00010000000100001010011101110000111110100101`. The paper
 claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper bound at
-85 bits and lower bound at 84, without a proof of non-halting); the 38 bits of
-`omega2_pre_38` agree with the first 38 of them, and the 53 bits fixed by the interval that
-`omega u2-run 72` prints agree with all 40. The lower bound of the plain certificate at depth 56
+85 bits and lower bound at 84, without a proof of non-halting); `omega2_pre_40` proves that
+the first 40 bits of `Ω_U2` are exactly these, and the 53 bits fixed by the interval that
+`omega u2-run 72` prints begin with them too <!-- pending: refresh after wave 4 -->. The lower bound of the plain certificate at depth 56
 (at the tag `archive/deep-56-68`) equals the paper's `Ω^56_{U2}` digit for digit.
 
 **What the lower bound on open text is worth.** The precision columns are those of the explorer
 with the data-mode bounds but neither the text check nor the lower bound (`u2-bounds-b R … 0`,
 at the tag `archive/explorers-v1`), of `u2-best R R 0` without the lower bound (`potL = 0`, also
 at that tag) and with it (`u2Bounds`, run as `omega u2-run R`; the same table is in the README
-at that tag):
+at that tag; the "with" column is from the code before the expansion by width, the sharing among
+siblings and the second dead-check cap):
+<!-- pending: refresh after wave 4 -->
 
 | `R` | precision: data-mode only → without → with | gap without, with | fixed bits |
 |---|---|---|---|

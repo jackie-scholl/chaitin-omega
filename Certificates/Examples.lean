@@ -56,8 +56,12 @@ theorem omega2_bounds_56 :
 theorem omega2_pre_20 : Ω2pre 20 = numeral 20 0b00010000000100001010 :=
   Ω2pre_of_bounds (by decide) omega2_bounds_plain_36 (by decide) (by decide)
 
-/-- 38 of the bits fixed by `omega2_bounds_56`. -/
-theorem omega2_pre_38 : Ω2pre 38 = numeral 38 0b00010000000100001010011101110000111110 :=
+/-- The 44 bits fixed by `omega2_bounds_56`. -/
+theorem omega2_pre_44 : Ω2pre 44 = numeral 44 0b00010000000100001010011101110000111110100101 :=
+  Ω2pre_of_bounds (by decide) omega2_bounds_56 (by decide) (by decide)
+
+/-- The first 40 bits of `Ω_U2` are the 40 that Calude & Dinneen (2007, §6) claim. -/
+theorem omega2_pre_40 : Ω2pre 40 = numeral 40 0b0001000000010000101001110111000011111010 :=
   Ω2pre_of_bounds (by decide) omega2_bounds_56 (by decide) (by decide)
 
 /-! Table 2 of Calude & Dinneen (2007) on `Halts` itself, checked by the kernel through
@@ -207,12 +211,21 @@ info: 'Chaitin.U2.omega2_bounds_56' depends on axioms: [propext,
 #print axioms omega2_bounds_56
 
 /--
-info: 'Chaitin.U2.omega2_pre_38' depends on axioms: [propext,
+info: 'Chaitin.U2.omega2_pre_44' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  omega2_bounds_56._native.native_decide.ax_1_1]
 -/
 #guard_msgs in
-#print axioms omega2_pre_38
+#print axioms omega2_pre_44
+
+/--
+info: 'Chaitin.U2.omega2_pre_40' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega2_bounds_56._native.native_decide.ax_1_1]
+-/
+#guard_msgs in
+#print axioms omega2_pre_40
 
 end Chaitin.U2

@@ -719,21 +719,22 @@ fun x n ↦ ⌊x.toReal * 2 ^ n⌋₊
 #guard_msgs in
 #print binFloor
 
-/-- The first 38 bits of `Ω_U2`, bit `n` being `⌊2^{n+1} Ω_U2⌋ mod 2`. -/
-example : (List.range 38).map (fun n => decide (⌊Ω_U2.toReal * 2 ^ (n + 1)⌋₊ % 2 = 1)) =
+/-- The first 44 bits of `Ω_U2`, bit `n` being `⌊2^{n+1} Ω_U2⌋ mod 2`. -/
+example : (List.range 44).map (fun n => decide (⌊Ω_U2.toReal * 2 ^ (n + 1)⌋₊ % 2 = 1)) =
     [false, false, false, true, false, false, false, false, false, false, false, true, false,
       false, false, false, true, false, true, false, false, true, true, true, false, true, true,
-      true, false, false, false, false, true, true, true, true, true, false] :=
-  omega2_pre_38.trans (by decide)
+      true, false, false, false, false, true, true, true, true, true, false, true, false, false,
+      true, false, true] :=
+  omega2_pre_44.trans (by decide)
 
 /--
-info: 'Chaitin.U2.omega2_pre_38' depends on axioms: [propext,
+info: 'Chaitin.U2.omega2_pre_44' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  omega2_bounds_56._native.native_decide.ax_1_1]
 -/
 #guard_msgs in
-#print axioms omega2_pre_38
+#print axioms omega2_pre_44
 
 /-! ## Universality -/
 

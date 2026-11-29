@@ -75,7 +75,7 @@ def certificates : List Name :=
    ``omega2_bounds_plain_28_dead, ``omega2_bounds_28, ``omega2_bounds_36, ``omega2_bounds_44,
    ``omega2_bounds_48, ``omega2_bounds_52, ``omega2_bounds_56]
 
-def prefixes : List Name := [``omega2_pre_20, ``omega2_pre_38]
+def prefixes : List Name := [``omega2_pre_20, ``omega2_pre_40, ``omega2_pre_44]
 
 /-- Fails unless `README.md` contains every expected string. -/
 def check : MetaM Unit := do
