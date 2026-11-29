@@ -26,7 +26,7 @@ open Chaitin.U2 Chaitin.Cli
 def pct (x total : Float) : String := if total ≤ 0 then "-" else fmtF (100 * x / total) ++ "%"
 
 /-- `s` padded on the left with spaces to `w` columns. -/
-def pad (w : Nat) (s : String) : String := String.ofList (List.replicate (w - s.length) ' ') ++ s
+def pad (w : Nat) (s : String) : String := padLeft ' ' w s
 
 /-- The register name with the index `v`, in the parser's bijective base 8 over `symbols`. -/
 def nameOf (v : Nat) : String :=

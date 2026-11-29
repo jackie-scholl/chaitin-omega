@@ -59,8 +59,7 @@ def mode : ChunkMode Tally := u2BestMode "Chaitin.U2.ChunksTest" 1000 32 32 0 3
 -- The test certificate is what the templates write from its frontier and cuts.
 open Lean Elab Command in
 run_cmd do
-  let root := ((← getFileName) : System.FilePath).parent.bind (·.parent) |>.bind (·.parent)
-    |>.getD "."
+  let root ← repoRoot (← getFileName)
   let rd (p : System.FilePath) : CommandElabM String := IO.FS.readFile (root / p)
   let some (splits, cuts) := parseJobs mode (← rd (mode.dir / "Jobs.lean"))
     | throwError "cannot read the frontier of {mode.full}"
@@ -99,6 +98,15 @@ example : (u2Jobs (runSplits 36 100) 36).map (({} : Compare.Config).val 36) =
     (u2Jobs (runSplits 36 100) 36).map (u2JobVal 1000 (u2Thresh 36 36) (u2Thresh 36 0)) := by
   native_decide
 
+example : (u2Jobs (runSplits 40 300) 40).map (({} : Compare.Config).val 40) =
+    (u2Jobs (runSplits 40 300) 40).map (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0)) := by
+  native_decide
+
+-- The knobs `t`, `td` and `fuel` reach the job value as its arguments.
+example : (u2Jobs (runSplits 36 100) 36).map
+      (({ t := some 30, td := 34, fuel := 500 } : Compare.Config).val 36) =
+    (u2Jobs (runSplits 36 100) 36).map (u2JobVal 500 (u2Thresh 36 30) (u2Thresh 36 34)) := by
+  native_decide
 end Compare
 
 /-! ### `u2-run` -/

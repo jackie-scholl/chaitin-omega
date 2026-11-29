@@ -49,16 +49,28 @@ def cutSlices (costs : Array Nat) (k : Nat) : Array (Nat × Nat) := Id.run do
       start := i + 1
   return slices.push (start, costs.size - start)
 
+/-- `s` padded on the left with `c` to `w` characters. -/
+def padLeft (c : Char) (w : Nat) (s : String) : String :=
+  String.ofList (List.replicate (w - s.length) c) ++ s
+
 /-- `i` in decimal, padded with leading zeros to `w` digits. -/
-def padNum (w i : Nat) : String :=
-  let s := toString i
-  String.ofList (List.replicate (w - s.length) '0') ++ s
+def padNum (w i : Nat) : String := padLeft '0' w (toString i)
 
 /-- Leaves the file untouched when it already holds `s`, so that Lake does not rebuild it. -/
 def writeIfChanged (p : System.FilePath) (s : String) : IO Unit := do
   if ← p.pathExists then
     if (← IO.FS.readFile p) == s then return
   IO.FS.writeFile p s
+
+/-- The repository root: the nearest directory above `file` that holds `lakefile.toml`. The tests
+that read the tree while they are built call it on `Lean.Elab.getFileName`. -/
+def repoRoot (file : System.FilePath) : IO System.FilePath := do
+  let mut d := file
+  for _ in [0:32] do
+    d := d.parent.getD "."
+    if ← (d / "lakefile.toml").pathExists then return d
+    if d == "." then break
+  throw (IO.userError s!"no lakefile.toml above {file}")
 
 /-- The names `C000`, `C001`, … of `count` slices, padded to a common width (at least 3). -/
 def sliceNames (count : Nat) : Array String :=
