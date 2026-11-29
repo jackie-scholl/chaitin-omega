@@ -6,9 +6,9 @@ import Chaitin.Computability.Evaln
 
 `req i = some (d, y)` asks for a program of length about `d` with output `y`. If the requests
 are primitive recursive (indexed by any `Primcodable` type) and `∑ 2^{-dᵢ} ≤ 1`, then
-`K_M(y) ≤ d + c` for every request and every `UniversalMachine M`
-(`UniversalMachine.kraft_chaitin`). The same holds for a c.e. set of requests `(d, y)` of total
-weight at most `1` (`UniversalMachine.kraft_chaitin_re`): each request is issued at the first
+`K_M(y) ≤ d + c` for every request and every `IsOptimal M`
+(`IsOptimal.kraft_chaitin`). The same holds for a c.e. set of requests `(d, y)` of total
+weight at most `1` (`IsOptimal.kraft_chaitin_re`): each request is issued at the first
 stage at which the set's enumeration lists it.
 
 The construction spends one bit of slack. Request `i` gets the codeword `cw req i`: the
@@ -262,7 +262,7 @@ end Computability
 
 end Requests
 
-private theorem kraft_chaitin_nat {M : List Bool →. ℕ} (hM : UniversalMachine M)
+private theorem kraft_chaitin_nat {M : List Bool →. ℕ} (hM : IsOptimal M)
     {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
     (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
     ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
@@ -277,9 +277,11 @@ private theorem kraft_chaitin_nat {M : List Bool →. ℕ} (hM : UniversalMachin
     _ ≤ (d + 1 : ℕ) + c := by gcongr
     _ = _ := by push_cast; ring
 
-/-- **Kraft–Chaitin** for a universal machine `M`: primitive recursive requests of total weight
-at most `1` are met by `M` up to a constant. -/
-theorem UniversalMachine.kraft_chaitin {M : List Bool →. ℕ} (hM : UniversalMachine M)
+/-- **Kraft–Chaitin** for an optimal machine `M`: primitive recursive requests of total weight
+at most `1` are met by `M` up to a constant. A primitive recursive `req` is no loss over a
+computable or c.e. list of requests: `kraft_chaitin_re` takes a c.e. set and lists its elements
+with a primitive recursive `req` (`reqRE`), padding with `none`. -/
+theorem IsOptimal.kraft_chaitin {M : List Bool →. ℕ} (hM : IsOptimal M)
     {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)} (hreq : Primrec req)
     (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
     ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
@@ -367,7 +369,7 @@ end RE
 open Classical in
 /-- **Kraft–Chaitin for a c.e. set of requests.** If `W` is a c.e. set of pairs `(d, y)` with
 `∑_{(d, y) ∈ W} 2^{-d} ≤ 1`, then `K_M(y) ≤ d + c` for every `(d, y) ∈ W`. -/
-theorem UniversalMachine.kraft_chaitin_re {M : List Bool →. ℕ} (hM : UniversalMachine M)
+theorem IsOptimal.kraft_chaitin_re {M : List Bool →. ℕ} (hM : IsOptimal M)
     {W : ℕ × ℕ → Prop} (hW : REPred W)
     (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
     ∃ c : ℕ, ∀ d y, W (d, y) → K M y ≤ (d + c : ℕ) := by

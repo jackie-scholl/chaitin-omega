@@ -11,8 +11,10 @@ most `K C` up to a constant (`K_le_of_computes`).
 
 namespace Chaitin
 
-/-- The prefix complexity of `y` for the machine `V`: the length of a shortest `w` with
-`V w = y`, and `⊤` when there is none. -/
+/-- The complexity of `y` for the machine `V`: the length of a shortest `w` with `V w = y`, and
+`⊤` when there is none. It is prefix complexity when the domain of `V` is prefix-free, as for the
+machines of `IsOptimal`. Outputs are numbers, so the complexity of a word `w` is
+`K V (Encodable.encode w)`. -/
 noncomputable def K (V : List Bool →. ℕ) (y : ℕ) : ℕ∞ :=
   ⨅ (w : List Bool) (_ : y ∈ V w), (w.length : ℕ∞)
 

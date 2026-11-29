@@ -11,10 +11,10 @@ import Chaitin.Computability.Words
   test is a uniformly c.e. family `V k` with `coverMeasure (V k) ≤ 2^{-k}` (`MLTest`).
   `Chaitin.Computability.Measure` proves that `coverMeasure S` is the measure of that open set
   for the fair-coin product measure on `ℕ → Bool` (`coverMeasure_eq`).
-* `UniversalMachine M`: what the randomness proofs need of a machine `M`: it is partial
+* `IsOptimal M`: what the randomness proofs need of a machine `M`: it is partial
   computable, its domain is prefix-free, and its complexity `K M` is optimal up to a constant.
   A machine that simulates every partial computable prefix-free machine after a fixed prefix
-  is one (`UniversalMachine.of_simulation`).
+  is one (`IsOptimal.of_simulation`).
 -/
 
 open scoped ENNReal
@@ -26,7 +26,7 @@ open Chaitin
 /-! ## Martin-Löf randomness -/
 
 /-- `w` is in `S` and no proper prefix of `w` is. -/
-def Minimal (S : List Bool → Prop) (w : List Bool) : Prop :=
+def MinimalPrefix (S : List Bool → Prop) (w : List Bool) : Prop :=
   S w ∧ ∀ u v, u ++ v = w → v ≠ [] → ¬ S u
 
 open Classical in
@@ -35,45 +35,51 @@ in `S`. The minimal elements of `S` generate it and their cylinders are disjoint
 total weight of the minimal elements. `coverMeasure_eq` (`Chaitin.Computability.Measure`) proves
 this against Mathlib's product measure. -/
 noncomputable def coverMeasure (S : List Bool → Prop) : ℝ≥0∞ :=
-  ∑' w, if Minimal S w then weight w else 0
+  ∑' w, if MinimalPrefix S w then weight w else 0
 
 /-- A Martin-Löf test: a uniformly c.e. sequence of open sets, the `k`-th of measure at most
 `2^{-k}`. -/
 structure MLTest where
+  /-- Level `k` of the test, as the set of words that generate its open set. -/
   V : ℕ → List Bool → Prop
+  /-- The levels are uniformly computably enumerable. -/
   re : REPred fun p : ℕ × List Bool => V p.1 p.2
+  /-- Level `k` has measure at most `2^{-k}`. -/
   small : ∀ k, coverMeasure (V k) ≤ 2⁻¹ ^ k
 
 /-- `x` passes every Martin-Löf test: for each test, some level has no prefix of `x`. -/
 def MLRandom (x : ℕ → Bool) : Prop :=
   ∀ T : MLTest, ∃ k, ∀ n, ¬ T.V k (prefixOf x n)
 
-/-! ## Universal machines -/
+/-! ## Optimal machines -/
 
+open Classical in
 /-- The halting probability of a machine `M`: the weight of its domain. -/
-noncomputable def ΩOf (M : List Bool →. ℕ) : ℝ≥0∞ := tailOf (fun w => (M w).Dom) []
+noncomputable def ΩOf (M : List Bool →. ℕ) : ℝ≥0∞ := ∑' w, if (M w).Dom then weight w else 0
 
-/-- A universal prefix-free machine: `M` is partial computable, its domain is prefix-free, and
+theorem ΩOf_eq_tailOf (M : List Bool →. ℕ) : ΩOf M = tailOf (fun w => (M w).Dom) [] := rfl
+
+/-- An optimal prefix-free machine: `M` is partial computable, its domain is prefix-free, and
 its prefix complexity is optimal: for every partial computable prefix-free machine `C`,
-`K M ≤ K C + c` for a constant `c`. Its halting probability is then below `1`
-(`UniversalMachine.omega_lt_one`). -/
-structure UniversalMachine (M : List Bool →. ℕ) : Prop where
+`K M ≤ K C + c` for a constant `c`. A universal machine is optimal (`IsOptimal.of_simulation`).
+Its halting probability is below `1` (`IsOptimal.omega_lt_one`). -/
+structure IsOptimal (M : List Bool →. ℕ) : Prop where
   partrec : Partrec M
   prefixFree : PrefixFree fun w => (M w).Dom
   invariance : ∀ C : List Bool →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
     ∃ c : ℕ, ∀ y, K M y ≤ K C y + c
 
-/-- A partial computable prefix-free machine that runs every partial computable prefix-free
-machine after a fixed prefix is universal. -/
-theorem UniversalMachine.of_simulation {M : List Bool →. ℕ} (hM : Partrec M)
+/-- A universal machine is optimal: a partial computable prefix-free machine that runs every
+partial computable prefix-free machine after a fixed prefix. -/
+theorem IsOptimal.of_simulation {M : List Bool →. ℕ} (hM : Partrec M)
     (hpf : PrefixFree fun w => (M w).Dom)
     (hsim : ∀ C : List Bool →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
-      ∃ σ, ∀ x, M (σ ++ x) = C x) : UniversalMachine M :=
+      ∃ σ, ∀ x, M (σ ++ x) = C x) : IsOptimal M :=
   ⟨hM, hpf, fun C hC hpfC => K_le_of_computes (hsim C hC hpfC)⟩
 
 /-- Kraft's inequality for the domain. -/
-theorem UniversalMachine.omega_le_one {M : List Bool →. ℕ} (hM : UniversalMachine M) :
-    ΩOf M ≤ 1 := by
-  simpa [ΩOf, tailOf] using kraft _ hM.prefixFree
+theorem IsOptimal.omega_le_one {M : List Bool →. ℕ} (hM : IsOptimal M) :
+    ΩOf M ≤ 1 :=
+  kraft _ hM.prefixFree
 
 end Chaitin.Random

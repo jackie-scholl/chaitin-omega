@@ -59,14 +59,14 @@ theorem cantor_cyl (w : List Bool) : cantor (cyl w) = weight w := by
 
 /-- A prefix of `x` with a shorter prefix in `S` is not minimal. -/
 theorem not_minimal_prefixOf {S : List Bool → Prop} {x : ℕ → Bool} {m n : ℕ} (h : m < n)
-    (hm : S (prefixOf x m)) : ¬ Minimal S (prefixOf x n) := fun hn =>
+    (hm : S (prefixOf x m)) : ¬ MinimalPrefix S (prefixOf x n) := fun hn =>
   hn.2 (prefixOf x m) ((prefixOf x n).drop m)
     (by rw [← take_prefixOf x h.le, List.take_append_drop])
     (by simp [List.drop_eq_nil_iff, length_prefixOf, h]) hm
 
 theorem minimal_prefixOf_find {S : List Bool → Prop} {x : ℕ → Bool}
     [DecidablePred fun n => S (prefixOf x n)] (h : ∃ n, S (prefixOf x n)) :
-    Minimal S (prefixOf x (Nat.find h)) := by
+    MinimalPrefix S (prefixOf x (Nat.find h)) := by
   refine ⟨Nat.find_spec h, fun u v huv hv hu => ?_⟩
   have hlen : u.length < Nat.find h := by
     have := congrArg List.length huv
@@ -83,7 +83,7 @@ measure of the sequences with a prefix in `S`. -/
 theorem coverMeasure_eq (S : List Bool → Prop) :
     coverMeasure S = cantor {x | ∃ n, S (prefixOf x n)} := by
   classical
-  have hU : {x | ∃ n, S (prefixOf x n)} = ⋃ w ∈ {w | Minimal S w}, cyl w := by
+  have hU : {x | ∃ n, S (prefixOf x n)} = ⋃ w ∈ {w | MinimalPrefix S w}, cyl w := by
     ext x
     simp only [Set.mem_ofPred_eq, Set.mem_iUnion, cyl, exists_prop]
     constructor
@@ -91,7 +91,7 @@ theorem coverMeasure_eq (S : List Bool → Prop) :
       exact ⟨_, minimal_prefixOf_find h, by rw [length_prefixOf]⟩
     · rintro ⟨w, hw, hx⟩
       exact ⟨w.length, by rw [hx]; exact hw.1⟩
-  have hd : Set.PairwiseDisjoint {w | Minimal S w} cyl := by
+  have hd : Set.PairwiseDisjoint {w | MinimalPrefix S w} cyl := by
     intro w hw w' hw' hne
     refine Set.disjoint_left.2 fun x hx hx' => hne ?_
     simp only [cyl, Set.mem_ofPred_eq] at hx hx' hw hw'
@@ -102,7 +102,7 @@ theorem coverMeasure_eq (S : List Bool → Prop) :
     · rw [← hx, ← hx', h]
     · exact absurd hw (not_minimal_prefixOf h hw'.1)
   rw [hU, measure_biUnion (Set.to_countable _) hd fun w _ => measurableSet_cyl w,
-    tsum_subtype {w | Minimal S w} fun w => cantor (cyl w), coverMeasure]
+    tsum_subtype {w | MinimalPrefix S w} fun w => cantor (cyl w), coverMeasure]
   refine tsum_congr fun w => ?_
   simp [Set.indicator_apply, cantor_cyl]
 

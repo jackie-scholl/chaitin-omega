@@ -3,12 +3,12 @@ import Chaitin.Computability.ChaitinBound
 import Chaitin.Computability.KraftChaitin
 
 /-!
-# The halting probability of a universal machine is Martin-Löf random
+# The halting probability of an optimal machine is Martin-Löf random
 
 Schnorr's direction of the Levin–Schnorr theorem, for every sequence and every
-`UniversalMachine M` (`UniversalMachine.mlRandom_of_K`): if `n ≤ K_M(x↾n) + c` for all `n`,
-then `x` is Martin-Löf random. With `UniversalMachine.chaitin` this gives
-`UniversalMachine.omega_mlRandom`. Suppose a test `T` covers `x`.
+`IsOptimal M` (`IsOptimal.mlRandom_of_K`): if `n ≤ K_M(x↾n) + c` for all `n`,
+then `x` is Martin-Löf random. With `IsOptimal.chaitin` this gives
+`IsOptimal.omega_mlRandom`. Suppose a test `T` covers `x`.
 
 * `enumAt T s k σ`: `σ` is enumerated into `T.V k` within `s` steps.
 * `firstCovered T j τ`: some prefix of `τ` is enumerated into `T.V j` within `|τ|` steps, and
@@ -105,7 +105,7 @@ theorem lowV_append_drop (j : ℕ) (τ : List Bool) :
   · simp
 
 theorem minimal_lowV {j : ℕ} {τ : List Bool} (h : firstCovered T j τ = true) :
-    Minimal (T.V j) (lowV T j τ) := by
+    MinimalPrefix (T.V j) (lowV T j τ) := by
   classical
   have hex : ∃ m, m ≤ τ.length ∧ T.V j (τ.take m) := by
     obtain ⟨m, hm, hv⟩ := exists_prefix_V T h; exact ⟨m, hm, hv⟩
@@ -135,7 +135,8 @@ theorem weight_firstCovered_le (j : ℕ) :
     rw [← lowV_append_drop T j τ, ← lowV_append_drop T j τ']
     exact congrArg (fun p : List Bool × List Bool => p.1 ++ p.2) h
   let G : List Bool × List Bool → ℝ≥0∞ := fun p =>
-    if Minimal (T.V j) p.1 ∧ firstCovered T j (p.1 ++ p.2) = true then weight (p.1 ++ p.2) else 0
+    if MinimalPrefix (T.V j) p.1 ∧ firstCovered T j (p.1 ++ p.2) = true then weight (p.1 ++ p.2)
+    else 0
   calc ∑' τ, (if firstCovered T j τ = true then weight τ else 0)
       ≤ ∑' τ, G (ι τ) := by
         refine tsum_le_tsum fun τ => ?_
@@ -145,9 +146,9 @@ theorem weight_firstCovered_le (j : ℕ) :
         · simp [hτ]
     _ ≤ ∑' p, G p := tsum_comp_le_tsum_of_injective hι G
     _ = ∑' μ, ∑' u, G (μ, u) := tsum_prod'
-    _ ≤ ∑' μ, (if Minimal (T.V j) μ then weight μ else 0) := by
+    _ ≤ ∑' μ, (if MinimalPrefix (T.V j) μ then weight μ else 0) := by
         refine tsum_le_tsum fun μ => ?_
-        by_cases hμ : Minimal (T.V j) μ
+        by_cases hμ : MinimalPrefix (T.V j) μ
         · simp only [G, hμ, true_and, ↓reduceIte]
           convert tailOf_le_weight (firstCovered_prefixFree T j) μ using 1
           exact tsum_congr fun u => by congr
@@ -247,9 +248,9 @@ theorem length_of_firstCovered {k : ℕ} {τ : List Bool} (h : firstCovered T k 
 
 end Test
 
-/-- **Schnorr's direction of Levin–Schnorr** for a universal machine `M`. A sequence whose
+/-- **Schnorr's direction of Levin–Schnorr** for an optimal machine `M`. A sequence whose
 prefixes are incompressible is Martin-Löf random. -/
-theorem UniversalMachine.mlRandom_of_K {M : List Bool →. ℕ} (hM : UniversalMachine M) {x : ℕ → Bool}
+theorem IsOptimal.mlRandom_of_K {M : List Bool →. ℕ} (hM : IsOptimal M) {x : ℕ → Bool}
     (hx : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (prefixOf x n)) + c) :
     MLRandom x := by
   intro T
@@ -272,8 +273,8 @@ theorem UniversalMachine.mlRandom_of_K {M : List Bool →. ℕ} (hM : UniversalM
   have := Nat.cast_le.1 this
   omega
 
-/-- **The halting probability of a universal machine is Martin-Löf random.** -/
-theorem UniversalMachine.omega_mlRandom {M : List Bool →. ℕ} (hM : UniversalMachine M) :
+/-- **The halting probability of an optimal machine is Martin-Löf random.** -/
+theorem IsOptimal.omega_mlRandom {M : List Bool →. ℕ} (hM : IsOptimal M) :
     MLRandom (binBit (ΩOf M)) :=
   hM.mlRandom_of_K hM.chaitin
 

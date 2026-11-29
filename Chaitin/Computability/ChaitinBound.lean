@@ -5,8 +5,8 @@ import Chaitin.Computability.Evaln
 /-!
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`
 
-The bound holds for every `UniversalMachine M` (`UniversalMachine.chaitin`). The same search also
-shows `ΩOf M < 1` (`UniversalMachine.omega_lt_one`), which the bound needs. A code for `M` run
+The bound holds for every `IsOptimal M` (`IsOptimal.chaitin`). The same search also
+shows `ΩOf M < 1` (`IsOptimal.omega_lt_one`), which the bound needs. A code for `M` run
 for a bounded number of steps enumerates its domain. The machines and lemmas of the proof are
 private.
 
@@ -59,9 +59,9 @@ private theorem isUnary_prefixFree : PrefixFree fun x => isUnary x = true := by
     simp [List.count_append, List.map_const', List.count_replicate] at h1 h2
     omega
 
-namespace UniversalMachine
+namespace IsOptimal
 
-variable {M : List Bool →. ℕ} (hM : UniversalMachine M)
+variable {M : List Bool →. ℕ} (hM : IsOptimal M)
 include hM
 
 theorem omega_ne_top : ΩOf M ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hM.omega_le_one
@@ -226,7 +226,7 @@ private theorem mem_found_of_stageOK {n s : ℕ} (hs : hM.stageOK n (binA (ΩOf 
   by_contra hnot
   obtain ⟨-, hmass⟩ := hM.stageOK_iff.1 hs
   have hF : ∑ v ∈ insert w (hM.found s).toFinset, weight v ≤ ΩOf M :=
-    weight_le_tailOf_nil_of_finset _ fun v hv => by
+    ΩOf_eq_tailOf M ▸ weight_le_tailOf_nil_of_finset _ fun v hv => by
       rcases Finset.mem_insert.1 hv with rfl | hv
       · exact hw
       · exact hM.halts_of_mem_found (List.mem_toFinset.1 hv)
@@ -250,7 +250,7 @@ private theorem exists_stage (n : ℕ) : ∃ s, hM.stageOK n (binA (ΩOf M) n) s
   · exact ⟨n, hM.stageOK_iff.2 ⟨le_rfl, by simp [hA]⟩⟩
   have hlt : ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n <
       ∑' w, (if (M w).Dom then weight w else 0) := by
-    have hΩ : ∑' w, (if (M w).Dom then weight w else 0) = ΩOf M := by simp [ΩOf, tailOf]
+    have hΩ : ∑' w, (if (M w).Dom then weight w else 0) = ΩOf M := rfl
     rw [hΩ]
     have h1 : ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) < ΩOf M * 2 ^ n := by
       refine lt_of_lt_of_le ?_ (binA_le hM.omega_ne_top n)
@@ -321,7 +321,7 @@ private theorem unaryM_prefixFree : PrefixFree fun x => (hM.unaryM x).Dom := by
   intro u v hu huv
   exact isUnary_prefixFree u v (hd hu) (hd huv)
 
-/-- The halting probability of a universal machine is below `1`. -/
+/-- The halting probability of an optimal machine is below `1`. -/
 theorem omega_lt_one : ΩOf M < 1 := by
   refine lt_of_le_of_ne hM.omega_le_one fun h1 => ?_
   obtain ⟨c, hc⟩ := hM.invariance hM.unaryM hM.unaryM_partrec hM.unaryM_prefixFree
@@ -365,7 +365,7 @@ private theorem exists_mem_chaitinG_le_K (n : ℕ) :
     exact Part.mem_map _ hs
   · exact le_K_iff.2 fun w hw => by exact_mod_cast hM.le_length_of_mem hspec hw
 
-/-- **Chaitin's theorem** for a universal machine `M`: the first `n` bits of its halting
+/-- **Chaitin's theorem** for an optimal machine `M`: the first `n` bits of its halting
 probability have prefix complexity at least `n − c`. -/
 theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (binPre (ΩOf M) n)) + c := by
   obtain ⟨c, hc⟩ := hM.invariance hM.chaitinM hM.chaitinM_partrec hM.chaitinM_prefixFree
@@ -376,6 +376,6 @@ theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.enco
     _ ≤ K hM.chaitinM z + c := hc z
     _ ≤ x.length + c := by gcongr; exact K_le_length (Part.mem_bind_iff.2 ⟨_, hx, hz⟩)
 
-end UniversalMachine
+end IsOptimal
 
 end Chaitin.Random
