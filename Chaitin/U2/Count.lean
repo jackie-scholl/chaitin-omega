@@ -21,6 +21,9 @@ of:
 `aDead` is also tried at read nodes with at least `pruneAt` bits of budget left, to cut
 subtrees that read forever without halting.
 
+`Chaitin.U2.countU2_halts` (in `Chaitin.U2.CountCorrect`) proves the counts, and
+`Chaitin.U2.countU2_maxEqs` the most executions of `=`.
+
 ## The abstract check
 
 An abstract register is `exact n` (`n < T`) or `ge n` (any value `≥ n`, `n ≤ T`), so there are

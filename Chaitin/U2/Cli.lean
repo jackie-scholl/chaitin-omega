@@ -9,8 +9,8 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
 `commands`.
 
 * `u2-table [maxBits] [fuel]` (or `table`) prints the exact halting counts of U2
-  (`Chaitin.U2.countU2`) next to Table 2 of Calude & Dinneen (2007), and the binary digits of the
-  partial sums `Ω^k_{U2}`.
+  (`Chaitin.U2.countU2`, proved by `countU2_halts` and `countU2_exactBelow`) next to Table 2 of
+  Calude & Dinneen (2007), and the binary digits of the partial sums `Ω^k_{U2}`.
 * `u2-best R [t] [td] [fuel]` (or `u2-bounds`, `bounds`) prints the bounds of the combined
   explorer (`Chaitin.U2.u2Tally`, `omega2_bounds`) with depth at most `R`: a text prefix
   stops when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.

@@ -176,27 +176,38 @@ jump to the label of `%` halts and a larger label is an illegal branch, constant
 leading zeros, and the data must be read exactly.
 
 `lake exe omega u2-table N` prints the halting counts per length next to Table 2 and the
-partial sums `Ω^k_{U2}`. `countU2` never calls a run non-halting because of a step cutoff:
-between reads a run ends at `%`, an illegal branch, a read, or an exact repeat, and a run still
-going after the fuel must be proved dead by an abstract check (exact-or-lower-bound register
-values plus exact differences between registers), or it is reported as undecided. That check is
-not proved sound in Lean, and the certified bounds do not use it. `bruteU2`, which runs every
+partial sums `Ω^k_{U2}`. It is a proved-program run of `countU2`: `countU2_halts`
+(`Chaitin/U2/CountCorrect.lean`) proves that when it reports no undecided run, its count for each
+length `L ≤ N` is `{w : Word | w.length = L ∧ Halts w}.ncard`, and `countU2_exactBelow` proves
+the count of every length below the first one with an undecided run, which `u2-table` prints.
+`countU2`
+never calls a run non-halting because of a step cutoff: between reads a run ends at `%`, an
+illegal branch, a read, or an exact repeat (Brent's cycle detection, `runSeg_ok`), and a run
+still going after the fuel must be proved dead by the abstract check `aDead` (exact-or-lower-bound
+register values plus exact differences between registers; `aDead_sound`, in
+`Chaitin/U2/CountSound.lean`), or it is reported as undecided. `bruteU2`, which runs every
 parsed word with `run` (extending the data only where the run reaches its end), gives the same
-counts up to 44 bits (in the tests). Up to 32 bits the counts are also theorems about `Halts`:
-`haltsAt fuel L` (`Chaitin/U2/HaltsAt.lean`) lists the halting words of exactly `L` bits and
-is proved exact (`haltsAt_iff`), so the kernel checks that the number of halting words of each
-length up to 32 is Table 2's (`halts_table2_counts` in `Examples`), and that the halting words
-of 20, 24 and 28 bits are exactly the ones listed (`halts_table2_20`, `_24`, `_28`).
+counts up to 44 bits (in the tests). The counts are also theorems about `Halts`: up to 40 bits
+by `countU2_halts` (`halts_counts_40` in `ChaitinTest/U2/Count.lean`), and up to 32 bits also by
+`haltsAt fuel L` (`Chaitin/U2/HaltsAt.lean`), which lists the halting words of exactly `L` bits
+and is proved exact (`haltsAt_iff`), so the kernel checks that the number of halting words of
+each length up to 32 is Table 2's (`halts_table2_counts` in `Examples`), and that the halting
+words of 20, 24 and 28 bits are exactly the ones listed (`halts_table2_20`, `_24`, `_28`).
 
-<!-- pending: countU2 soundness proof -->
+<!-- pending: rerun u2-table with the proved counter -->
 
 * **Every count from 1 to 61 bits equals Table 2**, and every length is exact (no undecided
-  run).
-* **The partial sums `Ω^k_{U2}` agree with all 61 lines printed in §6.**
+  run): `omega u2-table 61`, by `countU2_halts`.
+* **The partial sums `Ω^k_{U2}` agree with all 61 lines printed in §6.** `u2-table` computes
+  them from the proved counts.
 * **No halting word of up to 75 bits executes `=` more than 39 times**, so the paper's cutoff
-  of 1000 branches lost nothing in this range. The most is `!a=a,b,a%` with data `0…01`.
-* **Every count up to 75 bits is exact.** From 62 bits the paper gives lower bounds. Ours are
-  the paper's plus 9 at each of 62–67 bits, and larger from 68 bits:
+  of 1000 branches lost nothing in this range: `omega u2-table 75`, by `countU2_maxEqs`, which
+  proves that `maxEqs` is the most executions of `=` (`eqsRun`) in a halting run (`HaltEqs`).
+  The most is `!a=a,b,a%` with data `0…01`, which executes `=` 39 times (`haltEqs_75` in
+  `ChaitinTest/U2/Count.lean`).
+* **Every count up to 75 bits is exact** (`omega u2-table 75`, by `countU2_halts`). From 62
+  bits the paper gives lower bounds. Ours are the paper's plus 9 at each of 62–67 bits, and
+  larger from 68 bits:
 
   | bits | exact | Table 2 (lower bound) |
   |---|---|---|
