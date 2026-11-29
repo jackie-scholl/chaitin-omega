@@ -1,4 +1,6 @@
-import Chaitin.U2.PotentialSound
+import Chaitin.U2.DeadSound
+import Chaitin.U2.FeedFacts
+import Chaitin.U2.Omega
 import Chaitin.U2.TextDead
 
 /-!

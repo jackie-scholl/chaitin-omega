@@ -1,5 +1,5 @@
 import Chaitin.U2.DataBoundSound
-import Chaitin.U2.TextDeadSound
+import Chaitin.U2.PotentialSound
 import Chaitin.U2.StraightLine
 
 /-!

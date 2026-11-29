@@ -1,4 +1,4 @@
-import Chaitin.U2.Bounds
+import Chaitin.U2.Omega
 
 /-!
 # The halting mass of a configuration
