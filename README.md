@@ -499,7 +499,7 @@ run.
 `u2JobsFrom fuel E Ed R splits 0` in the compiled binary, with the jobs in parallel, and
 prints its bounds and the call that `omega2_bounds_jobs` covers (`t` is `R` and `td` is `0`
 by default). `runSplits R target` refines
-the text level by level until there are at least `target` jobs (default 1024). A child on which
+the text level by level until there are at least `target` jobs (default 4096, faster than 300 and 1024 at depths 68 and 72). A child on which
 the text check holds gives no job (`frontier`), as the explorer drops it, so any splits give
 exactly the bounds of `u2-best R t td`: at depths 60 and 64, 432 and 11060 jobs give the bounds of
 `u2-best`, and `CliTests` checks it at depth 40. At depth 72 it gives the headline bounds,

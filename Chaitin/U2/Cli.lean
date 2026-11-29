@@ -476,7 +476,7 @@ def commands : List Command := [
     help := "bounds of the combined explorer, depth ≤ R, text stopping below 2^-t, data below 2^-td"
     run := fun a => ok (u2BestCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3)) },
   { names := ["u2-run"]
-    params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000", opt "target" "1024"]
+    params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000", opt "target" "4096"]
     help := "the proved bounds function u2JobsFrom, at least `target` jobs in parallel"
     run := fun a => ok (u2RunCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4)) },
   { names := ["u2-chunks-best"]
