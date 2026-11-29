@@ -197,9 +197,10 @@ words of 20, 24 and 28 bits are exactly the ones listed (`halts_table2_20`, `_24
 
 * **Every count from 1 to 61 bits equals Table 2**, and every length is exact (no undecided
   run): `omega u2-table 61`, by `countU2_halts`.
-<!-- pending: check the partial sums against the 61 lines of §6 in Lean -->
-* **The partial sums `Ω^k_{U2}` agree with all 61 lines printed in §6.** `u2-table` computes
-  them from the proved counts.
+* **The partial sums `Ω^k_{U2}` agree with every line printed in §6** (`k` = 0 to 61): each
+  line, read as a binary fraction of `k` digits, equals the sum of `2^{-|w|}` over the halting
+  words of at most `k` bits (`paper_partial_sums` in `ChaitinTest/U2/PaperSums.lean`, by
+  `countU2_halts`).
 * **No halting word of up to 75 bits executes `=` more than 39 times**, so the paper's cutoff
   of 1000 branches lost nothing in this range: `omega u2-table 75`, by `countU2_maxEqs`, which
   proves that `maxEqs` is the most executions of `=` (`eqsRun`) in a halting run (`HaltEqs`).
