@@ -26,7 +26,7 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 | file | contents |
 |---|---|
 | `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U`: `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet and `tailOf` (`Kraft`); `outDec` and the prefix complexity `K` (`Output`); stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal` with `outDec_outVal` (`PartrecTM2`); prefixes as numbers and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn` and `onEncIn` (`EncIn`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`), and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
-| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`), and the certificates `Examples` |
+| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), and the certificates `Examples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 and 76 bits and the kernel-checked 44-bit one (`U2Omega56` to `U2Omega68`, `U2Omega76`, `U2Omega44`) |
@@ -178,6 +178,41 @@ and our lower bound at 56 bits equals the paper's `Ω^56_{U2}` digit for digit. 
 60 bits, 2764738 at full weight, equals the paper's `N_60`. With the potential, most of what is
 left of the gap is complete programs still reading (89% at 68 bits, 94% at 76). The still-reading mass that remains does not change with the cap (16 to 256) or
 the search budget (2000 to 20000) at 60 bits.
+
+**Data margin.** Almost every complete program still reading at the cutoff halts within a few
+more data bits. `exploreTP` takes a margin `k`: the text is cut at `r` bits as before, the data
+of complete programs is walked to `r + k` bits, and everything is counted in units of
+`2^{-(r+k)}` (`omega2_bounds_potK`, from `exploreD_sound` unchanged; `k = 0` is
+`omega2_bounds_pot`). `lake exe omega u2-bounds r fuel cap budget k` prints these bounds;
+`omega2_bounds_52_k4` in `Examples` is the certificate for `r = 52`, `k = 4`. The gap, in units
+of `2^{-r}`:
+
+| text depth `r` | `k = 0` | `k = 4` | `k = 8` | `k = 12` | `k = 16` |
+|---|---|---|---|---|---|
+| 52 | 26038 (36 bits) | 4426 (38) | 3901 (38) | – | 3791 (38) |
+| 60 | 324136 (41 bits) | 70311 (43) | 45301 (44) | 42493 (44) | 41306 (44) |
+| 68 | 4303179 (44 bits) | 1132718 (47) | 675210 (48) | – | – |
+
+What is left is the open text (40578 at 60 bits, 464753 at 68), which the margin does not
+touch (gaps rounded to whole units). `k = 4` removes most of the still-reading mass: at 68 bits
+it fixes 47 bits, as text depth 72 does without a margin. Larger margins gain little more, at a
+cost that grows quickly with `k`.
+
+**Resumed data runs.** `exploreDR` continues a run from the configuration at which it read past
+its data, with Brent's cycle detection in the same state (`brentS`), instead of running it again
+from the start for each longer data prefix. `exploreDR_eq` proves that it gives exactly the
+tally of `exploreD`, so every certificate is unchanged. Most of the remaining time goes to the
+check for unreachable `%` at each read past the data.
+
+**Chunked certificates.** `lake exe omega u2-chunks r k root [slices] [fuel]` writes the
+certificate for text depth `r` and margin `k` as modules under `root/Chaitin/U2/Chunks/` (target
+`ChaitinChunks`, not in the default build): `Jobs.lean` holds the frontier, the text prefixes
+that are split into their children (first uniformly, then wherever a job's cost, timed with 8
+fewer text bits, exceeds a quarter of a slice's share), and each slice module `C<i>` proves
+`u2ChunkSum … a n = ⟨…⟩` by `native_decide` with the value the generator computed in parallel.
+The top module chains the slices with `u2JobsFrom_step` and applies `omega2_bounds_jobs`; any
+frontier gives the same sum (`sumT_frontier`). Running the generator again keeps the frontier,
+the cuts and every slice already written.
 
 ### U2 is universal
 

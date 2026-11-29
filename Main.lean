@@ -411,7 +411,12 @@ def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO U
     | none => do
       let shift := min 8 depth
       if U2.u2Pot U2.PState.init == 0 then IO.println "the potential is 0 at the empty text"
-      let mut splits : List (List Nat) := [[]]
+      -- Split uniformly until there are 256 jobs, so that the timing runs in parallel.
+      let mut splits : List (List Nat) := []
+      for _ in [0:12] do
+        if (U2.u2Jobs splits depth).length ≥ 256 then break
+        splits := splits ++ ((U2.u2Jobs splits depth).filter fun (p, b, s) =>
+          b ≥ 4 && s.finish.isNone && !splits.contains p).map (·.1)
       let mut known : Std.HashMap (List Nat) Nat := {}
       let mut costs : Array Nat := #[]
       let mut jobs : Array U2.Job := #[]
@@ -426,6 +431,7 @@ def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO U
         let big := (jobs.zip costs).filter fun ((_, b, s), x) =>
           4 * slices * x > total && b ≥ 4 && s.finish.isNone
         IO.println s!"{jobs.size} jobs, estimated {total / 1000000} ms at {depth - shift} bits; splitting {big.size}"
+        (← IO.getStdout).flush
         if big.isEmpty then break
         splits := splits ++ big.toList.map (·.1.1)
       let cut := cutSlices costs slices
@@ -447,11 +453,12 @@ def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO U
   let jobsA := (U2.u2Jobs splits depth).toArray
   let todo := (Array.range cuts.size).filter fun i => vals[i]!.isNone
   IO.println s!"{jobsA.size} jobs; computing {todo.size} of the {cuts.size} slices"
+  (← IO.getStdout).flush
   let t0 ← IO.monoMsNow
   let tasks ← todo.mapM fun i => do
     let (a, n) := cuts[i]!
     let js := (jobsA.extract a (a + n)).toList.map fun j =>
-      Task.spawn (prio := .dedicated) fun _ => U2.u2JobVal fuel k j
+      Task.spawn fun _ => U2.u2JobVal fuel k j
     IO.mapTasks (fun xs => do
       let v := xs.foldr (· + ·) 0
       writeIfChanged (dir / s!"{names[i]!}.lean")
