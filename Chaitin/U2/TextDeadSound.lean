@@ -122,19 +122,13 @@ theorem DConf.istep_pad {T N : Nat} {J J' : DConf → DVal → Option (List DCon
     have hput : ∀ v, (a.pad N).put r v = (a.put r v).pad N := fun v => DConf.pad_put hr v
     simp only [DConf.istep, DConf.pad_get, DConf.pad_val] at h ⊢
     obtain ⟨L0, hL0, rfl⟩ := Option.map_eq_some_iff.mp h
-    cases x with
-    | const k =>
-      simp only [hput, DConf.pad_get] at hL0 ⊢
-      split at hL0
-      · next hc => simp only [hc, ↓reduceIte, hJ _ _ _ hL0]; split <;> simp [DConf.pad_adv]
-      · next hc =>
-        simp only [Option.some.injEq] at hL0
-        simp only [hc, ← hL0]
-        split <;> simp [DConf.pad_adv]
-    | reg s =>
+    cases x
+    case' const k => simp only [hput, DConf.pad_get] at hL0 ⊢
+    case' reg s =>
       have hput2 : ∀ v w, ((a.pad N).put r v).put s w = ((a.put r v).put s w).pad N := fun v w => by
         rw [hput, DConf.pad_put (by rw [DConf.put_size]; simpa [Arg.regBelow] using hx)]
       simp only [hput2, DConf.pad_get] at hL0 ⊢
+    all_goals
       split at hL0
       · next hc => simp only [hc, ↓reduceIte, hJ _ _ _ hL0]; split <;> simp [DConf.pad_adv]
       · next hc =>
