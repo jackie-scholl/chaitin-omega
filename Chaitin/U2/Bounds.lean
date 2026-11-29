@@ -491,6 +491,13 @@ theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
       _ ≤ ((D * t.hi D : Nat) : ℝ≥0∞) * 2⁻¹ ^ n := by gcongr
       _ = _ := by push_cast; ring
 
+/-- `omega2_bounds_of_tally` for bounds below the root as the explorers state them. -/
+theorem omega2_bounds_of_root {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
+    (hs : t.Bounds D [] (([] : Word).length + n)) :
+    (t.lo D : ℝ≥0∞) / 2 ^ n ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi D : ℝ≥0∞) / 2 ^ n := by
+  rw [List.length_nil, Nat.zero_add] at hs
+  exact omega2_bounds_of_tally hD hs
+
 /-! ## The plain explorer -/
 
 theorem exploreD_sound {dead : DeadCheck} (hdead : dead.Sound) (P : Program) (fuel : Nat) :
@@ -533,9 +540,8 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) (b :
 theorem omega2_bounds_plain_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) :
     let t := exploreT dead fuel r PState.init
     (t.lo 1 : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi 1 : ℝ≥0∞) / 2 ^ r := by
-  have hs := exploreT_sound hdead fuel r PState.init [] rfl (by intro bits h; cases h)
-  simp only [List.length_nil, zero_add] at hs
-  exact omega2_bounds_of_tally Nat.one_pos hs
+  exact omega2_bounds_of_root Nat.one_pos
+    (exploreT_sound hdead fuel r PState.init [] rfl (by intro bits h; cases h))
 
 /-- Plain bounds on `Ω_U2` from the explorer: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
 theorem omega2_bounds_plain (fuel r lo hi : Nat) (h : u2BoundsPlain fuel r = (lo, hi)) :

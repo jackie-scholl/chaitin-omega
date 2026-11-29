@@ -250,10 +250,8 @@ theorem omega2_bounds_with {α : Type} {chk : TextCheck} (hchk : chk.Sound)
     (hlo : PotLower potD potL) (fuel R E Ed : Nat) :
     let t := u2TallyWith chk ch pot potL fuel R E Ed
     (t.lo potD : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi potD : ℝ≥0∞) / 2 ^ R := by
-  have hs := exploreText_sound u2Dead_sound hchk hch fuel hpot hlo E Ed R PState.init [] rfl
-    (by intro bits h; cases h)
-  simp only [List.length_nil, zero_add] at hs
-  exact omega2_bounds_of_tally (by simp [potD]) hs
+  exact omega2_bounds_of_root (by simp [potD]) (exploreText_sound u2Dead_sound hchk hch fuel hpot
+    hlo E Ed R PState.init [] rfl (by intro bits h; cases h))
 
 /-- **Bounds on `Ω_U2` from the combined explorer** (`deadFrom`, `textCheck`, `dataBound` with
 one table per program, `u2Pot`, `potLo`): `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` for any thresholds. -/
@@ -261,10 +259,9 @@ theorem omega2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo,
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
   simp only [u2Bounds, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  have hs := exploreTextQ_sound u2Dead_sound textCheck_sound u2Charger_sound fuel u2Pot_sound
-    (potLoWith_sound dbDefault) E Ed R _ PState.init [] rfl rfl (by intro bits h; cases h)
-  simp only [List.length_nil, zero_add] at hs
-  exact omega2_bounds_of_tally (by simp [potD]) hs
+  exact omega2_bounds_of_root (by simp [potD]) (exploreTextQ_sound u2Dead_sound textCheck_sound
+    u2Charger_sound fuel u2Pot_sound (potLoWith_sound dbDefault) E Ed R _ PState.init [] rfl rfl
+    (by intro bits h; cases h))
 
 /-! ## Jobs -/
 
@@ -312,9 +309,8 @@ theorem omega2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : W
   have hs := frontier_bounds textCheck_sound
     (jobValQ_sound textCheck_sound u2Charger_sound u2Pot_sound (potLoWith_sound dbDefault) fuel E
       Ed) splits R [] PState.init [] rfl (by intro bits h; cases h)
-  simp only [List.length_nil, zero_add] at hs
   rw [u2JobsFrom, List.drop_zero] at h
   subst h hlo hhi
-  exact omega2_bounds_of_tally (by simp [potD]) hs
+  exact omega2_bounds_of_root (by simp [potD]) hs
 
 end Chaitin.U2
