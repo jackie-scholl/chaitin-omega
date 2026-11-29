@@ -44,6 +44,26 @@ def dispatch (S : Spec K Γ Λ σ) (M : Nat) (F : Option Γ → Nat → List Ins
       .eq (M + 3) (.const (S.sym γ)) M] ++ dispatch S M F gs (p + 2) ++
       F (some γ) (p + 2 + (dispatch S M F gs (p + 2)).length)
 
+/-- A push of the digit `s` on register `r`: seven doublings, then `+r,s`. -/
+def pushCode (r s : Nat) : List Instr := dbl7 r ++ [.add r (.const s)]
+
+@[simp] theorem length_pushCode (r s : Nat) : (pushCode r s).length = 8 := rfl
+
+/-- `divmod` of register `r` at label `p`, then `&r,Q` when `pop`: the top digit is left in
+`M + 3`, and the top symbol is popped when `pop`. -/
+def divmodPop (M p r : Nat) (pop : Bool) : List Instr :=
+  divmod M p r ++ if pop then [.set r (.reg (M + 2))] else []
+
+@[simp] theorem length_divmodPop (M p r : Nat) (pop : Bool) :
+    (divmodPop M p r pop).length = 15 + if pop then 1 else 0 := by
+  cases pop <;> rfl
+
+/-- At label `p`: read the top symbol of stack `k`, popping it when `pop`, and dispatch on it
+to the code `F`. -/
+def readTop (S : Spec K Γ Λ σ) (M : Nat) (F : Option Γ → Nat → List Instr) (k : K) (pop : Bool)
+    (p : Nat) : List Instr :=
+  divmodPop M p (S.reg k) pop ++ dispatch S M F S.syms (p + (divmodPop M p (S.reg k) pop).length)
+
 variable [DecidableEq Λ] [DecidableEq σ]
 
 /-- The code for statement `Q` in local state `v`, placed at label `p`; `A i` is the label of
@@ -51,12 +71,10 @@ block `i`. -/
 def compile (S : Spec K Γ Λ σ) (M : Nat) (A : Nat → Nat) :
     TM2.Stmt (fun _ : K => Γ) Λ σ → σ → Nat → List Instr
   | .push k f q, v, p =>
-    dbl7 (S.reg k) ++ [.add (S.reg k) (.const (S.sym (f v)))] ++ compile S M A q v (p + 8)
-  | .peek k f q, v, p =>
-    divmod M p (S.reg k) ++ dispatch S M (fun o => compile S M A q (f v o)) S.syms (p + 15)
-  | .pop k f q, v, p =>
-    divmod M p (S.reg k) ++ [.set (S.reg k) (.reg (M + 2))] ++
-      dispatch S M (fun o => compile S M A q (f v o)) S.syms (p + 16)
+    pushCode (S.reg k) (S.sym (f v)) ++
+      compile S M A q v (p + (pushCode (S.reg k) (S.sym (f v))).length)
+  | .peek k f q, v, p => readTop S M (fun o => compile S M A q (f v o)) k false p
+  | .pop k f q, v, p => readTop S M (fun o => compile S M A q (f v o)) k true p
   | .load a q, v, p => compile S M A q (a v) p
   | .branch f q₁ q₂, v, p => if f v then compile S M A q₁ v p else compile S M A q₂ v p
   | .goto f, v, _ => jmpTo M (A (S.blk (f v) v))
@@ -86,17 +104,23 @@ theorem dispatch_ne_nil (S : Spec K Γ Λ σ) (M : Nat) {F : Option Γ → Nat �
   | [], p => h none p
   | γ :: gs, p => by simp [dispatch]
 
+omit [DecidableEq Λ] [DecidableEq σ] in
+theorem length_readTop (S : Spec K Γ Λ σ) (M : Nat) {F G : Option Γ → Nat → List Instr}
+    (h : ∀ o p p', (F o p).length = (G o p').length) (k : K) (pop : Bool) (p p' : Nat) :
+    (readTop S M F k pop p).length = (readTop S M G k pop p').length := by
+  simp only [readTop, List.length_append, length_divmodPop]
+  rw [length_dispatch S M h S.syms _ (p' + (15 + if pop then 1 else 0))]
+
 theorem length_compile (S : Spec K Γ Λ σ) (M : Nat) (A A' : Nat → Nat) :
     ∀ (Q : TM2.Stmt (fun _ : K => Γ) Λ σ) (v : σ) (p p' : Nat),
       (compile S M A Q v p).length = (compile S M A' Q v p').length
   | .push k f q, v, p, p' => by
-    simp only [compile, List.length_append, length_compile S M A A' q v (p + 8) (p' + 8)]
-  | .peek k f q, v, p, p' => by
-    simp only [compile, List.length_append, length_divmod,
-      length_dispatch S M (fun o => length_compile S M A A' q (f v o)) S.syms (p + 15) (p' + 15)]
-  | .pop k f q, v, p, p' => by
-    simp only [compile, List.length_append, length_divmod,
-      length_dispatch S M (fun o => length_compile S M A A' q (f v o)) S.syms (p + 16) (p' + 16)]
+    simp only [compile, List.length_append]
+    rw [length_compile S M A A' q v _ (p' + (pushCode (S.reg k) (S.sym (f v))).length)]
+  | .peek k f q, v, p, p' =>
+    length_readTop S M (fun o => length_compile S M A A' q (f v o)) k false p p'
+  | .pop k f q, v, p, p' =>
+    length_readTop S M (fun o => length_compile S M A A' q (f v o)) k true p p'
   | .load a q, v, p, p' => length_compile S M A A' q (a v) p p'
   | .branch f q₁ q₂, v, p, p' => by
     simp only [compile]
@@ -108,9 +132,9 @@ theorem length_compile (S : Spec K Γ Λ σ) (M : Nat) (A A' : Nat → Nat) :
 
 theorem compile_ne_nil (S : Spec K Γ Λ σ) (M : Nat) (A : Nat → Nat) :
     ∀ (Q : TM2.Stmt (fun _ : K => Γ) Λ σ) (v : σ) (p : Nat), compile S M A Q v p ≠ []
-  | .push k f q, v, p => by simp [compile, dbl7]
-  | .peek k f q, v, p => by simp [compile, divmod]
-  | .pop k f q, v, p => by simp [compile, divmod]
+  | .push k f q, v, p => by simp [compile, pushCode]
+  | .peek k f q, v, p => by simp [compile, readTop, divmodPop, divmod]
+  | .pop k f q, v, p => by simp [compile, readTop, divmodPop, divmod]
   | .load a q, v, p => compile_ne_nil S M A q (a v) p
   | .branch f q₁ q₂, v, p => by
     simp only [compile]
@@ -143,6 +167,21 @@ theorem divmod_ok {M a x N : Nat} (hx : x < N) (hN : M + 4 < N) :
 theorem jmpTo_ok {M v N : Nat} (hN : M < N) : ∀ i ∈ jmpTo M v, i.ok N = true :=
   List.all_eq_true.1 (by simp [jmpTo, Instr.ok, Arg.ok, hN])
 
+omit [DecidableEq Λ] [DecidableEq σ] in
+theorem readTop_ok (S : Spec K Γ Λ σ) {M N : Nat} (hreg : ∀ k, S.reg k < N) (hN : M + 4 < N)
+    {F : Option Γ → Nat → List Instr} (hF : ∀ o p, ∀ i ∈ F o p, i.ok N = true) (k : K)
+    (pop : Bool) (p : Nat) : ∀ i ∈ readTop S M F k pop p, i.ok N = true := by
+  intro i hi
+  simp only [readTop, divmodPop, List.mem_append] at hi
+  rcases hi with (hi | hi) | hi
+  · exact divmod_ok (hreg k) hN i hi
+  · cases pop <;> simp only [Bool.false_eq_true, ↓reduceIte, List.not_mem_nil,
+      List.mem_singleton] at hi
+    subst hi
+    simp only [Instr.ok, Arg.ok, Bool.and_eq_true, decide_eq_true_eq]
+    exact ⟨hreg k, by omega⟩
+  · exact dispatch_ok S (by omega) hF _ _ i hi
+
 /-- Compiled code uses only registers below `N`, and has no `%`. -/
 theorem compile_ok (S : Spec K Γ Λ σ) {M N : Nat} (A : Nat → Nat) (hreg : ∀ k, S.reg k < N)
     (hN : M + 4 < N) :
@@ -150,25 +189,14 @@ theorem compile_ok (S : Spec K Γ Λ σ) {M N : Nat} (A : Nat → Nat) (hreg : �
       i.ok N = true
   | .push k f q, v, p => by
     intro i hi
-    simp only [compile, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hi
-    rcases hi with (hi | rfl) | hi
-    · simp only [dbl7] at hi; rw [List.eq_of_mem_replicate hi]; simp [Instr.ok, Arg.ok, hreg k]
-    · simp [Instr.ok, Arg.ok, hreg k]
-    · exact compile_ok S A hreg hN q v _ i hi
-  | .peek k f q, v, p => by
-    intro i hi
     simp only [compile, List.mem_append] at hi
     rcases hi with hi | hi
-    · exact divmod_ok (hreg k) hN i hi
-    · exact dispatch_ok S (by omega) (fun o p => compile_ok S A hreg hN q (f v o) p) _ _ i hi
-  | .pop k f q, v, p => by
-    intro i hi
-    simp only [compile, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hi
-    rcases hi with (hi | rfl) | hi
-    · exact divmod_ok (hreg k) hN i hi
-    · simp only [Instr.ok, Arg.ok, Bool.and_eq_true, decide_eq_true_eq]
-      exact ⟨hreg k, by omega⟩
-    · exact dispatch_ok S (by omega) (fun o p => compile_ok S A hreg hN q (f v o) p) _ _ i hi
+    · exact List.all_eq_true.1 (by simp [pushCode, dbl7, Instr.ok, Arg.ok, hreg k]) i hi
+    · exact compile_ok S A hreg hN q v _ i hi
+  | .peek k f q, v, p =>
+    readTop_ok S hreg hN (fun o p => compile_ok S A hreg hN q (f v o) p) k false p
+  | .pop k f q, v, p =>
+    readTop_ok S hreg hN (fun o p => compile_ok S A hreg hN q (f v o) p) k true p
   | .load a q, v, p => compile_ok S A hreg hN q (a v) p
   | .branch f q₁ q₂, v, p => by
     simp only [compile]

@@ -34,7 +34,8 @@ theorem jmpTo_run {P : Program} {M v q : Nat} (h : CodeAt P q (jmpTo M v)) {c : 
 /-! ## Division by 128 -/
 
 /-- Code at label `a` that divides register `x` by 128, leaving the quotient in `M + 2` and the
-remainder in `M + 3`, with scratch registers `M` and `M + 4` (see `DivOut`). -/
+remainder in `M + 3`, with scratch registers `M` and `M + 4` (see `DivOut`). The loop test is at
+`a + 3`, the carry (`D := 0`, `Q := Q + 1`) at `a + 11`, and the code ends at `a + 15`. -/
 def divmod (M a x : Nat) : List Instr :=
   [.set (M + 2) (.const 0), .set (M + 3) (.const 0), .set (M + 4) (.const 0),
    .set M (.const (a + 15)), .eq (M + 4) (.reg x) M,
