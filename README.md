@@ -541,6 +541,11 @@ e.g. `notext,tcap=4`. A new variant is one line in `variants` in `Chaitin/U2/Com
 times are per run on `threads` threads (default all), and parallel runs in one process slow each
 other down by factors that differ between configurations, so the ratio on all threads can differ
 from the one-thread ratio (`threads = 1`). Untrusted: sampling, not a proof.
+At depths 56 to 60 (`full = 1`, four seeds each for `nolow`, `notext` and `nodata`) the
+intervals of the gaps, the gap ratio and `lo` covered the exact totals in 168 of 180 cases, and
+the precision difference was within 0.1 of the exact one. Against `default`, `nolow` loses 2.5
+precision at depth 76 and 2.4 at depth 80, and `notext` 1.3 and 1.1, each while taking less time
+(`nolow`) or more (`notext`) than the default.
 
 **Earlier explorers.** Before the combined explorer took all of their features as parameters,
 each bound had its own explorer, removed since and kept at the tag `archive/explorers-v1`: the
