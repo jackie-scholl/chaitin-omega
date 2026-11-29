@@ -114,6 +114,5 @@ theorem U_universal : UniversalMachine Uf where
   invariance C hC hpf := by
     obtain ⟨σ, hσ⟩ := K_invariance C hC hpf
     exact ⟨7 * σ.length, fun y => by exact_mod_cast hσ y⟩
-  omega_lt_one := omega_lt_one
 
 end Chaitin.U.Random

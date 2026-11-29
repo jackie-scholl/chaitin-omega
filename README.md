@@ -270,8 +270,11 @@ printed program back.
 
 `Chaitin.U2.omega_mlRandom : MLRandom Ω2bit`, where `Ω2bit` is the binary expansion of `Ω_U2`
 read with floors, as for `U`. U2 is a `UniversalMachine` (`U2_universal`): `Uf_partrec`
-(from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree`,
-`K_invariance`, and `omega2_lt_one` (no word starting with the bit `0` is a program, so
+(from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree` and
+`K_invariance`. Every `UniversalMachine` has halting probability below `1`
+(`UniversalMachine.omega_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
+`(m + 1)`-bit words `1ᵐ0`, would output numbers of complexity at least `2^{m+1}`); for U2 this is
+also `omega2_lt_one` directly (no word starting with the bit `0` is a program, so
 `Ω_U2 ≤ 1/2`). The general theorems then give `chaitin : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c`
 (Chaitin 1975), `kraft_chaitin` (Chaitin 1975) and `mlRandom_of_K` (Schnorr's direction of the
 Levin–Schnorr theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. All use only `propext`, `Classical.choice` and
@@ -584,7 +587,8 @@ minimal elements. Proved, in `Chaitin.U.Random` (the general theory in `Chaitin.
 
 `chaitin`, `kraft_chaitin` and `mlRandom_of_K` are proved for any `UniversalMachine M`: a
 partial computable `M : Word →. ℕ` with a prefix-free domain, invariance
-(`K M y ≤ K C y + c` for every partial computable prefix-free `C`), and `ΩOf M < 1`. `U` is one
+(`K M y ≤ K C y + c` for every partial computable prefix-free `C`); these imply `ΩOf M < 1`
+(`UniversalMachine.omega_lt_one`). `U` is one
 (`U_universal`), and the theorems above are that case.
 
 ### Current results

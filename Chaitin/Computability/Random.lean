@@ -169,14 +169,18 @@ def MLRandom (x : ℕ → Bool) : Prop :=
 /-- The halting probability of a machine `M`: the weight of its domain. -/
 noncomputable def ΩOf (M : List Bool →. ℕ) : ℝ≥0∞ := tailOf (fun w => (M w).Dom) []
 
-/-- What the randomness proofs need of a machine `M`: it is partial computable, its domain is
-prefix-free, it simulates every prefix-free machine with a constant overhead in program
-length, and its halting probability is below `1`. -/
+/-- A universal prefix-free machine: `M` is partial computable, its domain is prefix-free, and
+it simulates every partial computable prefix-free machine with a constant overhead in program
+length. Its halting probability is then below `1` (`UniversalMachine.omega_lt_one`). -/
 structure UniversalMachine (M : List Bool →. ℕ) : Prop where
   partrec : Partrec M
   prefixFree : PrefixFree fun w => (M w).Dom
   invariance : ∀ C : List Bool →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
     ∃ c : ℕ, ∀ y, K M y ≤ K C y + c
-  omega_lt_one : ΩOf M < 1
+
+/-- Kraft's inequality for the domain. -/
+theorem UniversalMachine.omega_le_one {M : List Bool →. ℕ} (hM : UniversalMachine M) :
+    ΩOf M ≤ 1 := by
+  simpa [ΩOf, tailOf] using kraft _ hM.prefixFree
 
 end Chaitin.Random

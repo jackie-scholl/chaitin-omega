@@ -5,7 +5,8 @@ import Chaitin.Computability.Primrec
 /-!
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`
 
-The bound holds for every `UniversalMachine M` (`UniversalMachine.chaitin`). A code for `M` runs it for a bounded number of steps (`UniversalMachine.out`),
+The bound holds for every `UniversalMachine M` (`UniversalMachine.chaitin`). The same search also
+shows `ΩOf M < 1` (`UniversalMachine.omega_lt_one`), which the bound needs. A code for `M` runs it for a bounded number of steps (`UniversalMachine.out`),
 which enumerates its domain.
 
 The machine `chaitinM` reads a program `x` for `M` and runs it. When `M x = encode p`, with
@@ -34,12 +35,40 @@ theorem val_primrec : Primrec val :=
     (Primrec.nat_add.comp (Primrec.nat_mul.comp (Primrec.const 2) (Primrec.fst.comp Primrec.snd))
       ((Primrec.dom_bool Bool.toNat).comp (Primrec.snd.comp Primrec.snd))).to₂
 
+/-- `x` is `1ᵐ0` for some `m`. -/
+def isUnary (x : List Bool) : Bool :=
+  decide (x = (List.range (x.length - 1)).map (fun _ => true) ++ [false])
+
+theorem isUnary_primrec : Primrec isUnary :=
+  (Primrec.eq.comp Primrec.id (Primrec.list_append.comp
+    (Primrec.list_map (Primrec.list_range.comp
+      (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1)))
+      (Primrec.const true).to₂) (Primrec.const [false]))).decide
+
+theorem isUnary_replicate (m : ℕ) : isUnary (List.replicate m true ++ [false]) = true := by
+  simp [isUnary, List.map_const']
+
+theorem isUnary_prefixFree : PrefixFree fun x => isUnary x = true := by
+  intro u v hu huv
+  simp only [isUnary, decide_eq_true_eq] at hu huv
+  rcases List.eq_nil_or_concat v with rfl | ⟨L, b, rfl⟩
+  · rfl
+  · rw [List.concat_eq_append] at huv ⊢
+    have h1 := congrArg (List.count false) hu
+    have h2 := congrArg (List.count false) huv
+    rw [← List.append_assoc] at huv
+    obtain ⟨-, hb⟩ := List.append_inj' huv rfl
+    simp only [List.cons.injEq, and_true] at hb
+    subst hb
+    simp [List.count_append, List.map_const', List.count_replicate] at h1 h2
+    omega
+
 namespace UniversalMachine
 
 variable {M : List Bool →. ℕ} (hM : UniversalMachine M)
 include hM
 
-theorem omega_ne_top : ΩOf M ≠ ⊤ := ne_top_of_lt hM.omega_lt_one
+theorem omega_ne_top : ΩOf M ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hM.omega_le_one
 
 /-! ## Running the machine for a bounded time -/
 
@@ -289,6 +318,73 @@ theorem le_length_of_mem {n s : ℕ} (hs : hM.stageOK n (binA (ΩOf M) n) s = tr
   have hout : ((List.range s).filterMap fun j => hM.out j w).sum ≤ hM.outs n s := by
     refine List.le_sum_of_mem (List.mem_map.2 ⟨w, hfound, ?_⟩)
     simp [hlen]
+  omega
+
+/-! ## `Ω < 1`
+
+If `Ω = 1`, then `binA Ω n = 2ⁿ`, and the search of `chaitinG` for `n = 2^{m+1}` and
+`A = 2ⁿ`, run on the `(m + 1)`-bit word `1ᵐ0`, outputs a number with no `M`-program shorter than
+`2^{m+1}` (`le_length_of_mem`). These words are prefix-free, so invariance bounds `2^{m+1}` by
+`m + 1 + c` for every `m`. -/
+
+/-- On `1ᵐ0`, search for a late enough stage for `n = 2^{m+1}` and `A = 2ⁿ`. -/
+noncomputable def unaryM (x : List Bool) : Part ℕ :=
+  bif isUnary x then
+    (Nat.rfind fun s => Part.some (hM.stageOK (2 ^ x.length) (2 ^ 2 ^ x.length) s)).map
+      fun s => hM.outs (2 ^ x.length) s + 1
+  else Part.none
+
+theorem unaryM_partrec : Partrec hM.unaryM := by
+  have hn : Primrec fun x : List Bool => 2 ^ x.length :=
+    Primrec.nat_pow.comp (Primrec.const 2) Primrec.list_length
+  refine Partrec.cond isUnary_primrec.to_comp (Partrec.map (Partrec.rfind ?_) ?_) Partrec.none
+  · have h : Computable₂ fun (x : List Bool) (s : ℕ) =>
+        hM.stageOK (2 ^ x.length) (2 ^ 2 ^ x.length) s :=
+      (hM.stageOK_primrec.comp (Primrec.pair (Primrec.pair (hn.comp Primrec.fst)
+        (Primrec.nat_pow.comp (Primrec.const 2) (hn.comp Primrec.fst))) Primrec.snd)).to_comp
+    exact h.partrec₂
+  · exact (Primrec.succ.comp (hM.outs_primrec.comp (hn.comp Primrec.fst) Primrec.snd)).to_comp.to₂
+
+theorem unaryM_prefixFree : PrefixFree fun x => (hM.unaryM x).Dom := by
+  have hd : ∀ {x}, (hM.unaryM x).Dom → isUnary x = true := by
+    intro x h
+    by_contra hx
+    simp [unaryM, hx] at h
+  intro u v hu huv
+  exact isUnary_prefixFree u v (hd hu) (hd huv)
+
+omit hM in
+theorem binA_one (n : ℕ) : binA 1 n = 2 ^ n := by
+  rw [binA, ENNReal.toReal_one, one_mul, show (2 : ℝ) ^ n = ((2 ^ n : ℕ) : ℝ) by push_cast; rfl,
+    Nat.floor_natCast]
+
+/-- The halting probability of a universal machine is below `1`. -/
+theorem omega_lt_one : ΩOf M < 1 := by
+  refine lt_of_le_of_ne hM.omega_le_one fun h1 => ?_
+  obtain ⟨c, hc⟩ := hM.invariance hM.unaryM hM.unaryM_partrec hM.unaryM_prefixFree
+  have hlen : (List.replicate c true ++ [false]).length = c + 1 := by simp
+  have hA : binA (ΩOf M) (2 ^ (c + 1)) = 2 ^ 2 ^ (c + 1) := by rw [h1, binA_one]
+  obtain ⟨s0, hs0⟩ := hM.exists_stage (2 ^ (c + 1))
+  rw [hA] at hs0
+  obtain ⟨s, hs, hspec⟩ := exists_mem_rfind_some hs0
+  have hz : hM.outs (2 ^ (c + 1)) s + 1 ∈ hM.unaryM (List.replicate c true ++ [false]) := by
+    rw [unaryM, isUnary_replicate, Bool.cond_true, hlen]
+    exact Part.mem_map _ hs
+  have hK : ((2 ^ (c + 1) : ℕ) : ℕ∞) ≤ K M (hM.outs (2 ^ (c + 1)) s + 1) := by
+    refine le_iInf₂ fun w hw => ?_
+    exact_mod_cast hM.le_length_of_mem (hA ▸ hspec) hw
+  have hKC : K hM.unaryM (hM.outs (2 ^ (c + 1)) s + 1) ≤
+      ((List.replicate c true ++ [false]).length : ℕ∞) :=
+    iInf₂_le (f := fun w (_ : _ ∈ hM.unaryM w) => (w.length : ℕ∞)) _ hz
+  rw [hlen] at hKC
+  have h2 : ((2 ^ (c + 1) : ℕ) : ℕ∞) ≤ ((c + 1 + c : ℕ) : ℕ∞) := by
+    calc _ ≤ _ := hK
+      _ ≤ _ := hc _
+      _ ≤ ((c + 1 : ℕ) : ℕ∞) + c := by gcongr
+      _ = _ := by push_cast; rfl
+  have h3 : 2 ^ (c + 1) ≤ c + 1 + c := by exact_mod_cast h2
+  have h4 : c < 2 ^ c := Nat.lt_two_pow_self
+  rw [pow_succ] at h3
   omega
 
 theorem exists_mem_chaitinG_le_K (n : ℕ) :
