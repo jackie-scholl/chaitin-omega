@@ -305,10 +305,8 @@ the potential rely on `native_decide`. Compiled code (the `omega` commands and `
 runs faster equivalents, connected by proved `@[csimp]` lemmas: `closedFromFast`, the closure
 search of both `deadFrom` and the dead check on unfinished text, does the same search over a hash
 set and skips the second closure check, which always passes when the search succeeds
-(`closedFrom_eq_fast` and `deadFrom_eq_fast` in `Chaitin/U2/DeadFast.lean`), and `exploreDRMemo` keeps, per
-program, the verdicts of the check by configuration, since the runs on different data prefixes
-often stop at the same one (`exploreDR_eq_memo` in `Explore`). The unproved abstract check of
-`countU2` is not used.
+(`closedFrom_eq_fast` and `deadFrom_eq_fast` in `Chaitin/U2/DeadFast.lean`). The unproved
+abstract check of `countU2` is not used.
 
 Open text is bounded by a potential (`Chaitin/U2/Potential.lean`, sound by `tailOf_le_pot` in `Chaitin/U2/PotentialSound.lean`). A
 halting word must finish its text, and the parser accepts few symbols in most states (after an
@@ -366,10 +364,10 @@ bound at 85 bits and lower bound at 84, without a proof of non-halting); the 44 
 and our lower bound at depth 56 equals the paper's `Ω^56_{U2}` digit for digit. The open text at
 depth 60, 2764738 at full weight, equals the paper's `N_60`.
 
-**Resumed data runs.** `exploreDR` continues a run from the configuration at which it read past
-its data, with Brent's cycle detection (Brent 1980) in the same state (`brentS`), instead of running it again
-from the start for each longer data prefix. `exploreDR_eq` proves that it gives exactly the
-tally of `exploreD`, so every certificate is unchanged.
+**Resumed data runs.** `exploreData` (`Chaitin/U2/Best.lean`) continues a run from the
+configuration at which it read past its data, with Brent's cycle detection (Brent 1980) in the
+same state (`brentS`), instead of running it again from the start for each longer data prefix.
+`RunAt` (`Chaitin/U2/Bounds.lean`) says that the resumed state is the run on the longer data.
 
 **Dead unfinished text.** At a text prefix cut inside the program, the finished instructions
 start the body of every program that completes it (`done_prefix_body`), and every run starts at
@@ -450,8 +448,8 @@ on what a leaf leaves open, in units of `2^{-R}` for a maximum depth `R`. A text
 bits left and parser state `s` is split into its 16 symbols when `b ≥ 4` and its potential
 `2^b · pot s` is at least `E`, and is otherwise a leaf charged `2^b · pot s` above and
 `2^b · potL s` below. A text child on which the text check holds adds nothing and is not walked.
-Below each complete program, `exploreData` walks the data with `deadFrom` and the resumed runs of
-`exploreDR`, and a leaf charge that keeps a state per program: a `Charger α` builds a state at
+Below each complete program, `exploreData` walks the data with `deadFrom` and resumed runs,
+and a leaf charge that keeps a state per program: a `Charger α` builds a state at
 the first configuration of a complete program whose run has read all its data, and
 `charge P x c` gives the bounds at `c`, if it has them, and the state for the data bits below
 `c`. `chargerTable` builds `dataBound`'s table there once per program, and a new one below a

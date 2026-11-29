@@ -147,26 +147,6 @@ theorem RunAt.push {P : Program} {fuel : Nat} {d : List Bool} {n : Nat} {sp c : 
   rw [List.append_assoc, List.singleton_append, h, Config.push_app, Config.push_app]
   exact brent_app_of_eof P hb (x :: u)
 
-theorem exploreDR_eq {dead : DeadCheck} {P : Program} {fuel : Nat} : ∀ b d n sp c pow lam,
-    RunAt P fuel d n sp c pow lam →
-    exploreDR dead P b n sp c pow lam = exploreD dead P fuel b d := by
-  intro b
-  induction b with
-  | zero =>
-    intro d n sp c pow lam hI
-    rw [exploreDR, exploreD, hI.outcome]
-    cases brentS P n sp c pow lam <;> rfl
-  | succ b ih =>
-    intro d n sp c pow lam hI
-    rw [exploreDR, exploreD, hI.outcome]
-    cases hb : brentS P n sp c pow lam with
-    | eof m sp' c' pow' lam' =>
-      simp only [Stop.toOutcome]
-      split
-      · rfl
-      · rw [ih _ _ _ _ _ _ (hI.push hb false), ih _ _ _ _ _ _ (hI.push hb true)]
-    | _ => rfl
-
 /-! ## Data prefixes -/
 
 section Data
