@@ -132,41 +132,34 @@ theorem feed_straight {s t : PState} {c : Code} (h : feed s c = some t)
       (∃ R, v.done = R ++ u.done ∧ ∀ i ∈ R, i.isEq = false) ∧
         ∀ bits, v.mode = .data bits → bits = [] := by
     intro u v hv
-    unfold PState.start at hv
-    split at hv
-    · cases hv
-      exact ⟨⟨[.halt], rfl, by simp [Instr.isEq]⟩, fun bits hb => by simp at hb; simp [hb]⟩
-    · cases ho : opOf c <;>
-        simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at hv
-      subst hv
-      exact ⟨⟨[], rfl, by simp⟩, fun bits hb => by simp at hb⟩
-  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits
-  · unfold feed at h; rw [hm] at h; exact hst h
+    rcases PState.start_cases hv with rfl | ⟨op, rfl⟩
+    · exact ⟨⟨[.halt], rfl, by simp [Instr.isEq]⟩, fun bits hb => by simp at hb; simp [hb]⟩
+    · exact ⟨⟨[], rfl, by simp⟩, fun bits hb => by simp at hb⟩
+  rcases feed_cases h with ⟨-, h⟩ | ⟨op, args, tok, hm, ⟨s1, hcl, h⟩ | ⟨hd, hk⟩⟩
+  · exact hst h
   · have hop : op ≠ .eq := fun he => hne args tok (he ▸ hm)
-    rcases feed_ops hm h with ⟨s1, hcl, h⟩ | ⟨hd, hk⟩
-    · obtain ⟨⟨R, hR, hRe⟩, hb⟩ := hst h
-      refine ⟨?_, hb⟩
-      unfold PState.close at hcl
-      rw [hm] at hcl
-      simp only at hcl
-      cases hf : finishTok s.nregs tok with
-      | none => simp [hf] at hcl
-      | some x =>
-        obtain ⟨a, n⟩ := x
-        simp only [hf, Option.bind_eq_bind, Option.bind_some] at hcl
-        cases hb' : op.build (args ++ [a]) with
-        | none => simp [hb'] at hcl
-        | some i =>
-          simp only [hb', Option.bind_some, Option.some.injEq] at hcl
-          subst hcl
-          have hi : i.isEq = false := build_not_eq hop hb'
-          refine ⟨R ++ [i], by rw [hR]; simp, fun j hj => ?_⟩
-          simp only [List.mem_append, List.mem_singleton] at hj
-          rcases hj with hj | rfl
-          · exact hRe j hj
-          · exact hi
-    · exact ⟨⟨[], by simp [hd], by simp⟩, fun bits hb => absurd hb (feed_ops_mode hk bits)⟩
-  · simp [feed, hm] at h
+    obtain ⟨⟨R, hR, hRe⟩, hb⟩ := hst h
+    refine ⟨?_, hb⟩
+    unfold PState.close at hcl
+    rw [hm] at hcl
+    simp only at hcl
+    cases hf : finishTok s.nregs tok with
+    | none => simp [hf] at hcl
+    | some x =>
+      obtain ⟨a, n⟩ := x
+      simp only [hf, Option.bind_eq_bind, Option.bind_some] at hcl
+      cases hb' : op.build (args ++ [a]) with
+      | none => simp [hb'] at hcl
+      | some i =>
+        simp only [hb', Option.bind_some, Option.some.injEq] at hcl
+        subst hcl
+        have hi : i.isEq = false := build_not_eq hop hb'
+        refine ⟨R ++ [i], by rw [hR]; simp, fun j hj => ?_⟩
+        simp only [List.mem_append, List.mem_singleton] at hj
+        rcases hj with hj | rfl
+        · exact hRe j hj
+        · exact hi
+  · exact ⟨⟨[], by simp [hd], by simp⟩, fun bits hb => absurd hb (feed_ops_mode hk bits)⟩
 
 /-! ## The lower bound for `Q` -/
 
@@ -286,18 +279,13 @@ theorem feed_data {s t : PState} {c : Code} (h : feed s c = some t) {bits : List
   have hst : ∀ {u v : PState}, u.start c = some v → v.mode = .data bits →
       ∃ l, v.done = .halt :: l := by
     intro u v hv hvb
-    unfold PState.start at hv
-    split at hv
-    · cases hv; exact ⟨_, rfl⟩
-    · cases ho : opOf c <;>
-        simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at hv
-      subst hv; simp at hvb
-  rcases hm : s.mode with _ | ⟨op, args, tok⟩ | bits'
-  · unfold feed at h; rw [hm] at h; exact hst h hb
-  · rcases feed_ops hm h with ⟨s1, -, h⟩ | ⟨-, hk⟩
-    · exact hst h hb
-    · exact absurd hb (feed_ops_mode hk bits)
-  · simp [feed, hm] at h
+    rcases PState.start_cases hv with rfl | ⟨op, rfl⟩
+    · exact ⟨_, rfl⟩
+    · simp at hvb
+  rcases feed_cases h with ⟨-, h⟩ | ⟨_, _, _, _, ⟨s1, -, h⟩ | ⟨-, hk⟩⟩
+  · exact hst h hb
+  · exact hst h hb
+  · exact absurd hb (feed_ops_mode hk bits)
 
 theorem slStep_getD {F : Array Nat} {i : Nat} (h : i < keyCount) :
     (slStep F).getD i 0 = slNext F (PState.ofIdx i) / 16 := by
