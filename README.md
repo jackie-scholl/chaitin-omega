@@ -158,7 +158,11 @@ going after the fuel must be proved dead by an abstract check (exact-or-lower-bo
 values plus exact differences between registers), or it is reported as undecided. That check is
 not proved sound in Lean, and the certified bounds do not use it. `bruteU2`, which runs every
 parsed word with `run` (extending the data only where the run reaches its end), gives the same
-counts up to 44 bits (in the tests).
+counts up to 44 bits (in the tests). Up to 32 bits the counts are also theorems about `Halts`:
+`haltsAt fuel L` (`Chaitin/U2/HaltsAt.lean`) lists the halting words of exactly `L` bits and
+is proved exact (`haltsAt_iff`), so the kernel checks that the number of halting words of each
+length up to 32 is Table 2's (`halts_table2_counts` in `Examples`), and that the halting words
+of 20, 24 and 28 bits are exactly the ones listed (`halts_table2_20`, `_24`, `_28`).
 
 * **Every count from 1 to 61 bits equals Table 2**, and every length is exact (no undecided
   run), so no alternative reading of the semantics was needed. The readings the counts rule

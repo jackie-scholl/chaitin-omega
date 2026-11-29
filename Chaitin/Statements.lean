@@ -482,8 +482,9 @@ example : Ω_U2 = ∑' w : List Bool, if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.
 
 /-! ### Table 2 of the paper, on `Halts`
 
-U2 halts on the words that Table 2 of Calude & Dinneen (2007) counts at 20, 24 and 28 bits (8, 4
-and 10 of them). `u2!"…"` is the bit string of the text spelled by the string,
+The number of words of each length from 0 to 32 bits on which U2 halts is the one Table 2 of
+Calude & Dinneen (2007) gives, and the halting words of 20, 24 and 28 bits are exactly the 8, 4
+and 10 listed. `u2!"…"` is the bit string of the text spelled by the string,
 `Text.toBits (Text.ofString "…")`, 4 bits per symbol. -/
 
 /--
@@ -525,21 +526,33 @@ info: def Chaitin.U2.symbols : List Char :=
 #print symbols
 
 example :
+    (List.range 33).map (fun L => {w : Word | w.length = L ∧ Halts w}.ncard) =
+      [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10,
+        72, 0, 40, 20] :=
+  halts_table2_counts
+
+example :
     let L := [u2!"+a,a%", u2!"+a,b%", u2!"+a,0%", u2!"+a,1%", u2!"&a,a%", u2!"&a,b%",
       u2!"&a,0%", u2!"&a,1%"]
-    L.Nodup ∧ ∀ w ∈ L, w.length = 20 ∧ Halts w :=
+    L.Nodup ∧ ∀ w, w.length = 20 ∧ Halts w ↔ w ∈ L :=
   halts_table2_20
 
 example :
     let L := [u2!"+a,10%", u2!"+a,11%", u2!"&a,10%", u2!"&a,11%"]
-    L.Nodup ∧ ∀ w ∈ L, w.length = 24 ∧ Halts w :=
+    L.Nodup ∧ ∀ w, w.length = 24 ∧ Halts w ↔ w ∈ L :=
   halts_table2_24
 
 example :
     let L := [u2!"+a,100%", u2!"+a,101%", u2!"+a,110%", u2!"+a,111%", u2!"=a,1,a%",
       u2!"=a,1,b%", u2!"&a,100%", u2!"&a,101%", u2!"&a,110%", u2!"&a,111%"]
-    L.Nodup ∧ ∀ w ∈ L, w.length = 28 ∧ Halts w :=
+    L.Nodup ∧ ∀ w, w.length = 28 ∧ Halts w ↔ w ∈ L :=
   halts_table2_28
+
+/--
+info: 'Chaitin.U2.halts_table2_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms halts_table2_counts
 
 /--
 info: 'Chaitin.U2.halts_table2_20' depends on axioms: [propext, Classical.choice, Quot.sound]

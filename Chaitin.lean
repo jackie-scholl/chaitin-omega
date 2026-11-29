@@ -12,6 +12,7 @@ import Chaitin.U2.Render
 import Chaitin.U2.Omega
 import Chaitin.U2.Uf
 import Chaitin.U2.Bounds
+import Chaitin.U2.HaltsAt
 import Chaitin.U2.Potential
 import Chaitin.U2.PotentialSound
 import Chaitin.U2.Jobs
