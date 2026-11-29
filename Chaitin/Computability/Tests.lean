@@ -2,6 +2,7 @@ import Chaitin.Computability.EncIn
 import Chaitin.Computability.Machine
 import Chaitin.Computability.Measure
 import Chaitin.Computability.MartinLof
+import Chaitin.Computability.RandomFacts
 import Chaitin.Computability.Search
 import Chaitin.Compile.PartrecTM2
 
@@ -71,6 +72,46 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms IsOptimal.kraft_chaitin_computable
+
+/-- info: 'Chaitin.Random.coverMeasure_le'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms coverMeasure_le
+
+/-- info: 'Chaitin.Random.IsOptimal.K_of_mlRandom'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms IsOptimal.K_of_mlRandom
+
+/-- info: 'Chaitin.Random.IsOptimal.mlRandom_iff_K'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms IsOptimal.mlRandom_iff_K
+
+/-- info: 'Chaitin.Random.IsOptimal.omega_pos'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms IsOptimal.omega_pos
+
+/-- info: 'Chaitin.Random.MLRandom.not_computable'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms MLRandom.not_computable
+
+/-- info: 'Chaitin.Random.IsOptimal.omega_irrational'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms IsOptimal.omega_irrational
+
+/-- info: 'Chaitin.Random.IsOptimal.omega_ne_dyadic'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms IsOptimal.omega_ne_dyadic
+
+/-- info: 'Chaitin.Random.IsOptimal.binA_lt'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms IsOptimal.binA_lt
 
 /-- info: 'Chaitin.Random.IsOptimal.chaitin'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/

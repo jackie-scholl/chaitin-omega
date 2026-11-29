@@ -1,0 +1,40 @@
+import Chaitin.Computability.RandomFacts
+import Chaitin.U2.Random.MartinLof
+
+/-!
+# Corollaries of the randomness of Ω_U2
+
+The general theorems of `Chaitin.Computability.LevinSchnorr` and
+`Chaitin.Computability.RandomFacts`, for U2: `Ω_U2` is positive (`omega2_pos`), the Levin–Schnorr
+theorem (`mlRandom_iff_K`), the bits of `Ω_U2` are not computable (`Ω2bit_not_computable`),
+`Ω_U2` is irrational (`omega2_irrational`) and not dyadic (`omega2_ne_dyadic`), and the
+floor bounds of `Ω2pre` are strict (`val_Ω2pre_lt`).
+-/
+
+open scoped ENNReal
+
+namespace Chaitin.U2
+
+open Chaitin.Random
+
+theorem omega2_pos : 0 < Ω_U2 := U2_universal.omega_pos
+
+/-- **The Levin–Schnorr theorem for U2.** -/
+theorem mlRandom_iff_K {x : ℕ → Bool} :
+    MLRandom x ↔ ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (prefixOf x n)) + c :=
+  U2_universal.mlRandom_iff_K
+
+/-- **The bits of `Ω_U2` are not computable.** -/
+theorem Ω2bit_not_computable : ¬ Computable Ω2bit := omega_mlRandom.not_computable
+
+/-- **`Ω_U2` is irrational.** -/
+theorem omega2_irrational : Irrational Ω_U2.toReal := U2_universal.omega_irrational
+
+theorem omega2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k :=
+  U2_universal.omega_ne_dyadic m k
+
+/-- `val (Ω2pre n) < 2ⁿ Ω_U2`: the bits of `Ω2bit` after any prefix are not all `0`. -/
+theorem val_Ω2pre_lt (n : ℕ) : (val (Ω2pre n) : ℝ≥0∞) < Ω_U2 * 2 ^ n :=
+  val_binPre omega2_lt_one n ▸ U2_universal.binA_lt n
+
+end Chaitin.U2
