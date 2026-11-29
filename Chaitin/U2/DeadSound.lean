@@ -21,7 +21,7 @@ theorem DVal.norm_rel {a : DVal} {v : Nat} (T : Nat) (h : a.Rel v) : (a.norm T).
   | exact n =>
     simp only [DVal.Rel] at h
     simp only [DVal.norm]
-    split <;> simp [DVal.Rel] <;> omega
+    split <;> simp only [DVal.Rel] <;> omega
   | ge n => simp only [DVal.Rel, DVal.norm] at h ⊢; omega
 
 theorem DVal.add_rel {a b : DVal} {v w : Nat} (ha : a.Rel v) (hb : b.Rel w) :
@@ -30,7 +30,8 @@ theorem DVal.add_rel {a b : DVal} {v w : Nat} (ha : a.Rel v) (hb : b.Rel w) :
 
 theorem DVal.canEq_of {a b : DVal} {v : Nat} (ha : a.Rel v) (hb : b.Rel v) :
     a.canEq b = true := by
-  cases a <;> cases b <;> simp only [DVal.Rel, DVal.canEq] at ha hb ⊢ <;> simp <;> omega
+  cases a <;> cases b <;>
+    simp only [DVal.Rel, DVal.canEq, beq_iff_eq, decide_eq_true_eq] at ha hb ⊢ <;> omega
 
 theorem DVal.meet_rel {a b : DVal} {v : Nat} (ha : a.Rel v) (hb : b.Rel v) :
     (a.meet b).Rel v := by
@@ -221,13 +222,15 @@ theorem deadFrom_sound {P : Program} {T budget pc : Nat} {regs : Array Nat}
   · next H _ =>
     simp only [Bool.and_eq_true] at h
     obtain ⟨h0, hcl⟩ := h
-    have inv : ∀ c, (∃ a, H.contains a = true ∧ a.Rel c) →
+    have inv : ∀ c, (∃ a, H.has a = true ∧ a.Rel c) →
         step P c ≠ .halt ∧ ∀ c', step P c = .next c' →
-          ∃ a, H.contains a = true ∧ a.Rel c' := by
+          ∃ a, H.has a = true ∧ a.Rel c' := by
       rintro c ⟨a, ha, hac⟩
       unfold dClosed at hcl
-      have hm : a ∈ H.toList := Std.HashSet.mem_toList.mpr (Std.HashSet.contains_iff_mem.mp ha)
-      have hx := List.all_eq_true.mp hcl a hm
+      have hm : (a.key, a) ∈ H.toList :=
+        Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr (by simpa [DSet.has] using ha)
+      have hx := List.all_eq_true.mp hcl _ hm
+      dsimp only at hx
       split at hx
       · simp at hx
       · next L hL =>
@@ -242,19 +245,6 @@ theorem deadFrom_sound {P : Program} {T budget pc : Nat} {regs : Array Nat}
       cases regs[r]? with
       | none => simp [DVal.Rel]
       | some v => exact DVal.norm_rel (a := .exact v) T rfl
-    have key : ∀ m c, (∃ a, H.contains a = true ∧ a.Rel c) → run P m c ≠ .halt := by
-      intro m
-      induction m with
-      | zero => intro c _; simp [run]
-      | succ m ih =>
-        intro c hc
-        obtain ⟨h1, h2⟩ := inv c hc
-        simp only [run]
-        cases hs : step P c with
-        | next c' => exact ih c' (h2 c' hs)
-        | halt => exact absurd hs h1
-        | fatal => simp
-        | eof => simp
-    exact key m _ ⟨_, h0, start⟩
+    exact run_ne_halt_of_inv _ inv ⟨_, h0, start⟩ m
 
 end Chaitin.U2

@@ -1,4 +1,5 @@
 import Chaitin.U2.JobsSound
+import Chaitin.U2.Digits
 import Chaitin.U2.Chunks.D72K4.C000
 import Chaitin.U2.Chunks.D72K4.C001
 import Chaitin.U2.Chunks.D72K4.C002
@@ -77,5 +78,11 @@ info: 'Chaitin.U2.Chunks.omega2_bounds_D72K4' depends on axioms: [propext,
  D72K4.C015.chunk._native.native_decide.ax_1_1]
 -/
 #guard_msgs in #print axioms omega2_bounds_D72K4
+
+/-- **The first 48 bits of Ω_U2**, fixed by `omega2_bounds_D72K4` (`Ω2pre_of_bounds`). Added by
+hand: `omega u2-chunks 72 4` does not write it. -/
+theorem omega2_pre_48 :
+    Ω2pre 48 = Chaitin.Random.numeral 48 0b000100000001000010100111011100001111101001011011 :=
+  Ω2pre_of_bounds (by decide) omega2_bounds_D72K4 (by decide) (by decide)
 
 end Chaitin.U2.Chunks

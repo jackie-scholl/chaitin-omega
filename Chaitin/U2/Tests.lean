@@ -86,6 +86,10 @@ example : ¬ Halts u2!"=a,a,0%" := not_halts_of_failsWithin (n := 0) (by decide)
 /-- `%` is code 13, `1101`. -/
 example : u2!"%" = [true, true, false, true] := by decide
 
+/- A character outside the alphabet is rejected when `u2!` elaborates. -/
+/-- error: u2!: 'x' is not a U2 symbol -/
+#guard_msgs in example : Word := u2!"!x%"
+
 example : decode (u2!"!a%" ++ [true]) = some (⟨#[.read 0, .halt], 1⟩, [true]) := by decide
 
 example : decode u2!"=a,10,b%" = some (⟨#[.eq 0 (.const 2) 1, .halt], 2⟩, []) := by decide
@@ -222,6 +226,15 @@ All of these agree with Table 2 of the paper.
 `feed` with `countU2`. -/
 #guard (bruteU2 29 1000).toList ==
   [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72]
+
+/- The explorer's halting mass agrees with `countU2`: a halting word of `k` bits weighs
+`2^(r-k)` units of `2^{-r}`. With the check for unreachable `%` only the upper bound moves. -/
+def countMass (r : Nat) : Nat :=
+  ((countU2 r 10000).halts.toList.zipIdx.map fun (n, k) => n * 2 ^ (r - k)).sum
+
+#guard (countU2 36 10000).unknown.all (· == 0)
+#guard (u2Tally 1000 36).halt == countMass 36
+#guard (u2TallyDead 1000 36).halt == countMass 36
 
 /-! ## The potential bound on open text, derived by hand
 

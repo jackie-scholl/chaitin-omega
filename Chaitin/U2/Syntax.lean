@@ -81,8 +81,12 @@ def Code.toBits (c : Code) : Word := (List.range 4).reverse.map fun i => c.val.t
 
 def Text.toBits (t : Text) : Word := t.flatMap Code.toBits
 
-/-- `u2!"…"` is the bit string of the U2 text spelled by a string. Append data bits with `++`. -/
-macro:max "u2!" s:str : term => `(Text.toBits (Text.ofString $s))
+/-- `u2!"…"` is the bit string of the U2 text spelled by a string. Append data bits with `++`.
+A character outside the alphabet is an error, not code 0 as in `Code.ofChar`. -/
+macro:max "u2!" s:str : term => do
+  match s.getString.toList.find? (· ∉ symbols) with
+  | some c => Lean.Macro.throwErrorAt s s!"u2!: '{c}' is not a U2 symbol"
+  | none => `(Text.toBits (Text.ofString $s))
 
 /-- Renders a word as its text up to the first `%`, then its data bits as `0`/`1`. A trailing
 partial symbol is shown in brackets. -/
