@@ -147,7 +147,7 @@ One line per module; the module docstrings have the details.
   `exploreTextQ`, `exploreData`, `Charger`, `u2Tally`, `u2Bounds`, `u2JobVal`, `u2JobsFrom`,
   `runSplits`), and its soundness (`omega2_bounds`, `frontier_bounds`, `omega2_bounds_jobs`).
 * `Digits`: the first bits of Ω_U2 from bounds (`Ω2bit`, `Ω2pre`, `Ω2pre_of_bounds`).
-* `Examples`, `BestExamples`: certificates.
+* `KernelExamples`, `Examples`, `BestExamples`: certificates.
 * `Tests`, `CoreTests`: tests by hand derivation and frozen values; `CoreTests` checks that the
   core (`ChaitinCore`) does not import Mathlib.
 * `Cli`, `ChunkGen`, `HeadroomCli`, `Compare`, `CliTests`: the `omega` commands and the value of
@@ -309,7 +309,7 @@ none at `%`. A prefix it proves dead adds nothing. `omega2_bounds_plain fuel r l
 `omega2_bounds_plain_dead` does the same for `u2BoundsPlainDead` (with it;
 `omega2_bounds_plain_dead_with` for any cap and search budget). The worklist is a tree map
 keyed by a list of numbers, which the kernel can evaluate: `omega2_bounds_plain_28_dead` (in
-`Examples`) and `omega2_bounds_plain_44_dead` (in `ChaitinDeep`) are checked by
+`KernelExamples`) and `omega2_bounds_plain_44_dead` (in `ChaitinDeep`) are checked by
 `decide +kernel`. The potential's table is too slow for the kernel, so the certificates that use
 the potential rely on `native_decide`. Compiled code (the `omega` commands and `native_decide`)
 runs faster equivalents, connected by proved `@[csimp]` lemmas: `closedFromFast`, the closure
@@ -332,7 +332,7 @@ empty text is `0.06276` (rounded up), itself an upper bound on Ω_U2. The combin
 
 The plain explorer and the one with the check (`u2BoundsPlain`, `u2BoundsPlainDead`) give these
 certificates, with open text at full weight (`omega2_bounds_plain_20`, `_28`, `_36` and
-`omega2_bounds_plain_28_dead` in `Examples`, `omega2_bounds_plain_44` and
+`omega2_bounds_plain_28_dead` in `KernelExamples`, `omega2_bounds_plain_44` and
 `omega2_bounds_plain_44_dead` in `ChaitinDeep`). Ω_U2 starts with 3 zeros (`%` has 4 bits), so the
 significant bits are the fixed bits after them. The gap is in units of `2^{-r}`.
 
