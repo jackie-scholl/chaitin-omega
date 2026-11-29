@@ -116,6 +116,39 @@ theorem DGraph.ok_at {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true)
   | none => rw [hk] at this; cases this
   | some k => rw [hk] at this; exact ⟨k, rfl, this⟩
 
+/-- What `DGraph.ok` says about node `i`: `%`, a read with both successors, or a choice whose
+successors are those of `bstep`. -/
+theorem DGraph.node_cases {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) {i : Nat}
+    {a : DConf} (ha : G.nodes[i]? = some a) :
+    (G.kinds[i]? = some .halt ∧ P.body[a.pc]? = some .halt) ∨
+    (∃ j0 j1 r, G.kinds[i]? = some (.read j0 j1) ∧ P.body[a.pc]? = some (.read r) ∧
+      G.edgeOk (a.put r (.exact 0)).adv j0 = true ∧ G.edgeOk (a.put r (.exact 1)).adv j1 = true) ∨
+    (∃ js f L, G.kinds[i]? = some (.choice js f) ∧ bstep P T a = .choice L f ∧
+      G.edgesOk L js = true) := by
+  obtain ⟨k, hk, hko⟩ := G.ok_at hG ha
+  unfold DGraph.kindOk at hko
+  cases hbs : bstep P T a with
+  | halt =>
+    rw [hbs] at hko
+    cases k <;> simp at hko
+    exact .inl ⟨hk, bstep_halt hbs⟩
+  | read a0 a1 =>
+    rw [hbs] at hko
+    cases k with
+    | read j0 j1 =>
+      simp only [Bool.and_eq_true] at hko
+      obtain ⟨r, hr, rfl, rfl⟩ := bstep_read hbs
+      exact .inr (.inl ⟨j0, j1, r, hk, hr, hko⟩)
+    | _ => simp at hko
+  | choice L f =>
+    rw [hbs] at hko
+    cases k with
+    | choice js f' =>
+      simp only [Bool.and_eq_true, beq_iff_eq] at hko
+      obtain ⟨rfl, hko⟩ := hko
+      exact .inr (.inr ⟨js, f, L, hk, rfl, hko⟩)
+    | _ => simp at hko
+
 theorem DGraph.edgeOk_cases {G : DGraph} {b : DConf} {j : Nat} (h : G.edgeOk b j = true) :
     G.nodes.size ≤ j ∨ G.nodes[j]? = some b := by
   unfold DGraph.edgeOk at h
@@ -195,45 +228,24 @@ theorem hiInv_all {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) {v
       rcases Nat.lt_or_ge j G.nodes.size with h | h
       · exact h
       · simp [Array.getElem?_eq_none h] at ha
-    obtain ⟨k, hk, hko⟩ := G.ok_at hG ha
     have hc := hchk j hj
-    rw [hk] at hc
     have hS := stepOf_run P n
-    unfold DGraph.kindOk at hko
-    cases hbs : bstep P T a with
-    | halt =>
-      rw [hbs] at hko
-      cases k <;> simp at hko
-      simp only at hc
-      rw [hmassN, hmassOf_halt hS (hac.pc ▸ bstep_halt hbs), mul_one]
+    rcases G.node_cases hG ha with ⟨hk, hb⟩ | ⟨j0, j1, r, hk, hr, he0, he1⟩ |
+        ⟨js, f, L, hk, hbs, hes⟩ <;> rw [hk] at hc <;> simp only at hc
+    · rw [hmassN, hmassOf_halt hS (hac.pc ▸ hb), mul_one]
       exact_mod_cast hc
-    | read a0 a1 =>
-      rw [hbs] at hko
-      cases k with
-      | read j0 j1 =>
-        simp only [Bool.and_eq_true] at hko
-        simp only at hc
-        obtain ⟨r, hr, rfl, rfl⟩ := bstep_read hbs
-        rw [hmassN, hmassOf_read hS (hac.pc ▸ hr)]
-        have h0 := hi_succ hsz ih hko.1 (bstep_read_rel hac r 0)
-        have h1 := hi_succ hsz ih hko.2 (bstep_read_rel hac r 1)
-        rw [mul_left_comm, mul_add]
-        refine two_inv_mul_le ((add_le_add h0 h1).trans ?_)
-        exact_mod_cast hc
-      | _ => simp at hko
-    | choice L f =>
-      rw [hbs] at hko
-      cases k with
-      | choice js f' =>
-        simp only [Bool.and_eq_true, beq_iff_eq] at hko
-        simp only at hc
-        rcases bstep_choice hS hac hbs with ⟨-, hm⟩ | ⟨c', a', ha', hr', hm⟩
-        · rw [hmassN, hm]; simp
-        · obtain ⟨j', hj', he⟩ := G.edgesOk_mem hko.2 ha'
-          rw [hmassN, hm]
-          refine (hi_succ hsz ih he hr').trans ?_
-          exact_mod_cast hc j' hj'
-      | _ => simp at hko
+    · rw [hmassN, hmassOf_read hS (hac.pc ▸ hr)]
+      have h0 := hi_succ hsz ih he0 (bstep_read_rel hac r 0)
+      have h1 := hi_succ hsz ih he1 (bstep_read_rel hac r 1)
+      rw [mul_left_comm, mul_add]
+      refine two_inv_mul_le ((add_le_add h0 h1).trans ?_)
+      exact_mod_cast hc
+    · rcases bstep_choice hS hac hbs with ⟨-, hm⟩ | ⟨c', a', ha', hr', hm⟩
+      · rw [hmassN, hm]; simp
+      · obtain ⟨j', hj', he⟩ := G.edgesOk_mem hes ha'
+        rw [hmassN, hm]
+        refine (hi_succ hsz ih he hr').trans ?_
+        exact_mod_cast hc j' hj'
 
 /-! ## The lower bound -/
 
@@ -252,50 +264,28 @@ theorem lo_succ {P : Program} {G : DGraph} {v : Array Nat} (hI : LoInv P G v) {b
 theorem loAt_le {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) {v : Array Nat}
     (hI : LoInv P G v) {i : Nat} {a : DConf} (ha : G.nodes[i]? = some a) {c : Config}
     (hac : a.Rel c) : (G.loAt v i : ℝ≥0∞) ≤ potD * hmass P c := by
-  obtain ⟨k, hk, hko⟩ := G.ok_at hG ha
   have hS := stepOf_halts P
   unfold DGraph.loAt
-  rw [hk]
-  unfold DGraph.kindOk at hko
-  cases hbs : bstep P T a with
-  | halt =>
-    rw [hbs] at hko
-    cases k <;> simp at hko
-    simp only
-    rw [hmass, hmassOf_halt hS (hac.pc ▸ bstep_halt hbs), mul_one]
-  | read a0 a1 =>
-    rw [hbs] at hko
-    cases k with
-    | read j0 j1 =>
-      simp only [Bool.and_eq_true] at hko
-      simp only
-      obtain ⟨r, hr, rfl, rfl⟩ := bstep_read hbs
-      rw [hmass, hmassOf_read hS (hac.pc ▸ hr)]
-      have h0 := lo_succ hI hko.1 (bstep_read_rel hac r 0)
-      have h1 := lo_succ hI hko.2 (bstep_read_rel hac r 1)
-      refine (natCast_half_le _).trans ?_
-      rw [mul_left_comm, mul_add]
-      gcongr
-      push_cast
-      exact add_le_add h0 h1
-    | _ => simp at hko
-  | choice L f =>
-    rw [hbs] at hko
-    cases k with
-    | choice js f' =>
-      simp only [Bool.and_eq_true, beq_iff_eq] at hko
-      obtain ⟨rfl, hko⟩ := hko
-      simp only
-      split
-      · simp
-      · next hf =>
-        rcases bstep_choice hS hac hbs with ⟨hf', -⟩ | ⟨c', a', ha', hr', hm⟩
-        · exact absurd hf' hf
-        · obtain ⟨j', hj', he⟩ := G.edgesOk_mem hko ha'
-          rw [hmass, hm]
-          refine le_trans ?_ (lo_succ hI he hr')
-          exact_mod_cast minL_le (List.mem_map_of_mem hj')
-    | _ => simp at hko
+  rcases G.node_cases hG ha with ⟨hk, hb⟩ | ⟨j0, j1, r, hk, hr, he0, he1⟩ |
+      ⟨js, f, L, hk, hbs, hes⟩ <;> rw [hk] <;> simp only
+  · rw [hmass, hmassOf_halt hS (hac.pc ▸ hb), mul_one]
+  · rw [hmass, hmassOf_read hS (hac.pc ▸ hr)]
+    have h0 := lo_succ hI he0 (bstep_read_rel hac r 0)
+    have h1 := lo_succ hI he1 (bstep_read_rel hac r 1)
+    refine (natCast_half_le _).trans ?_
+    rw [mul_left_comm, mul_add]
+    gcongr
+    push_cast
+    exact add_le_add h0 h1
+  · split
+    · simp
+    · next hf =>
+      rcases bstep_choice hS hac hbs with ⟨hf', -⟩ | ⟨c', a', ha', hr', hm⟩
+      · exact absurd hf' hf
+      · obtain ⟨j', hj', he⟩ := G.edgesOk_mem hes ha'
+        rw [hmass, hm]
+        refine le_trans ?_ (lo_succ hI he hr')
+        exact_mod_cast minL_le (List.mem_map_of_mem hj')
 
 theorem loInv_set {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) {v : Array Nat}
     (hI : LoInv P G v) (i : Nat) : LoInv P G (v.setIfInBounds i (G.loAt v i)) := by

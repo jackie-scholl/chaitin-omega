@@ -113,10 +113,6 @@ def HaltsWithin (m : Nat) (w : Word) : Prop := Halts w ∧ w.length ≤ m
 theorem haltsWithin_prefixFree (m : Nat) : PrefixFree (HaltsWithin m) :=
   fun u v hu hv => halts_prefixFree u v hu.1 hv.1
 
-theorem weight_append_code (p : Word) (c : Code) :
-    weight (p ++ c.toBits) = weight p * 2⁻¹ ^ 4 := by
-  rw [weight_append, weight, weight, Code.toBits_length]
-
 theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
     ∀ k p s m, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
       m < p.length + 4 * k → tailOf (HaltsWithin m) p * potD ≤ weight p * tb.potT s := by
@@ -134,10 +130,9 @@ theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
       gcongr
       exact tailOf_le_weight (haltsWithin_prefixFree m) p
     | some i =>
-      have hc : ∀ c : Code, tailOf (HaltsWithin m) (p ++ c.toBits) * potD ≤
-          weight p * 2⁻¹ ^ 4 * (tb.after s c : ℝ≥0∞) := by
-        intro c
-        have hpc := parse_append_code hp hmode c
+      refine tailOf_mul_le_of_codes (fun c => (tb.after s c : ℝ≥0∞))
+        (tailOf_eq_codes_of (fun _ h => h.1) hp hmode) (fun c => ?_) ?_
+      · have hpc := parse_append_code hp hmode c
         unfold PotTable.after
         cases hf : feed s c with
         | none =>
@@ -147,7 +142,6 @@ theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
         | some s' =>
           rw [hf] at hpc
           simp only
-          rw [← weight_append_code p c]
           by_cases hd : ∃ bits, s'.mode = .data bits
           · obtain ⟨bits, hb⟩ := hd
             rw [tb.potT_data hb]
@@ -155,18 +149,8 @@ theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
             exact tailOf_le_weight (haltsWithin_prefixFree m) _
           · simp only [not_exists] at hd
             exact ih _ _ _ (by simpa using hpc) hd (by simp [Code.toBits_length]; omega)
-      rw [tailOf_eq_codes_of (fun _ h => h.1) hp hmode, ← List.sum_map_mul_right]
-      have h16 : (2 : ℝ≥0∞)⁻¹ ^ 4 * 16 = 1 := by
-        rw [show (16 : ℝ≥0∞) = 2 ^ 4 by norm_num, mul_comm]; exact pow_mul_inv_pow 4
-      calc _ ≤ ((List.finRange 16).map fun c => weight p * 2⁻¹ ^ 4 * (tb.after s c : ℝ≥0∞)).sum :=
-            List.sum_le_sum fun c _ => hc c
-        _ = weight p * 2⁻¹ ^ 4 * (tb.next s : ℝ≥0∞) := by
-            rw [List.sum_map_mul_left, tb.next_eq, cast_foldr]
-        _ ≤ weight p * 2⁻¹ ^ 4 * ((16 * tb.potT s : Nat) : ℝ≥0∞) := by
-            gcongr; exact tb.next_le hok (parse_wf hp) hk
-        _ = weight p * tb.potT s := by
-            push_cast
-            rw [mul_assoc (weight p), ← mul_assoc _ 16, h16, one_mul]
+      · rw [← cast_foldr, ← tb.next_eq]
+        exact_mod_cast tb.next_le hok (parse_wf hp) hk
 
 /-- **The potential bound** for a table that passes `PotTable.ok`. -/
 theorem tailOf_le_potT (tb : PotTable) (hok : tb.ok = true) {p : Word} {s : PState}

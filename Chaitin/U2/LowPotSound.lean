@@ -411,16 +411,7 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
           _ = _ := by ring
       · simp only [not_exists] at hd
         exact h _ _ (by simpa using hpc) hd hsl' hn'
-  -- The sum.
-  have h16 : (2 : ℝ≥0∞)⁻¹ ^ 4 * 16 = 1 := by
-    rw [show (16 : ℝ≥0∞) = 2 ^ 4 by norm_num, mul_comm]; exact pow_mul_inv_pow 4
-  have hle := slStep_le (F := F) hwf hm
-  rw [tailOf_eq_codes hp hm, ← List.sum_map_mul_right]
-  have hsum := List.sum_le_sum (l := List.finRange 16) fun c _ => hc c
-  refine le_trans ?_ hsum
-  simp only [weight_append_code, mul_assoc]
-  rw [List.sum_map_mul_left, List.sum_map_mul_left]
-  gcongr
+  refine le_tailOf_mul_of_codes _ (tailOf_eq_codes hp hm) hc ?_
   have hcast : ((List.finRange 16).map fun c => ((q * (match feed s c with
       | none => 0 | some t => slAt F t) : Nat) : ℝ≥0∞)).sum = (q : ℝ≥0∞) * slNext F s := by
     rw [slNext, cast_foldr, ← List.sum_map_mul_left]
@@ -429,10 +420,9 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
     push_cast
     rfl
   rw [hcast]
-  calc ((q * slAt (slStep F) s : Nat) : ℝ≥0∞)
-      = (q : ℝ≥0∞) * (2⁻¹ ^ 4 * 16 * slAt (slStep F) s) := by rw [h16]; push_cast; ring
-    _ = 2⁻¹ ^ 4 * ((q : ℝ≥0∞) * ((slAt (slStep F) s * 16 : Nat) : ℝ≥0∞)) := by push_cast; ring
-    _ ≤ 2⁻¹ ^ 4 * ((q : ℝ≥0∞) * slNext F s) := by gcongr
+  calc 16 * ((q * slAt (slStep F) s : Nat) : ℝ≥0∞)
+      = (q : ℝ≥0∞) * ((slAt (slStep F) s * 16 : Nat) : ℝ≥0∞) := by push_cast; ring
+    _ ≤ (q : ℝ≥0∞) * slNext F s := by gcongr; exact slStep_le hwf hm
 
 theorem slSound_iter {B : List Instr} {q : Nat}
     (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))

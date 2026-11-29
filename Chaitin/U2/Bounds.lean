@@ -237,6 +237,47 @@ theorem tailOf_eq_codes {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0�
     tailOf Halts p = ((List.finRange 16).map fun c => tailOf Halts (p ++ Code.toBits c)).sum :=
   tailOf_eq_codes_of (fun _ h => h) hp hm
 
+theorem weight_append_code (p : Word) (c : Code) :
+    weight (p ++ c.toBits) = weight p * 2⁻¹ ^ 4 := by
+  rw [weight_append, weight, weight, Code.toBits_length]
+
+theorem weight_mul_sum_codes (p : Word) (f : Code → ℝ≥0∞) :
+    ((List.finRange 16).map fun c => weight (p ++ c.toBits) * f c).sum =
+      weight p * 2⁻¹ ^ 4 * ((List.finRange 16).map f).sum := by
+  simp only [weight_append_code]
+  rw [List.sum_map_mul_left]
+
+theorem weight_mul_sixteen (p : Word) (v : ℝ≥0∞) :
+    weight p * 2⁻¹ ^ 4 * (16 * v) = weight p * v := by
+  have h16 : (2 : ℝ≥0∞)⁻¹ ^ 4 * 16 = 1 := by
+    rw [show (16 : ℝ≥0∞) = 2 ^ 4 by norm_num, mul_comm]; exact pow_mul_inv_pow 4
+  rw [mul_assoc, ← mul_assoc _ 16, h16, one_mul]
+
+/-- **One symbol of an upper bound.** If `tailOf S` splits over the 16 symbols below `p`, each
+child `p c` has `tail · K ≤ 2^{-|p c|} · f c`, and the `f c` sum to at most `16 v`, then
+`tail p · K ≤ 2^{-|p|} · v`. -/
+theorem tailOf_mul_le_of_codes {S : Word → Prop} {p : Word} {K v : ℝ≥0∞} (f : Code → ℝ≥0∞)
+    (htail : tailOf S p = ((List.finRange 16).map fun c => tailOf S (p ++ Code.toBits c)).sum)
+    (hc : ∀ c, tailOf S (p ++ c.toBits) * K ≤ weight (p ++ c.toBits) * f c)
+    (hsum : ((List.finRange 16).map f).sum ≤ 16 * v) : tailOf S p * K ≤ weight p * v := by
+  rw [htail, ← List.sum_map_mul_right]
+  calc _ ≤ ((List.finRange 16).map fun c => weight (p ++ c.toBits) * f c).sum :=
+        List.sum_le_sum fun c _ => hc c
+    _ = weight p * 2⁻¹ ^ 4 * ((List.finRange 16).map f).sum := weight_mul_sum_codes p f
+    _ ≤ weight p * 2⁻¹ ^ 4 * (16 * v) := by gcongr
+    _ = weight p * v := weight_mul_sixteen p v
+
+/-- **One symbol of a lower bound**, the mirror of `tailOf_mul_le_of_codes`. -/
+theorem le_tailOf_mul_of_codes {S : Word → Prop} {p : Word} {K v : ℝ≥0∞} (f : Code → ℝ≥0∞)
+    (htail : tailOf S p = ((List.finRange 16).map fun c => tailOf S (p ++ Code.toBits c)).sum)
+    (hc : ∀ c, weight (p ++ c.toBits) * f c ≤ tailOf S (p ++ c.toBits) * K)
+    (hsum : 16 * v ≤ ((List.finRange 16).map f).sum) : weight p * v ≤ tailOf S p * K := by
+  rw [htail, ← List.sum_map_mul_right]
+  calc weight p * v = weight p * 2⁻¹ ^ 4 * (16 * v) := (weight_mul_sixteen p v).symm
+    _ ≤ weight p * 2⁻¹ ^ 4 * ((List.finRange 16).map f).sum := by gcongr
+    _ = _ := (weight_mul_sum_codes p f).symm
+    _ ≤ _ := List.sum_le_sum fun c _ => hc c
+
 
 /-! ## Data prefixes in the explorer -/
 
