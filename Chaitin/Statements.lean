@@ -2,6 +2,7 @@ import Chaitin.U2.Examples
 import Chaitin.U2.ParRun
 import Chaitin.U2.Universal.Turing
 import Chaitin.U2.Random.MartinLof
+import Chaitin.U2.Random.Corollaries
 import Chaitin.Computability.Measure
 
 /-!
@@ -797,5 +798,58 @@ info: 'Chaitin.U2.omega_mlRandom_cantor' depends on axioms: [propext, Classical.
 -/
 #guard_msgs in
 #print axioms omega_mlRandom_cantor
+
+/-- The Levin–Schnorr theorem for U2: a sequence is Martin-Löf random exactly when the prefix
+complexity of its first `n` bits is at least `n - c`. -/
+example {x : ℕ → Bool} : (∀ T : MLTest, ∃ k, ∀ n, ¬ T.V k ((List.range n).map x)) ↔
+    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode ((List.range n).map x)) + c :=
+  mlRandom_iff_K
+
+/--
+info: 'Chaitin.U2.mlRandom_iff_K' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms mlRandom_iff_K
+
+/-- `Ω_U2` is positive, its bits are not computable, and it is irrational, so in particular not
+dyadic: its binary expansion is unique. -/
+example : 0 < Ω_U2 := omega2_pos
+
+example : ¬ Computable (binBit Ω_U2) := Ω2bit_not_computable
+
+example : Irrational Ω_U2.toReal := omega2_irrational
+
+example (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k := omega2_ne_dyadic m k
+
+/--
+info: 'Chaitin.U2.omega2_irrational' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms omega2_irrational
+
+/-- `binBit Ω_U2` is the only bit sequence whose binary value is `Ω_U2`. -/
+example {b : ℕ → Bool} (h : (∑' n, if b n then (2⁻¹ : ℝ≥0∞) ^ (n + 1) else 0) = Ω_U2) :
+    b = binBit Ω_U2 :=
+  eq_Ω2bit_of_bitsValue h
+
+/--
+info: 'Chaitin.U2.eq_Ω2bit_of_bitsValue' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms eq_Ω2bit_of_bitsValue
+
+/-- The Kraft–Chaitin theorem: a primitive recursive list of requests `(d, y)` of total weight
+at most `1` is met by a partial computable prefix-free machine, up to one bit. -/
+example {ι : Type} [Primcodable ι] {req : ι → Option (ℕ × ℕ)} (hreq : Primrec req)
+    (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
+    ∃ C : List Bool →. ℕ, Partrec C ∧ (∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) ∧
+      ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) :=
+  exists_kraftChaitin_machine hreq hW
+
+/--
+info: 'Chaitin.Random.exists_kraftChaitin_machine' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms exists_kraftChaitin_machine
 
 end Chaitin.Statements
