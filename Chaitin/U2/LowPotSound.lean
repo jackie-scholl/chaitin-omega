@@ -42,6 +42,18 @@ theorem Op.ofIdx_idx (op : Op) : Op.ofIdx op.idx = op := by cases op <;> rfl
 
 theorem Op.idx_lt (op : Op) : op.idx < 4 := by cases op <;> simp [Op.idx]
 
+/-- Digits in the mixed radix `(·, B, C)`. -/
+private theorem mixed_radix {a b c B C : Nat} (hb : b < B) (hc : c < C) :
+    ((a * B + b) * C + c) / (B * C) = a ∧ ((a * B + b) * C + c) / C % B = b ∧
+      ((a * B + b) * C + c) % C = c := by
+  have h1 : ((a * B + b) * C + c) / C = a * B + b := by
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hc, Nat.zero_add]
+  refine ⟨?_, ?_, ?_⟩
+  · rw [Nat.mul_comm B C, ← Nat.div_div_eq_div_mul, h1, Nat.add_comm,
+      Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hb, Nat.zero_add]
+  · rw [h1, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hb]
+  · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hc]
+
 theorem Mode.ofIdx_idx {m : Mode} {j : Nat} (h : m.idx = some j) :
     j < modesPerRegs ∧ Mode.ofIdx j = m.key := by
   cases m with
@@ -60,16 +72,13 @@ theorem Mode.ofIdx_idx {m : Mode} {j : Nat} (h : m.idx = some j) :
         subst h
         obtain ⟨htl, hto⟩ := Tok.ofIdx_idx ht
         have ho := op.idx_lt
-        refine ⟨by
-          rw [show modesPerRegs = 157 from rfl, show toksPerSlot = 13 from rfl] at *; omega, ?_⟩
-        have ht13 : t < 13 := htl
-        have e1 : (1 + (op.idx * 3 + args.length) * 13 + t - 1) / (3 * 13) = op.idx := by omega
-        have e2 : (1 + (op.idx * 3 + args.length) * 13 + t - 1) / 13 % 3 = args.length := by omega
-        have e3 : (1 + (op.idx * 3 + args.length) * 13 + t - 1) % 13 = t := by omega
-        have hne : (1 + (op.idx * 3 + args.length) * 13 + t = 0) = False := by
-          apply propext; constructor <;> intro h <;> [omega; exact h.elim]
-        simp only [Mode.ofIdx, show toksPerSlot = 13 from rfl, hne, ite_false, Mode.key, e1, e2,
-          e3, Op.ofIdx_idx, hto]
+        refine ⟨by simp only [modesPerRegs]; simp only [toksPerSlot] at htl ⊢; omega, ?_⟩
+        obtain ⟨e1, e2, e3⟩ := mixed_radix (a := op.idx) (hb := show args.length < 3 by omega) htl
+        have hj : 1 + (op.idx * 3 + args.length) * toksPerSlot + t - 1 =
+            (op.idx * 3 + args.length) * toksPerSlot + t := by omega
+        rw [Mode.ofIdx, ite_eq_right_of_eq_false _ _ (eq_false (by omega)), hj, e1, e2, e3,
+          Op.ofIdx_idx, hto]
+        rfl
     · cases h
 
 /-- The key with index `i` is `PState.ofIdx i`. -/
