@@ -6,9 +6,9 @@ import Chaitin.U2.Digits
 
 Every word of at most `r` bits. Depths 20 to 36 use the plain bounds (`omega2_bounds`), with
 the full weight of each open prefix in the upper bound, and are checked by the kernel
-(`decide +kernel`); so is `omega2_bounds_28_dead`, with the check for unreachable `%`. The
-certificates from 28 bits on with `_best` and from 44 bits on use the combined explorer with
-both thresholds `0`, so that every word of at most `R` bits is walked (`omega2_bounds_best`), and
+(`decide +kernel`); so is `omega2_bounds_28_dead`, with the check for unreachable `%`.
+`omega2_bounds_28_best` and the certificates from 44 bits on use the combined explorer with both
+thresholds `0`, so that every word of at most `R` bits is walked (`omega2_bounds_best`), and
 `native_decide`; the deeper certificates are in `Chaitin/Deep/` and `Chaitin/U2/Chunks/`. Ω_U2
 starts with 3 zeros (`%` alone has 4 bits), so the significant bits are the fixed bits after them.
 -/
