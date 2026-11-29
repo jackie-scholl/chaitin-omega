@@ -222,13 +222,15 @@ theorem deadFrom_sound {P : Program} {T budget pc : Nat} {regs : Array Nat}
   · next H _ =>
     simp only [Bool.and_eq_true] at h
     obtain ⟨h0, hcl⟩ := h
-    have inv : ∀ c, (∃ a, H.contains a = true ∧ a.Rel c) →
+    have inv : ∀ c, (∃ a, H.has a = true ∧ a.Rel c) →
         step P c ≠ .halt ∧ ∀ c', step P c = .next c' →
-          ∃ a, H.contains a = true ∧ a.Rel c' := by
+          ∃ a, H.has a = true ∧ a.Rel c' := by
       rintro c ⟨a, ha, hac⟩
       unfold dClosed at hcl
-      have hm : a ∈ H.toList := Std.HashSet.mem_toList.mpr (Std.HashSet.contains_iff_mem.mp ha)
-      have hx := List.all_eq_true.mp hcl a hm
+      have hm : (a.key, a) ∈ H.toList :=
+        Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr (by simpa [DSet.has] using ha)
+      have hx := List.all_eq_true.mp hcl _ hm
+      dsimp only at hx
       split at hx
       · simp at hx
       · next L hL =>
