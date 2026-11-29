@@ -1,30 +1,13 @@
-import Chaitin.U2.Random.Primcodable
+import Chaitin.U2.Random.Copies
 
 /-!
 # U2's `step` and `run` are primitive recursive
 
-`execS` is `exec` written with eliminators (`exec_eq`), so `exec` and `step` are primitive
-recursive, and `run` is an iteration of one step on `Result` (`run_eq_iterate`), so it is too.
+`exec` is primitive recursive through its copy `execS` (`Chaitin.U2.Random.Copies`), so is
+`step`, and `run` is an iteration of one step on `Result` (`run_eq_iterate`), so it is too.
 -/
 
 namespace Chaitin.U2
-
-/-- `exec` with eliminators in place of `match`. -/
-def execS (P : Program) (i : Instr) (c : Config) : Result :=
-  i.elim
-    (fun r x t => if c.get r = c.val x then
-        (if c.get t < P.body.size then .next { c with pc := c.get t } else .fatal)
-      else .next c.adv)
-    (fun r x => .next (c.put r (c.val x)).adv)
-    (fun r x => .next (c.put r (c.get r + c.val x)).adv)
-    (fun r => List.casesOn (motive := fun _ => Result) c.input .eof fun b bs =>
-      .next { (c.put r b.toNat).adv with input := bs })
-    (if c.input = [] then .halt else .fatal)
-
-theorem exec_eq (P : Program) (i : Instr) (c : Config) : exec P i c = execS P i c := by
-  cases i with
-  | read r => obtain ⟨_, _, _ | _⟩ := c <;> rfl
-  | _ => rfl
 
 section Config
 
@@ -100,7 +83,7 @@ theorem execS_primrec : Primrec fun p : Program × Instr × Config => execS p.1 
       (Primrec.const [])) (Primrec.const _) (Primrec.const _)
 
 theorem exec_primrec : Primrec fun p : Program × Instr × Config => exec p.1 p.2.1 p.2.2 :=
-  execS_primrec.of_eq fun _ => (exec_eq _ _ _).symm
+  execS_primrec.of_eq fun _ => by rw [exec_eq]
 
 theorem step_primrec : Primrec₂ step := by
   refine (Primrec.option_casesOn (g := fun (p : Program × Config) (i : Instr) => exec p.1 i p.2)

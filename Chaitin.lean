@@ -40,6 +40,7 @@ import Chaitin.Computability.ChaitinBound
 import Chaitin.Computability.KraftChaitin
 import Chaitin.Computability.MartinLof
 import Chaitin.U2.Random.Primcodable
+import Chaitin.U2.Random.Copies
 import Chaitin.U2.Random.MachinePrimrec
 import Chaitin.U2.Random.ParserPrimrec
 import Chaitin.U2.Random.Computable
