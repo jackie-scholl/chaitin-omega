@@ -58,7 +58,7 @@ theorem haltReg_primrec : Primrec₂ haltReg := by
 /-- U2 is a partial computable function. -/
 theorem Uf_partrec : Partrec Uf :=
   HaltSpec.fn_partrec (H := haltSpec) (fun _ _ => haltsWith_iff)
-    Universal.outDec_primrec.to_comp haltReg_primrec.to_comp
+    Compile.outDec_primrec.to_comp haltReg_primrec.to_comp
 
 /-- The domain of U2 is computably enumerable. -/
 theorem halts_re : REPred Halts :=

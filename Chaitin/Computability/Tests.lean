@@ -36,39 +36,39 @@ example : encIn 2 = [true, true, true, false, false] := by decide
 #guard_msgs in
 #print axioms K_le_of_computes
 
-/-- info: 'Chaitin.Random.UniversalMachine.of_simulation'
+/-- info: 'Chaitin.Random.IsOptimal.of_simulation'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms UniversalMachine.of_simulation
+#print axioms IsOptimal.of_simulation
 
-/-- info: 'Chaitin.Random.UniversalMachine.kraft_chaitin'
+/-- info: 'Chaitin.Random.IsOptimal.kraft_chaitin'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms UniversalMachine.kraft_chaitin
+#print axioms IsOptimal.kraft_chaitin
 
-/-- info: 'Chaitin.Random.UniversalMachine.kraft_chaitin_re'
+/-- info: 'Chaitin.Random.IsOptimal.kraft_chaitin_re'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms UniversalMachine.kraft_chaitin_re
+#print axioms IsOptimal.kraft_chaitin_re
 
-/-- info: 'Chaitin.Random.UniversalMachine.chaitin'
+/-- info: 'Chaitin.Random.IsOptimal.chaitin'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms UniversalMachine.chaitin
+#print axioms IsOptimal.chaitin
 
-/-- info: 'Chaitin.Random.UniversalMachine.omega_mlRandom'
+/-- info: 'Chaitin.Random.IsOptimal.omega_mlRandom'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms UniversalMachine.omega_mlRandom
+#print axioms IsOptimal.omega_mlRandom
 
 /-- info: 'Chaitin.Random.MLTest.ofCantor'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms MLTest.ofCantor
 
-/-- info: 'Chaitin.Universal.outDec_outVal'
+/-- info: 'Chaitin.Compile.outDec_outVal'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Universal.outDec_outVal
+#print axioms Compile.outDec_outVal
 
 end Chaitin.Tests

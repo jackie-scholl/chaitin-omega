@@ -95,15 +95,15 @@ One line per module; the module docstrings have the details.
 * `EncIn`: self-delimiting numbers (`encIn`, `onEncIn`, `turing_of_ait`).
 * `Machine`: a machine as a partial function (`HaltSpec.fn`).
 * `Primrec`: primitive recursion helpers.
-* `Random`: Martin-Löf tests and `UniversalMachine` (`UniversalMachine.of_simulation`).
+* `Random`: Martin-Löf tests and optimal machines (`IsOptimal`, `IsOptimal.of_simulation`).
 * `Measure`: `coverMeasure` is the fair-coin measure (`coverMeasure_eq`, `MLTest.ofCantor`).
-* `ChaitinBound`: Chaitin's bound `K(Ω↾n) ≥ n − c` for every `UniversalMachine`.
+* `ChaitinBound`: Chaitin's bound `K(Ω↾n) ≥ n − c` for every optimal machine (`IsOptimal`).
 * `KraftChaitin`: `kraft_chaitin`, `kraft_chaitin_re`.
-* `MartinLof`: the halting probability of a `UniversalMachine` is Martin-Löf random.
+* `MartinLof`: the halting probability of an optimal machine is Martin-Löf random.
 * `Tests`.
 
 `Chaitin/Compile/`, the compiler pieces that do not depend on the machine (namespace
-`Chaitin.Universal`):
+`Chaitin.Compile`):
 
 * `TM2`: TM2 stacks as base-128 numbers (`enc`) and the numbering of compiled blocks
   (`Spec.blk`).
@@ -638,6 +638,9 @@ leaf charge, and the lower bound on open text. Their results, as made by those e
   with `Uf (σ.toBits ++ x) = C x` for all `x` (`U2_ait_haltsWith` with registers), so
   `K_invariance` gives `K Uf y ≤ K C y + 4·|σ|`.
 
+`Uf` reads its output register through the compiler's base-128 decoder `outDec`, so universality
+and `K Uf` are relative to that decoder, while `Ω_U2` depends only on the domain of U2.
+
 The proof uses the machine-independent pieces of `Chaitin/Computability` and `Chaitin/Compile`: Mathlib's
 `PartrecToTM2` machine (`Turing.PartrecToTM2` in `Mathlib.Computability.TuringMachine.ToPartrec`,
 a `Turing.TM2` machine from `Mathlib.Computability.TuringMachine.StackTuringMachine`) is compiled to U2 (`Chaitin.U2.Universal.TM2C`, `stmt_sim`,
@@ -656,10 +659,10 @@ printed program back.
 ### Ω_U2 is Martin-Löf random
 
 `Chaitin.U2.omega_mlRandom : MLRandom Ω2bit`, where `Ω2bit` is the binary expansion of `Ω_U2`
-read with floors. U2 is a `UniversalMachine` (`U2_universal`): `Uf_partrec`
+read with floors. U2 is an optimal machine (`IsOptimal`, `U2_universal`): `Uf_partrec`
 (from `decode`, `step` and `run` being primitive recursive), `halts_prefixFree` and
-`K_invariance`. Every `UniversalMachine` has halting probability below `1`
-(`UniversalMachine.omega_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
+`K_invariance`. Every optimal machine has halting probability below `1`
+(`IsOptimal.omega_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
 `(m + 1)`-bit words `1ᵐ0`, would output numbers of complexity at least `2^{m+1}`); for U2 this is
 also `omega2_lt_one` directly, from `omega2_le_half` (no word starting with the bit `0` is a
 program, so `Ω_U2 ≤ 1/2`). Tests are measured with `coverMeasure`, the weight of the minimal words of a

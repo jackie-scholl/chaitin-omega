@@ -77,7 +77,8 @@ theorem one_le_num (p : List Bool) : 1 ≤ num p := by
   rw [num_eq]; exact le_add_right Nat.one_le_two_pow
 
 theorem pre_bit (N : ℕ) (b : Bool) (hN : 1 ≤ N) : pre (2 * N + b.toNat) = pre N ++ [b] := by
-  have h1 : ¬ 2 * N + b.toNat ≤ 1 := by cases b <;> simp <;> omega
+  have h1 : ¬ 2 * N + b.toNat ≤ 1 := by
+    cases b <;> simp only [Bool.toNat_false, Bool.toNat_true] <;> omega
   rw [pre]
   simp only [h1, ↓reduceIte]
   cases b
@@ -145,7 +146,7 @@ theorem val_numeral (l t : ℕ) : val (numeral l t) = t % 2 ^ l := by
     rw [h, val_cons, ih, length_numeral, Nat.mod_pow_succ]
     rcases Nat.mod_two_eq_zero_or_one (t / 2 ^ l) with h2 | h2
     · simp [h2]
-    · simp [h2]; ring
+    · simp only [h2, decide_true, Bool.toNat_true]; ring
 
 theorem numeral_primrec : Primrec₂ numeral :=
   Primrec.list_map (Primrec.list_reverse.comp (Primrec.list_range.comp Primrec.fst))

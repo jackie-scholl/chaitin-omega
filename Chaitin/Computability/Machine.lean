@@ -16,9 +16,13 @@ namespace Chaitin
 /-- The halting behaviour of a machine: `HaltsWith w y` says that `w` halts with `y` in the
 output register. -/
 structure HaltSpec where
+  /-- The machine halts on input `w`. -/
   Halts : List Bool → Prop
+  /-- The machine halts on input `w` with `y` in its output register. -/
   HaltsWith : List Bool → ℕ → Prop
+  /-- The machine halts exactly when it halts with some output. -/
   halts_iff : ∀ w, Halts w ↔ ∃ y, HaltsWith w y
+  /-- The output at the halt is unique. -/
   unique : ∀ {w y y'}, HaltsWith w y → HaltsWith w y' → y = y'
 
 namespace HaltSpec

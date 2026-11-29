@@ -25,7 +25,7 @@ known. `Chaitin.U2.Universal.TM2` proves the code correct.
 
 namespace Chaitin.U2.Universal.TM2C
 
-open Turing Chaitin.U2 Chaitin.Universal.TM2C
+open Turing Chaitin.U2 Chaitin.Compile.TM2C
 
 variable {K Γ Λ σ : Type}
 

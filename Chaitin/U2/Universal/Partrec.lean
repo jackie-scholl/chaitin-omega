@@ -12,7 +12,7 @@ The U2 programs for partial computable functions run Mathlib's `PartrecToTM2` ma
 
 namespace Chaitin.U2.Universal
 
-open Turing PartrecToTM2 Chaitin.U2 Chaitin.Universal Chaitin.Universal.TM2C
+open Turing PartrecToTM2 Chaitin.U2 Chaitin.Compile Chaitin.Compile.TM2C
   Chaitin.U2.Universal.TM2C
 
 /-- Where the machine stops with value `m`, having started at `u`: at piece `onHalt` with

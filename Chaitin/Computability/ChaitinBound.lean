@@ -5,8 +5,8 @@ import Chaitin.Computability.Evaln
 /-!
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`
 
-The bound holds for every `UniversalMachine M` (`UniversalMachine.chaitin`). The same search also
-shows `ΩOf M < 1` (`UniversalMachine.omega_lt_one`), which the bound needs. A code for `M` run
+The bound holds for every `IsOptimal M` (`IsOptimal.chaitin`). The same search also
+shows `ΩOf M < 1` (`IsOptimal.omega_lt_one`), which the bound needs. A code for `M` run
 for a bounded number of steps enumerates its domain. The machines and lemmas of the proof are
 private.
 
@@ -59,9 +59,9 @@ private theorem isUnary_prefixFree : PrefixFree fun x => isUnary x = true := by
     simp [List.count_append, List.map_const', List.count_replicate] at h1 h2
     omega
 
-namespace UniversalMachine
+namespace IsOptimal
 
-variable {M : List Bool →. ℕ} (hM : UniversalMachine M)
+variable {M : List Bool →. ℕ} (hM : IsOptimal M)
 include hM
 
 theorem omega_ne_top : ΩOf M ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hM.omega_le_one
@@ -122,11 +122,12 @@ private theorem length_lt_of_mem_found {s : ℕ} {w : List Bool} (h : w ∈ hM.f
   lt_of_le_of_lt (Encodable.length_le_encode w) (hM.mem_found.1 h).1
 
 /-- `2ˢ` times the mass of `found s`. -/
-private noncomputable def massN (s : ℕ) : ℕ := ((hM.found s).map fun w => 2 ^ (s - w.length)).sum
+private noncomputable def foundMass (s : ℕ) : ℕ :=
+  ((hM.found s).map fun w => 2 ^ (s - w.length)).sum
 
-private theorem massN_eq (s : ℕ) :
-    (hM.massN s : ℝ≥0∞) = 2 ^ s * ∑ w ∈ (hM.found s).toFinset, weight w := by
-  rw [List.sum_toFinset _ (hM.nodup_found s), ← List.sum_map_mul_left, massN, Nat.cast_list_sum,
+private theorem foundMass_eq (s : ℕ) :
+    (hM.foundMass s : ℝ≥0∞) = 2 ^ s * ∑ w ∈ (hM.found s).toFinset, weight w := by
+  rw [List.sum_toFinset _ (hM.nodup_found s), ← List.sum_map_mul_left, foundMass, Nat.cast_list_sum,
     List.map_map]
   congr 1
   refine List.map_congr_left fun w hw => ?_
@@ -143,18 +144,18 @@ private theorem mem_found_of_halts {w : List Bool} (h : (M w).Dom) :
 
 /-- Stage `s` is late enough: `s ≥ n` and the mass found is at least `(A − 1)/2ⁿ`. -/
 private noncomputable def stageOK (n A s : ℕ) : Bool :=
-  decide (n ≤ s) && decide ((A - 1) * 2 ^ s ≤ hM.massN s * 2 ^ n)
+  decide (n ≤ s) && decide ((A - 1) * 2 ^ s ≤ hM.foundMass s * 2 ^ n)
 
 /-- The sum of the outputs of the words of length `< n` found at stage `s`. -/
-private noncomputable def outs (n s : ℕ) : ℕ :=
+private noncomputable def outSum (n s : ℕ) : ℕ :=
   ((hM.found s).map fun w =>
     bif decide (w.length < n) then ((List.range s).filterMap fun j => hM.out j w).sum
     else 0).sum
 
-/-- On a code of `p`, search for a late enough stage and output `outs + 1`. -/
+/-- On a code of `p`, search for a late enough stage and output `outSum + 1`. -/
 private noncomputable def chaitinG (y : ℕ) : Part ℕ :=
   (rfindB (fun y s => hM.stageOK (wordOf y).length (val (wordOf y)) s) y).map
-    fun s => hM.outs (wordOf y).length s + 1
+    fun s => hM.outSum (wordOf y).length s + 1
 
 /-- Run `M`, then `chaitinG`. -/
 private noncomputable def chaitinM (x : List Bool) : Part ℕ := (M x).bind hM.chaitinG
@@ -171,7 +172,7 @@ private theorem found_primrec : Primrec hM.found := by
     (Primrec.option_isSome.comp
       (hM.out_primrec.comp Primrec.snd (Primrec.snd.comp Primrec.fst))).to₂
 
-private theorem massN_primrec : Primrec hM.massN :=
+private theorem foundMass_primrec : Primrec hM.foundMass :=
   Primrec.list_sum (Primrec.list_map hM.found_primrec
     (Primrec.nat_pow.comp (Primrec.const 2)
       (Primrec.nat_sub.comp Primrec.fst (Primrec.list_length.comp Primrec.snd))).to₂)
@@ -183,10 +184,10 @@ private theorem stageOK_primrec : Primrec fun p : (ℕ × ℕ) × ℕ => hM.stag
     (Primrec.nat_le.comp
       (Primrec.nat_mul.comp (Primrec.nat_sub.comp (Primrec.snd.comp Primrec.fst) (Primrec.const 1))
         (Primrec.nat_pow.comp (Primrec.const 2) Primrec.snd))
-      (Primrec.nat_mul.comp (hM.massN_primrec.comp Primrec.snd)
+      (Primrec.nat_mul.comp (hM.foundMass_primrec.comp Primrec.snd)
         (Primrec.nat_pow.comp (Primrec.const 2) (Primrec.fst.comp Primrec.fst)))).decide
 
-private theorem outs_primrec : Primrec₂ hM.outs := by
+private theorem outSum_primrec : Primrec₂ hM.outSum := by
   refine Primrec.list_sum (Primrec.list_map (hM.found_primrec.comp Primrec.snd) ?_)
   refine Primrec.cond
     (Primrec.nat_lt.comp (Primrec.list_length.comp Primrec.snd)
@@ -201,7 +202,7 @@ private theorem chaitinG_partrec : Partrec hM.chaitinG := by
   · exact (hM.stageOK_primrec.comp
       (Primrec.pair (Primrec.pair (Primrec.list_length.comp (hw.comp Primrec.fst))
         (val_primrec.comp (hw.comp Primrec.fst))) Primrec.snd)).to_comp
-  · exact (Primrec.succ.comp (hM.outs_primrec.comp
+  · exact (Primrec.succ.comp (hM.outSum_primrec.comp
       (Primrec.list_length.comp (hw.comp Primrec.fst)) Primrec.snd)).to_comp.to₂
 
 private theorem chaitinM_partrec : Partrec hM.chaitinM :=
@@ -215,7 +216,7 @@ private theorem stageOK_iff {n A s : ℕ} : hM.stageOK n A s = true ↔
   simp only [stageOK, Bool.and_eq_true, decide_eq_true_eq]
   refine and_congr Iff.rfl ?_
   rw [← Nat.cast_le (α := ℝ≥0∞), Nat.cast_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_pow,
-    Nat.cast_ofNat, massN_eq, mul_assoc, mul_comm ((A - 1 : ℕ) : ℝ≥0∞),
+    Nat.cast_ofNat, foundMass_eq, mul_assoc, mul_comm ((A - 1 : ℕ) : ℝ≥0∞),
     ENNReal.mul_le_mul_iff_right (pow_ne_zero _ two_ne_zero)
       (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)]
 
@@ -226,7 +227,7 @@ private theorem mem_found_of_stageOK {n s : ℕ} (hs : hM.stageOK n (binA (ΩOf 
   by_contra hnot
   obtain ⟨-, hmass⟩ := hM.stageOK_iff.1 hs
   have hF : ∑ v ∈ insert w (hM.found s).toFinset, weight v ≤ ΩOf M :=
-    weight_le_tailOf_nil_of_finset _ fun v hv => by
+    ΩOf_eq_tailOf M ▸ weight_le_tailOf_nil_of_finset _ fun v hv => by
       rcases Finset.mem_insert.1 hv with rfl | hv
       · exact hw
       · exact hM.halts_of_mem_found (List.mem_toFinset.1 hv)
@@ -250,7 +251,7 @@ private theorem exists_stage (n : ℕ) : ∃ s, hM.stageOK n (binA (ΩOf M) n) s
   · exact ⟨n, hM.stageOK_iff.2 ⟨le_rfl, by simp [hA]⟩⟩
   have hlt : ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n <
       ∑' w, (if (M w).Dom then weight w else 0) := by
-    have hΩ : ∑' w, (if (M w).Dom then weight w else 0) = ΩOf M := by simp [ΩOf, tailOf]
+    have hΩ : ∑' w, (if (M w).Dom then weight w else 0) = ΩOf M := rfl
     rw [hΩ]
     have h1 : ((binA (ΩOf M) n - 1 : ℕ) : ℝ≥0∞) < ΩOf M * 2 ^ n := by
       refine lt_of_lt_of_le ?_ (binA_le hM.omega_ne_top n)
@@ -277,16 +278,16 @@ private theorem exists_stage (n : ℕ) : ∃ s, hM.stageOK n (binA (ΩOf M) n) s
 
 /-- The output at a late enough stage has no `M`-program shorter than `n`. -/
 private theorem le_length_of_mem {n s : ℕ} (hs : hM.stageOK n (binA (ΩOf M) n) s = true)
-    {w : List Bool} (hw : hM.outs n s + 1 ∈ M w) : n ≤ w.length := by
+    {w : List Bool} (hw : hM.outSum n s + 1 ∈ M w) : n ≤ w.length := by
   by_contra hlen
   push Not at hlen
   have hfound := hM.mem_found_of_stageOK hs (Part.dom_iff_mem.2 ⟨_, hw⟩) hlen
   obtain ⟨-, j, hj, hsome⟩ := hM.mem_found.1 hfound
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 hsome
-  have hyeq : y = hM.outs n s + 1 := Part.mem_unique (hM.out_sound hy) hw
+  have hyeq : y = hM.outSum n s + 1 := Part.mem_unique (hM.out_sound hy) hw
   have hin : y ≤ ((List.range s).filterMap fun j => hM.out j w).sum :=
     List.le_sum_of_mem (List.mem_filterMap.2 ⟨j, List.mem_range.2 hj, hy⟩)
-  have hout : ((List.range s).filterMap fun j => hM.out j w).sum ≤ hM.outs n s := by
+  have hout : ((List.range s).filterMap fun j => hM.out j w).sum ≤ hM.outSum n s := by
     refine List.le_sum_of_mem (List.mem_map.2 ⟨w, hfound, ?_⟩)
     simp [hlen]
   omega
@@ -302,7 +303,7 @@ If `Ω = 1`, then `binA Ω n = 2ⁿ`, and the search of `chaitinG` for `n = 2^{m
 private noncomputable def unaryM (x : List Bool) : Part ℕ :=
   bif isUnary x then
     (rfindB (fun x s => hM.stageOK (2 ^ x.length) (2 ^ 2 ^ x.length) s) x).map
-      fun s => hM.outs (2 ^ x.length) s + 1
+      fun s => hM.outSum (2 ^ x.length) s + 1
   else Part.none
 
 private theorem unaryM_partrec : Partrec hM.unaryM := by
@@ -311,7 +312,7 @@ private theorem unaryM_partrec : Partrec hM.unaryM := by
   refine Partrec.cond isUnary_primrec.to_comp (Partrec.map (rfindB_partrec ?_) ?_) Partrec.none
   · exact (hM.stageOK_primrec.comp (Primrec.pair (Primrec.pair (hn.comp Primrec.fst)
       (Primrec.nat_pow.comp (Primrec.const 2) (hn.comp Primrec.fst))) Primrec.snd)).to_comp
-  · exact (Primrec.succ.comp (hM.outs_primrec.comp (hn.comp Primrec.fst) Primrec.snd)).to_comp.to₂
+  · exact (Primrec.succ.comp (hM.outSum_primrec.comp (hn.comp Primrec.fst) Primrec.snd)).to_comp.to₂
 
 private theorem unaryM_prefixFree : PrefixFree fun x => (hM.unaryM x).Dom := by
   have hd : ∀ {x}, (hM.unaryM x).Dom → isUnary x = true := by
@@ -321,30 +322,30 @@ private theorem unaryM_prefixFree : PrefixFree fun x => (hM.unaryM x).Dom := by
   intro u v hu huv
   exact isUnary_prefixFree u v (hd hu) (hd huv)
 
-/-- The halting probability of a universal machine is below `1`. -/
+/-- If `Ω = 1`, then on `1ᵐ0`, `unaryM` outputs a number with no `M`-program shorter than
+`2^{m+1}`. -/
+private theorem exists_mem_unaryM_le_K (h1 : ΩOf M = 1) (m : ℕ) :
+    ∃ z ∈ hM.unaryM (List.replicate m true ++ [false]), ((2 ^ (m + 1) : ℕ) : ℕ∞) ≤ K M z := by
+  have hlen : (List.replicate m true ++ [false]).length = m + 1 := by simp
+  have hA : binA (ΩOf M) (2 ^ (m + 1)) = 2 ^ 2 ^ (m + 1) := by rw [h1, binA_one]
+  obtain ⟨s0, hs0⟩ := hM.exists_stage (2 ^ (m + 1))
+  rw [hA] at hs0
+  obtain ⟨s, hs, hspec⟩ := exists_mem_rfindB
+    (b := fun (_ : Unit) s => hM.stageOK (2 ^ (m + 1)) (2 ^ 2 ^ (m + 1)) s) (a := ()) hs0
+  refine ⟨hM.outSum (2 ^ (m + 1)) s + 1, ?_, ?_⟩
+  · simp only [unaryM, isUnary_replicate, Bool.cond_true, rfindB, hlen]
+    exact Part.mem_map _ hs
+  · exact le_K_iff.2 fun w hw => by exact_mod_cast hM.le_length_of_mem (hA ▸ hspec) hw
+
+/-- The halting probability of an optimal machine is below `1`. -/
 theorem omega_lt_one : ΩOf M < 1 := by
   refine lt_of_le_of_ne hM.omega_le_one fun h1 => ?_
   obtain ⟨c, hc⟩ := hM.invariance hM.unaryM hM.unaryM_partrec hM.unaryM_prefixFree
-  have hlen : (List.replicate c true ++ [false]).length = c + 1 := by simp
-  have hA : binA (ΩOf M) (2 ^ (c + 1)) = 2 ^ 2 ^ (c + 1) := by rw [h1, binA_one]
-  obtain ⟨s0, hs0⟩ := hM.exists_stage (2 ^ (c + 1))
-  rw [hA] at hs0
-  obtain ⟨s, hs, hspec⟩ := exists_mem_rfindB
-    (b := fun (_ : Unit) s => hM.stageOK (2 ^ (c + 1)) (2 ^ 2 ^ (c + 1)) s) (a := ()) hs0
-  have hz : hM.outs (2 ^ (c + 1)) s + 1 ∈ hM.unaryM (List.replicate c true ++ [false]) := by
-    simp only [unaryM, isUnary_replicate, Bool.cond_true, rfindB, hlen]
-    exact Part.mem_map _ hs
-  have hK : ((2 ^ (c + 1) : ℕ) : ℕ∞) ≤ K M (hM.outs (2 ^ (c + 1)) s + 1) := by
-    refine le_iInf₂ fun w hw => ?_
-    exact_mod_cast hM.le_length_of_mem (hA ▸ hspec) hw
-  have hKC : K hM.unaryM (hM.outs (2 ^ (c + 1)) s + 1) ≤
-      ((List.replicate c true ++ [false]).length : ℕ∞) :=
-    iInf₂_le (f := fun w (_ : _ ∈ hM.unaryM w) => (w.length : ℕ∞)) _ hz
-  rw [hlen] at hKC
-  have h2 : ((2 ^ (c + 1) : ℕ) : ℕ∞) ≤ ((c + 1 + c : ℕ) : ℕ∞) := by
-    calc _ ≤ _ := hK
-      _ ≤ _ := hc _
-      _ ≤ ((c + 1 : ℕ) : ℕ∞) + c := by gcongr
+  obtain ⟨z, hz, hK⟩ := hM.exists_mem_unaryM_le_K h1 c
+  have h2 : ((2 ^ (c + 1) : ℕ) : ℕ∞) ≤ ((c + 1 + c : ℕ) : ℕ∞) :=
+    calc _ ≤ K M z := hK
+      _ ≤ K hM.unaryM z + c := hc z
+      _ ≤ ((c + 1 : ℕ) : ℕ∞) + c := by gcongr; simpa using K_le_length hz
       _ = _ := by push_cast; rfl
   have h3 : 2 ^ (c + 1) ≤ c + 1 + c := by exact_mod_cast h2
   have h4 : c < 2 ^ c := Nat.lt_two_pow_self
@@ -359,13 +360,13 @@ private theorem exists_mem_chaitinG_le_K (n : ℕ) :
   obtain ⟨s0, hs0⟩ := hM.exists_stage n
   obtain ⟨s, hs, hspec⟩ :=
     exists_mem_rfindB (b := fun (_ : Unit) s => hM.stageOK n (binA (ΩOf M) n) s) (a := ()) hs0
-  refine ⟨hM.outs n s + 1, ?_, ?_⟩
+  refine ⟨hM.outSum n s + 1, ?_, ?_⟩
   · rw [chaitinG, rfindB, hword, show (binPre (ΩOf M) n).length = n from length_prefixOf _ _,
       val_binPre hM.omega_lt_one]
     exact Part.mem_map _ hs
   · exact le_K_iff.2 fun w hw => by exact_mod_cast hM.le_length_of_mem hspec hw
 
-/-- **Chaitin's theorem** for a universal machine `M`: the first `n` bits of its halting
+/-- **Chaitin's theorem** for an optimal machine `M`: the first `n` bits of its halting
 probability have prefix complexity at least `n − c`. -/
 theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (binPre (ΩOf M) n)) + c := by
   obtain ⟨c, hc⟩ := hM.invariance hM.chaitinM hM.chaitinM_partrec hM.chaitinM_prefixFree
@@ -376,6 +377,6 @@ theorem chaitin : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.enco
     _ ≤ K hM.chaitinM z + c := hc z
     _ ≤ x.length + c := by gcongr; exact K_le_length (Part.mem_bind_iff.2 ⟨_, hx, hz⟩)
 
-end UniversalMachine
+end IsOptimal
 
 end Chaitin.Random

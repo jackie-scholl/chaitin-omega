@@ -3,14 +3,13 @@ import Chaitin.Computability.ChaitinBound
 import Chaitin.Computability.KraftChaitin
 
 /-!
-# The halting probability of a universal machine is Martin-Löf random
+# The halting probability of an optimal machine is Martin-Löf random
 
 Schnorr's direction of the Levin–Schnorr theorem, for every sequence and every
-`UniversalMachine M` (`UniversalMachine.mlRandom_of_K`): if `n ≤ K_M(x↾n) + c` for all `n`,
-then `x` is Martin-Löf random. With `UniversalMachine.chaitin` this gives
-`UniversalMachine.omega_mlRandom`. Suppose a test `T` covers `x`.
+`IsOptimal M` (`IsOptimal.mlRandom_of_K`): if `n ≤ K_M(x↾n) + c` for all `n`,
+then `x` is Martin-Löf random. With `IsOptimal.chaitin` this gives
+`IsOptimal.omega_mlRandom`. Suppose a test `T` covers `x`.
 
-* `enumAt T s k σ`: `σ` is enumerated into `T.V k` within `s` steps.
 * `firstCovered T j τ`: some prefix of `τ` is enumerated into `T.V j` within `|τ|` steps, and
   no proper prefix of `τ` has that property. These words are prefix-free
   (`firstCovered_prefixFree`), their weight is at most `coverMeasure (T.V j)`
@@ -32,49 +31,27 @@ section Test
 
 variable (T : MLTest)
 
-/-! ## Enumerating a test -/
-
-/-- `σ` is enumerated into `T.V k` within `s` steps. -/
-noncomputable def enumAt (s k : ℕ) (σ : List Bool) : Bool := (boundedEval T.re s (k, σ)).isSome
-
-theorem enumAt_sound {s k : ℕ} {σ : List Bool} (h : enumAt T s k σ = true) : T.V k σ := by
-  obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 h
-  exact (Part.mem_assert_iff.1 (boundedEval_sound T.re hx)).1
-
-theorem enumAt_complete {k : ℕ} {σ : List Bool} (h : T.V k σ) : ∃ s, enumAt T s k σ = true := by
-  obtain ⟨s, hs⟩ := boundedEval_complete T.re (a := (k, σ))
-    (Part.mem_assert_iff.2 ⟨h, Part.mem_some ()⟩)
-  exact ⟨s, Option.isSome_iff_exists.2 ⟨_, hs⟩⟩
-
-theorem enumAt_mono {s s' k : ℕ} {σ : List Bool} (hs : s ≤ s') (h : enumAt T s k σ = true) :
-    enumAt T s' k σ = true := by
-  obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 h
-  exact Option.isSome_iff_exists.2 ⟨x, boundedEval_mono T.re hs hx⟩
-
-theorem enumAt_primrec : Primrec fun p : (ℕ × ℕ) × List Bool => enumAt T p.1.1 p.1.2 p.2 :=
-  Primrec.option_isSome.comp ((boundedEval_primrec T.re).comp (Primrec.fst.comp Primrec.fst)
-    (Primrec.pair (Primrec.snd.comp Primrec.fst) Primrec.snd))
-
 /-! ## Disjoint generators -/
 
 /-- Some prefix of `τ` is enumerated into `T.V j` within `|τ|` steps. -/
-noncomputable def coveredAt (j : ℕ) (τ : List Bool) : Bool :=
-  (List.range (τ.length + 1)).any fun m => enumAt T τ.length j (τ.take m)
+private noncomputable def coveredAt (j : ℕ) (τ : List Bool) : Bool :=
+  (List.range (τ.length + 1)).any fun m => enumAt T.re τ.length (j, τ.take m)
 
 /-- `τ` is covered and no proper prefix of `τ` is. -/
-noncomputable def firstCovered (j : ℕ) (τ : List Bool) : Bool :=
+private noncomputable def firstCovered (j : ℕ) (τ : List Bool) : Bool :=
   coveredAt T j τ && (List.range τ.length).all fun m => !coveredAt T j (τ.take m)
 
-theorem coveredAt_iff {j : ℕ} {τ : List Bool} :
-    coveredAt T j τ = true ↔ ∃ m ≤ τ.length, enumAt T τ.length j (τ.take m) = true := by
+private theorem coveredAt_iff {j : ℕ} {τ : List Bool} :
+    coveredAt T j τ = true ↔ ∃ m ≤ τ.length, enumAt T.re τ.length (j, τ.take m) = true := by
   simp [coveredAt]
 
-theorem firstCovered_iff {j : ℕ} {τ : List Bool} :
+private theorem firstCovered_iff {j : ℕ} {τ : List Bool} :
     firstCovered T j τ = true ↔
       coveredAt T j τ = true ∧ ∀ m < τ.length, coveredAt T j (τ.take m) = false := by
   simp [firstCovered]
 
-theorem firstCovered_prefixFree (j : ℕ) : PrefixFree fun τ => firstCovered T j τ = true := by
+private theorem firstCovered_prefixFree (j : ℕ) :
+    PrefixFree fun τ => firstCovered T j τ = true := by
   intro u v hu huv
   by_contra hv
   have h1 := ((firstCovered_iff T).1 hu).1
@@ -84,17 +61,17 @@ theorem firstCovered_prefixFree (j : ℕ) : PrefixFree fun τ => firstCovered T 
   rw [h1] at h2
   cases h2
 
-theorem exists_prefix_V {j : ℕ} {τ : List Bool} (h : firstCovered T j τ = true) :
+private theorem exists_prefix_V {j : ℕ} {τ : List Bool} (h : firstCovered T j τ = true) :
     ∃ m ≤ τ.length, T.V j (τ.take m) := by
   obtain ⟨m, hm, hin⟩ := (coveredAt_iff T).1 ((firstCovered_iff T).1 h).1
-  exact ⟨m, hm, enumAt_sound T hin⟩
+  exact ⟨m, hm, enumAt_sound T.re hin⟩
 
 open Classical in
 /-- The shortest prefix of `τ` in `T.V j`. -/
-noncomputable def lowV (j : ℕ) (τ : List Bool) : List Bool :=
+private noncomputable def lowV (j : ℕ) (τ : List Bool) : List Bool :=
   if h : ∃ m, m ≤ τ.length ∧ T.V j (τ.take m) then τ.take (Nat.find h) else []
 
-theorem lowV_append_drop (j : ℕ) (τ : List Bool) :
+private theorem lowV_append_drop (j : ℕ) (τ : List Bool) :
     lowV T j τ ++ τ.drop (lowV T j τ).length = τ := by
   classical
   unfold lowV
@@ -104,30 +81,21 @@ theorem lowV_append_drop (j : ℕ) (τ : List Bool) :
     exact List.take_append_drop _ _
   · simp
 
-theorem minimal_lowV {j : ℕ} {τ : List Bool} (h : firstCovered T j τ = true) :
-    Minimal (T.V j) (lowV T j τ) := by
+private theorem minimal_lowV {j : ℕ} {τ : List Bool} (h : firstCovered T j τ = true) :
+    MinimalPrefix (T.V j) (lowV T j τ) := by
   classical
   have hex : ∃ m, m ≤ τ.length ∧ T.V j (τ.take m) := by
     obtain ⟨m, hm, hv⟩ := exists_prefix_V T h; exact ⟨m, hm, hv⟩
   have hspec := Nat.find_spec hex
   unfold lowV
   simp only [hex, ↓reduceDIte]
-  refine ⟨hspec.2, fun u v huv hv hu => ?_⟩
-  have hlen : u.length < Nat.find hex := by
-    have := congrArg List.length huv
-    simp only [List.length_append, List.length_take] at this
-    have := List.length_pos_of_ne_nil hv
-    omega
-  have hu' : τ.take u.length = u := by
-    have := congrArg (List.take u.length) huv
-    rw [List.take_left, List.take_take, min_eq_left hlen.le] at this
-    exact this.symm
-  refine Nat.find_min hex hlen ⟨by omega, ?_⟩
-  rw [hu']
-  exact hu
+  rw [minimalPrefix_iff_take, List.length_take, min_eq_left hspec.1]
+  refine ⟨hspec.2, fun m hm hS => ?_⟩
+  rw [List.take_take, min_eq_left hm.le] at hS
+  exact Nat.find_min hex hm ⟨hm.le.trans hspec.1, hS⟩
 
 open Classical in
-theorem weight_firstCovered_le (j : ℕ) :
+private theorem weight_firstCovered_le (j : ℕ) :
     ∑' τ, (if firstCovered T j τ = true then weight τ else 0) ≤ coverMeasure (T.V j) := by
   let ι : List Bool → List Bool × List Bool := fun τ => (lowV T j τ, τ.drop (lowV T j τ).length)
   have hι : Function.Injective ι := by
@@ -135,7 +103,8 @@ theorem weight_firstCovered_le (j : ℕ) :
     rw [← lowV_append_drop T j τ, ← lowV_append_drop T j τ']
     exact congrArg (fun p : List Bool × List Bool => p.1 ++ p.2) h
   let G : List Bool × List Bool → ℝ≥0∞ := fun p =>
-    if Minimal (T.V j) p.1 ∧ firstCovered T j (p.1 ++ p.2) = true then weight (p.1 ++ p.2) else 0
+    if MinimalPrefix (T.V j) p.1 ∧ firstCovered T j (p.1 ++ p.2) = true then weight (p.1 ++ p.2)
+    else 0
   calc ∑' τ, (if firstCovered T j τ = true then weight τ else 0)
       ≤ ∑' τ, G (ι τ) := by
         refine tsum_le_tsum fun τ => ?_
@@ -145,9 +114,9 @@ theorem weight_firstCovered_le (j : ℕ) :
         · simp [hτ]
     _ ≤ ∑' p, G p := tsum_comp_le_tsum_of_injective hι G
     _ = ∑' μ, ∑' u, G (μ, u) := tsum_prod'
-    _ ≤ ∑' μ, (if Minimal (T.V j) μ then weight μ else 0) := by
+    _ ≤ ∑' μ, (if MinimalPrefix (T.V j) μ then weight μ else 0) := by
         refine tsum_le_tsum fun μ => ?_
-        by_cases hμ : Minimal (T.V j) μ
+        by_cases hμ : MinimalPrefix (T.V j) μ
         · simp only [G, hμ, true_and, ↓reduceIte]
           convert tailOf_le_weight (firstCovered_prefixFree T j) μ using 1
           exact tsum_congr fun u => by congr
@@ -155,14 +124,15 @@ theorem weight_firstCovered_le (j : ℕ) :
     _ = coverMeasure (T.V j) := rfl
 
 /-- If `T.V j` holds of a prefix of `x`, then `firstCovered T j` does. -/
-theorem exists_firstCovered_prefixOf (x : ℕ → Bool) {j n : ℕ} (h : T.V j (prefixOf x n)) :
+private theorem exists_firstCovered_prefixOf (x : ℕ → Bool) {j n : ℕ}
+    (h : T.V j (prefixOf x n)) :
     ∃ m, firstCovered T j (prefixOf x m) = true := by
   classical
-  obtain ⟨s, hs⟩ := enumAt_complete T h
+  obtain ⟨s, hs⟩ := enumAt_complete T.re (a := (j, prefixOf x n)) h
   have hcov : ∃ L, coveredAt T j (prefixOf x L) = true := by
     refine ⟨max s n, (coveredAt_iff T).2 ⟨n, by simp [length_prefixOf], ?_⟩⟩
     rw [take_prefixOf _ (le_max_right _ _), length_prefixOf]
-    exact enumAt_mono T (le_max_left _ _) hs
+    exact enumAt_mono T.re (le_max_left _ _) hs
   refine ⟨Nat.find hcov, (firstCovered_iff T).2 ⟨Nat.find_spec hcov, fun m hm => ?_⟩⟩
   rw [length_prefixOf] at hm
   rw [take_prefixOf _ hm.le]
@@ -170,27 +140,26 @@ theorem exists_firstCovered_prefixOf (x : ℕ → Bool) {j n : ℕ} (h : T.V j (
 
 /-! ## The requests -/
 
-theorem coveredAt_primrec : Primrec₂ (coveredAt T) :=
+private theorem coveredAt_primrec : Primrec₂ (coveredAt T) :=
   Primrec.list_any (Primrec.list_range.comp (Primrec.succ.comp
     (Primrec.list_length.comp Primrec.snd)))
-    ((enumAt_primrec T).comp (Primrec.pair (Primrec.pair
-      (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst))
-      (Primrec.fst.comp Primrec.fst))
-      (Primrec.list_take.comp Primrec.snd (Primrec.snd.comp Primrec.fst)))).to₂
+    ((enumAt_primrec T.re).comp (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst))
+      (Primrec.pair (Primrec.fst.comp Primrec.fst)
+        (Primrec.list_take.comp Primrec.snd (Primrec.snd.comp Primrec.fst)))).to₂
 
-theorem firstCovered_primrec : Primrec₂ (firstCovered T) :=
+private theorem firstCovered_primrec : Primrec₂ (firstCovered T) :=
   Primrec.and.comp (coveredAt_primrec T) (Primrec.list_all (Primrec.list_range.comp
     (Primrec.list_length.comp Primrec.snd))
     (Primrec.not.comp ((coveredAt_primrec T).comp (Primrec.fst.comp Primrec.fst)
       (Primrec.list_take.comp Primrec.snd (Primrec.snd.comp Primrec.fst)))).to₂)
 
 /-- Request `(|τ| − k, encode τ)` for each `τ` with `firstCovered T (2k) τ` and `k ≥ 1`. -/
-noncomputable def testReq (p : ℕ × List Bool) : Option (ℕ × ℕ) :=
+private noncomputable def testReq (p : ℕ × List Bool) : Option (ℕ × ℕ) :=
   bif decide (1 ≤ p.1) && firstCovered T (2 * p.1) p.2 then
     some (p.2.length - p.1, Encodable.encode p.2)
   else none
 
-theorem testReq_primrec : Primrec (testReq T) :=
+private theorem testReq_primrec : Primrec (testReq T) :=
   Primrec.cond
     (Primrec.and.comp (Primrec.nat_le.comp (Primrec.const 1) Primrec.fst).decide
       ((firstCovered_primrec T).comp (Primrec.nat_mul.comp (Primrec.const 2) Primrec.fst)
@@ -200,13 +169,32 @@ theorem testReq_primrec : Primrec (testReq T) :=
     (Primrec.const none)
 
 open Classical in
-theorem testReq_elim (k : ℕ) (τ : List Bool) :
+private theorem testReq_elim (k : ℕ) (τ : List Bool) :
     (testReq T (k, τ)).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) =
       if 1 ≤ k ∧ firstCovered T (2 * k) τ = true then 2⁻¹ ^ (τ.length - k) else 0 := by
   by_cases h : 1 ≤ k ∧ firstCovered T (2 * k) τ = true <;> simp [testReq, h]
 
+open Classical in
+/-- Level `k` of the requests has weight at most `2^k 2^{-2k} = 2^{-k}`. -/
+private theorem tsum_level_le (k : ℕ) :
+    ∑' τ, (if firstCovered T (2 * k) τ = true then (2⁻¹ : ℝ≥0∞) ^ (τ.length - k) else 0) ≤
+      2⁻¹ ^ k :=
+  calc ∑' τ, (if firstCovered T (2 * k) τ = true then (2⁻¹ : ℝ≥0∞) ^ (τ.length - k) else 0)
+      ≤ ∑' τ, 2 ^ k * (if firstCovered T (2 * k) τ = true then weight τ else 0) := by
+        refine tsum_le_tsum fun τ => ?_
+        split
+        · exact inv_pow_sub_le _ _
+        · simp
+    _ = 2 ^ k * ∑' τ, (if firstCovered T (2 * k) τ = true then weight τ else 0) :=
+        ENNReal.tsum_mul_left
+    _ ≤ 2 ^ k * 2⁻¹ ^ (2 * k) := by
+        gcongr
+        exact (weight_firstCovered_le T _).trans (T.small _)
+    _ = 2⁻¹ ^ k := by rw [two_pow_mul_inv_pow' (by omega), show 2 * k - k = k by omega]
+
 /-- The requests have total weight at most `∑_{k ≥ 1} 2^{-k} = 1`. -/
-theorem tsum_testReq_le : ∑' p, (testReq T p).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
+private theorem tsum_testReq_le :
+    ∑' p, (testReq T p).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
   classical
   rw [tsum_prod']
   simp only [testReq_elim]
@@ -216,19 +204,7 @@ theorem tsum_testReq_le : ∑' p, (testReq T p).elim 0 (fun p => (2⁻¹ : ℝ�
         refine tsum_le_tsum fun k => ?_
         by_cases hk : 1 ≤ k
         · simp only [hk, true_and, ↓reduceIte]
-          calc ∑' τ, (if firstCovered T (2 * k) τ = true then
-                (2⁻¹ : ℝ≥0∞) ^ (τ.length - k) else 0)
-              ≤ ∑' τ, 2 ^ k * (if firstCovered T (2 * k) τ = true then weight τ else 0) := by
-                refine tsum_le_tsum fun τ => ?_
-                split
-                · exact inv_pow_sub_le _ _
-                · simp
-            _ = 2 ^ k * ∑' τ, (if firstCovered T (2 * k) τ = true then weight τ else 0) :=
-                ENNReal.tsum_mul_left
-            _ ≤ 2 ^ k * 2⁻¹ ^ (2 * k) := by
-                gcongr
-                exact (weight_firstCovered_le T _).trans (T.small _)
-            _ = 2⁻¹ ^ k := by rw [two_pow_mul_inv_pow' (by omega), show 2 * k - k = k by omega]
+          exact tsum_level_le T k
         · simp [hk]
     _ = ∑' k : ℕ, (2⁻¹ : ℝ≥0∞) ^ (k + 1) := by
         rw [tsum_eq_zero_add' CompleteLattice.summable]
@@ -237,7 +213,7 @@ theorem tsum_testReq_le : ∑' p, (testReq T p).elim 0 (fun p => (2⁻¹ : ℝ�
         rw [ENNReal.tsum_geometric_add_one, ENNReal.one_sub_inv_two, inv_inv,
           ENNReal.inv_mul_cancel (by norm_num) (by norm_num)]
 
-theorem length_of_firstCovered {k : ℕ} {τ : List Bool} (h : firstCovered T k τ = true) :
+private theorem length_of_firstCovered {k : ℕ} {τ : List Bool} (h : firstCovered T k τ = true) :
     k ≤ τ.length := by
   classical
   have h1 : weight τ ≤ ∑' σ, (if firstCovered T k σ = true then weight σ else 0) := by
@@ -247,9 +223,9 @@ theorem length_of_firstCovered {k : ℕ} {τ : List Bool} (h : firstCovered T k 
 
 end Test
 
-/-- **Schnorr's direction of Levin–Schnorr** for a universal machine `M`. A sequence whose
+/-- **Schnorr's direction of Levin–Schnorr** for an optimal machine `M`. A sequence whose
 prefixes are incompressible is Martin-Löf random. -/
-theorem UniversalMachine.mlRandom_of_K {M : List Bool →. ℕ} (hM : UniversalMachine M) {x : ℕ → Bool}
+theorem IsOptimal.mlRandom_of_K {M : List Bool →. ℕ} (hM : IsOptimal M) {x : ℕ → Bool}
     (hx : ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (prefixOf x n)) + c) :
     MLRandom x := by
   intro T
@@ -272,8 +248,8 @@ theorem UniversalMachine.mlRandom_of_K {M : List Bool →. ℕ} (hM : UniversalM
   have := Nat.cast_le.1 this
   omega
 
-/-- **The halting probability of a universal machine is Martin-Löf random.** -/
-theorem UniversalMachine.omega_mlRandom {M : List Bool →. ℕ} (hM : UniversalMachine M) :
+/-- **The halting probability of an optimal machine is Martin-Löf random.** -/
+theorem IsOptimal.omega_mlRandom {M : List Bool →. ℕ} (hM : IsOptimal M) :
     MLRandom (binBit (ΩOf M)) :=
   hM.mlRandom_of_K hM.chaitin
 

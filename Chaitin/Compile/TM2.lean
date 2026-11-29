@@ -14,13 +14,13 @@ numbered by `Spec.blk`, and `Spec.blocksOf` lists the blocks in that order. A co
 particular machine (`Chaitin.U2.Universal.TM2C` for U2) supplies the code of a block.
 -/
 
-namespace Chaitin.Universal.TM2C
+namespace Chaitin.Compile.TM2C
 
 open Turing
 
 /-! ## Stacks as numbers -/
 
-variable {K Γ Λ σ : Type}
+variable {K Γ Λ σ : Type*}
 
 /-- A stack as a base-128 number, top symbol lowest. -/
 def enc (sym : Γ → Nat) : List Γ → Nat
@@ -49,20 +49,27 @@ theorem enc_div {sym : Γ → Nat} (hs : ∀ γ, sym γ < 128) (l : List Γ) :
 
 theorem enc_cons {sym : Γ → Nat} (hs : ∀ γ, sym γ < 128) (γ : Γ) (l : List Γ) :
     enc sym l * 128 + sym γ % 128 = enc sym (γ :: l) := by
-  simp [enc, Nat.mod_eq_of_lt (hs γ)]; ring
+  simp only [enc, Nat.mod_eq_of_lt (hs γ)]; ring
 
 /-! ## The compiler data -/
 
 /-- The data the compiler needs besides the machine: register and digit assignments, the
 labels and states that get blocks, and the fragment indices of block 0 and of the code to run
 when the machine halts. -/
-structure Spec (K Γ Λ σ : Type) where
+structure Spec (K Γ Λ σ : Type*) where
+  /-- The register that holds stack `k`. -/
   reg : K → Nat
+  /-- Every stack symbol. -/
   syms : List Γ
+  /-- The base-128 digit of a stack symbol. -/
   sym : Γ → Nat
+  /-- The labels that get blocks. -/
   labels : List Λ
+  /-- Every local state. -/
   states : List σ
+  /-- The fragment index of block 0. -/
   base : Nat
+  /-- The fragment index of the code to run when the machine halts. -/
   onHalt : Nat
 
 /-- The assumptions under which the compiled code simulates the machine. -/
@@ -77,7 +84,7 @@ structure Spec.Valid (S : Spec K Γ Λ σ) : Prop where
 theorem topCode_ne {S : Spec K Γ Λ σ} (hS : S.Valid) {o : Option Γ} {γ : Γ} (h : o ≠ some γ) :
     topCode S.sym o ≠ S.sym γ := by
   cases o with
-  | none => have := hS.sym_pos γ; simp [topCode]; omega
+  | none => have := hS.sym_pos γ; simp only [topCode]; omega
   | some γ' =>
     simp only [topCode]
     intro e
@@ -86,10 +93,10 @@ theorem topCode_ne {S : Spec K Γ Λ σ} (hS : S.Valid) {o : Option Γ} {γ : Γ
 /-! ## Blocks and their layout -/
 
 /-- The blocks `g l v`, in the order `Spec.blk` numbers them. -/
-def Spec.blocksOf {α : Type} (S : Spec K Γ Λ σ) (g : Λ → σ → α) : List α :=
+def Spec.blocksOf {α : Type*} (S : Spec K Γ Λ σ) (g : Λ → σ → α) : List α :=
   S.labels.flatMap fun l => S.states.map (g l)
 
-theorem getElem?_flatMap_map {α β γ : Type} (L : List α) (V : List β) (g : α → β → γ)
+theorem getElem?_flatMap_map {α β γ : Type*} (L : List α) (V : List β) (g : α → β → γ)
     (i j : Nat) (hi : i < L.length) (hj : j < V.length) :
     (L.flatMap fun a => V.map (g a))[i * V.length + j]? = some (g L[i] V[j]) := by
   induction L generalizing i with
@@ -106,7 +113,7 @@ theorem getElem?_flatMap_map {α β γ : Type} (L : List α) (V : List β) (g : 
         List.getElem?_append_right (by simp)]
       simpa using ih i (by simpa using hi)
 
-theorem Spec.length_blocksOf {α : Type} (S : Spec K Γ Λ σ) (g : Λ → σ → α) :
+theorem Spec.length_blocksOf {α : Type*} (S : Spec K Γ Λ σ) (g : Λ → σ → α) :
     (S.blocksOf g).length = S.labels.length * S.states.length := by
   simp [Spec.blocksOf, List.length_flatMap, List.sum_replicate]
 
@@ -130,14 +137,14 @@ theorem Spec.blk_lt (S : Spec K Γ Λ σ) {l : Λ} {v : σ} (hl : l ∈ S.labels
     rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ h1
   omega
 
-theorem Spec.blocksOf_getElem? {α : Type} (S : Spec K Γ Λ σ) (g : Λ → σ → α)
+theorem Spec.blocksOf_getElem? {α : Type*} (S : Spec K Γ Λ σ) (g : Λ → σ → α)
     {l : Λ} {v : σ} (hl : l ∈ S.labels) (hv : v ∈ S.states) :
     (S.blocksOf g)[S.blk l v - S.base]? = some (g l v) := by
   have h1 := List.idxOf_lt_length_of_mem hl
   have h2 := List.idxOf_lt_length_of_mem hv
   have hb : S.blk l v - S.base = S.labels.idxOf l * S.states.length + S.states.idxOf v := by
-    simp [Spec.blk, hl, hv]; omega
+    simp only [Spec.blk, hl, hv, and_self, ↓reduceIte]; omega
   rw [hb, Spec.blocksOf, getElem?_flatMap_map _ _ _ _ _ h1 h2, List.getElem_idxOf h1,
     List.getElem_idxOf h2]
 
-end Chaitin.Universal.TM2C
+end Chaitin.Compile.TM2C
