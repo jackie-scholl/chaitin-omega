@@ -1,4 +1,5 @@
 import Chaitin.U2.Examples
+import Chaitin.U2.ParRun
 import Chaitin.U2.Universal.Turing
 import Chaitin.U2.Random.MartinLof
 import Chaitin.Computability.Measure
@@ -71,6 +72,16 @@ example {fuel E Ed R : ℕ} {splits : List (List ℕ)} {t : Weights} {lo hi : �
 /-- info: 'Chaitin.U2.omega2_bounds_jobs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms omega2_bounds_jobs
+
+/-- What `omega u2-run` computes, `u2RunValue` (`Chaitin.U2.ParRun`: the jobs valued in parallel
+tasks), has the weights of `u2JobsFrom … 0`, so the bounds it prints are those above. -/
+example (fuel E Ed R : ℕ) (splits : List (List ℕ)) :
+    (u2RunValue fuel E Ed R splits).weights = u2JobsFrom fuel E Ed R splits 0 :=
+  u2RunValue_eq fuel E Ed R splits
+
+/-- info: 'Chaitin.U2.u2RunValue_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms u2RunValue_eq
 
 open Classical in
 /-- The deepest certificate of the default build. -/

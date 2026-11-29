@@ -57,6 +57,7 @@ import Chaitin.U2.LowPot
 import Chaitin.U2.LowPotSound
 import Chaitin.U2.Best
 import Chaitin.U2.BestSound
+import Chaitin.U2.ParRun
 import Chaitin.U2.SliceCmd
 
 /-!

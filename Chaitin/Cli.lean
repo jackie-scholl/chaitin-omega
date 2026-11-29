@@ -1,7 +1,7 @@
 /-!
 Helpers for the commands of `omega` (`Chaitin/U2/Cli.lean`): number formatting, the argument
-parser driven by a command table, timing, a parallel map with its proof, and a worker pool with a
-deadline.
+parser driven by a command table, timing, and a worker pool with a deadline. Untrusted: the
+parallel run of the proved bounds function is in `Chaitin.U2.ParRun`.
 -/
 
 namespace Chaitin.Cli
@@ -82,7 +82,7 @@ def wrapList (first indent : String) (items : List String) (width : Nat := 100) 
   let n := items.length
   wrap first indent (items.zipIdx.map fun (s, i) => if i + 1 < n then s ++ "," else s) width
 
-/-! ### Timing and parallel evaluation -/
+/-! ### Timing and a worker pool -/
 
 /-- The value of `x ()` and the milliseconds it took; `force` branches on the value so that it is
 computed before the second clock read. -/
@@ -91,13 +91,6 @@ def timed {α : Type} (force : α → Bool) (x : Unit → α) : IO (α × Nat) :
   let v := x ()
   let t1 ← if force v then IO.monoMsNow else IO.monoMsNow
   return (v, t1 - t0)
-
-/-- `l.map f`, with every element evaluated in a task on the default thread pool. -/
-def parMap {α β : Type} (f : α → β) (l : List α) : List β :=
-  (l.map fun a => Task.spawn fun _ => f a).map Task.get
-
-theorem parMap_eq {α β : Type} (f : α → β) (l : List α) : parMap f l = l.map f := by
-  simp [parMap, Task.spawn]
 
 /-- Runs `f` on the `items` on `workers` dedicated threads, starting none after the monotonic
 time `deadline` (ms) and waiting for the ones still going until `hard`. For each item: its

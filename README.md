@@ -49,13 +49,13 @@ Both trust the Lean compiler and runtime, and nothing else outside the kernel: t
 `implemented_by` or `extern`, and faster code is connected by proved `@[csimp]` lemmas
 (`Chaitin/U2/CoreTests.lean` checks both for the core).
 
-A run computes `u2RunValue` (`Chaitin/U2/Cli.lean`): the jobs of `u2JobsFrom`, evaluated in
+A run computes `u2RunValue` (`Chaitin/U2/ParRun.lean`, in the library): the jobs of `u2JobsFrom`, evaluated in
 parallel by `parMap` and summed with the same `List.sum`; `u2RunValue_eq` proves its weights
 equal to `u2JobsFrom … 0`. Each task values its own copy of its job (`freshJob`, equal to the
 job by `freshJob_of_mem`), so that no value is shared between threads. The call a run prints
 names `u2Thresh` and `runSplits` of `Chaitin.U2.Best`, so it elaborates as printed
 (`Chaitin/U2/CliTests.lean` proves the one of `u2-run 40`), and the output gives the Lean
-version.
+version. `Chaitin/Statements.lean` restates `u2RunValue_eq`.
 
 A slice of a chunked certificate is computed once, while its module is built, by
 `u2_slice%`, which states the slice's value with an auxiliary axiom of exactly that statement,
@@ -131,7 +131,7 @@ lake build ChaitinDeep                  # the kernel-checked certificates at dep
 * `Chaitin/U2/Universal/`: universality of U2.
 * `Chaitin/U2/Random/`: randomness of `Ω_U2`.
 * `Chaitin/Deep/`: the certificates of `ChaitinDeep`.
-* `Chaitin/Cli.lean`: the argument parser, `parMap` and a worker pool with a deadline.
+* `Chaitin/Cli.lean`: the argument parser, number formatting and a worker pool with a deadline.
 * `Chaitin/Statements.lean`: the headline statements, for an auditor.
 
 ## The machine U2
