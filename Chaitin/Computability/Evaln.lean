@@ -1,11 +1,12 @@
-import Mathlib.Computability.PartrecCode
+import Mathlib.Computability.RE
 
 /-!
 # Running a partial computable function for a bounded time
 
 `boundedEval hf s a` runs a fixed code for the partial computable `f` on `a` for `s` steps
 (`Nat.Partrec.Code.evaln`). It is sound, complete and monotone in `s`, and primitive recursive
-in `(s, a)`, so it enumerates the graph of `f`.
+in `(s, a)`, so it enumerates the graph of `f`. For a c.e. predicate `p`, `enumAt hp s a` says
+that this enumeration lists `a` within `s` steps.
 
 `rfindB b a` is the first `n` with `b a n = true`, partial computable when `b` is computable
 (`rfindB_partrec`).
@@ -67,6 +68,33 @@ theorem dom_iff_boundedEval {a : α} : (f a).Dom ↔ ∃ s, (boundedEval hf s a)
     exact Part.dom_iff_mem.2 ⟨y, boundedEval_sound hf hy⟩
 
 end Bounded
+
+/-! ## Enumerating a c.e. predicate -/
+
+section Enum
+
+variable {α : Type*} [Primcodable α] {p : α → Prop} (hp : REPred p)
+
+/-- The enumeration of `p` lists `a` within `s` steps. -/
+noncomputable def enumAt (s : ℕ) (a : α) : Bool := (boundedEval hp s a).isSome
+
+theorem enumAt_sound {s : ℕ} {a : α} (h : enumAt hp s a = true) : p a := by
+  obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 h
+  exact (Part.mem_assert_iff.1 (boundedEval_sound hp hu)).1
+
+theorem enumAt_complete {a : α} (h : p a) : ∃ s, enumAt hp s a = true := by
+  obtain ⟨s, hs⟩ := boundedEval_complete hp (a := a) (Part.mem_assert_iff.2 ⟨h, Part.mem_some ()⟩)
+  exact ⟨s, Option.isSome_iff_exists.2 ⟨_, hs⟩⟩
+
+theorem enumAt_mono {s s' : ℕ} {a : α} (hs : s ≤ s') (h : enumAt hp s a = true) :
+    enumAt hp s' a = true := by
+  obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 h
+  exact Option.isSome_iff_exists.2 ⟨u, boundedEval_mono hp hs hu⟩
+
+theorem enumAt_primrec : Primrec₂ (enumAt hp) :=
+  Primrec.option_isSome.comp (boundedEval_primrec hp)
+
+end Enum
 
 /-! ## Unbounded search for a total test -/
 

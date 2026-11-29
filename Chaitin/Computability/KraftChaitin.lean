@@ -31,41 +31,42 @@ section Requests
 variable (req : ℕ → Option (ℕ × ℕ))
 
 /-- The length asked for by request `i` (`0` if there is none). -/
-def reqLen (i : ℕ) : ℕ := ((req i).map Prod.fst).getD 0
+private def reqLen (i : ℕ) : ℕ := ((req i).map Prod.fst).getD 0
 
 /-- The weight `2^{-d}` of request `i`. -/
-noncomputable def reqWt (i : ℕ) : ℝ := if (req i).isSome then (2 : ℝ)⁻¹ ^ reqLen req i else 0
+private noncomputable def reqWt (i : ℕ) : ℝ :=
+  if (req i).isSome then (2 : ℝ)⁻¹ ^ reqLen req i else 0
 
 /-- The weight of the requests before `i`. -/
-noncomputable def reqMass (i : ℕ) : ℝ := ∑ j ∈ Finset.range i, reqWt req j
+private noncomputable def reqMass (i : ℕ) : ℝ := ∑ j ∈ Finset.range i, reqWt req j
 
 /-- A common denominator exponent for the requests up to `i`. -/
-def commonExp (i : ℕ) : ℕ := reqLen req i + 1 + ((List.range i).map (reqLen req)).sum
+private def commonExp (i : ℕ) : ℕ := reqLen req i + 1 + ((List.range i).map (reqLen req)).sum
 
 /-- `2^{commonExp i} · Sᵢ`. -/
-def scaledMass (i : ℕ) : ℕ :=
+private def scaledMass (i : ℕ) : ℕ :=
   ((List.range i).map fun j =>
     bif (req j).isSome then 2 ^ (commonExp req i - reqLen req j) else 0).sum
 
 /-- `⌈Sᵢ 2^{dᵢ+1}⌉`. -/
-def codeVal (i : ℕ) : ℕ :=
+private def codeVal (i : ℕ) : ℕ :=
   (scaledMass req i + 2 ^ (commonExp req i - (reqLen req i + 1)) - 1) /
     2 ^ (commonExp req i - (reqLen req i + 1))
 
 /-- The codeword of request `i`. -/
-def cw (i : ℕ) : List Bool := numeral (reqLen req i + 1) (codeVal req i)
+private def cw (i : ℕ) : List Bool := numeral (reqLen req i + 1) (codeVal req i)
 
-theorem length_cw (i : ℕ) : (cw req i).length = reqLen req i + 1 := length_numeral _ _
+private theorem length_cw (i : ℕ) : (cw req i).length = reqLen req i + 1 := length_numeral _ _
 
-theorem reqWt_nonneg (i : ℕ) : 0 ≤ reqWt req i := by unfold reqWt; split <;> positivity
+private theorem reqWt_nonneg (i : ℕ) : 0 ≤ reqWt req i := by unfold reqWt; split <;> positivity
 
-theorem reqMass_mono {i j : ℕ} (h : i ≤ j) : reqMass req i ≤ reqMass req j :=
+private theorem reqMass_mono {i j : ℕ} (h : i ≤ j) : reqMass req i ≤ reqMass req j :=
   Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_mono h) fun k _ _ => reqWt_nonneg req k
 
-theorem reqMass_succ (i : ℕ) : reqMass req (i + 1) = reqMass req i + reqWt req i :=
+private theorem reqMass_succ (i : ℕ) : reqMass req (i + 1) = reqMass req i + reqWt req i :=
   Finset.sum_range_succ _ _
 
-theorem ofReal_reqWt (i : ℕ) :
+private theorem ofReal_reqWt (i : ℕ) :
     ENNReal.ofReal (reqWt req i) = (req i).elim 0 fun p => 2⁻¹ ^ p.1 := by
   unfold reqWt reqLen
   rcases req i with _ | ⟨d, y⟩
@@ -76,21 +77,24 @@ theorem ofReal_reqWt (i : ℕ) :
     norm_num
 
 /-- The hypothesis of `kraft_chaitin` bounds the real partial sums. -/
-theorem reqMass_le_one (h : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) (n : ℕ) :
+private theorem reqMass_le_one (h : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1)
+    (n : ℕ) :
     reqMass req n ≤ 1 := by
   refine ENNReal.ofReal_le_one.1 ?_
   rw [reqMass, ENNReal.ofReal_sum_of_nonneg fun i _ => reqWt_nonneg req i]
   simp only [ofReal_reqWt]
   exact (sum_le_tsum _).trans h
 
-theorem reqLen_le_commonExp {i j : ℕ} (h : j < i) : reqLen req j ≤ commonExp req i := by
+private theorem reqLen_le_commonExp {i j : ℕ} (h : j < i) : reqLen req j ≤ commonExp req i := by
   have : reqLen req j ≤ ((List.range i).map (reqLen req)).sum :=
     List.le_sum_of_mem (List.mem_map.2 ⟨j, List.mem_range.2 h, rfl⟩)
   unfold commonExp; omega
 
-theorem le_commonExp (i : ℕ) : reqLen req i + 1 ≤ commonExp req i := by unfold commonExp; omega
+private theorem le_commonExp (i : ℕ) : reqLen req i + 1 ≤ commonExp req i := by
+  unfold commonExp; omega
 
-theorem scaledMass_cast (i : ℕ) : (scaledMass req i : ℝ) = 2 ^ commonExp req i * reqMass req i := by
+private theorem scaledMass_cast (i : ℕ) : (scaledMass req i : ℝ) =
+    2 ^ commonExp req i * reqMass req i := by
   rw [scaledMass, Nat.cast_list_sum, List.map_map, reqMass, Finset.mul_sum, ← List.sum_toFinset _
     (List.nodup_range), List.toFinset_range]
   refine Finset.sum_congr rfl fun j hj => ?_
@@ -104,7 +108,7 @@ theorem scaledMass_cast (i : ℕ) : (scaledMass req i : ℝ) = 2 ^ commonExp req
       one_pow, mul_one]
 
 /-- `codeVal` is `⌈Sᵢ 2^{dᵢ+1}⌉`. -/
-theorem codeVal_bounds (i : ℕ) :
+private theorem codeVal_bounds (i : ℕ) :
     reqMass req i * 2 ^ (reqLen req i + 1) ≤ codeVal req i ∧
       (codeVal req i : ℝ) < reqMass req i * 2 ^ (reqLen req i + 1) + 1 := by
   set l := reqLen req i + 1
@@ -133,7 +137,7 @@ theorem codeVal_bounds (i : ℕ) :
     rw [hN, hE] at this
     linarith
 
-theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
+private theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
     (codeVal req i : ℝ) + 1 ≤ reqMass req (i + 1) * 2 ^ (d + 1) := by
   have hd : reqLen req i = d := by simp [reqLen, hi]
   have hw : reqWt req i = (2 : ℝ)⁻¹ ^ d := by simp [reqWt, hi, hd]
@@ -144,7 +148,7 @@ theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
       one_mul]]
   linarith
 
-theorem val_cw {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req i = some (d, y)) :
+private theorem val_cw {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req i = some (d, y)) :
     val (cw req i) = codeVal req i := by
   have hd : reqLen req i = d := by simp [reqLen, hi]
   rw [cw, val_numeral, hd]
@@ -158,7 +162,8 @@ theorem val_cw {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req i = som
   exact_mod_cast (by linarith : (codeVal req i : ℝ) < 2 ^ (d + 1))
 
 /-- No codeword is a prefix of the codeword of another request. -/
-theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ} (hi : req i = some (di, yi))
+private theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ}
+    (hi : req i = some (di, yi))
     (hj : req j = some (dj, yj)) {v : List Bool} (h : cw req i ++ v = cw req j) : i = j := by
   by_contra hne
   have hdi : reqLen req i = di := by simp [reqLen, hi]
@@ -190,11 +195,11 @@ theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ} (hi 
 /-! ## The machine -/
 
 /-- Search for the request whose codeword is `x`, and output its value. -/
-noncomputable def kcM (x : List Bool) : Part ℕ :=
+private noncomputable def kcM (x : List Bool) : Part ℕ :=
   (rfindB (fun x i => (req i).isSome && decide (cw req i = x)) x).map
     fun i => ((req i).map Prod.snd).getD 0
 
-theorem mem_kcM (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (hi : req i = some (d, y)) :
+private theorem mem_kcM (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (hi : req i = some (d, y)) :
     y ∈ kcM req (cw req i) := by
   obtain ⟨k, hk, hspec⟩ := exists_mem_rfindB
     (b := fun x k => (req k).isSome && decide (cw req k = x)) (a := cw req i) (i := i)
@@ -206,7 +211,7 @@ theorem mem_kcM (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (hi : req i = so
   cases hk'
   exact Part.mem_map_iff _ |>.2 ⟨k, hk, by simp [hi]⟩
 
-theorem kcM_dom {x : List Bool} (h : (kcM req x).Dom) :
+private theorem kcM_dom {x : List Bool} (h : (kcM req x).Dom) :
     ∃ i d y, req i = some (d, y) ∧ cw req i = x := by
   obtain ⟨k, hk⟩ := Part.dom_iff_mem.1
     (show (rfindB (fun x i => (req i).isSome && decide (cw req i = x)) x).Dom from h)
@@ -215,7 +220,8 @@ theorem kcM_dom {x : List Bool} (h : (kcM req x).Dom) :
   obtain ⟨⟨⟨d, y⟩, hk'⟩, hcw⟩ := hspec
   exact ⟨k, d, y, hk', hcw⟩
 
-theorem kcM_prefixFree (hS : ∀ n, reqMass req n ≤ 1) : PrefixFree fun x => (kcM req x).Dom := by
+private theorem kcM_prefixFree (hS : ∀ n, reqMass req n ≤ 1) :
+    PrefixFree fun x => (kcM req x).Dom := by
   intro u v hu huv
   obtain ⟨i, di, yi, hi, rfl⟩ := kcM_dom req hu
   obtain ⟨j, dj, yj, hj, hcw⟩ := kcM_dom req huv
@@ -228,30 +234,30 @@ variable {req}
 variable (hreq : Primrec req)
 include hreq
 
-theorem reqLen_primrec : Primrec (reqLen req) :=
+private theorem reqLen_primrec : Primrec (reqLen req) :=
   Primrec.option_getD.comp (Primrec.option_map hreq (Primrec.fst.comp Primrec.snd).to₂)
     (Primrec.const 0)
 
-theorem commonExp_primrec : Primrec (commonExp req) :=
+private theorem commonExp_primrec : Primrec (commonExp req) :=
   Primrec.nat_add.comp (Primrec.succ.comp (reqLen_primrec hreq))
     (Primrec.list_sum (Primrec.list_map Primrec.list_range ((reqLen_primrec hreq).comp
       Primrec.snd).to₂))
 
-theorem scaledMass_primrec : Primrec (scaledMass req) :=
+private theorem scaledMass_primrec : Primrec (scaledMass req) :=
   Primrec.list_sum (Primrec.list_map Primrec.list_range
     (Primrec.cond (Primrec.option_isSome.comp (hreq.comp Primrec.snd))
       (Primrec.nat_pow.comp (Primrec.const 2) (Primrec.nat_sub.comp
         ((commonExp_primrec hreq).comp Primrec.fst) ((reqLen_primrec hreq).comp Primrec.snd)))
       (Primrec.const 0)).to₂)
 
-theorem cw_primrec : Primrec (cw req) := by
+private theorem cw_primrec : Primrec (cw req) := by
   have hK := Primrec.nat_pow.comp (Primrec.const 2) (Primrec.nat_sub.comp (commonExp_primrec hreq)
     (Primrec.succ.comp (reqLen_primrec hreq)))
   exact numeral_primrec.comp (Primrec.succ.comp (reqLen_primrec hreq))
     (Primrec.nat_div.comp (Primrec.nat_sub.comp (Primrec.nat_add.comp (scaledMass_primrec hreq) hK)
       (Primrec.const 1)) hK)
 
-theorem kcM_partrec : Partrec (kcM req) := by
+private theorem kcM_partrec : Partrec (kcM req) := by
   refine Partrec.map (rfindB_partrec ?_) ?_
   · exact (Primrec.and.comp (Primrec.option_isSome.comp (hreq.comp Primrec.snd))
       (Primrec.eq.comp ((cw_primrec hreq).comp Primrec.snd) Primrec.fst).decide).to_comp
@@ -305,18 +311,18 @@ section RE
 variable {W : ℕ × ℕ → Prop} (hW : REPred W)
 
 /-- Stage `s` is the first at which the enumeration of `W` lists `p`. -/
-noncomputable def firstAt (p : ℕ × ℕ) (s : ℕ) : Bool :=
-  (boundedEval hW s p).isSome && (List.range s).all fun t => !(boundedEval hW t p).isSome
+private noncomputable def firstAt (p : ℕ × ℕ) (s : ℕ) : Bool :=
+  enumAt hW s p && (List.range s).all fun t => !enumAt hW t p
 
 /-- Request `p` at the first stage at which `W` lists it. -/
-noncomputable def reqRE (q : (ℕ × ℕ) × ℕ) : Option (ℕ × ℕ) :=
+private noncomputable def reqRE (q : (ℕ × ℕ) × ℕ) : Option (ℕ × ℕ) :=
   bif firstAt hW q.1 q.2 then some q.1 else none
 
-theorem firstAt_iff {p : ℕ × ℕ} {s : ℕ} : firstAt hW p s = true ↔
-    (boundedEval hW s p).isSome ∧ ∀ t < s, (boundedEval hW t p).isSome = false := by
+private theorem firstAt_iff {p : ℕ × ℕ} {s : ℕ} : firstAt hW p s = true ↔
+    enumAt hW s p = true ∧ ∀ t < s, enumAt hW t p = false := by
   simp [firstAt]
 
-theorem firstAt_unique {p : ℕ × ℕ} {s s' : ℕ} (h : firstAt hW p s = true)
+private theorem firstAt_unique {p : ℕ × ℕ} {s s' : ℕ} (h : firstAt hW p s = true)
     (h' : firstAt hW p s' = true) : s = s' := by
   rw [firstAt_iff] at h h'
   rcases lt_trichotomy s s' with hl | rfl | hl
@@ -324,28 +330,25 @@ theorem firstAt_unique {p : ℕ × ℕ} {s s' : ℕ} (h : firstAt hW p s = true)
   · rfl
   · simp [h.2 s' hl] at h'
 
-theorem mem_of_firstAt {p : ℕ × ℕ} {s : ℕ} (h : firstAt hW p s = true) : W p := by
-  obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 ((firstAt_iff hW).1 h).1
-  exact (Part.mem_assert_iff.1 (boundedEval_sound hW hu)).1
+private theorem mem_of_firstAt {p : ℕ × ℕ} {s : ℕ} (h : firstAt hW p s = true) : W p :=
+  enumAt_sound hW ((firstAt_iff hW).1 h).1
 
-theorem exists_firstAt {p : ℕ × ℕ} (h : W p) : ∃ s, firstAt hW p s = true := by
+private theorem exists_firstAt {p : ℕ × ℕ} (h : W p) : ∃ s, firstAt hW p s = true := by
   classical
-  have hex : ∃ s, (boundedEval hW s p).isSome := by
-    obtain ⟨s, hs⟩ := boundedEval_complete hW (a := p) (Part.mem_assert_iff.2 ⟨h, Part.mem_some ()⟩)
-    exact ⟨s, by simp [hs]⟩
+  have hex := enumAt_complete hW h
   exact ⟨Nat.find hex, (firstAt_iff hW).2 ⟨Nat.find_spec hex, fun t ht => by
     simpa using Nat.find_min hex ht⟩⟩
 
-theorem reqRE_primrec : Primrec (reqRE hW) := by
-  have he := boundedEval_primrec hW
+private theorem reqRE_primrec : Primrec (reqRE hW) := by
+  have he := enumAt_primrec hW
   refine Primrec.cond
-    (Primrec.and.comp (Primrec.option_isSome.comp (he.comp Primrec.snd Primrec.fst))
+    (Primrec.and.comp (he.comp Primrec.snd Primrec.fst)
     (Primrec.list_all (Primrec.list_range.comp Primrec.snd) (Primrec.not.comp
-      (Primrec.option_isSome.comp (he.comp Primrec.snd (Primrec.fst.comp Primrec.fst)))).to₂))
+      (he.comp Primrec.snd (Primrec.fst.comp Primrec.fst))).to₂))
     (Primrec.option_some.comp Primrec.fst) (Primrec.const none)
 
 open Classical in
-theorem tsum_reqRE (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
+private theorem tsum_reqRE (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
     ∑' q, (reqRE hW q).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1 := by
   refine le_trans (le_of_eq ?_) hwt
   rw [tsum_prod']
