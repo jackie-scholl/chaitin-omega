@@ -223,6 +223,15 @@ All of these agree with Table 2 of the paper.
 #guard (bruteU2 29 1000).toList ==
   [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72]
 
+/- The explorer's halting mass agrees with `countU2`: a halting word of `k` bits weighs
+`2^(r-k)` units of `2^{-r}`. With the check for unreachable `%` only the upper bound moves. -/
+def countMass (r : Nat) : Nat :=
+  ((countU2 r 10000).halts.toList.zipIdx.map fun (n, k) => n * 2 ^ (r - k)).sum
+
+#guard (countU2 36 10000).unknown.all (· == 0)
+#guard (u2Tally 1000 36).halt == countMass 36
+#guard (u2TallyDead 1000 36).halt == countMass 36
+
 /-! ## The potential bound on open text, derived by hand
 
 A key's index is `157 · nregs + m`, with `m = 0` at `idle` and
