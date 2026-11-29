@@ -7,7 +7,8 @@ import Chaitin.Computability.Random
 `Random.lean` defines Martin-Löf tests without measure theory: `coverMeasure S` is the total
 weight of the minimal words of `S`. This module checks that definition against Mathlib. `cantor`
 is the product of fair coins on `ℕ → Bool` (`Measure.infinitePi`). The sequences starting with
-a word `w` have measure `weight w` (`cantor_cyl`), and `coverMeasure S` is the measure of the
+a word `w` (`cyl w`, a `PiNat.cylinder` by `cyl_eq_cylinder`) have measure `weight w`
+(`cantor_cyl`), and `coverMeasure S` is the measure of the
 sequences with a prefix in `S` (`coverMeasure_eq`). So `MLTest` and `MLRandom` are the textbook
 notions, and `MLTest.ofCantor` builds a test from a bound on the product measure.
 -/

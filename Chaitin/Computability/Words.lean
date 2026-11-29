@@ -6,8 +6,8 @@ import Chaitin.Computability.Primrec
 /-!
 # Words and numbers
 
-* `val w`: the word `w` as a binary numeral, most significant bit first. The dyadic interval of
-  `u` contains that of `u ++ v` (`val_append_mem`).
+* `val w`: the word `w` as a binary numeral, most significant bit first (`val_eq_ofDigits`).
+  The dyadic interval of `u` contains that of `u ++ v` (`val_append_mem`).
 * `num p = 2^|p| + val p`: the binary digits `1`, then `p`, so that appending a bit `b` is
   `N ↦ 2N + b`. `pre` reads `p` back (`pre_num`).
 * `numeral l t`: the `l`-bit numeral of `t` (`val_numeral`).
