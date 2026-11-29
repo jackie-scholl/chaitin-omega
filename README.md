@@ -31,6 +31,7 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 and 76 bits and the kernel-checked 44-bit one (`U2Omega56` to `U2Omega68`, `U2Omega76`, `U2Omega44`) |
+| `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the chunked certificate at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks` |
 | `Chaitin/U.lean`, `Chaitin/U/**` | the deprecated machine `U` (namespace `Chaitin.U`); see [its layout](#layout-of-u) |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2 and (under `omega u`) for `U` |
 
@@ -42,6 +43,8 @@ The Lean libraries (see `lakefile.toml`):
   Mathlib-free computational core, compiled with `precompileModules`.
 * `ChaitinTests`: U2's tests and certificates.
 * `ChaitinDeep`: U2's slow certificates, not in the default build.
+* `ChaitinChunks`: U2's chunked certificates written by `omega u2-chunks`, not in the default
+  build: `lake build Chaitin.U2.Chunks.D72K4`.
 * `ChaitinU` (root `Chaitin/U.lean`), `ChaitinUCore`, `ChaitinUTests`, `ChaitinUDeep`,
   `ChaitinUChunks`: the same for the deprecated `U`. `ChaitinU` and `ChaitinUTests` are still in
   the default build, so that breakage shows; `ChaitinUDeep` and `ChaitinUChunks` are not.
@@ -162,9 +165,13 @@ after them. The gap is in units of `2^{-r}`.
 | 64 | both | `1157609207911756409/2^64` | `1157609207912766857/2^64` | 1010448 | 266397 | 743983 | 68 | 43 | 40 | `u2-bounds` only |
 | 68 | both | `18521747326599182355/2^68` | `18521747326603485534/2^68` | 4303179 | 464753 | 3837310 | 1116 | 44 | 41 | `u2-bounds` only |
 | 72 | both | `296347957225638395532/2^72` | `296347957225655245405/2^72` | 16849873 | 3093783 | 13738050 | 18040 | 47 | 44 | `u2-bounds` only |
+| 72, `k = 4` | both | `4741567315610379263291/2^76` | `4741567315610483822178/2^76` | 6534931 | 3093783 | 3423097 | 18052 | 48 | 45 | `native_decide`, chunked (16 slices), in `ChaitinChunks` |
 | 76 | both | `4741567315610381705472/2^76` | `4741567315610473490621/2^76` | 91785149 | 5660872 | 85834611 | 289666 | 48 | 45 | `native_decide`, in `ChaitinDeep` |
 
-"both" is `deadFrom` and the potential; the open text with the potential is rounded up.
+"both" is `deadFrom` and the potential; the open text with the potential is rounded up. The row
+with `k = 4` walks data to 76 bits (see **Data margin** below); its counts are in units of
+`2^{-72}`, rounded up. `omega2_bounds_D72K4` (`Chaitin/U2/Chunks/D72K4.lean`) certifies it and
+fixes the same 48 bits as depth 76.
 
 Without the check, the gap at 52 bits was 835185 (564152 still reading, 2366 undecided) and at
 56 bits 9769303 (8697752 still reading, 38146 undecided), and 56 fixed no more bits than 52.
@@ -194,6 +201,7 @@ of `2^{-r}`:
 | 52 | 26038 (36 bits) | 4426 (38) | 3901 (38) | – | 3791 (38) |
 | 60 | 324136 (41 bits) | 70311 (43) | 45301 (44) | 42493 (44) | 41306 (44) |
 | 68 | 4303179 (44 bits) | 1132718 (47) | 675210 (48) | – | – |
+| 72 | 16849873 (47 bits) | 6534931 (48) | – | – | – |
 
 What is left is the open text (40578 at 60 bits, 464753 at 68), which the margin does not
 touch (gaps rounded to whole units). `k = 4` removes most of the still-reading mass: at 68 bits
