@@ -284,13 +284,13 @@ def acceptedCount (k : PState) : Nat := ((List.finRange 16).filter fun c => (fee
 `exploreT … b s` walks 4-bit symbols while at least 4 text bits are left and the data of a
 complete program to `b` bits; an open text prefix with `b` bits left counts `2^b`. The 5 symbols
 accepted after `!a` are `%` and the 4 opcodes; with 4 bits left, each opcode leaves 0 text bits,
-so it counts `1`, and `!a%` reads past its empty data: `1` still reading. Below the empty text
-with 4 bits, `%` halts (`1`) and the 4 opcodes are open. -/
+so it counts `1` (`text`), and `!a%` reads past its empty data: `1` still reading (`dhi`).
+Below the empty text with 4 bits, `%` halts (`1`) and the 4 opcodes are open. -/
 
 def noDead : DeadCheck := fun _ _ _ => false
 
-#guard exploreT noDead 100 4 (stateOf "!a") == ⟨0, 4, 1, 0⟩
-#guard exploreT noDead 100 4 PState.init == ⟨1, 4, 0, 0⟩
+#guard exploreT noDead 100 4 (stateOf "!a") == ⟨0, 0, 4, 0, 1, 0, 0⟩
+#guard exploreT noDead 100 4 PState.init == ⟨1, 0, 4, 0, 0, 0, 0⟩
 
 /-! ## Data-mode bounds, derived by hand
 

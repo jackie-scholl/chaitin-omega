@@ -9,9 +9,9 @@ import Chaitin.U2.LowPotSound
 A node of the combined explorer may stop early: its leaf charge bounds the mass below it. For
 open text that is the potential bound (`u2Pot_sound`) and the lower potential; for a run that
 reads past its data it is a bound on the halting mass `hmass` (`Chaitin.U2.HaltMass`).
-`Tally.Bounds` says what a tally bounds below a prefix, with the lemmas that build it from the
-leaves (`bounds_leaf`, `bounds_dead`) and the splits (`bounds_codes`, `Tally.Bounds.add`);
-`omega2_bounds_of_tally` turns it into bounds on `Ω_U2`.
+`Tally.Bounds` (`Chaitin.U2.Bounds`) says what a tally bounds below a prefix, with the lemmas
+that build it from the leaves (`bounds_leaf`, `bounds_dead`) and the splits (`bounds_codes`,
+`Tally.Bounds.add`); `omega2_bounds_of_tally` turns it into bounds on `Ω_U2`.
 
 A `Charger` is sound (`Charger.Sound`) when some invariant on its states holds for every state it
 builds, is kept by every charge, and makes every bound it gives on the halting mass `hmass`
@@ -27,115 +27,7 @@ open scoped ENNReal
 
 namespace Chaitin.U2
 
-/-! ## Bounds from a tally -/
-
-/-- The lower bound, in units of `2^{-n} / D`. -/
-def Tally.loS (D : Nat) (t : Tally) : Nat := D * t.halt + t.dlo
-
-/-- The upper bound, in units of `2^{-n} / D`. -/
-def Tally.hiS (D : Nat) (t : Tally) : Nat := D * (t.halt + t.undec) + t.text + t.dhi
-
-/-- The bounds a tally gives on the mass below `p`, in units of `2^{-n} / D`. -/
-def Tally.Bounds (D : Nat) (t : Tally) (p : Word) (n : Nat) : Prop :=
-  (t.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ tailOf Halts p * D ∧
-    tailOf Halts p * D ≤ (t.hiS D : ℝ≥0∞) * 2⁻¹ ^ n
-
-theorem Tally.loS_add (D : Nat) (a b : Tally) : (a + b).loS D = a.loS D + b.loS D := by
-  show D * (a.halt + b.halt) + (a.dlo + b.dlo) = D * a.halt + a.dlo + (D * b.halt + b.dlo)
-  ring
-
-theorem Tally.hiS_add (D : Nat) (a b : Tally) : (a + b).hiS D = a.hiS D + b.hiS D := by
-  show D * (a.halt + b.halt + (a.undec + b.undec)) + (a.text + b.text) + (a.dhi + b.dhi) =
-    D * (a.halt + a.undec) + a.text + a.dhi + (D * (b.halt + b.undec) + b.text + b.dhi)
-  ring
-
-theorem Tally.loS_zero (D : Nat) : (0 : Tally).loS D = 0 := by
-  show D * 0 + 0 = 0
-  simp
-
-theorem Tally.hiS_zero (D : Nat) : (0 : Tally).hiS D = 0 := by
-  show D * (0 + 0) + 0 + 0 = 0
-  simp
-
-/-- A node counter adds nothing to the bounds. -/
-theorem Tally.Bounds.node {D : Nat} {t : Tally} {p : Word} {n : Nat} (h : t.Bounds D p n)
-    (x y : Nat) : (⟨0, 0, 0, 0, 0, x, y⟩ + t : Tally).Bounds D p n := by
-  have hl : (⟨0, 0, 0, 0, 0, x, y⟩ + t : Tally).loS D = t.loS D := by
-    rw [Tally.loS_add]; simp [Tally.loS]
-  have hh : (⟨0, 0, 0, 0, 0, x, y⟩ + t : Tally).hiS D = t.hiS D := by
-    rw [Tally.hiS_add]; simp [Tally.hiS]
-  rw [Tally.Bounds, hl, hh]
-  exact h
-
-theorem Tally.Bounds.add {D : Nat} {a b : Tally} {p : Word} {n : Nat}
-    {x y : ℝ≥0∞} (ha : (a.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ x * D ∧ x * D ≤ (a.hiS D : ℝ≥0∞) * 2⁻¹ ^ n)
-    (hb : (b.loS D : ℝ≥0∞) * 2⁻¹ ^ n ≤ y * D ∧ y * D ≤ (b.hiS D : ℝ≥0∞) * 2⁻¹ ^ n)
-    (hp : tailOf Halts p = x + y) : (a + b).Bounds D p n := by
-  rw [Tally.Bounds, Tally.loS_add, Tally.hiS_add, hp]
-  push_cast
-  rw [add_mul, add_mul, add_mul]
-  exact ⟨add_le_add ha.1 hb.1, add_le_add ha.2 hb.2⟩
-
-theorem bounds_dead {D : Nat} {t : Tally} {p : Word} (h : ∀ u, ¬ Halts (p ++ u))
-    (ht : t.loS D = 0) (n : Nat) : t.Bounds D p n := by
-  rw [Tally.Bounds, tailOf_of_dead h, ht]
-  simp
-
-/-- A leaf charged `lo` and `hi` in units of `1 / D` of its weight `2^{-|p|} = 2^b · 2^{-n}`. -/
-theorem bounds_leaf {D : Nat} {t : Tally} {p : Word} {b : Nat} {lo hi : ℝ≥0∞}
-    (h1 : lo * weight p ≤ tailOf Halts p * D) (h2 : tailOf Halts p * D ≤ hi * weight p)
-    (hl : (t.loS D : ℝ≥0∞) ≤ 2 ^ b * lo) (hh : 2 ^ b * hi ≤ (t.hiS D : ℝ≥0∞)) :
-    t.Bounds D p (p.length + b) := by
-  rw [weight_eq p b] at h1 h2
-  constructor
-  · calc (t.loS D : ℝ≥0∞) * 2⁻¹ ^ (p.length + b) ≤ 2 ^ b * lo * 2⁻¹ ^ (p.length + b) := by
-          gcongr
-      _ = lo * (2 ^ b * 2⁻¹ ^ (p.length + b)) := by ring
-      _ ≤ _ := h1
-  · calc tailOf Halts p * D ≤ hi * (2 ^ b * 2⁻¹ ^ (p.length + b)) := h2
-      _ = 2 ^ b * hi * 2⁻¹ ^ (p.length + b) := by ring
-      _ ≤ _ := by gcongr
-
-/-! ## Text nodes -/
-
-/-- The mass below a text prefix at a symbol boundary splits over its 16 symbols. -/
-theorem bounds_codes {D : Nat} {p : Word} {s : PState} (hp : parse p = some ⟨s, 0, 0⟩)
-    (hm : ∀ bits, s.mode ≠ .data bits) {n : Nat} (X : Code → Tally)
-    (hX : ∀ c, (X c).Bounds D (p ++ c.toBits) n) :
-    ((List.finRange 16).foldr (init := 0) fun c acc => X c + acc).Bounds D p n := by
-  rw [Tally.Bounds, tailOf_eq_codes hp hm, cast_foldr_add (Tally.loS D) (Tally.loS_zero D)
-    (Tally.loS_add D), cast_foldr_add (Tally.hiS D) (Tally.hiS_zero D) (Tally.hiS_add D)]
-  simp only [← List.sum_map_mul_right]
-  exact ⟨List.sum_le_sum fun c _ => (hX c).1, List.sum_le_sum fun c _ => (hX c).2⟩
-
-/-! ## Bounds on `Ω_U2` -/
-
-theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
-    (hs : t.Bounds D [] n) :
-    (t.lo D : ℝ≥0∞) / 2 ^ n ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi D : ℝ≥0∞) / 2 ^ n := by
-  simp only [Ω_U2, div_eq_mul_inv, ENNReal.inv_pow]
-  have hD0 : (D : ℝ≥0∞) ≠ 0 := by exact_mod_cast hD.ne'
-  have hDt : (D : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  have hlo : D * t.lo D ≤ t.loS D := by
-    have := Nat.div_mul_le_self t.dlo D
-    simp only [Tally.lo, Tally.loS, Nat.mul_add]
-    rw [Nat.mul_comm D (t.dlo / D)]
-    omega
-  have hhi : t.hiS D ≤ D * t.hi D := by
-    have h1 := Nat.div_add_mod (t.text + t.dhi + D - 1) D
-    have h2 := Nat.mod_lt (t.text + t.dhi + D - 1) hD
-    simp only [Tally.hi, Tally.hiS, Nat.mul_add]
-    omega
-  constructor
-  · refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
-    calc (t.lo D : ℝ≥0∞) * 2⁻¹ ^ n * D = ((D * t.lo D : Nat) : ℝ≥0∞) * 2⁻¹ ^ n := by
-          push_cast; ring
-      _ ≤ (t.loS D : ℝ≥0∞) * 2⁻¹ ^ n := by gcongr
-      _ ≤ _ := hs.1
-  · refine (ENNReal.mul_le_mul_iff_left hD0 hDt).mp ?_
-    calc tailOf Halts [] * D ≤ (t.hiS D : ℝ≥0∞) * 2⁻¹ ^ n := hs.2
-      _ ≤ ((D * t.hi D : Nat) : ℝ≥0∞) * 2⁻¹ ^ n := by gcongr
-      _ = _ := by push_cast; ring
+/-! ## The default potential and dead check -/
 
 theorem u2Pot_sound : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
     tailOf Halts p * potD ≤ weight p * u2Pot s :=

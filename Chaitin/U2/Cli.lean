@@ -28,8 +28,6 @@ namespace Chaitin.U2.Cli
 
 open Chaitin.Cli Chaitin.U2.ChunkGen
 
-deriving instance Inhabited for PlainTally
-
 instance : Inhabited PState := ⟨PState.init⟩
 
 /-! ### `u2-table` -/
@@ -257,13 +255,13 @@ def shuffle (a : Array Nat) (g : StdGen) : Array Nat × StdGen := Id.run do
   return (a, g)
 
 /-- Estimate the cost and the result of a chunked certificate (`u2-chunks-best`) with the job
-value `jv` in units of `2^{-n}`, without running it: build a frontier as `u2-chunks-best` does
-(a finer one, so that the sample has more jobs), time and tally every job with `shift` fewer text
-bits, stratify the jobs by that time, run a random sample (seeded) from every stratum at the full
-depth within a time budget, and scale the sampled times and tallies up to all jobs. Every phase
-stops starting runs at its deadline, and the command stops waiting for runs within 3 minutes:
-it exits with 1 when a run was still going at the end. Untrusted: nothing here is a proof. -/
-def u2EstimateWith (label : String) (jv : Job → PlainTally) (r n samples threads fuel : Nat) :
+value `jv` (a `Tally` in units of `2^{-n}` and `2^{-n} / potD`), without running it: build a
+frontier as `u2-chunks-best` does (a finer one, so that the sample has more jobs), time and tally
+every job with `shift` fewer text bits, stratify the jobs by that time, run a random sample
+(seeded) from every stratum at the full depth within a time budget, and scale the sampled times
+and tallies up to all jobs. Every phase stops starting runs at its deadline, and the command stops
+waiting for runs within 3 minutes: it exits with 1 when a run was still going at the end. Untrusted: nothing here is a proof. -/
+def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fuel : Nat) :
     IO UInt32 := do
   let hw := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
   let threads := if threads == 0 then hw else threads
@@ -273,8 +271,8 @@ def u2EstimateWith (label : String) (jv : Job → PlainTally) (r n samples threa
   let workers := hw
   IO.println s!"{label}: an untrusted estimate from sampled runs, not a proof"
   let stragglers ← IO.mkRef false
-  let force (x : PlainTally) := x.halt + x.text == 0
-  let measure (todo : Array Job) : IO (Option (Array (Nat × PlainTally))) := do
+  let force (x : Tally) := x.halt + x.text == 0
+  let measure (todo : Array Job) : IO (Option (Array (Nat × Tally))) := do
     let (out, going) ← pool workers (todo.map fun (p, b, s) => (p, b - shift, s)) jv force
       (tStart + 40000) (tStart + 60000)
     unless going.isEmpty do stragglers.set true
@@ -291,7 +289,7 @@ def u2EstimateWith (label : String) (jv : Job → PlainTally) (r n samples threa
     IO.println "  the last refinement round did not finish in time and was dropped"
   (← IO.getStdout).flush
   let scale := jobs.map fun (_, b, _) => 2 ^ (min b shift)
-  let lo0 := (Array.range jobs.size).foldl (fun a i => a + scale[i]! * px[i]!.2.halt) 0
+  let lo0 := (Array.range jobs.size).foldl (fun a i => a + scale[i]! * px[i]!.2.lo potD) 0
   -- Strata: the jobs sorted by proxy cost, cut into ranges of similar total proxy cost.
   let order := (Array.range jobs.size).qsort fun a b => px[a]!.1 < px[b]!.1
   let strata := (cutSlices (order.map (px[·]!.1)) strataWanted).filter (·.2 > 0)
@@ -313,11 +311,11 @@ def u2EstimateWith (label : String) (jv : Job → PlainTally) (r n samples threa
   let (out, going) ← pool workers queue (fun (_, j) => jv jobs[j]!) force deadline hard
   let tSample ← IO.monoMsNow
   let now ← IO.monoNanosNow
-  let mut res : Array (Nat × Nat × Nat × PlainTally) := #[]
+  let mut res : Array (Nat × Nat × Nat × Tally) := #[]
   for (h, j) in queue, o in out do
     if let some (ns, x) := o then res := res.push (h, j, ns, x)
   -- Runs still going: their elapsed time is a lower bound on their time; their tally is unknown.
-  let censored : Array (Nat × Nat × Nat × PlainTally) := going.map fun (i, t0) =>
+  let censored : Array (Nat × Nat × Nat × Tally) := going.map fun (i, t0) =>
     let (h, j) := queue[i]!
     (h, j, now - t0, 0)
   let unfinished := censored.size
@@ -326,19 +324,20 @@ def u2EstimateWith (label : String) (jv : Job → PlainTally) (r n samples threa
   if unfinished > 0 then
     IO.println s!"  {unfinished} runs were still going at {(hard - tProxy) / 1000} s: they count at their elapsed time in the CPU time, which is then a lower bound, and not in the gap (biased low where they are)"
   -- The quantities: full-depth `y` against the proxy `x`, per job.
-  let potD := potD.toFloat
-  let gapOf (t : PlainTally) : Float := t.data.toFloat + t.undec.toFloat + t.text.toFloat / potD
-  let qs : Array (String × Bool × (Nat → Nat → PlainTally → Float) × (Nat → Float)) := #[
+  -- The width of the charges of the open text and the data leaves, in units of `1 / potD`.
+  let wid (t : Tally) : Nat := t.text + t.dhi - t.dlo
+  let potF := potD.toFloat
+  let gapOf (t : Tally) : Float := t.undec.toFloat + (wid t).toFloat / potF
+  let qs : Array (String × Bool × (Nat → Nat → Tally → Float) × (Nat → Float)) := #[
     ("time", true, fun _ ns _ => ns.toFloat, fun j => px[j]!.1.toFloat),
-    ("halt", false, fun j _ t => Float.ofInt ((t.halt : Int) - (scale[j]! * px[j]!.2.halt : Nat)),
-      fun _ => 0),
-    ("text", true, fun _ _ t => t.text.toFloat / potD,
-      fun j => (scale[j]! * px[j]!.2.text).toFloat / potD),
-    ("data", true, fun _ _ t => t.data.toFloat, fun j => (scale[j]! * px[j]!.2.data).toFloat),
+    ("lo", false, fun j _ t =>
+      Float.ofInt ((t.lo potD : Int) - (scale[j]! * px[j]!.2.lo potD : Nat)), fun _ => 0),
+    ("charges", true, fun _ _ t => (wid t).toFloat / potF,
+      fun j => (scale[j]! * wid px[j]!.2).toFloat / potF),
     ("undec", true, fun _ _ t => t.undec.toFloat, fun j => (scale[j]! * px[j]!.2.undec).toFloat),
     ("gap", true, fun _ _ t => gapOf t, fun j => scale[j]!.toFloat * gapOf px[j]!.2)]
-  let est (smp : Array (Nat × Nat × Nat × PlainTally))
-      (q : String × Bool × (Nat → Nat → PlainTally → Float) × (Nat → Float)) : Est := Id.run do
+  let est (smp : Array (Nat × Nat × Nat × Tally))
+      (q : String × Bool × (Nat → Nat → Tally → Float) × (Nat → Float)) : Est := Id.run do
     let (_, ratio, fy, fx) := q
     let ys := smp.map fun (_, j, ns, t) => fy j ns t
     let xs := smp.map fun (_, j, _, _) => fx j
@@ -361,11 +360,11 @@ def u2EstimateWith (label : String) (jv : Job → PlainTally) (r n samples threa
   let wall := max (cpuS / threads.toFloat) (maxJob.toFloat / 1e9)
   IO.println s!"estimated CPU time: {if unfinished > 0 then "at least " else ""}{ci cpu 1e9 1} s, summed over the jobs as timed on {workers} threads"
   IO.println s!"estimated wall time on {threads} threads: {if unfinished > 0 then "at least " else ""}{fmtF wall 2} s (CPU / threads with perfect balance, or the largest sampled job, {fmtF (maxJob.toFloat / 1e9) 2} s, if longer)"
-  let gap := es[5]!
+  let gap := es[4]!
   IO.println s!"estimated gap: {ci gap 1 0} / 2^{n}"
-  IO.println s!"  open text {fmtF es[2]!.val 0}, complete programs still reading {fmtF es[3]!.val 0}, undecided after {fuel} steps {fmtF es[4]!.val 0}"
+  IO.println s!"  open text and data leaves {fmtF es[2]!.val 0}, undecided after {fuel} steps {fmtF es[3]!.val 0}"
   let loEst := lo0 + (max (0 : Float) es[1]!.val).round.toUInt64.toNat
-  IO.println s!"lo: at least {lo0} / 2^{n} (exact: the halting mass at {r - shift} text bits, scaled), estimated {loEst} ± {fmtF (1.96 * es[1]!.var.sqrt) 0} (95%)"
+  IO.println s!"lo: at least {lo0} / 2^{n} (exact: the lower bound at {r - shift} text bits, scaled), estimated {loEst} ± {fmtF (1.96 * es[1]!.var.sqrt) 0} (95%)"
   let bitsAt (gp : Float) : Nat := n - (if gp ≤ 1 then 0 else gp.log2.ceil.toUInt64.toNat)
   let sg := 1.96 * gap.var.sqrt
   let b := bitsAt gap.val
@@ -393,14 +392,9 @@ def u2EstimateWith (label : String) (jv : Job → PlainTally) (r n samples threa
   if ← stragglers.get then IO.Process.exit 0
   return 0
 
-/-- The combined job value as a `PlainTally` for the estimate: the lower charges (data leaves and
-open text) go to the lower bound, and the width of all charges to the open text. -/
-def tallyAsPlain (x : Tally) : PlainTally :=
-  ⟨x.halt + x.dlo / potD, x.text + x.dhi - x.dlo, 0, x.undec⟩
-
 def u2EstimateBest (R t td samples threads fuel : Nat) : IO UInt32 :=
   u2EstimateWith s!"u2-estimate-best R {R} t {t} td {td} fuel {fuel}"
-    (fun j => tallyAsPlain (u2JobVal fuel (u2Thresh R t) (u2Thresh R td) j)) R R samples
+    (u2JobVal fuel (u2Thresh R t) (u2Thresh R td)) R R samples
     threads fuel
 
 /-! ### The command table -/

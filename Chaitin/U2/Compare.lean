@@ -102,8 +102,6 @@ def Config.val (c : Config) (R : Nat) (j : Job) : Tally :=
   let Ed := u2Thresh R c.td
   if c.data then valWith c (chargerTable c.db) E Ed j else valWith c Charger.none E Ed j
 
-instance : Inhabited Tally := ⟨0⟩
-
 /-! ### Estimates -/
 
 /-- The gap `hi − lo` of a job in units of `2^{-R}`, before rounding. -/

@@ -36,8 +36,6 @@ instance : ToExpr Tally where
     toExpr t.dlo, toExpr t.dhi, toExpr t.tnodes, toExpr t.dnodes]
   toTypeExpr := mkConst ``Tally
 
-instance : Inhabited Tally := ⟨0⟩
-
 /-- The value of a closed `e : Tally`, compiled and evaluated once, as `nativeEqTrue` does for a
 `Bool`. -/
 unsafe def evalTally (e : Expr) : MetaM Tally := do
