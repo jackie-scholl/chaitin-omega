@@ -11,11 +11,11 @@ are primitive recursive (indexed by any `Primcodable` type) and `∑ 2^{-dᵢ} �
 weight at most `1` (`IsOptimal.kraft_chaitin_re`): each request is issued at the first
 stage at which the set's enumeration lists it.
 
-The construction spends one bit of slack. Request `i` gets the codeword `cw req i`: the
+The construction spends one bit of slack. Request `i` gets the codeword `codeword req i`: the
 `(dᵢ + 1)`-bit numeral of `⌈Sᵢ 2^{dᵢ+1}⌉`, where `Sᵢ = ∑_{j<i} 2^{-dⱼ}` (`reqMass req i`, a
 real number). Its dyadic interval lies inside `[Sᵢ, Sᵢ₊₁)`, and these intervals are
-disjoint, so no codeword is a prefix of another (`cw_prefix`). The machine `kcM` searches for
-the request whose codeword is its input.
+disjoint, so no codeword is a prefix of another (`codeword_prefix`). The machine `kcMachine`
+searches for the request whose codeword is its input.
 -/
 
 open scoped ENNReal
@@ -54,9 +54,10 @@ private def codeVal (i : ℕ) : ℕ :=
     2 ^ (commonExp req i - (reqLen req i + 1))
 
 /-- The codeword of request `i`. -/
-private def cw (i : ℕ) : List Bool := numeral (reqLen req i + 1) (codeVal req i)
+private def codeword (i : ℕ) : List Bool := numeral (reqLen req i + 1) (codeVal req i)
 
-private theorem length_cw (i : ℕ) : (cw req i).length = reqLen req i + 1 := length_numeral _ _
+private theorem length_codeword (i : ℕ) : (codeword req i).length = reqLen req i + 1 :=
+  length_numeral _ _
 
 private theorem reqWt_nonneg (i : ℕ) : 0 ≤ reqWt req i := by unfold reqWt; split <;> positivity
 
@@ -145,10 +146,10 @@ private theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
     rw [pow_succ, ← mul_assoc, inv_pow, inv_mul_cancel₀ (pow_ne_zero _ two_ne_zero), one_mul]]
   linarith
 
-private theorem val_cw {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req i = some (d, y)) :
-    val (cw req i) = codeVal req i := by
+private theorem val_codeword {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req i = some (d, y)) :
+    val (codeword req i) = codeVal req i := by
   have hd : reqLen req i = d := by simp [reqLen, hi]
-  rw [cw, val_numeral, hd]
+  rw [codeword, val_numeral, hd]
   refine Nat.mod_eq_of_lt ?_
   have h1 := codeVal_succ_le req hi
   have h2 := hS (i + 1)
@@ -182,16 +183,17 @@ private theorem codeVal_succ_le_mul {i j di dj yj : ℕ} (hdi : reqLen req i = d
     _ ≤ codeVal req i * 2 ^ m := by gcongr; exact hdi ▸ (codeVal_bounds req i).1
 
 /-- No codeword is a prefix of the codeword of another request. -/
-private theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ}
+private theorem codeword_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : ℕ}
     (hi : req i = some (di, yi))
-    (hj : req j = some (dj, yj)) {v : List Bool} (h : cw req i ++ v = cw req j) : i = j := by
+    (hj : req j = some (dj, yj)) {v : List Bool}
+    (h : codeword req i ++ v = codeword req j) : i = j := by
   by_contra hne
   have hdi : reqLen req i = di := by simp [reqLen, hi]
   have hdj : reqLen req j = dj := by simp [reqLen, hj]
   have hlen := congrArg List.length h
-  rw [List.length_append, length_cw, length_cw, hdi, hdj] at hlen
-  obtain ⟨hlo, hhi⟩ := val_append_mem (cw req i) v
-  rw [h, val_cw req hS hi, val_cw req hS hj] at hlo hhi
+  rw [List.length_append, length_codeword, length_codeword, hdi, hdj] at hlen
+  obtain ⟨hlo, hhi⟩ := val_append_mem (codeword req i) v
+  rw [h, val_codeword req hS hi, val_codeword req hS hj] at hlo hhi
   rcases Nat.lt_or_gt_of_ne hne with hl | hl
   · have := codeVal_succ_mul_le req hi hdj hl hlen
     have : (codeVal req j : ℝ) < (codeVal req i + 1) * 2 ^ v.length := by exact_mod_cast hhi
@@ -203,37 +205,37 @@ private theorem cw_prefix (hS : ∀ n, reqMass req n ≤ 1) {i j di dj yi yj : �
 /-! ## The machine -/
 
 /-- Search for the request whose codeword is `x`, and output its value. -/
-private noncomputable def kcM (x : List Bool) : Part ℕ :=
-  (rfindB (fun x i => (req i).isSome && decide (cw req i = x)) x).map
+private noncomputable def kcMachine (x : List Bool) : Part ℕ :=
+  (rfindB (fun x i => (req i).isSome && decide (codeword req i = x)) x).map
     fun i => ((req i).map Prod.snd).getD 0
 
-private theorem mem_kcM (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (hi : req i = some (d, y)) :
-    y ∈ kcM req (cw req i) := by
+private theorem mem_kcMachine (hS : ∀ n, reqMass req n ≤ 1) {i d y : ℕ} (hi : req i = some (d, y)) :
+    y ∈ kcMachine req (codeword req i) := by
   obtain ⟨k, hk, hspec⟩ := exists_mem_rfindB
-    (b := fun x k => (req k).isSome && decide (cw req k = x)) (a := cw req i) (i := i)
+    (b := fun x k => (req k).isSome && decide (codeword req k = x)) (a := codeword req i) (i := i)
     (by simp [hi])
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hspec
   obtain ⟨⟨⟨dk, yk⟩, hk'⟩, hcw⟩ := hspec
-  obtain rfl := cw_prefix req hS hk' hi (v := []) (by simpa using hcw)
+  obtain rfl := codeword_prefix req hS hk' hi (v := []) (by simpa using hcw)
   rw [hi] at hk'
   cases hk'
   exact Part.mem_map_iff _ |>.2 ⟨k, hk, by simp [hi]⟩
 
-private theorem kcM_dom {x : List Bool} (h : (kcM req x).Dom) :
-    ∃ i d y, req i = some (d, y) ∧ cw req i = x := by
+private theorem kcMachine_dom {x : List Bool} (h : (kcMachine req x).Dom) :
+    ∃ i d y, req i = some (d, y) ∧ codeword req i = x := by
   obtain ⟨k, hk⟩ := Part.dom_iff_mem.1
-    (show (rfindB (fun x i => (req i).isSome && decide (cw req i = x)) x).Dom from h)
+    (show (rfindB (fun x i => (req i).isSome && decide (codeword req i = x)) x).Dom from h)
   have hspec := rfindB_spec hk
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hspec
   obtain ⟨⟨⟨d, y⟩, hk'⟩, hcw⟩ := hspec
   exact ⟨k, d, y, hk', hcw⟩
 
-private theorem kcM_prefixFree (hS : ∀ n, reqMass req n ≤ 1) :
-    PrefixFree fun x => (kcM req x).Dom := by
+private theorem kcMachine_prefixFree (hS : ∀ n, reqMass req n ≤ 1) :
+    PrefixFree fun x => (kcMachine req x).Dom := by
   intro u v hu huv
-  obtain ⟨i, di, yi, hi, rfl⟩ := kcM_dom req hu
-  obtain ⟨j, dj, yj, hj, hcw⟩ := kcM_dom req huv
-  obtain rfl := cw_prefix req hS hi hj hcw.symm
+  obtain ⟨i, di, yi, hi, rfl⟩ := kcMachine_dom req hu
+  obtain ⟨j, dj, yj, hj, hcw⟩ := kcMachine_dom req huv
+  obtain rfl := codeword_prefix req hS hi hj hcw.symm
   simpa using hcw
 
 section Computability
@@ -258,17 +260,17 @@ private theorem scaledMass_primrec : Primrec (scaledMass req) :=
         ((commonExp_primrec hreq).comp Primrec.fst) ((reqLen_primrec hreq).comp Primrec.snd)))
       (Primrec.const 0)).to₂)
 
-private theorem cw_primrec : Primrec (cw req) := by
+private theorem codeword_primrec : Primrec (codeword req) := by
   have hK := Primrec.nat_pow.comp (Primrec.const 2) (Primrec.nat_sub.comp (commonExp_primrec hreq)
     (Primrec.succ.comp (reqLen_primrec hreq)))
   exact numeral_primrec.comp (Primrec.succ.comp (reqLen_primrec hreq))
     (Primrec.nat_div.comp (Primrec.nat_sub.comp (Primrec.nat_add.comp (scaledMass_primrec hreq) hK)
       (Primrec.const 1)) hK)
 
-private theorem kcM_partrec : Partrec (kcM req) := by
+private theorem kcMachine_partrec : Partrec (kcMachine req) := by
   refine Partrec.map (rfindB_partrec ?_) ?_
   · exact (Primrec.and.comp (Primrec.option_isSome.comp (hreq.comp Primrec.snd))
-      (Primrec.eq.comp ((cw_primrec hreq).comp Primrec.snd) Primrec.fst).decide).to_comp
+      (Primrec.eq.comp ((codeword_primrec hreq).comp Primrec.snd) Primrec.fst).decide).to_comp
   · exact (Primrec.option_getD.comp (Primrec.option_map (hreq.comp Primrec.snd)
       (Primrec.snd.comp Primrec.snd).to₂) (Primrec.const 0)).to_comp.to₂
 
@@ -281,13 +283,14 @@ private theorem kraft_chaitin_nat {M : List Bool →. ℕ} (hM : IsOptimal M)
     (hW : ∑' i, (req i).elim 0 (fun p => (2⁻¹ : ℝ≥0∞) ^ p.1) ≤ 1) :
     ∃ c : ℕ, ∀ i d y, req i = some (d, y) → K M y ≤ (d + c : ℕ) := by
   have hS := reqMass_le_one req hW
-  obtain ⟨c, hc⟩ := hM.invariance (kcM req) (kcM_partrec hreq) (kcM_prefixFree req hS)
+  obtain ⟨c, hc⟩ := hM.invariance (kcMachine req) (kcMachine_partrec hreq)
+    (kcMachine_prefixFree req hS)
   refine ⟨1 + c, fun i d y hi => ?_⟩
-  have hK : K (kcM req) y ≤ (d + 1 : ℕ) := by
-    refine (K_le_length (mem_kcM req hS hi)).trans ?_
-    rw [length_cw]
+  have hK : K (kcMachine req) y ≤ (d + 1 : ℕ) := by
+    refine (K_le_length (mem_kcMachine req hS hi)).trans ?_
+    rw [length_codeword]
     simp [reqLen, hi]
-  calc K M y ≤ K (kcM req) y + c := hc y
+  calc K M y ≤ K (kcMachine req) y + c := hc y
     _ ≤ (d + 1 : ℕ) + c := by gcongr
     _ = _ := by push_cast; ring
 
