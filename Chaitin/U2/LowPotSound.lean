@@ -283,10 +283,10 @@ theorem loSound_zero (B : List Instr) (q : Nat) : LoSound B q (Array.replicate k
     unfold slAt
     rcases hs : s.mode with _ | ⟨op, args, tok⟩ | bits
     · simp only
-      split <;> simp [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+      split <;> simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
       split <;> rfl
     · cases op <;> simp only <;> split <;>
-        simp [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] <;> split <;> rfl
+        simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] <;> split <;> rfl
     · exact absurd hs (hm bits)
   simp [this]
 

@@ -103,7 +103,8 @@ theorem start_ext {s t : PState} {c : Code} (h : s.start c = some t) : s.Ext t :
   unfold PState.start at h
   split at h
   · cases h; exact ⟨⟨[.halt], rfl⟩, Nat.le_refl _⟩
-  · cases ho : opOf c <;> simp [ho] at h
+  · cases ho : opOf c <;>
+      simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at h
     subst h
     exact PState.Ext.refl _
 
@@ -120,7 +121,7 @@ theorem close_ext {s t : PState} (h : s.close = some t) : s.Ext t := by
       cases hb : op.build (args ++ [a]) with
       | none => simp [hb] at h
       | some i =>
-        simp [hb] at h
+        simp only [Option.bind_eq_bind, Option.bind_some, hb, Option.some.injEq] at h
         subst h
         exact ⟨⟨[i], rfl⟩, finishTok_nregs ha⟩
   · cases h
@@ -151,7 +152,9 @@ theorem feedBit_ext {x y : BState} {b : Bool} (h : x.feedBit b = some y) : x.ps.
 
 theorem foldlM_feedBit_ext : ∀ (u : Word) (x y : BState),
     u.foldlM BState.feedBit x = some y → x.ps.Ext y.ps
-  | [], x, y, h => by simp at h; subst h; exact PState.Ext.refl _
+  | [], x, y, h => by
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at h
+    subst h; exact PState.Ext.refl _
   | b :: u, x, y, h => by
     rw [List.foldlM_cons] at h
     cases hb : x.feedBit b with
@@ -172,7 +175,8 @@ theorem start_wf {s t : PState} {c : Code} (h : s.start c = some t) : t.WF := by
   unfold PState.start at h
   split at h
   · cases h; intro op args tok hm; cases hm
-  · cases ho : opOf c <;> simp [ho] at h
+  · cases ho : opOf c <;>
+      simp only [ho, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at h
     subst h
     intro op' args tok hm
     simp only [Mode.ops.injEq] at hm

@@ -131,7 +131,7 @@ theorem DGraph.node_cases {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = 
   cases hbs : bstep P T a with
   | halt =>
     rw [hbs] at hko
-    cases k <;> simp at hko
+    cases k <;> simp only [Bool.false_eq_true] at hko
     exact .inl ⟨hk, bstep_halt hbs⟩
   | read a0 a1 =>
     rw [hbs] at hko
@@ -315,7 +315,7 @@ theorem loInv_iter {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) :
 
 theorem loInv_init (P : Program) (G : DGraph) : LoInv P G (Array.replicate G.nodes.size 0) := by
   refine ⟨by simp, fun j a c _ _ => ?_⟩
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
   split <;> simp
 
 /-! ## Tables and `dataBound` -/
