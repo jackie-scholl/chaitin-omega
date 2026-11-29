@@ -50,24 +50,17 @@ theorem val_binPre (hx : x < 1) (n : ℕ) : val (binPre x n) = binA x n := by
   | succ n ih =>
     rw [binPre, prefixOf_succ, val_append_singleton, ← binPre, ih, binA_succ]
 
-theorem ofReal_toReal_mul (hx : x ≠ ⊤) (n : ℕ) :
-    ENNReal.ofReal (x.toReal * 2 ^ n) = x * 2 ^ n := by
-  rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg, ENNReal.ofReal_toReal hx]
-  norm_num
-
 /-- `⌊2ⁿ x⌋ ≤ 2ⁿ x`. -/
 theorem binA_le (hx : x ≠ ⊤) (n : ℕ) : (binA x n : ℝ≥0∞) ≤ x * 2 ^ n := by
-  rw [← ofReal_toReal_mul hx, ← ENNReal.ofReal_natCast]
-  exact ENNReal.ofReal_le_ofReal (Nat.floor_le (by positivity [ENNReal.toReal_nonneg (a := x)]))
+  lift x to NNReal using hx
+  have : (binA x n : ℝ) ≤ x * 2 ^ n := Nat.floor_le (by positivity)
+  exact_mod_cast this
 
 /-- `2ⁿ x < ⌊2ⁿ x⌋ + 1`. -/
 theorem lt_binA (hx : x ≠ ⊤) (n : ℕ) : x * 2 ^ n < binA x n + 1 := by
-  rw [← ofReal_toReal_mul hx]
-  have := Nat.lt_floor_add_one (x.toReal * 2 ^ n)
-  have h1 : ((binA x n : ℝ≥0∞) + 1) = ENNReal.ofReal ((binA x n : ℝ) + 1) := by
-    rw [ENNReal.ofReal_add (by positivity) zero_le_one]; simp
-  rw [h1]
-  exact (ENNReal.ofReal_lt_ofReal_iff (by positivity)).2 this
+  lift x to NNReal using hx
+  have : (x : ℝ) * 2 ^ n < binA x n + 1 := Nat.lt_floor_add_one _
+  exact_mod_cast this
 
 theorem binA_one (n : ℕ) : binA 1 n = 2 ^ n := by
   rw [binA, ENNReal.toReal_one, one_mul]

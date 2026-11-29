@@ -126,7 +126,7 @@ variable {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
 @[fun_prop] theorem option_getD' {f : α → Option β} {g : α → β} (hf : Primrec f)
     (hg : Primrec g) : Primrec fun a => (f a).getD (g a) := option_getD.comp hf hg
 
-@[fun_prop] theorem list_casesOn'' {f : α → List β} {g : α → σ} {h : α → β → List β → σ}
+@[fun_prop] theorem list_casesOn_curried {f : α → List β} {g : α → σ} {h : α → β → List β → σ}
     (hf : Primrec f) (hg : Primrec g) (hh : Primrec fun p : α × β × List β => h p.1 p.2.1 p.2.2) :
     Primrec fun a => List.casesOn (motive := fun _ => σ) (f a) (g a) (h a) :=
   list_casesOn (h := fun a p => h a p.1 p.2) hf hg hh
@@ -148,7 +148,7 @@ variable {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
     (hp : Primrec fun q : α × β => p q.1 q.2) : Primrec fun a => (f a).any (p a) :=
   list_any hf hp
 
-@[fun_prop] theorem list_foldl'' {f : α → List β} {g : α → σ} {h : α → σ → β → σ}
+@[fun_prop] theorem list_foldl_curried {f : α → List β} {g : α → σ} {h : α → σ → β → σ}
     (hf : Primrec f) (hg : Primrec g) (hh : Primrec fun p : α × σ × β => h p.1 p.2.1 p.2.2) :
     Primrec fun a => (f a).foldl (h a) (g a) :=
   list_foldl (h := fun a p => h a p.1 p.2) hf hg hh

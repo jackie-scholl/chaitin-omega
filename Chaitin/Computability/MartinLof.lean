@@ -182,14 +182,15 @@ private theorem tsum_level_le (k : ℕ) :
       ≤ ∑' τ, 2 ^ k * (if firstCovered T (2 * k) τ = true then weight τ else 0) := by
         refine tsum_le_tsum fun τ => ?_
         split
-        · exact inv_pow_sub_le _ _
+        · exact ENNReal.inv_two_pow_sub_le _ _
         · simp
     _ = 2 ^ k * ∑' τ, (if firstCovered T (2 * k) τ = true then weight τ else 0) :=
         ENNReal.tsum_mul_left
     _ ≤ 2 ^ k * 2⁻¹ ^ (2 * k) := by
         gcongr
         exact (weight_firstCovered_le T _).trans (T.small _)
-    _ = 2⁻¹ ^ k := by rw [two_pow_mul_inv_pow' (by omega), show 2 * k - k = k by omega]
+    _ = 2⁻¹ ^ k := by
+        rw [ENNReal.two_pow_mul_inv_two_pow_of_ge (by omega), show 2 * k - k = k by omega]
 
 /-- The requests have total weight at most `∑_{k ≥ 1} 2^{-k} = 1`. -/
 private theorem tsum_testReq_le :
@@ -215,7 +216,7 @@ private theorem length_of_firstCovered {k : ℕ} {τ : List Bool} (h : firstCove
   have h1 : weight τ ≤ ∑' σ, (if firstCovered T k σ = true then weight σ else 0) := by
     have := le_tsum (fun σ => if firstCovered T k σ = true then weight σ else 0) τ
     simpa [h] using this
-  exact le_of_inv_pow_le ((h1.trans (weight_firstCovered_le T k)).trans (T.small k))
+  exact ENNReal.le_of_inv_two_pow_le ((h1.trans (weight_firstCovered_le T k)).trans (T.small k))
 
 end Test
 
