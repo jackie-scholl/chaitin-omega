@@ -1,6 +1,7 @@
 name = "chaitin"
 version = "0.1.0"
-defaultTargets = ["Chaitin", "ChaitinCert", "ChaitinTests", "ChaitinReadme", "omega"]
+defaultTargets = ["Chaitin", "ChaitinCert", "ChaitinTests", "ChaitinCoreTests", "ChaitinReadme",
+  "omega"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -24,8 +25,9 @@ name = "Chaitin"
 
 # The Mathlib-free computational core of U2, compiled to native code so that `native_decide` in
 # modules importing it runs the explorer natively instead of in the interpreter. It is listed
-# after `Chaitin`, so it owns these modules. `Chaitin/U2/CoreTests.lean` imports these roots and
-# fails if any of them imports Mathlib: a new root goes in both lists.
+# after `Chaitin`, so it owns these modules. `Chaitin/U2/CoreTests.lean` imports these roots, fails
+# if any of them imports a module outside `Init`, `Std`, `Lean` and `Chaitin`, and reads this list
+# to check that it imports exactly these roots: a new root goes in both lists.
 [[lean_lib]]
 name = "ChaitinCore"
 roots = ["Chaitin.U2.Syntax", "Chaitin.U2.Machine", "Chaitin.U2.Count", "Chaitin.U2.Dead",
@@ -46,9 +48,21 @@ name = "ChaitinTests"
 roots = ["Chaitin.U2.Tests", "Chaitin.U2.KernelExamples", "Chaitin.U2.Examples",
   "Chaitin.U2.BestExamples",
   "Chaitin.U2.Universal.Tests", "Chaitin.U2.Random.Tests", "Chaitin.U2.TextDeadTests",
-  "Chaitin.U2.LowPotTests", "Chaitin.Computability.Tests", "Chaitin.U2.CoreTests",
+  "Chaitin.U2.LowPotTests", "Chaitin.Computability.Tests",
   "Chaitin.U2.CliTests", "Chaitin.U2.ChunksTest.B32T32D0.Total", "Chaitin.U2.SliceCmdTests",
   "Chaitin.Statements"]
+
+# The check of the computational core, which reads the roots of `ChaitinCore` above: a library
+# of its own, so that a change to this file reruns it without rebuilding the other tests.
+[[input_file]]
+name = "lakefile"
+path = "lakefile.toml"
+text = true
+
+[[lean_lib]]
+name = "ChaitinCoreTests"
+roots = ["Chaitin.U2.CoreTests"]
+needs = ["lakefile"]
 
 # The check that the README states the certificates in the tree. A library of its own, so that a
 # change to `README.md` reruns it without rebuilding the other tests.

@@ -83,13 +83,15 @@ The toolchain (Lean 4.36, from `lean-toolchain`) comes from elan; if `~/.elan/bi
 `PATH`, run `export PATH=$HOME/.elan/bin:$PATH` first. Before the first build, fetch Mathlib's
 compiled files with `lake exe cache get`, or `lake build` compiles all of Mathlib.
 
-The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the first five:
+The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the first six:
 
 * `Chaitin` (root `Chaitin.lean`): U2, `Chaitin/Computability` and `Chaitin/Compile`. Its
   sub-library `ChaitinCore` is U2's Mathlib-free computational core, compiled to native code.
 * `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
   and `u2_total%`) and the generator of their text.
 * `ChaitinTests`: the tests, the certificates and `Chaitin/Statements.lean`.
+* `ChaitinCoreTests`: `Chaitin/U2/CoreTests.lean`, the checks of the core, rerun whenever
+  `lakefile.toml` changes.
 * `ChaitinReadme`: `Chaitin/U2/ReadmeTests.lean`, rerun whenever `README.md` changes.
 * `omega`: the executable (`Main.lean`). `lake exe omega help` lists the commands with their
   arguments and defaults.
