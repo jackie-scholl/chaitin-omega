@@ -9,7 +9,7 @@ weight of the minimal words of `S`. This module checks that definition against M
 is the product of fair coins on `ℕ → Bool` (`Measure.infinitePi`). The sequences starting with
 a word `w` have measure `weight w` (`cantor_cyl`), and `coverMeasure S` is the measure of the
 sequences with a prefix in `S` (`coverMeasure_eq`). So `MLTest` and `MLRandom` are the textbook
-notions.
+notions, and `MLTest.ofCantor` builds a test from a bound on the product measure.
 -/
 
 open MeasureTheory
@@ -64,8 +64,9 @@ theorem not_minimal_prefixOf {S : List Bool → Prop} {x : ℕ → Bool} {m n : 
     (by rw [← take_prefixOf x h.le, List.take_append_drop])
     (by simp [List.drop_eq_nil_iff, length_prefixOf, h]) hm
 
-theorem minimal_prefixOf_find {S : List Bool → Prop} {x : ℕ → Bool} [DecidablePred fun n => S (prefixOf x n)]
-    (h : ∃ n, S (prefixOf x n)) : Minimal S (prefixOf x (Nat.find h)) := by
+theorem minimal_prefixOf_find {S : List Bool → Prop} {x : ℕ → Bool}
+    [DecidablePred fun n => S (prefixOf x n)] (h : ∃ n, S (prefixOf x n)) :
+    Minimal S (prefixOf x (Nat.find h)) := by
   refine ⟨Nat.find_spec h, fun u v huv hv hu => ?_⟩
   have hlen : u.length < Nat.find h := by
     have := congrArg List.length huv
@@ -100,7 +101,8 @@ theorem coverMeasure_eq (S : List Bool → Prop) :
     · exact absurd hw' (not_minimal_prefixOf h hw.1)
     · rw [← hx, ← hx', h]
     · exact absurd hw (not_minimal_prefixOf h hw'.1)
-  rw [hU, measure_biUnion (Set.to_countable _) hd fun w _ => measurableSet_cyl w, tsum_subtype {w | Minimal S w} fun w => cantor (cyl w), coverMeasure]
+  rw [hU, measure_biUnion (Set.to_countable _) hd fun w _ => measurableSet_cyl w,
+    tsum_subtype {w | Minimal S w} fun w => cantor (cyl w), coverMeasure]
   refine tsum_congr fun w => ?_
   simp [Set.indicator_apply, cantor_cyl]
 
@@ -108,6 +110,18 @@ theorem coverMeasure_eq (S : List Bool → Prop) :
 theorem MLTest.cantor_le (T : MLTest) (k : ℕ) :
     cantor {x | ∃ n, T.V k (prefixOf x n)} ≤ 2⁻¹ ^ k :=
   coverMeasure_eq (T.V k) ▸ T.small k
+
+/-- A uniformly c.e. family whose `k`-th level has fair-coin measure at most `2^{-k}` is a
+Martin-Löf test. -/
+def MLTest.ofCantor (V : ℕ → List Bool → Prop) (re : REPred fun p : ℕ × List Bool => V p.1 p.2)
+    (small : ∀ k, cantor {x | ∃ n, V k (prefixOf x n)} ≤ 2⁻¹ ^ k) : MLTest :=
+  ⟨V, re, fun k => (coverMeasure_eq (V k)).trans_le (small k)⟩
+
+@[simp]
+theorem MLTest.ofCantor_V (V : ℕ → List Bool → Prop)
+    (re : REPred fun p : ℕ × List Bool => V p.1 p.2)
+    (small : ∀ k, cantor {x | ∃ n, V k (prefixOf x n)} ≤ 2⁻¹ ^ k) :
+    (MLTest.ofCantor V re small).V = V := rfl
 
 /-- `x` is Martin-Löf random iff it avoids the intersection of the levels of every test. -/
 theorem mlRandom_iff_forall_not_mem (x : ℕ → Bool) :

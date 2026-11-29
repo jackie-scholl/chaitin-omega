@@ -1,7 +1,7 @@
 import Chaitin.Computability.Random
 import Chaitin.Computability.Primrec
 import Chaitin.U2.Random.ParserPrimrec
-import Chaitin.U2.Universal.AIT
+import Chaitin.U2.Uf
 
 /-!
 # U2 is effective
@@ -12,8 +12,6 @@ function (`Uf_partrec`) and its domain is c.e. (`halts_re`).
 -/
 
 namespace Chaitin.U2
-
-open Chaitin.U2.Universal
 
 /-- Register `a`, if `w` halts at step `s + 1`. -/
 def haltReg (s : ℕ) (w : Word) : Option ℕ :=
@@ -61,10 +59,11 @@ theorem haltReg_primrec : Primrec₂ haltReg := by
 
 /-- U2 is a partial computable function. -/
 theorem Uf_partrec : Partrec Uf :=
-  HaltSpec.fn_partrec (H := haltSpec) (fun _ _ => haltsWith_iff) haltReg_primrec
+  HaltSpec.fn_partrec (H := haltSpec) (fun _ _ => haltsWith_iff)
+    Universal.outDec_primrec.to_comp haltReg_primrec.to_comp
 
 /-- The domain of U2 is computably enumerable. -/
 theorem halts_re : REPred Halts :=
-  HaltSpec.halts_re (H := haltSpec) (fun _ _ => haltsWith_iff) haltReg_primrec
+  HaltSpec.halts_re (H := haltSpec) (fun _ _ => haltsWith_iff) haltReg_primrec.to_comp
 
 end Chaitin.U2

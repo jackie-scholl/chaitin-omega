@@ -1,0 +1,123 @@
+import Chaitin.U2.Machine
+
+/-!
+# Facts about runs of U2 programs
+
+Register lemmas, `Reach` (some number of steps) and `Reach1` (at least one), runs that never
+halt, and the halting configuration of a run.
+-/
+
+namespace Chaitin.U2
+
+/-! ## Registers -/
+
+theorem get_put_self {c : Config} {r v : Nat} (h : r < c.regs.size) : (c.put r v).get r = v := by
+  simp [Config.get, Config.put, Array.getElem?_setIfInBounds_self_of_lt h]
+
+theorem get_put_ne {c : Config} {r r' v : Nat} (h : r ≠ r') : (c.put r v).get r' = c.get r' := by
+  simp [Config.get, Config.put, Array.getElem?_setIfInBounds_ne h]
+
+@[simp] theorem size_put (c : Config) (r v : Nat) : (c.put r v).regs.size = c.regs.size := by
+  simp [Config.put]
+
+@[simp] theorem input_put (c : Config) (r v : Nat) : (c.put r v).input = c.input := rfl
+@[simp] theorem pc_put (c : Config) (r v : Nat) : (c.put r v).pc = c.pc := rfl
+@[simp] theorem get_adv (c : Config) (r : Nat) : c.adv.get r = c.get r := rfl
+@[simp] theorem regs_adv (c : Config) : c.adv.regs = c.regs := rfl
+@[simp] theorem input_adv (c : Config) : c.adv.input = c.input := rfl
+@[simp] theorem pc_adv (c : Config) : c.adv.pc = c.pc + 1 := rfl
+@[simp] theorem get_mk (c : Config) (q : Nat) (i : List Bool) (r : Nat) :
+    (⟨q, c.regs, i⟩ : Config).get r = c.get r := rfl
+@[simp] theorem val_reg (c : Config) (r : Nat) : c.val (.reg r) = c.get r := rfl
+@[simp] theorem val_const (c : Config) (k : Nat) : c.val (.const k) = k := rfl
+
+/-! ## Runs -/
+
+theorem run_stopped {P : Program} {c : Config} {n m : Nat} {r : Result}
+    (hr : ∀ c', r ≠ .next c') (h : run P n c = r) (hnm : n ≤ m) : run P m c = r := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hnm
+  rw [run_add, h]
+  cases r <;> simp_all
+
+/-- `c` reaches `c'` in some number of steps. -/
+def Reach (P : Program) (c c' : Config) : Prop := ∃ n, run P n c = .next c'
+
+/-- `c` reaches `c'` in at least one step. -/
+def Reach1 (P : Program) (c c' : Config) : Prop := ∃ n, run P (n + 1) c = .next c'
+
+theorem Reach.refl (P : Program) (c : Config) : Reach P c c := ⟨0, rfl⟩
+
+theorem Reach.trans {P : Program} {a b c : Config} (h1 : Reach P a b) (h2 : Reach P b c) :
+    Reach P a c := by
+  obtain ⟨n, hn⟩ := h1
+  obtain ⟨m, hm⟩ := h2
+  exact ⟨n + m, by rw [run_add, hn]; exact hm⟩
+
+theorem Reach.step {P : Program} {a b c : Config} (h1 : U2.step P a = .next b)
+    (h2 : Reach P b c) : Reach P a c := by
+  obtain ⟨m, hm⟩ := h2
+  exact ⟨m + 1, by simp [run, h1, hm]⟩
+
+theorem Reach1.step {P : Program} {a b c : Config} (h1 : U2.step P a = .next b)
+    (h2 : Reach P b c) : Reach1 P a c := by
+  obtain ⟨m, hm⟩ := h2
+  exact ⟨m, by simp [run, h1, hm]⟩
+
+theorem Reach.of_reach1 {P : Program} {a b : Config} (h : Reach1 P a b) : Reach P a b := by
+  obtain ⟨n, hn⟩ := h; exact ⟨n + 1, hn⟩
+
+theorem Reach1.trans {P : Program} {a b c : Config} (h1 : Reach1 P a b) (h2 : Reach P b c) :
+    Reach1 P a c := by
+  obtain ⟨n, hn⟩ := h1
+  obtain ⟨m, hm⟩ := h2
+  exact ⟨n + m, by rw [Nat.add_right_comm, run_add, hn]; exact hm⟩
+
+theorem Reach.trans1 {P : Program} {a b c : Config} (h1 : Reach P a b) (h2 : Reach1 P b c) :
+    Reach1 P a c := by
+  obtain ⟨n, hn⟩ := h1
+  obtain ⟨m, hm⟩ := h2
+  exact ⟨n + m, by rw [Nat.add_assoc, run_add, hn]; exact hm⟩
+
+/-- A run that gets to `c'` and never halts from there never halts. -/
+theorem run_ne_halt_of_next {P : Program} {n : Nat} {c c' : Config} (h : run P n c = .next c')
+    (h' : ∀ m, run P m c' ≠ .halt) (m : Nat) : run P m c ≠ .halt := by
+  intro hm
+  rcases Nat.le_total m n with hle | hle
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hle
+    rw [run_add, hm] at h
+    cases h
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hle
+    rw [run_add, h] at hm
+    exact h' k hm
+
+theorem run_succ_halt {P : Program} {c0 c : Config} {n : Nat} (h : run P n c0 = .next c)
+    (hs : U2.step P c = .halt) : run P (n + 1) c0 = .halt := by
+  rw [run_add, h]; simp [run, hs]
+
+theorem run_halt_split {P : Program} : ∀ n c, run P n c = .halt →
+    ∃ k c', k < n ∧ run P k c = .next c' ∧ U2.step P c' = .halt
+  | 0, c, h => by simp [run] at h
+  | n + 1, c, h => by
+    simp only [run] at h
+    cases hs : U2.step P c with
+    | next c1 =>
+      rw [hs] at h
+      obtain ⟨k, c', hk, h1, h2⟩ := run_halt_split n c1 h
+      exact ⟨k + 1, c', by omega, by simp [run, hs, h1], h2⟩
+    | halt => exact ⟨0, c, by omega, rfl, hs⟩
+    | fatal => rw [hs] at h; cases h
+    | eof => rw [hs] at h; cases h
+
+/-- A run reaches at most one configuration at which `step` halts. -/
+theorem halt_config_unique {P : Program} {c0 c c' : Config} {n n' : Nat}
+    (h : run P n c0 = .next c) (hs : U2.step P c = .halt)
+    (h' : run P n' c0 = .next c') (hs' : U2.step P c' = .halt) : c = c' := by
+  have early : ∀ {a b d e}, run P a c0 = .next d → U2.step P d = .halt →
+      run P b c0 = .next e → ¬ a < b := fun ha hd hb hab => by
+    simpa [hb] using run_stopped (by simp) (run_succ_halt ha hd) (show _ + 1 ≤ _ from hab)
+  rcases Nat.lt_trichotomy n n' with hl | rfl | hl
+  · exact absurd hl (early h hs h')
+  · rw [h] at h'; cases h'; rfl
+  · exact absurd hl (early h' hs' h)
+
+end Chaitin.U2

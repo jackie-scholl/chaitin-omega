@@ -1,11 +1,10 @@
 import Chaitin.U2.Random.MachinePrimrec
-import Chaitin.U2.Universal.Render
 
 /-!
 # U2's `decode` is primitive recursive
 
-Each parser function is rewritten with eliminators (`build_eq`, `close_eq`, `feed_eq`,
-`feedBit_eq`) and shown primitive recursive. Functions of a symbol (`Code = Fin 16`) or an
+Each parser function is shown primitive recursive through its copy with eliminators
+(`Chaitin.U2.Random.Copies`). Functions of a symbol (`Code = Fin 16`) or an
 opcode are primitive recursive because their domain is finite.
 -/
 
@@ -29,24 +28,8 @@ theorem finishTok_primrec : Primrec₂ finishTok := by
   obtain ⟨n, t⟩ := p
   cases t <;> rfl
 
-def argReg (a : Arg) : Option ℕ := a.elim some fun _ => none
-
 theorem argReg_primrec : Primrec argReg :=
   arg_elim_primrec Primrec.id (Primrec.option_some.comp Primrec.snd).to₂ (Primrec.const none).to₂
-
-/-- `Op.build` with list lookups in place of list patterns. -/
-def buildS : Op → List Arg → Option Instr
-  | .eq, l => if l.length = 3 then
-      (l[0]?.bind argReg).bind fun r => l[1]?.bind fun x =>
-        (l[2]?.bind argReg).map fun t => .eq r x t else none
-  | .set, l => if l.length = 2 then (l[0]?.bind argReg).bind fun r => l[1]?.map (.set r) else none
-  | .add, l => if l.length = 2 then (l[0]?.bind argReg).bind fun r => l[1]?.map (.add r) else none
-  | .read, l => if l.length = 1 then (l[0]?.bind argReg).map .read else none
-
-theorem build_eq (o : Op) (l : List Arg) : o.build l = buildS o l := by
-  cases o <;> rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, l⟩⟩⟩⟩ <;>
-    (try cases a) <;> (try cases b) <;> (try cases c) <;>
-    rfl
 
 section Build
 
@@ -85,25 +68,12 @@ theorem buildS_primrec : Primrec fun p : Op × List Arg => buildS p.1 p.2 := by
       (instr_read_primrec.comp Primrec.snd).to₂) (Primrec.const none)
 
 theorem build_primrec : Primrec₂ Op.build :=
-  buildS_primrec.of_eq fun p => (build_eq p.1 p.2).symm
+  buildS_primrec.of_eq fun p => by rw [build_eq]
 
 /-! ## Reading symbols -/
 
-/-- `close` with eliminators. -/
-def closeS (s : PState) : Option PState :=
-  s.mode.elim none
-    (fun op args tok => (finishTok s.nregs tok).bind fun p =>
-      (op.build (args ++ [p.1])).bind fun i => some ⟨i :: s.done, p.2, .idle⟩)
-    (fun _ => none)
-
-theorem close_eq (s : PState) : s.close = closeS s := by
-  rcases s with ⟨d, n, _ | ⟨op, args, tok⟩ | b⟩
-  · rfl
-  · cases tok <;> rfl
-  · rfl
-
 theorem close_primrec : Primrec PState.close := by
-  refine Primrec.of_eq (f := closeS) ?_ fun s => (close_eq s).symm
+  refine Primrec.of_eq (f := closeS) ?_ fun s => by rw [close_eq]
   unfold closeS
   refine mode_elim_primrec pstate_mode_primrec (Primrec.const none) ?_ (Primrec.const none).to₂
   refine Primrec.option_bind (finishTok_primrec.comp (pstate_nregs_primrec.comp Primrec.fst)
@@ -129,34 +99,6 @@ theorem pstart_primrec : Primrec₂ PState.start := by
       (pstate_nregs_primrec.comp (Primrec.fst.comp Primrec.fst))
       (mode_ops_primrec.comp (Primrec.pair Primrec.snd (Primrec.const ([], .none))))).to₂
 
-/-- `feed` with eliminators. -/
-def feedS (s : PState) (c : Code) : Option PState :=
-  s.mode.elim (s.start c)
-    (fun op args tok =>
-      if c.val < 8 then
-        (tok.elim (some (c.val + 1)) (fun v => some (8 * v + c.val + 1)) fun _ _ => none).bind
-          fun v => if v ≤ s.nregs + 1 then some ⟨s.done, s.nregs, .ops op args (.name v)⟩
-            else none
-      else if c.val = 14 ∨ c.val = 15 then
-        if !(op.slots[args.length]?).getD false then none
-        else tok.elim (some ⟨s.done, s.nregs, .ops op args (.num (c.val - 14) (c.val - 14 == 0))⟩)
-          (fun _ => none)
-          (fun n z => if z then none
-            else some ⟨s.done, s.nregs, .ops op args (.num (2 * n + (c.val - 14)) false)⟩)
-      else if c.val = 9 then
-        (finishTok s.nregs tok).bind fun p =>
-          if args.length + 1 < op.slots.length then
-            some ⟨s.done, p.2, .ops op (args ++ [p.1]) .none⟩
-          else none
-      else (PState.close ⟨s.done, s.nregs, .ops op args tok⟩).bind fun s' => s'.start c)
-    (fun _ => none)
-
-theorem feed_eq (s : PState) (c : Code) : feed s c = feedS s c := by
-  rcases s with ⟨d, n, _ | ⟨op, args, tok⟩ | b⟩
-  · rfl
-  · cases tok <;> rfl
-  · rfl
-
 /-- The context of the `ops` branch of `feedS`. -/
 private abbrev FCtx := (PState × Code) × (Op × List Arg × Tok)
 
@@ -175,7 +117,7 @@ end Feed
 
 theorem feed_primrec : Primrec₂ feed := by
   refine Primrec.of_eq (f := fun p : PState × Code => feedS p.1 p.2) ?_
-    fun p => (feed_eq p.1 p.2).symm
+    fun p => by rw [feed_eq]
   unfold feedS
   refine mode_elim_primrec (pstate_mode_primrec.comp Primrec.fst) pstart_primrec ?_
     (Primrec.const none).to₂
@@ -282,17 +224,9 @@ theorem feedProg_primrec : Primrec₂ BState.feedProg := by
       · simp only [h3, ↓reduceDIte, decode₂_code h3]; rfl
       · simp only [h3, ↓reduceDIte, decode₂_code_none h3]; rfl
 
-/-- `feedBit` with eliminators. -/
-def feedBitS (s : BState) (b : Bool) : Option BState :=
-  s.ps.mode.elim (s.feedProg b) (fun _ _ _ => s.feedProg b)
-    (fun bits => some ⟨⟨s.ps.done, s.ps.nregs, .data (bits ++ [b])⟩, s.n, s.acc⟩)
-
-theorem feedBit_eq (s : BState) (b : Bool) : s.feedBit b = feedBitS s b := by
-  rcases s with ⟨⟨d, n, _ | ⟨op, args, tok⟩ | bits⟩, k, acc⟩ <;> rfl
-
 theorem feedBit_primrec : Primrec₂ BState.feedBit := by
   refine Primrec.of_eq (f := fun p : BState × Bool => feedBitS p.1 p.2) ?_
-    fun p => (feedBit_eq p.1 p.2).symm
+    fun p => by rw [feedBit_eq]
   unfold feedBitS
   refine mode_elim_primrec (pstate_mode_primrec.comp (bstate_ps_primrec.comp Primrec.fst))
     feedProg_primrec (feedProg_primrec.comp (Primrec.fst.comp Primrec.fst)

@@ -1,0 +1,74 @@
+import Chaitin.Computability.EncIn
+import Chaitin.Computability.Machine
+import Chaitin.Computability.Measure
+import Chaitin.Computability.MartinLof
+import Chaitin.Compile.PartrecTM2
+
+/-!
+# Tests for the machine-independent theory
+
+* small values of the word codings;
+* the axioms of the headline theorems.
+-/
+
+namespace Chaitin.Tests
+
+open Chaitin.Random
+
+/-! ## Word codings -/
+
+example : val [true, false, true] = 5 := by decide
+example : num [true, false] = 6 := by decide
+example : numeral 4 5 = [false, true, false, true] := by decide
+example : encIn 2 = [true, true, true, false, false] := by decide
+
+/-! ## Axioms -/
+
+/-- info: 'Chaitin.prefixFree_iff' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms prefixFree_iff
+
+/-- info: 'Chaitin.kraft' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms kraft
+
+/-- info: 'Chaitin.K_le_of_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms K_le_of_computes
+
+/-- info: 'Chaitin.Random.UniversalMachine.of_simulation'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms UniversalMachine.of_simulation
+
+/-- info: 'Chaitin.Random.UniversalMachine.kraft_chaitin'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms UniversalMachine.kraft_chaitin
+
+/-- info: 'Chaitin.Random.UniversalMachine.kraft_chaitin_re'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms UniversalMachine.kraft_chaitin_re
+
+/-- info: 'Chaitin.Random.UniversalMachine.chaitin'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms UniversalMachine.chaitin
+
+/-- info: 'Chaitin.Random.UniversalMachine.omega_mlRandom'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms UniversalMachine.omega_mlRandom
+
+/-- info: 'Chaitin.Random.MLTest.ofCantor'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms MLTest.ofCantor
+
+/-- info: 'Chaitin.Universal.outDec_outVal'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Universal.outDec_outVal
+
+end Chaitin.Tests

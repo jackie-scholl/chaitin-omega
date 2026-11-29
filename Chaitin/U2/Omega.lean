@@ -1,13 +1,15 @@
 import Chaitin.Computability.Kraft
-import Chaitin.U2.Machine
+import Chaitin.U2.ParseFacts
+import Chaitin.U2.RunFacts
 
 /-!
 # Ω of U2
 
 `Ω_U2 = ∑_{w halts} 2^{-|w|}` over the words of U2, where a text of `k` symbols with `m` data
 bits is a word of `4k + m` bits. The domain of U2 is prefix-free (`halts_prefixFree`), so the
-generic facts about `tailOf` in `Chaitin.Computability.Kraft` apply: `Ω_U2 ≤ 1`, and the mass below a prefix
-is at most its weight.
+generic facts about `tailOf` in `Chaitin.Computability.Kraft` apply: the mass below a prefix is at
+most its weight. No word starting with the bit `0` is a program, so `Ω_U2 ≤ 1/2`
+(`omega2_le_half`).
 -/
 
 open scoped ENNReal
@@ -84,39 +86,7 @@ theorem run_app (P : Program) (u : List Bool) :
     | fatal => rw [step_app P c u (by simp [hs]), hs]; rfl
     | eof => rw [hs] at h; exact absurd rfl h
 
-/-- A run that gets to `c'` and never halts from there never halts. -/
-theorem run_ne_halt_of_next {P : Program} {n : Nat} {c c' : Config} (h : run P n c = .next c')
-    (h' : ∀ m, run P m c' ≠ .halt) (m : Nat) : run P m c ≠ .halt := by
-  intro hm
-  rcases Nat.le_total m n with hle | hle
-  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hle
-    rw [run_add, hm] at h
-    cases h
-  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hle
-    rw [run_add, h] at hm
-    exact h' k hm
-
 /-! ## Reading data after `%` -/
-
-theorem foldlM_feedBit_data (u : List Bool) :
-    ∀ (s : BState) (bits : List Bool), s.ps.mode = .data bits →
-      u.foldlM BState.feedBit s = some { s with ps := { s.ps with mode := .data (bits ++ u) } } := by
-  induction u with
-  | nil =>
-    intro s bits h
-    obtain ⟨⟨done, nregs, mode⟩, n, acc⟩ := s
-    simp only at h
-    subst h
-    simp
-  | cons b u ih =>
-    intro s bits h
-    rw [List.foldlM_cons]
-    have : BState.feedBit s b = some { s with ps := { s.ps with mode := .data (bits ++ [b]) } } := by
-      simp [BState.feedBit, h]
-    rw [this]
-    simp only [Option.bind_eq_bind, Option.bind_some]
-    rw [ih _ (bits ++ [b]) rfl]
-    simp
 
 theorem parse_append (w u : Word) : parse (w ++ u) = (parse w).bind (u.foldlM BState.feedBit) := by
   simp [parse, List.foldlM_append]
@@ -134,7 +104,7 @@ theorem decode_append {w : Word} {P : Program} {d : List Bool} (h : decode w = s
     split at h
     · next bits hm =>
       cases h
-      rw [foldlM_feedBit_data u s d hm]
+      rw [foldlM_data s d hm u]
       simp [PState.finish]
     · cases h
 
@@ -170,5 +140,24 @@ noncomputable def Ω_U2 : ℝ≥0∞ := tailOf Halts []
 
 theorem omega2_le_one : Ω_U2 ≤ 1 := by
   simpa [weight, Ω_U2] using tailOf_le_weight halts_prefixFree []
+
+/-! ## `Ω_U2 ≤ 1/2` -/
+
+theorem parse_false : parse [false] = none := by decide
+
+theorem not_halts_nil : ¬ Halts [] := not_halts_of_decode_none (by decide)
+
+/-- No word starting with the bit `0` is a program. -/
+theorem not_halts_false_append (u : Word) : ¬ Halts ([false] ++ u) :=
+  not_halts_of_parse_none parse_false u
+
+/-- The words of U2 start with `1`, so `Ω_U2` is at most the weight of `[true]`. -/
+theorem omega2_le_half : Ω_U2 ≤ 2⁻¹ := by
+  rw [Ω_U2, tailOf_eq, ite_eq_right not_halts_nil, List.nil_append, List.nil_append,
+    tailOf_of_dead not_halts_false_append, zero_add, zero_add]
+  simpa [weight] using tailOf_le_weight halts_prefixFree [true]
+
+theorem omega2_lt_one : Ω_U2 < 1 :=
+  omega2_le_half.trans_lt (ENNReal.inv_lt_one.2 ENNReal.one_lt_two)
 
 end Chaitin.U2

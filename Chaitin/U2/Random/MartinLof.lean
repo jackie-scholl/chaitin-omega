@@ -1,14 +1,14 @@
 import Chaitin.Computability.MartinLof
 import Chaitin.U2.Random.Computable
-import Chaitin.U2.Omega
+import Chaitin.U2.Universal.AIT
+import Chaitin.U2.Digits
 
 /-!
 # Ω_U2 is Martin-Löf random
 
 U2 is a `UniversalMachine` (`U2_universal`): it is partial computable (`Uf_partrec`), its domain
-is prefix-free (`halts_prefixFree`), and `K_invariance` holds with overhead `4·|σ|`. The
-general `UniversalMachine.omega_lt_one` then gives `Ω_U2 < 1`; `omega2_lt_one` is a direct proof
-(no word starting with the bit `0` is a program, so `Ω_U2 ≤ 1/2`). The
+is prefix-free (`halts_prefixFree`), and it runs every partial computable prefix-free machine
+after a fixed program (`U2_ait_universal`). The
 general theorems of `Chaitin.Random` apply: Chaitin's bound (`chaitin`), Kraft–Chaitin
 (`kraft_chaitin`), Schnorr's direction of Levin–Schnorr (`mlRandom_of_K`), and the
 Martin-Löf randomness of the binary expansion `Ω2bit` of `Ω_U2` (`omega_mlRandom`).
@@ -20,51 +20,15 @@ namespace Chaitin.U2
 
 open Chaitin.Random Chaitin.U2.Universal
 
-/-! ## `Ω_U2 < 1` -/
-
-theorem parse_false : parse [false] = none := by decide
-
-theorem not_halts_nil : ¬ Halts [] := not_halts_of_decode_none (by decide)
-
-theorem not_halts_false_append (u : Word) : ¬ Halts ([false] ++ u) :=
-  not_halts_of_parse_none parse_false u
-
-theorem not_halts_of_prefix_false {u v : Word} (h : u ++ v = [false]) : ¬ Halts u := by
-  rcases u with _ | ⟨b, u⟩
-  · exact not_halts_nil
-  · obtain ⟨rfl, hu⟩ := List.cons_eq_cons.1 h
-    obtain ⟨rfl, -⟩ := List.append_eq_nil_iff.1 hu
-    simpa using not_halts_false_append []
-
-theorem omega2_lt_one : Ω_U2 < 1 :=
-  tailOf_nil_lt_one halts_prefixFree (fun _ _ h => not_halts_of_prefix_false h)
-    not_halts_false_append
-
 /-! ## U2 is a universal machine -/
 
-theorem U2_universal : UniversalMachine Uf where
-  partrec := Uf_partrec
-  prefixFree := halts_prefixFree
-  invariance C hC hpf := by
-    obtain ⟨σ, hσ⟩ := K_invariance C hC hpf
-    exact ⟨4 * σ.length, fun y => by exact_mod_cast hσ y⟩
+theorem U2_universal : UniversalMachine Uf :=
+  .of_simulation Uf_partrec halts_prefixFree fun C hC hpf =>
+    let ⟨σ, hσ⟩ := U2_ait_universal C hC hpf
+    ⟨σ.toBits, hσ⟩
 
 /-- The halting probability of `Uf` is `Ω_U2`. -/
 theorem ΩOf_Uf : ΩOf Uf = Ω_U2 := rfl
-
-/-! ## The binary expansion of `Ω_U2` -/
-
-/-- Bit `n` of `Ω_U2` (bit `0` is the coefficient of `1/2`). -/
-noncomputable def Ω2bit (n : ℕ) : Bool := binBit Ω_U2 n
-
-/-- The first `n` bits of `Ω_U2`. -/
-noncomputable def Ω2pre (n : ℕ) : Word := binPre Ω_U2 n
-
-theorem val_Ω2pre_le (n : ℕ) : (val (Ω2pre n) : ℝ≥0∞) ≤ Ω_U2 * 2 ^ n :=
-  val_binPre omega2_lt_one n ▸ binA_le (ne_top_of_lt omega2_lt_one) n
-
-theorem lt_val_Ω2pre (n : ℕ) : Ω_U2 * 2 ^ n < val (Ω2pre n) + 1 :=
-  val_binPre omega2_lt_one n ▸ lt_binA (ne_top_of_lt omega2_lt_one) n
 
 /-! ## Randomness -/
 

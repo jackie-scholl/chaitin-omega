@@ -1,3 +1,5 @@
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Order.Group.Nat
 import Chaitin.U2.Universal.Run
 
 /-!
@@ -37,24 +39,6 @@ def place (A : Nat → Nat) : Nat → List Piece → List Instr
 /-- The program with `N` registers and pieces `fs`, then `%`. -/
 def layout (N : Nat) (fs : List Piece) : Program :=
   ⟨(prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray, N⟩
-
-theorem sum_take_le (l : List Nat) : ∀ k, (l.take k).sum ≤ l.sum := by
-  induction l with
-  | nil => intro k; simp
-  | cons a l ih => intro k; cases k <;> simp [ih]
-
-theorem sum_take_succ (l : List Nat) : ∀ k (h : k < l.length),
-    (l.take (k + 1)).sum = (l.take k).sum + l[k]
-  | 0, h => by
-    cases l with
-    | nil => simp at h
-    | cons a l => simp
-  | k + 1, h => by
-    cases l with
-    | nil => simp at h
-    | cons a l =>
-      simp only [List.take_succ_cons, List.sum_cons, List.getElem_cons_succ]
-      rw [sum_take_succ l k (by simpa using h)]; omega
 
 theorem length_place (A : Nat → Nat) {fs : List Piece} (hl : LenOK fs) :
     ∀ p, (place A p fs).length = (fs.map plen).sum := by
@@ -99,8 +83,8 @@ theorem codeAt_layout (N : Nat) {fs : List Piece} (hl : LenOK fs) (i : Nat) (hi 
   have hj' : j < plen fs[i] := by rw [← hl _ (List.getElem_mem hi)]; exact hj
   have hlt : ((fs.take i).map plen).sum + j < (place (addrs N fs) N fs).length := by
     rw [length_place _ hl]
-    have h1 := sum_take_succ (fs.map plen) i (by simpa using hi)
-    have h2 := sum_take_le (fs.map plen) (i + 1)
+    have h1 := List.sum_take_succ (fs.map plen) i (by simpa using hi)
+    have h2 := ((fs.map plen).take_sublist (i + 1)).sum_le_sum fun _ _ => Nat.zero_le _
     simp only [← List.map_take, List.getElem_map] at h1 h2
     omega
   show (prologue N ++ place (addrs N fs) N fs ++ [Instr.halt]).toArray[addrs N fs i + j]? = _
@@ -123,9 +107,16 @@ theorem addrs_le (N : Nat) (fs : List Piece) (i : Nat) :
     addrs N fs i ≤ addrs N fs fs.length := by
   unfold addrs
   rw [List.take_length]
-  have := sum_take_le (fs.map plen) i
+  have := ((fs.map plen).take_sublist i).sum_le_sum fun _ _ => Nat.zero_le _
   rw [← List.map_take] at this
   omega
+
+/-- Piece `i + 1` starts where piece `i` ends. -/
+theorem addrs_succ (N : Nat) (fs : List Piece) (i : Nat) (hi : i < fs.length) :
+    addrs N fs (i + 1) = addrs N fs i + plen fs[i] := by
+  have h := List.sum_take_succ (fs.map plen) i (by simpa using hi)
+  simp only [← List.map_take, List.getElem_map] at h
+  simp only [addrs, h, Nat.add_assoc]
 
 /-- Every piece label, and the label of the final `%`, is a label of the program. -/
 theorem addrs_lt (N : Nat) {fs : List Piece} (hl : LenOK fs) (i : Nat) :

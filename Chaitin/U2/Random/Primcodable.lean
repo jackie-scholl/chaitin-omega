@@ -16,6 +16,13 @@ open Chaitin
 
 variable {α σ : Type*} [Primcodable α] [Primcodable σ]
 
+/-- An eliminator of a type encoded through `e`: `G` is `F` after `e`. -/
+theorem elim_primrec {T S : Type*} [Primcodable S] (e : T ≃ S) {t : α → T}
+    (ht : letI := Primcodable.ofEquiv S e; Primrec t) {F : α → S → σ} (hF : Primrec₂ F)
+    {G : α → T → σ} (hG : ∀ a x, G a x = F a (e x)) : Primrec fun a => G a (t a) :=
+  letI := Primcodable.ofEquiv S e
+  (hF.comp Primrec.id ((Primrec.of_equiv (e := e)).comp ht)).of_eq fun a => (hG a (t a)).symm
+
 /-! ## Operands -/
 
 def argEquiv : Arg ≃ ℕ ⊕ ℕ where
@@ -32,8 +39,7 @@ def Arg.elim {τ : Sort*} (f g : ℕ → τ) : Arg → τ
 
 theorem arg_elim_primrec {x : α → Arg} {f g : α → ℕ → σ} (hx : Primrec x)
     (hf : Primrec₂ f) (hg : Primrec₂ g) : Primrec fun a => (x a).elim (f a) (g a) :=
-  ((sum_elim₂ hf hg).comp Primrec.id ((Primrec.of_equiv (e := argEquiv)).comp hx)).of_eq
-    fun a => by cases x a <;> rfl
+  elim_primrec argEquiv hx (sum_elim₂ hf hg) fun _ x => by cases x <;> rfl
 
 theorem arg_reg_primrec : Primrec Arg.reg :=
   (Primrec.of_equiv_symm (e := argEquiv)).comp Primrec.sumInl
@@ -80,10 +86,9 @@ theorem instr_elim_primrec {i : α → Instr} {eq : α → ℕ → Arg → ℕ �
     (hread : Primrec₂ read) (hhalt : Primrec halt) :
     Primrec fun a => (i a).elim (eq a) (set a) (add a) (read a) (halt a) := by
   have hu : Primrec₂ fun a (_ : Unit) => halt a := (hhalt.comp Primrec.fst).to₂
-  have h := sum_elim₂ heq <| sum_elim₂ hset <| sum_elim₂ hadd <| sum_elim₂ hread hu
-  refine (h.comp Primrec.id ((Primrec.of_equiv (e := instrEquiv)).comp hi)).of_eq
-    fun a => ?_
-  cases i a <;> rfl
+  exact elim_primrec instrEquiv hi
+    (sum_elim₂ heq <| sum_elim₂ hset <| sum_elim₂ hadd <| sum_elim₂ hread hu)
+    fun _ x => by cases x <;> rfl
 
 theorem instr_ofS_primrec : Primrec instrEquiv.symm := Primrec.of_equiv_symm
 
@@ -167,10 +172,8 @@ theorem result_elim_primrec {r : α → Result} {next : α → Config → σ} {h
   have hb : Primrec₂ fun a (b : Bool) => bif b then halt a else fatal a :=
     Primrec.cond Primrec.snd (hhalt.comp Primrec.fst) (hfatal.comp Primrec.fst)
   have he : Primrec₂ fun a (_ : Unit) => eof a := (heof.comp Primrec.fst).to₂
-  have h := sum_elim₂ hnext (sum_elim₂ hb he)
-  refine (h.comp Primrec.id ((Primrec.of_equiv (e := resultEquiv)).comp hr)).of_eq
-    fun a => ?_
-  cases r a <;> rfl
+  exact elim_primrec resultEquiv hr (sum_elim₂ hnext (sum_elim₂ hb he))
+    fun _ x => by cases x <;> rfl
 
 theorem result_next_primrec : Primrec Result.next :=
   (Primrec.of_equiv_symm (e := resultEquiv)).comp Primrec.sumInl
@@ -207,9 +210,8 @@ theorem tok_elim_primrec {t : α → Tok} {none : α → σ} {name : α → ℕ 
     (hname : Primrec₂ name) (hnum : Primrec₂ fun a (p : ℕ × Bool) => num a p.1 p.2) :
     Primrec fun a => (t a).elim (none a) (name a) (num a) := by
   have hu : Primrec₂ fun a (_ : Unit) => none a := (hnone.comp Primrec.fst).to₂
-  refine ((sum_elim₂ hu (sum_elim₂ hname hnum)).comp Primrec.id
-    ((Primrec.of_equiv (e := tokEquiv)).comp ht)).of_eq fun a => ?_
-  cases t a <;> rfl
+  exact elim_primrec tokEquiv ht (sum_elim₂ hu (sum_elim₂ hname hnum))
+    fun _ x => by cases x <;> rfl
 
 theorem tok_name_primrec : Primrec Tok.name :=
   ((Primrec.of_equiv_symm (e := tokEquiv)).comp
@@ -240,9 +242,8 @@ theorem mode_elim_primrec {m : α → Mode} {idle : α → σ}
     (hdata : Primrec₂ data) :
     Primrec fun a => (m a).elim (idle a) (ops a) (data a) := by
   have hu : Primrec₂ fun a (_ : Unit) => idle a := (hidle.comp Primrec.fst).to₂
-  refine ((sum_elim₂ hu (sum_elim₂ hops hdata)).comp Primrec.id
-    ((Primrec.of_equiv (e := modeEquiv)).comp hm)).of_eq fun a => ?_
-  cases m a <;> rfl
+  exact elim_primrec modeEquiv hm (sum_elim₂ hu (sum_elim₂ hops hdata))
+    fun _ x => by cases x <;> rfl
 
 theorem mode_ops_primrec :
     Primrec fun p : Op × List Arg × Tok => Mode.ops p.1 p.2.1 p.2.2 :=
