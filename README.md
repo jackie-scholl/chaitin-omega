@@ -30,7 +30,7 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 |---|---|
 | `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U` (namespace `Chaitin`; `Chaitin.Random` for randomness, `Chaitin.Universal` for compiling universal programs): `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet, `tailOf` and `tailOf_nil_lt_one` (`Kraft`); the prefix complexity `K` and `K_le_of_prefix` (`Output`); a partial computable function run for a bounded time, `boundedEval` (`Evaln`); words as numbers (`val`, `num`) and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn`, `onEncIn` and `turing_of_ait` (`EncIn`); a machine as a partial function, `HaltSpec.fn`, partial computable when its output register is primitive recursive (`Machine`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`); `coverMeasure` is the fair-coin product measure of the open set a test level generates (`coverMeasure_eq` in `Measure`); and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
 | `Chaitin/Compile/*.lean` | machine-independent pieces of the compilers from Mathlib's machines, shared by U2 and `U` (namespace `Chaitin.Universal`): stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal`, read back by `outDec` (`outDec_outVal`, `PartrecTM2`) |
-| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`), its soundness `DeadSound` (`deadFrom_sound`) and its compiled form `DeadFast` (`deadFrom_eq_fast`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), the first bits of Ω_U2 from a certificate `Digits` (`Ω2pre_of_bounds`), and the certificates `Examples` |
+| `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`), its soundness `DeadSound` (`deadFrom_sound`) and its compiled form `DeadFast` (`deadFrom_eq_fast`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), the first bits of Ω_U2 from a certificate `Digits` (`Ω2pre_of_bounds`), the dead check on unfinished text `TextDead` (`textDead`, `exploreTPX`, `u2BoundsPotX`), its soundness `TextDeadSound` (`done_prefix_body`, `textDead_sound`, `omega2_bounds_potX`) and `TextDeadTests`, and the certificates `Examples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
 | `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 bits with the check for unreachable `%` (`U2Omega56` to `U2Omega68`), and the kernel-checked 44-bit ones, without the check and with it (`U2Omega44`, `U2Omega44Dead`) |
@@ -244,6 +244,44 @@ its data, with Brent's cycle detection (Brent 1980) in the same state (`brentS`)
 from the start for each longer data prefix. `exploreDR_eq` proves that it gives exactly the
 tally of `exploreD`, so every certificate is unchanged. Most of the remaining time goes to the
 check for unreachable `%` at each read past the data.
+
+**Dead unfinished text.** At a text prefix cut inside the program, the finished instructions
+start the body of every program that completes it (`done_prefix_body`), and every run starts at
+label 0 with every register 0. `textDead` (`Chaitin/U2/TextDead.lean`) runs the abstract
+interpretation of `deadFrom` over the finished code from there, and fails wherever the run might
+leave it: at a label past it, at `%`, and at a jump whose target could be past it (the final size
+is unknown, so such a label might be `%`). If the closed set never leaves the finished code, no
+completion halts, for any data, and the whole subtree has mass 0 (`textDead_sound`,
+`tailOf_textDead`). Registers that later instructions add start at 0 and the finished code never
+touches them, so the abstract start has the current register count; the proof pads it with
+`exact 0` up to the program's. Most finished code is ruled out first by two concrete runs on
+all-zero and all-one data (`textEscapes`), which lose nothing: when one of them leaves the
+finished code, the abstract search fails too.
+
+`exploreTPX` is `exploreTP` with a check `chk : TextCheck` (`PState → Bool`) at each text child:
+a child it accepts adds nothing and is not walked. Any check with `TextCheck.Sound chk` (no word
+through an accepted state halts) gives `omega2_bounds_potX_with`; `omega2_bounds_potX` uses
+`textCheck`, which runs `textDead` (cap 8, budget 2000) only where an instruction was just
+finished (`PState.atBoundary`). The verdict depends only on the finished code, so this loses
+nothing against checking every state, and up to 60 bits caps of 8 and 64 prove the same. A
+concrete run of the finished code adds nothing either: with exact values the abstract search
+follows it, and raising the cap to 1000 changes nothing at 52 bits. Caching by the finished code
+helps only among siblings: the text determines the finished code, except that the four opcodes
+after a state finish the same instruction, so one verdict could serve all four. `omega2_bounds_36_x` in
+`TextDeadTests` is a small certificate. `lake exe omega u2-bounds-x r fuel cap budget k [tcap]
+[tbudget]` compares the bounds without and with the check, in units of `2^{-(r+k)}`:
+
+| `r`, `k` | open text | gap | text states walked | complete programs reached | bits |
+|---|---|---|---|---|---|
+| 52, 0 | 3777 → 3484 (−7.8%) | 26038 → 25745 | 414987 → 369911 (−11%) | 43617 → 39311 | 36 → 36 |
+| 52, 4 | 60426 → 55741 (−7.8%) | 70809 → 66124 | same as `k = 0` | same | 38 → 38 |
+| 56, 0 | 24586 → 21171 (−13.9%) | 56553 → 53138 | 1448392 → 1267893 (−12%) | 79457 → 73873 | 38 → 38 |
+| 56, 4 | 393373 → 338736 (−13.9%) | 425306 → 370669 | same as `k = 0` | same | 41 → 41 |
+| 60, 0 | 40578 → 36326 (−10.5%) | 324136 → 319884 | 4213130 → 3642233 (−14%) | 432252 → 376003 | 41 → 41 |
+| 60, 4 | 649247 → 581201 (−10.5%) | 1124974 → 1056928 | same as `k = 0` | same | 43 → 43 |
+
+The lower bounds and the still-reading mass do not change: the complete programs below dead text
+were already settled by `deadFrom`.
 
 **Chunked certificates.** `lake exe omega u2-chunks r k root [slices] [fuel]` writes the
 certificate for text depth `r` and margin `k` as modules under `root/Chaitin/U2/Chunks/` (target

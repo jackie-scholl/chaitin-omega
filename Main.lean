@@ -3,6 +3,7 @@ import Chaitin.U2.Count
 import Chaitin.U2.Potential
 import Chaitin.U2.Jobs
 import Chaitin.U2.ProfileCli
+import Chaitin.U2.TextDead
 
 /-!
 The machine U2:
@@ -18,7 +19,8 @@ The machine U2:
   margin `k` (default 0) it walks the data of complete programs to `depth + k` bits, in units of
   `2^{-(depth+k)}`. `u2-bounds-dead` does the same with open text at full weight
   (`u2TallyDeadWith`, `omega2_bounds_dead_with`), and `u2-bounds-plain` with neither the check
-  nor the potential (`u2Tally`, `omega2_bounds`).
+  nor the potential (`u2Tally`, `omega2_bounds`). `u2-bounds-x … [k] [tcap] [tbudget]` compares
+  `u2-bounds` without and with the dead check on unfinished text (`Chaitin.U2.TextDead`).
 * `lake exe omega u2-profile r k [top] [fuel] [cap] [budget]` (`Chaitin.U2.Profile`) shows where
   the gap and the time of `u2-bounds r fuel cap budget k` go. Untrusted.
 
@@ -80,6 +82,28 @@ def u2BoundsCmd (mode : BoundsMode) (depth fuel cap budget margin : Nat) : IO Un
   IO.println s!"{t.halt} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
   IO.println s!"  gap {hi - t.halt} / 2^{n}: open text {text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
   IO.println (sharedLine n t.halt hi)
+
+/-! ### `u2-bounds-x` -/
+
+/-- `u2-bounds` without and with the dead check on unfinished text (`Chaitin.U2.exploreTPX`), the
+check run at instruction boundaries (`textCheckWith tcap tbudget`, proved by
+`omega2_bounds_potX_with`) and at every text state (`all`): bounds, the split of the gap, and
+the text states walked and complete programs reached. -/
+def u2BoundsXCmd (depth fuel cap budget margin tcap tbudget : Nat) : IO Unit := do
+  let n := depth + margin
+  let runs : List (String × U2.TextCheck) :=
+    [("no text check", fun _ => false), ("boundary check", U2.textCheckWith tcap tbudget),
+     ("check at every state", fun s => U2.textDead tcap tbudget s)]
+  for (name, chk) in runs do
+    let t0 ← IO.monoMsNow
+    let t := U2.u2TallyPotXWith chk cap budget fuel depth margin
+    let hi := t.hiPot
+    let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
+    let (nt, np) := U2.textNodesX chk depth U2.PState.init
+    IO.println s!"{name}: {t.halt} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
+    IO.println s!"  gap {hi - t.halt} / 2^{n}: open text {(t.text + U2.potD - 1) / U2.potD} (raw {t.text} / 2^32), complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
+    IO.println s!"  text states walked {nt}, complete programs reached {np}"
+    IO.println (sharedLine n t.halt hi)
 
 /-! ### `u2-chunks` -/
 
@@ -498,6 +522,7 @@ def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
 def usage : String :=
   "usage: omega (u2-table [maxBits] [fuel] | u2-bounds [depth] [fuel] [cap] [budget] [k] | " ++
   "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel] | " ++
+  "u2-bounds-x [depth] [fuel] [cap] [budget] [k] [tcap] [tbudget] | " ++
   "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads] | " ++
   "u2-profile r k [top] [fuel] [cap] [budget])\n" ++
   "  `u2-estimate` estimates the time and result of `u2-chunks r k` from sampled runs, within\n" ++
@@ -517,6 +542,9 @@ def main (args : List String) : IO Unit := do
   | some "u2-bounds-dead" =>
     u2BoundsCmd .dead (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) 0
   | some "u2-bounds-plain" => u2BoundsCmd .plain (num 1 44) (num 2 1000) 0 0 0
+  | some "u2-bounds-x" =>
+    u2BoundsXCmd (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) (num 5 0)
+      (num 6 U2.textCap) (num 7 U2.textBudget)
   | some "u2-chunks" =>
     match (args[3]? : Option String) with
     | some root => u2Chunks (num 1 76) (num 2 0) root (num 4 32) (num 5 1000)
