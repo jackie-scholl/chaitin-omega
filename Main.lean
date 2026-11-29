@@ -3,7 +3,7 @@ import Chaitin.Explore
 import Chaitin.Count
 import Chaitin.Potential
 import Chaitin.U2.Count
-import Chaitin.U2.Explore
+import Chaitin.U2.Potential
 
 /-!
 * `lake exe omega table [maxBits] [fuel]` enumerates every word of at most `maxBits` bits and
@@ -23,11 +23,12 @@ import Chaitin.U2.Explore
   (`Chaitin.U2.countU2`) next to Table 2 of Calude & Dinneen (2007), and the binary digits of
   the partial sums `Ω^k_{U2}`.
 * `lake exe omega u2-bounds [depth] [fuel] [cap] [budget]` prints the bounds on `Ω_U2` from
-  every word of at most `depth` bits with the check for unreachable `%`
-  (`Chaitin.U2.u2TallyDeadWith`; the certificates use the defaults `deadCap` and `deadBudget`,
-  proved sound by `omega2_bounds_dead`), how the gap splits, and the bits of `Ω_U2` that the
-  interval fixes.
-  `u2-bounds-plain` does the same without the check (`u2Tally`, `omega2_bounds`).
+  every word of at most `depth` bits with the check for unreachable `%` and the potential bound
+  on open text (`Chaitin.U2.u2TallyPotWith`; the certificates use the defaults `deadCap` and
+  `deadBudget`, proved sound by `omega2_bounds_pot`), how the gap splits, and the bits of `Ω_U2`
+  that the interval fixes. `u2-bounds-dead` does the same with open text at full weight
+  (`u2TallyDeadWith`, `omega2_bounds_dead`), and `u2-bounds-plain` with neither the check nor
+  the potential (`u2Tally`, `omega2_bounds`).
 -/
 
 open Chaitin
@@ -266,10 +267,15 @@ def u2Table (maxLen fuel : Nat) : IO Unit := do
 
 /-! ### `u2-bounds` -/
 
-def u2BoundsCmd (dead : Bool) (depth fuel cap budget : Nat) : IO Unit := do
+/-- `mode`: 0 neither the check nor the potential, 1 the check, 2 both. -/
+def u2BoundsCmd (mode : Nat) (depth fuel cap budget : Nat) : IO Unit := do
   let t0 ← IO.monoMsNow
-  let t := if dead then U2.u2TallyDeadWith cap budget fuel depth else U2.u2Tally fuel depth
-  let hi := t.hi
+  let t := match mode with
+    | 0 => U2.u2Tally fuel depth
+    | 1 => U2.u2TallyDeadWith cap budget fuel depth
+    | _ => U2.u2TallyPotWith cap budget fuel depth
+  let text := if mode ≥ 2 then (t.text + U2.potD - 1) / U2.potD else t.text
+  let hi := if mode ≥ 2 then t.hiPot else t.hi
   let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
   let d := 2 ^ depth
   let agree := (List.range (depth + 1)).takeWhile fun k => t.halt * 2 ^ k / d = hi * 2 ^ k / d
@@ -277,7 +283,7 @@ def u2BoundsCmd (dead : Bool) (depth fuel cap budget : Nat) : IO Unit := do
   let bits := binDigits t.halt d k
   let zeros := (bits.toList.takeWhile (· == '0')).length
   IO.println s!"{t.halt} / 2^{depth} ≤ Ω_U2 ≤ {hi} / 2^{depth}   ({t1 - t0} ms)"
-  IO.println s!"  gap {hi - t.halt} / 2^{depth}: open text {t.text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
+  IO.println s!"  gap {hi - t.halt} / 2^{depth}: open text {text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
   IO.println s!"  the endpoints share {k} leading bits, {k - zeros} significant: 0.{bits}"
 
 def main (args : List String) : IO Unit := do
@@ -288,8 +294,10 @@ def main (args : List String) : IO Unit := do
   | some "table" => table (num 1 42) (num 2 100)
   | some "u2-table" => u2Table (num 1 50) (num 2 10000)
   | some "u2-bounds" =>
-    u2BoundsCmd true (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget)
-  | some "u2-bounds-plain" => u2BoundsCmd false (num 1 44) (num 2 1000) 0 0
+    u2BoundsCmd 2 (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget)
+  | some "u2-bounds-dead" =>
+    u2BoundsCmd 1 (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget)
+  | some "u2-bounds-plain" => u2BoundsCmd 0 (num 1 44) (num 2 1000) 0 0
   | some "chunks" =>
     match (args[3]? : Option String) with
     | some root => chunks (num 1 56) (num 2 3) root (num 4 100) (num 5 100)

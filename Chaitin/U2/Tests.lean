@@ -1,5 +1,6 @@
 import Chaitin.U2.Count
 import Chaitin.U2.Explore
+import Chaitin.U2.Potential
 
 /-!
 # Tests for U2
@@ -220,6 +221,47 @@ All of these agree with Table 2 of the paper.
 `feed` with `countU2`. -/
 #guard (bruteU2 29 1000).toList ==
   [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72]
+
+/-! ## The potential bound on open text, derived by hand
+
+A key's index is `157 · nregs + m`, with `m = 0` at `idle` and
+`m = 1 + 13 · (3 · op + slot) + tok` in an operand, where `op` is `=`, `&`, `+`, `!` = 0–3 and
+`tok` is 0 for none, `v + 1` for the name of rank `v`, 11 for a constant other than `0` and
+12 for the constant `0`. So there are `9 · 157 = 1413` keys.
+
+The accepted symbols, at the states after:
+* the empty text: `%` and the 4 opcodes (5);
+* `&`, with no register yet: only `a` (1);
+* `&a`: only `,`, since `&a` is not an instruction (1);
+* `&a,`: `a`, `b`, `0`, `1` (4);
+* `&a,0`: `%` and the 4 opcodes, since `0` takes no more digits (5);
+* `&a,1`: `0`, `1`, `%` and the 4 opcodes (7);
+* `!a`: `%` and the 4 opcodes (5).
+
+One round of value iteration from `potD = 2^32` everywhere gives `2^28` per accepted symbol.
+After two rounds, `&a,0` (one register) has `(potD + 4 · 2 · 2^28) / 16 = 3 · 2^27`: `%` gives
+`potD`, and each opcode a key that accepts the two letters `a` and `b`. -/
+
+def stateOf (s : String) : PState := ((parse (Text.ofString s).toBits).map (·.ps)).getD PState.init
+
+def acceptedCount (k : PState) : Nat := ((List.finRange 16).filter fun c => (feed k c).isSome).length
+
+#guard allKeys.length == 1413
+#guard allKeys.zipIdx.all fun (k, i) => k.kidx == some i
+#guard ["", "&", "&a", "&a,", "&a,0", "&a,1", "!a"].map (acceptedCount ∘ stateOf) == [5, 1, 1, 4, 5, 7, 5]
+#guard ["", "&", "&a,", "&a,0", "&a,1", "!a"].map (fun s => (stateOf s).kidx) ==
+  [some 0, some 40, some 210, some 222, some 221, some 120]
+#guard ["", "&", "&a,", "&a,0", "&a,1", "!a"].map (fun s => (mkPotTable 1).potT (stateOf s)) ==
+  [5 * 2 ^ 28, 2 ^ 28, 4 * 2 ^ 28, 5 * 2 ^ 28, 7 * 2 ^ 28, 5 * 2 ^ 28]
+#guard (mkPotTable 2).potT (stateOf "&a,0") == 3 * 2 ^ 27
+/- Data mode, and a state without an index, get the full weight. -/
+#guard (mkPotTable 2).potT (stateOf "%") == potD
+#guard (mkPotTable 2).potT ⟨[], 9, .idle⟩ == potD
+/- The table that is `potD` everywhere is a super-solution (16 symbols at most); the one that is
+`0` everywhere is not (`%` alone gives `potD`). -/
+#guard (PotTable.mk (Array.replicate 1413 potD)).ok
+#guard !(PotTable.mk (Array.replicate 1413 0)).ok
+#guard (mkPotTable potRounds).ok
 
 /-! ## Frozen regression values: 30–52 bits
 
