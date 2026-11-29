@@ -1,24 +1,60 @@
-import Chaitin.U2.ProfileCli
-import Chaitin.U2.DataBound
+import Chaitin.U2.Best
+import Std.Data.HashMap
 
 /-!
-`omega u2-headroom r extra [top]`: how much of the open text charge of `u2-bounds-b r` a sharper
-potential could remove. Untrusted CLI code: it is not used by any proof.
+`omega u2-headroom r extra [top]`: how much of the open text charge of the full walk to depth `r`
+a sharper potential could remove. Untrusted CLI code: it is not used by any proof.
 
-At each open text leaf of `u2-bounds-b r` (a text prefix with `b < 4` bits left and parser state
-`s`), the charge is `2^b · pot s`, in units of `2^{-r} / potD`. Below the leaf, `exploreTPB` with
-`b + extra` bits gives an interval on the true mass (halting words found plus data-mode lower
+At each open text leaf of the walk to depth `r` (a text prefix with `b < 4` bits left and parser
+state `s`), the charge is `2^b · pot s`, in units of `2^{-r} / potD`. Below the leaf, the
+combined explorer `exploreTB` with `b + extra` bits, both thresholds `0`, no text check and no
+lower potential gives an interval on the true mass (halting words found plus data-mode lower
 bounds, and that plus whatever is still open). The ratio of the interval to the charge is what an
 ideal potential would charge instead. It prints the totals, and the ratios by parser key.
 
 `omega u2-hfrac L extra` prints, per text length up to `L` symbols, the mass of the complete
-texts and the interval on the halting mass below them (data walked `extra` bits, with the
-data-mode bounds).
+texts and the interval on the halting mass below them (data walked `extra` bits by
+`exploreDBtS`, with the data-mode bounds).
 -/
 
 namespace Chaitin.U2.Headroom
 
-open Chaitin.U2 Chaitin.U2.Profile
+open Chaitin.U2
+
+/-- `x` with `d` decimals. -/
+def fmt (x : Float) (d : Nat := 2) : String :=
+  let m := 10 ^ d
+  let i := (x * m.toFloat).round.toUInt64.toNat
+  let f := toString (i % m)
+  s!"{i / m}.{String.ofList (List.replicate (d - f.length) '0')}{f}"
+
+def pct (x total : Float) : String := if total ≤ 0 then "-" else fmt (100 * x / total) ++ "%"
+
+def pad (w : Nat) (s : String) : String := String.ofList (List.replicate (w - s.length) ' ') ++ s
+
+def nameOf (v : Nat) : String :=
+  let rec go (fuel v : Nat) (acc : List Char) : List Char :=
+    match fuel with
+    | 0 => acc
+    | f + 1 => if v == 0 then acc else go f ((v - 1) / 8) (symbols.getD ((v - 1) % 8) '?' :: acc)
+  String.ofList (go 8 v [])
+
+def opChar : Op → Char
+  | .eq => '=' | .set => '&' | .add => '+' | .read => '!'
+
+/-- A parser key: the registers so far, then the instruction in progress with `R` for each
+finished operand and the token in progress (`·` none, a name, `0`, or `1…` for a constant). -/
+def showKey (s : PState) : String :=
+  let m := match s.mode with
+    | .idle => "idle"
+    | .data _ => "data"
+    | .ops op args tok =>
+      let t := match tok with
+        | .none => "·"
+        | .name v => nameOf v
+        | .num _ z => if z then "0" else "1…"
+      String.ofList [opChar op] ++ String.join (args.map fun _ => "R,") ++ t
+  s!"{s.nregs} regs, {m}"
 
 structure Acc where
   charge : Nat := 0
@@ -58,7 +94,6 @@ structure HEnv where
   extra : Nat
   pot : PState → Nat
   dead : DeadCheck
-  mkT : TableMaker
   byKey : IO.Ref (Std.HashMap Nat Acc)
   byDone : IO.Ref (Std.HashMap Nat Acc)
   total : IO.Ref Acc
@@ -76,11 +111,12 @@ partial def walk (e : HEnv) : Nat → PState → IO Unit
         | none => walk e b s'
   | b, s => do
     let charge := 2 ^ (b + e.extra) * e.pot s
-    let t := exploreTPB e.dead e.mkT dbLazy 1000 e.pot 0 (b + e.extra) s
+    let t := exploreTB e.dead (fun _ => false) potD u2Charger 1000 e.pot (fun _ => 0) 0 0
+      (b + e.extra) s
     let Q := progQ s
     let q := (dataBound Q dbDefault 0 (Array.replicate Q.nregs 0)).1
     let flo := 2 ^ (b + e.extra) * (q * fAt e.F s / potD)
-    let a : Acc := ⟨charge, (potD * t.halt + t.blo), (potD * (t.halt + t.data + t.undec) + t.text + t.bhi), 1, flo⟩
+    let a : Acc := ⟨charge, potD * t.halt + t.dlo, potD * (t.halt + t.undec) + t.text + t.dhi, 1, flo⟩
     let i := (s.kidx.filter (· < allKeys.length)).getD allKeys.length
     e.byKey.modify fun h => h.alter i fun o => some ((o.getD {}).add a)
     e.byDone.modify fun h => h.alter s.done.length fun o => some ((o.getD {}).add a)
@@ -92,8 +128,7 @@ def u2Headroom (r extra top : Nat) : IO Unit := do
   let tb := mkPotTable potRounds
   let ok := tb.ok
   let e : HEnv := {
-    extra, pot := tb.potIf ok, dead := fun P pc regs => deadFrom P deadCap deadBudget pc regs,
-    mkT := fun P pc regs => mkTable P dbDefault pc regs,
+    extra, pot := tb.potIf ok, dead := u2Dead,
     byKey := ← IO.mkRef {}, byDone := ← IO.mkRef {}, total := ← IO.mkRef {},
     F := fIter 300 (Array.replicate allKeys.length 0) }
   walk e r PState.init
@@ -115,7 +150,7 @@ def u2Headroom (r extra top : Nat) : IO Unit := do
 
 /-! ## Halting fraction by text length -/
 
-partial def hwalk (dead : DeadCheck) (mk : TableMaker) (extra : Nat)
+partial def hwalk (dead : DeadCheck) (extra : Nat)
     (acc : IO.Ref (Array (Nat × Nat × Nat))) : Nat → Nat → PState → IO Unit
   | 0, _, _ => pure ()
   | b + 1, n, s => do
@@ -125,14 +160,13 @@ partial def hwalk (dead : DeadCheck) (mk : TableMaker) (extra : Nat)
       | some s' =>
         match s'.finish with
         | some (P, d) =>
-          let t := exploreDBS dead mk dbLazy P 1000 extra d
-          acc.modify fun a => a.modify (n + 1) fun (k, lo, hi) => (k + 1, lo + (potD * t.halt + t.blo), hi + (potD * (t.halt + t.data + t.undec) + t.text + t.bhi))
-        | none => hwalk dead mk extra acc b (n + 1) s'
+          let t := exploreDBtS dead potD u2Charger 0 P 1000 extra d
+          acc.modify fun a => a.modify (n + 1) fun (k, lo, hi) => (k + 1, lo + (potD * t.halt + t.dlo), hi + (potD * (t.halt + t.undec) + t.text + t.dhi))
+        | none => hwalk dead extra acc b (n + 1) s'
 
 def u2HaltFrac (L extra : Nat) : IO Unit := do
   let acc ← IO.mkRef (Array.replicate (L + 1) (0, 0, 0))
-  hwalk (fun P pc regs => deadFrom P deadCap deadBudget pc regs)
-    (fun P pc regs => mkTable P dbDefault pc regs) extra acc L 0 PState.init
+  hwalk u2Dead extra acc L 0 PState.init
   let a ← acc.get
   let u := (potD * 2 ^ extra).toFloat
   IO.println s!"u2-hfrac L {L} extra {extra}: per text length n (symbols), complete texts, their mass 2^-4n·count, halting mass / text mass lo..hi"

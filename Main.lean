@@ -1,13 +1,6 @@
 import Chaitin.Cli
 import Chaitin.U2.Count
-import Chaitin.U2.Potential
-import Chaitin.U2.Jobs
-import Chaitin.U2.ProfileCli
-import Chaitin.U2.TextDead
-import Chaitin.U2.DataBound
-import Chaitin.U2.Adaptive
 import Chaitin.U2.HeadroomCli
-import Chaitin.U2.LowPot
 import Chaitin.U2.Best
 
 /-!
@@ -16,36 +9,19 @@ The machine U2:
 * `lake exe omega u2-table [maxBits] [fuel]` (or `table`) prints the exact halting counts of the
   machine U2 (`Chaitin.U2.countU2`) next to Table 2 of Calude & Dinneen (2007), and the binary
   digits of the partial sums `Ω^k_{U2}`.
-* `lake exe omega u2-bounds [depth] [fuel] [cap] [budget] [k]` (or `bounds`) prints the bounds on
-  `Ω_U2` from every word of at most `depth` bits with the check for unreachable `%` and the
-  potential bound on open text (`Chaitin.U2.u2TallyPotWith`, proved sound for any `cap` and
-  `budget` by `omega2_bounds_potK_with`; the certificates use the defaults `deadCap` and
-  `deadBudget`), how the gap splits, and the bits of `Ω_U2` that the interval fixes. With a data
-  margin `k` (default 0) it walks the data of complete programs to `depth + k` bits, in units of
-  `2^{-(depth+k)}`. `u2-bounds-dead` does the same with open text at full weight
-  (`u2TallyDeadWith`, `omega2_bounds_dead_with`), and `u2-bounds-plain` with neither the check
-  nor the potential (`u2Tally`, `omega2_bounds`). `u2-bounds-x … [k] [tcap] [tbudget]` compares
-  `u2-bounds` without and with the dead check on unfinished text (`Chaitin.U2.TextDead`).
-* `lake exe omega u2-profile r k [top] [fuel] [cap] [budget]` (`Chaitin.U2.Profile`) shows where
-  the gap and the time of `u2-bounds r fuel cap budget k` go. Untrusted.
-* `lake exe omega u2-bounds-b [depth] [fuel] [cap] [budget] [k] [lazy] [loRounds] [hiRounds]`
-  is `u2-bounds` with the bounds on the halting mass in data mode at the runs still reading
-  (`Chaitin.U2.u2TallyPotB`, `omega2_bounds_potB_with`); `cap`, `budget` and the rounds are those
-  of `dataBound`, and the check for unreachable `%` keeps its defaults.
-* `lake exe omega u2-bounds-l [depth] [fuel] [k] [qcap] [qbudget] [qrounds]` prints
-  `u2-bounds-b` and the same with the lower bound on open text (`Chaitin.U2.u2TallyPotLQ`,
-  `omega2_bounds_potLQ`), with precision `−log2(hi − lo)` and the ratio of the run times; the
-  `q…` knobs are those of `dataLo` in `qOf`.
+* `lake exe omega u2-best R t td [fuel]` (or `u2-bounds`, `bounds`) prints the bounds of the
+  combined explorer (`Chaitin.U2.u2TallyBest`, `omega2_bounds_best`) with depth at most `R`: a
+  text prefix stops when its open mass is below `2^{-t}`, a data prefix when it is below
+  `2^{-td}`. It has the check for unreachable `%`, the dead check on unfinished text, the
+  potential on open text from above and `potLo` from below, and `dataBound` with one table per
+  program.
+* `lake exe omega u2-run R t td [fuel] [jobs]` runs the proved bounds function
+  `u2JobsFromBest` with its jobs evaluated in parallel (`omega2_bounds_jobsBest`).
+* `u2-chunks-best R t td root [slices] [fuel]` writes a chunked certificate for the job value
+  `u2JobValBest`, and `u2-estimate-best R t td [samples] [threads]` estimates its cost and result
+  from sampled runs (untrusted).
 * `lake exe omega u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`,
   untrusted) measure how much of the open text charge is real halting mass.
-* `lake exe omega u2-adaptive R t td [fuel]` prints the bounds of the adaptive explorer
-  (`Chaitin.U2.u2TallyA`, `omega2_bounds_adaptive`) with depth at most `R`: a text prefix stops
-  when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
-* `lake exe omega u2-best R t td [fuel]` is `u2-adaptive` with the dead check on unfinished text,
-  `dataBound` with one table per program and the lower bound on open text `potLo`
-  (`Chaitin.U2.u2TallyBest`, `omega2_bounds_best`).
-  `u2-chunks-best R t td root [slices] [fuel]` and `u2-estimate-best R t td [samples] [threads]`
-  are `u2-chunks` and `u2-estimate` for its job value (`u2JobValBest`).
 -/
 
 open Chaitin Chaitin.Cli
@@ -78,124 +54,10 @@ def u2Table (maxLen fuel : Nat) : IO Unit := do
   unless r.samples.isEmpty do
     IO.println s!"undecided samples: {r.samples}"
 
-/-! ### `u2-bounds` -/
-
-/-- What the explorer uses beyond full weight for every open prefix. -/
-inductive BoundsMode where
-  /-- Neither the check for unreachable `%` nor the potential (`u2Tally`). -/
-  | plain
-  /-- The check (`u2TallyDeadWith`). -/
-  | dead
-  /-- The check and the potential (`u2TallyPotWith`). -/
-  | pot
-
-def u2BoundsCmd (mode : BoundsMode) (depth fuel cap budget margin : Nat) : IO Unit := do
-  let t0 ← IO.monoMsNow
-  let t := match mode with
-    | .plain => U2.u2Tally fuel depth
-    | .dead => U2.u2TallyDeadWith cap budget fuel depth
-    | .pot => U2.u2TallyPotWith cap budget fuel depth margin
-  let (text, hi, n) := match mode with
-    | .pot => ((t.text + U2.potD - 1) / U2.potD, t.hiPot, depth + margin)
-    | _ => (t.text, t.hi, depth)
-  -- Branching on `hi` forces the tally before the second clock read.
-  let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
-  IO.println s!"{t.halt} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
-  IO.println s!"  gap {hi - t.halt} / 2^{n}: open text {text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
-  IO.println (sharedLine n t.halt hi)
-
-/-! ### `u2-bounds-x` -/
-
-/-- `u2-bounds` without and with the dead check on unfinished text (`Chaitin.U2.exploreTPX`), the
-check run at instruction boundaries (`textCheckWith tcap tbudget`, proved by
-`omega2_bounds_potX_with`) and at every text state (`all`): bounds, the split of the gap, and
-the text states walked and complete programs reached. -/
-def u2BoundsXCmd (depth fuel cap budget margin tcap tbudget : Nat) : IO Unit := do
-  let n := depth + margin
-  let runs : List (String × U2.TextCheck) :=
-    [("no text check", fun _ => false), ("boundary check", U2.textCheckWith tcap tbudget),
-     ("check at every state", fun s => U2.textDead tcap tbudget s)]
-  for (name, chk) in runs do
-    let t0 ← IO.monoMsNow
-    let t := U2.u2TallyPotXWith chk cap budget fuel depth margin
-    let hi := t.hiPot
-    let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
-    let (nt, np) := U2.textNodesX chk depth U2.PState.init
-    IO.println s!"{name}: {t.halt} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
-    IO.println s!"  gap {hi - t.halt} / 2^{n}: open text {(t.text + U2.potD - 1) / U2.potD} (raw {t.text} / 2^32), complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
-    IO.println s!"  text states walked {nt}, complete programs reached {np}"
-    IO.println (sharedLine n t.halt hi)
-
-/-! ### `u2-bounds-b` -/
-
-/-- `u2-bounds` with `dataBound` at the runs still reading at the cutoff (`u2TallyPotB`, sound by
-`omega2_bounds_potB_with`). -/
-def u2BoundsBCmd (depth fuel cap budget margin lazy loR hiR : Nat) : IO Unit := do
-  let t0 ← IO.monoMsNow
-  let prm : U2.DBParams := ⟨cap, budget, loR, hiR⟩
-  let t := U2.u2TallyPotB U2.deadCap U2.deadBudget prm lazy fuel depth margin
-  let n := depth + margin
-  let lo := t.lo
-  let hi := t.hi
-  let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
-  IO.println s!"{lo} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
-  IO.println s!"  gap {hi - lo} / 2^{n}: open text {(t.text + U2.potD - 1) / U2.potD}, data-mode bounds {(t.bhi - t.blo + U2.potD - 1) / U2.potD}, still reading without a bound {t.data}, undecided after {fuel} steps {t.undec}"
-  IO.println (sharedLine n lo hi)
-
-/-! ### `u2-bounds-l` -/
-
-/-- `u2-bounds-b` and the same with the lower bound `potLo` on the open text (`u2TallyPotL`,
-sound by `omega2_bounds_potL_with`). -/
-def fmtRatio (a b : Nat) : String :=
-  if b == 0 then "-" else
-  let i := (a.toFloat / b.toFloat * 100).round.toUInt64.toNat
-  let f := toString (i % 100)
-  s!"{i / 100}.{if f.length < 2 then "0" ++ f else f}"
-
-/-- `-log2((hi - lo) / 2^n)`, two decimals. -/
-def precisionStr (n lo hi : Nat) : String :=
-  if hi ≤ lo then "∞" else
-  let x := n.toFloat - (hi - lo).toFloat.log2
-  let i := (x * 100).round.toUInt64.toNat
-  let f := toString (i % 100)
-  s!"{i / 100}.{if f.length < 2 then "0" ++ f else f}"
-
-def u2BoundsLCmd (depth fuel margin qcap qbudget qrounds : Nat) : IO Unit := do
-  let n := depth + margin
-  let up (x : Nat) := (x + U2.potD - 1) / U2.potD
-  let t0 ← IO.monoMsNow
-  let b := U2.u2TallyPotB U2.deadCap U2.deadBudget U2.dbDefault U2.dbLazy fuel depth margin
-  let t1 ← if b.hi == 0 then IO.monoMsNow else IO.monoMsNow
-  let l := U2.u2TallyPotLQ U2.deadCap U2.deadBudget U2.dbDefault ⟨qcap, qbudget, qrounds, 0⟩ U2.dbLazy fuel depth margin
-  let t2 ← if l.hi == 0 then IO.monoMsNow else IO.monoMsNow
-  IO.println s!"u2-bounds-b: {b.lo} / 2^{n} ≤ Ω_U2 ≤ {b.hi} / 2^{n}   ({t1 - t0} ms)"
-  IO.println s!"  gap {b.hi - b.lo}: open text {up b.text}, data-mode bounds {up (b.bhi - b.blo)}, still reading {b.data}, undecided {b.undec}"
-  IO.println (sharedLine n b.lo b.hi)
-  IO.println s!"  precision {precisionStr n b.lo b.hi}"
-  IO.println s!"u2-bounds-l: {l.lo} / 2^{n} ≤ Ω_U2 ≤ {l.hi} / 2^{n}   ({t2 - t1} ms)"
-  let tlo := l.blo - b.blo
-  IO.println s!"  gap {l.hi - l.lo}: open text {up b.text} above, {tlo / U2.potD} below (left {up (b.text - tlo)}), data-mode bounds {up (b.bhi - b.blo)}, still reading {l.data}, undecided {l.undec}"
-  IO.println (sharedLine n l.lo l.hi)
-  IO.println s!"  precision {precisionStr n l.lo l.hi}; time ratio {fmtRatio (t2 - t1) (t1 - t0)}"
-
-/-! ### `u2-adaptive` -/
-
-/-- The threshold for open mass below `2^{-t}`, in the units `2^{-R} / potD` of `exploreTA`. -/
-def u2Thresh (R t : Nat) : Nat := 2 ^ (R + 32) / 2 ^ t
-
-def u2AdaptiveCmd (R t td fuel : Nat) : IO Unit := do
-  let t0 ← IO.monoMsNow
-  let x := U2.u2TallyA fuel R (u2Thresh R t) (u2Thresh R td)
-  let lo := x.lo U2.potD
-  let hi := x.hi U2.potD
-  let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
-  IO.println s!"{lo} / 2^{R} ≤ Ω_U2 ≤ {hi} / 2^{R}   ({t1 - t0} ms)"
-  let up (n : Nat) := (n + U2.potD - 1) / U2.potD
-  IO.println s!"  gap {hi - lo} / 2^{R}: open text {up x.text}, data leaves {up (x.dhi - x.dlo)}, undecided after {fuel} steps {x.undec}"
-  IO.println s!"  nodes: text {x.tnodes}, data {x.dnodes}"
-  IO.println (sharedLine R lo hi)
-
 /-! ### `u2-best` -/
+
+/-- The threshold for open mass below `2^{-t}`, in the units `2^{-R} / potD` of `exploreTB`. -/
+def u2Thresh (R t : Nat) : Nat := 2 ^ (R + 32) / 2 ^ t
 
 def u2BestCmd (R t td fuel : Nat) : IO Unit := do
   let t0 ← IO.monoMsNow
@@ -249,9 +111,9 @@ def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
   IO.println (sharedLine R lo hi)
   IO.println s!"  by omega2_bounds_jobsBest: u2JobsFromBest {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (runSplits {R} {target}) 0"
 
-/-! ### `u2-chunks` -/
+/-! ### `u2-chunks-best` -/
 
-/-- What `u2-chunks` and `u2-chunks-best` write: the job value, its slice statements and the root
+/-- What `u2-chunks-best` writes: the job value, its slice statements and the root
 module. -/
 structure ChunkMode (τ : Type) where
   base : String
@@ -285,8 +147,6 @@ def jobCosts {τ : Type} (m : ChunkMode τ) (shift : Nat) (jobs : Array U2.Job) 
   tasks.mapM fun t => do IO.ofExcept (← IO.wait t)
 
 def showPath (p : List Nat) : String := "[" ++ ", ".intercalate (p.map toString) ++ "]"
-
-def showTally (t : U2.Tally) : String := s!"⟨{t.halt}, {t.text}, {t.data}, {t.undec}⟩"
 
 def showATally (t : U2.ATally) : String :=
   s!"⟨{t.halt}, {t.undec}, {t.text}, {t.dlo}, {t.dhi}, {t.tnodes}, {t.dnodes}⟩"
@@ -336,40 +196,6 @@ def chunkAxioms (base : String) (names : Array String) (thm : String) : String :
 def chunkHaves (base step : String) (names : Array String) : String :=
   String.join ((List.range names.size).reverse.map fun i =>
     s!"  have e{i} := {step} {base}.{names[i]!}.chunk e{i + 1}\n")
-
-def u2Mode (fuel k depth : Nat) : ChunkMode U2.Tally :=
-  let base := s!"D{depth}K{k}"
-  { base, header := s!"-- u2-chunks fuel {fuel} k {k} depth {depth}", cmd := s!"u2-chunks {depth} {k}",
-    imp := "Chaitin.U2.Jobs",
-    n := depth + k, val := U2.u2JobVal fuel k, force := fun x => x.halt + x.text == 0
-    stmt := fun a n v =>
-      s!"theorem chunk : u2ChunkSum {fuel} {k} {depth} splits {a} {n} = {showTally v} := by native_decide"
-    read := fun l =>
-      if l.startsWith "theorem chunk : u2ChunkSum" then
-        match numsOf (String.ofList (l.toList.drop 27)) with
-        | [f, kk, d, a, n, h, t, dd, u] =>
-          if f == fuel && kk == k && d == depth then some (a, n, ⟨h, t, dd, u⟩) else none
-        | _ => none
-      else none
-    top := fun names vals cuts njobs =>
-      let total := vals.foldr (· + ·) 0
-      let imports := String.join (names.toList.map fun c => s!"import Chaitin.U2.Chunks.{base}.{c}\n")
-      let m := names.size
-      s!"import Chaitin.U2.JobsSound\n{imports}\n" ++
-      s!"/-! The certificate for Ω_U2 with text of at most {depth} bits and data to {depth + k} " ++
-      s!"bits, from {m} slices of\nthe {njobs} jobs of `{base}.splits`, written by " ++
-      s!"`omega u2-chunks {depth} {k}`. Build it with\n`lake build Chaitin.U2.Chunks.{base}`. -/\n\n" ++
-      s!"open scoped ENNReal\n\nnamespace Chaitin.U2.Chunks\n\nopen Chaitin.U2\n\n" ++
-      s!"theorem {base}.length : (u2Jobs {base}.splits {depth}).length = {njobs} := by native_decide\n\n" ++
-      s!"theorem {base}.total :\n    u2JobsFrom {fuel} {k} {depth} {base}.splits 0 = {showTally total} := by\n" ++
-      s!"  have e{m} : u2JobsFrom {fuel} {k} {depth} {base}.splits {(cuts.back?.map fun (a, n) => a + n).getD 0} = 0 :=\n" ++
-      s!"    u2JobsFrom_of_length (Nat.le_of_eq {base}.length)\n{chunkHaves base "u2JobsFrom_step" names}  exact e0.trans rfl\n\n" ++
-      s!"theorem omega2_bounds_{base} :\n    ({total.halt} : ℝ≥0∞) / 2 ^ ({depth} + {k}) ≤ Ω_U2 ∧ " ++
-      s!"Ω_U2 ≤ {total.hiPot} / 2 ^ ({depth} + {k}) :=\n  omega2_bounds_jobs {base}.total rfl rfl\n\n" ++
-      chunkAxioms base names s!"omega2_bounds_{base}" ++
-      s!"end Chaitin.U2.Chunks\n"
-    summary := fun t =>
-      (t.halt, t.hiPot, s!"open text {(t.text + U2.potD - 1) / U2.potD}, still reading {t.data}, undecided {t.undec}") }
 
 /-- The combined job value with thresholds `E` and `Ed` (`u2-best R t td`). -/
 def u2BestMode (fuel R t td : Nat) : ChunkMode U2.ATally :=
@@ -511,13 +337,10 @@ def chunksWith {τ : Type} [Add τ] [Zero τ] (m : ChunkMode τ) (depth : Nat)
   IO.println (sharedLine m.n lo hi)
   IO.println s!"wrote {dir}/ and {top}; build with `lake build Chaitin.U2.Chunks.{base}`"
 
-def u2Chunks (depth k : Nat) (root : System.FilePath) (slices fuel : Nat) : IO Unit :=
-  chunksWith (u2Mode fuel k depth) depth root slices
-
 def u2ChunksBest (R t td : Nat) (root : System.FilePath) (slices fuel : Nat) : IO Unit :=
   chunksWith (u2BestMode fuel R t td) R root slices
 
-/-! ### `u2-estimate` -/
+/-! ### `u2-estimate-best` -/
 
 /-- Each job's time in nanoseconds and tally with `shift` fewer text bits, in parallel. -/
 def u2JobProxies (jv : U2.Job → U2.Tally) (shift : Nat) (jobs : Array U2.Job) :
@@ -588,9 +411,9 @@ def shuffle (a : Array Nat) (g : StdGen) : Array Nat × StdGen := Id.run do
     g := g'
   return (a, g)
 
-/-- Estimate the cost and the result of a chunked certificate (`u2-chunks r k`, or
-`u2-chunks-best`) with the job value `jv` in units of `2^{-n}`, without running it: build a frontier
-as `u2-chunks` does (a finer one, so that the sample has more jobs), time and tally every job with `shift` fewer text bits, stratify the jobs by
+/-- Estimate the cost and the result of a chunked certificate (`u2-chunks-best`) with the job
+value `jv` in units of `2^{-n}`, without running it: build a frontier as `u2-chunks-best` does (a
+finer one, so that the sample has more jobs), time and tally every job with `shift` fewer text bits, stratify the jobs by
 that cost, run a random sample (seeded) from every stratum at the full depth within a time
 budget, and scale the sampled times and tallies up to all jobs. Untrusted: nothing here is a
 proof. -/
@@ -749,10 +572,6 @@ def u2EstimateWith (label : String) (jv : U2.Job → U2.Tally) (r n samples thre
   (← IO.getStdout).flush
   if unfinished > 0 then IO.Process.exit 0
 
-def u2Estimate (r k samples threads fuel : Nat) : IO Unit :=
-  u2EstimateWith s!"u2-estimate r {r} k {k} fuel {fuel}" (U2.u2JobVal fuel k) r (r + k) samples
-    threads fuel
-
 /-- The combined job value as a `Tally` for the estimate: the lower charges (data leaves and
 open text) go to the lower bound, and the width of all charges to the open text. -/
 def bestAsTally (x : U2.ATally) : U2.Tally :=
@@ -764,55 +583,27 @@ def u2EstimateBest (R t td samples threads fuel : Nat) : IO Unit :=
     threads fuel
 
 def usage : String :=
-  "usage: omega (u2-table [maxBits] [fuel] | u2-bounds [depth] [fuel] [cap] [budget] [k] | " ++
-  "u2-bounds-b [depth] [fuel] [cap] [budget] [k] [lazy] [loRounds] [hiRounds] | " ++
-  "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel] | " ++
-  "u2-bounds-x [depth] [fuel] [cap] [budget] [k] [tcap] [tbudget] | " ++
-  "u2-bounds-l [depth] [fuel] [k] [qcap] [qbudget] [qrounds] | " ++
-  "u2-headroom r extra [top] | u2-hfrac L extra | " ++
-  "u2-adaptive R t td [fuel] | " ++
-  "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads] | " ++
-  "u2-best R t td [fuel] | u2-chunks-best R t td root [slices] [fuel] | " ++
+  "usage: omega (u2-table [maxBits] [fuel] | u2-best R t td [fuel] | " ++
+  "u2-run R t td [fuel] [jobs] | u2-chunks-best R t td root [slices] [fuel] | " ++
   "u2-estimate-best R t td [samples] [threads] | " ++
-  "u2-profile r k [top] [fuel] [cap] [budget])\n" ++
-  "  `u2-estimate` estimates the time and result of `u2-chunks r k` from sampled runs, within\n" ++
-  "  3 minutes; it is untrusted (timings and sampling, not a proof).\n" ++
-  "  `u2-profile` shows where the gap and the time of `u2-bounds r … k` go (untrusted).\n" ++
-  "  `table` and `bounds` are `u2-table` and `u2-bounds`."
+  "u2-headroom r extra [top] | u2-hfrac L extra)\n" ++
+  "  `u2-estimate-best` estimates the time and result of `u2-chunks-best R t td` from sampled\n" ++
+  "  runs, within 3 minutes; it is untrusted (timings and sampling, not a proof).\n" ++
+  "  `table` is `u2-table`, and `u2-bounds` and `bounds` are `u2-best`."
 
 def main (args : List String) : IO Unit := do
   let num (i : Nat) (dflt : Nat) := (args[i]? >>= String.toNat?).getD dflt
   match args[0]? with
   | some "u2-table" | some "table" => u2Table (num 1 50) (num 2 10000)
-  | some "u2-bounds" | some "bounds" =>
-    u2BoundsCmd .pot (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) (num 5 0)
-  | some "u2-bounds-b" =>
-    u2BoundsBCmd (num 1 44) (num 2 1000) (num 3 U2.dbDefault.cap) (num 4 U2.dbDefault.budget)
-      (num 5 0) (num 6 U2.dbLazy) (num 7 U2.dbDefault.loRounds) (num 8 U2.dbDefault.hiRounds)
-  | some "u2-bounds-dead" =>
-    u2BoundsCmd .dead (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) 0
-  | some "u2-bounds-plain" => u2BoundsCmd .plain (num 1 44) (num 2 1000) 0 0 0
-  | some "u2-bounds-x" =>
-    u2BoundsXCmd (num 1 44) (num 2 1000) (num 3 U2.deadCap) (num 4 U2.deadBudget) (num 5 0)
-      (num 6 U2.textCap) (num 7 U2.textBudget)
-  | some "u2-chunks" =>
-    match (args[3]? : Option String) with
-    | some root => u2Chunks (num 1 76) (num 2 0) root (num 4 32) (num 5 1000)
-    | none => IO.println "usage: omega u2-chunks depth k root [slices] [fuel]"
-  | some "u2-adaptive" => u2AdaptiveCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
-  | some "u2-best" => u2BestCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
+  | some "u2-best" | some "u2-bounds" | some "bounds" =>
+    u2BestCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
   | some "u2-run" => u2RunCmd (num 1 60) (num 2 (num 1 60)) (num 3 0) (num 4 1000) (num 5 300)
-  | some "u2-estimate" => u2Estimate (num 1 76) (num 2 4) (num 3 256) (num 4 0) 1000
   | some "u2-estimate-best" =>
     u2EstimateBest (num 1 72) (num 2 72) (num 3 0) (num 4 256) (num 5 0) 1000
   | some "u2-chunks-best" =>
     match (args[4]? : Option String) with
     | some root => u2ChunksBest (num 1 72) (num 2 72) (num 3 0) root (num 5 32) (num 6 1000)
     | none => IO.println "usage: omega u2-chunks-best R t td root [slices] [fuel]"
-  | some "u2-profile" =>
-    U2.Profile.u2Profile (num 1 52) (num 2 0) (num 3 30) (num 4 1000) (num 5 U2.deadCap)
-      (num 6 U2.deadBudget)
-  | some "u2-bounds-l" => u2BoundsLCmd (num 1 44) (num 2 1000) (num 3 0) (num 4 64) (num 5 2000) (num 6 200)
   | some "u2-headroom" => U2.Headroom.u2Headroom (num 1 40) (num 2 16) (num 3 20)
   | some "u2-hfrac" => U2.Headroom.u2HaltFrac (num 1 12) (num 2 16)
   | _ => IO.println usage

@@ -12,8 +12,8 @@ import Chaitin.U2.LowPot
 * `hmass_straight_one`: from a configuration followed only by instructions without `=` up to a
   final `%`, every run halts (mass `1`); `hmass_straight`: the program `B R %`, `R` without `=`,
   halts with at least the mass of `B %`.
-* `qOf_sound`, `slSound_iter`, `tailOf_ge_potLo`: the lower bound.
-* `exploreTPL_sound`, `exploreTPLC_eq` and `omega2_bounds_potL`.
+* `qOf_sound`, `slSound_iter`, `tailOf_ge_potLo`: the lower bound, used by the combined
+  explorer (`Chaitin.U2.omega2_bounds_best`).
 -/
 
 open scoped ENNReal
@@ -924,142 +924,10 @@ theorem tailOf_ge_potLoWith (n : Nat) (prm : DBParams) {p : Word} {s : PState}
       _ = _ := by ring
   · simp
 
-/-- `tailOf_ge_potLoWith` for the table of the explorer. -/
+/-- `tailOf_ge_potLoWith` for the table `slTable`. -/
 theorem tailOf_ge_potLo {prm : DBParams} {p : Word} {s : PState}
     (hp : parse p = some ⟨s, 0, 0⟩) (hm : ∀ bits, s.mode ≠ .data bits) :
     weight p * potLoWith slTable prm s ≤ tailOf Halts p * potD :=
   tailOf_ge_potLoWith slRounds prm hp hm
-
-/-! ## The explorer -/
-
-/-- **The explorer with both potentials is sound** for any `pot` that bounds the mass below
-open text from above and any `potL` that bounds it from below, both in units of `1 / potD`. -/
-theorem exploreTPL_sound {dead : DeadCheck} (hdead : dead.Sound) {mk : TableMaker}
-    (hmk : mk.Sound) (lazy fuel : Nat) {pot potL : PState → Nat}
-    (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      tailOf Halts p * potD ≤ weight p * pot s)
-    (hlo : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      weight p * potL s ≤ tailOf Halts p * potD) (k : Nat) :
-    ∀ (b : Nat) (s : PState) (p : Word),
-    parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      (exploreTPL dead mk lazy fuel pot potL k b s).Bounds p (p.length + (b + k))
-  | b + 4, s, p, hp, hm => by
-    rw [exploreTPL]
-    have hc : ∀ c : Code, (match feed s c with
-        | none => 0
-        | some s' =>
-          match s'.finish with
-          | some (P, d) => exploreDBS dead mk lazy P fuel (b + k) d
-          | none => exploreTPL dead mk lazy fuel pot potL k b s' : TallyB).Bounds (p ++ c.toBits)
-            (p.length + (b + 4 + k)) := by
-      intro c
-      have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
-        rw [parse_append, hp, Option.bind_some, parse_toBits hm]
-      have hl : p.length + (b + 4 + k) = (p ++ c.toBits).length + (b + k) := by
-        simp [toBits_length]; omega
-      cases hf : feed s c with
-      | none =>
-        rw [hf] at hpc
-        exact TallyB.bounds_dead (not_halts_of_parse_none hpc) _
-      | some s' =>
-        rw [hf] at hpc
-        simp only
-        cases hfin : s'.finish with
-        | some x =>
-          obtain ⟨P, d⟩ := x
-          simp only
-          rw [hl]
-          exact exploreDBS_sound hdead hmk lazy P fuel (b + k) d _ (by simp [decode, hpc, hfin])
-        | none =>
-          simp only
-          rw [hl]
-          refine exploreTPL_sound hdead hmk lazy fuel hpot hlo k b s' _ (by simpa using hpc) ?_
-          intro bits h
-          simp [PState.finish, h] at hfin
-    rw [TallyB.Bounds, tailOf_eq_codes hp hm, cast_foldr_add TallyB.loS TallyB.zero_loS
-      TallyB.add_loS, cast_foldr_add TallyB.hiS TallyB.zero_hiS TallyB.add_hiS]
-    simp only [← List.sum_map_mul_right]
-    exact ⟨List.sum_le_sum fun c _ => (hc c).1, List.sum_le_sum fun c _ => (hc c).2⟩
-  | 0, s, p, hp, hm | 1, s, p, hp, hm | 2, s, p, hp, hm | 3, s, p, hp, hm =>
-    leaf _ s p hp hm (by simp [exploreTPL])
-where
-  leaf (b : Nat) (s : PState) (p : Word) (hp : parse p = some ⟨s, 0, 0⟩)
-      (hm : ∀ bits, s.mode ≠ .data bits) {t : TallyB}
-      (ht : t = ⟨0, 2 ^ b * pot s, 0, 0, 2 ^ b * potL s, 0⟩) : t.Bounds p (p.length + b) := by
-    subst ht
-    refine ⟨le_trans (le_of_eq ?_) (hlo p s hp hm), (hpot p s hp hm).trans_eq ?_⟩
-    · simp only [TallyB.loS, mul_zero, zero_add]
-      rw [weight_eq p b]
-      push_cast
-      ring
-    · simp only [TallyB.hiS, add_zero, mul_zero, zero_add]
-      rw [weight_eq p b]
-      push_cast
-      ring
-
-/-- The cached explorer is `exploreTPL` with `potLoWith F prm`. -/
-theorem exploreTPLC_eq (dead : DeadCheck) (mk : TableMaker) (lazy fuel : Nat) (pot : PState → Nat)
-    (F : Array Nat) (prm : DBParams) (k : Nat) :
-    ∀ b (qc : List Instr × Nat) (s : PState), qc = (s.done, qOf prm s.done) →
-      exploreTPLC dead mk lazy fuel pot F prm k b qc s =
-        exploreTPL dead mk lazy fuel pot (potLoWith F prm) k b s
-  | b + 4, qc, s, hq => by
-    rw [exploreTPLC, exploreTPL]
-    congr 1
-    funext c acc
-    congr 1
-    cases feed s c with
-    | none => rfl
-    | some s' =>
-      simp only
-      cases s'.finish with
-      | some x => rfl
-      | none =>
-        simp only
-        refine exploreTPLC_eq dead mk lazy fuel pot F prm k b _ s' ?_
-        unfold qCache
-        split
-        · next h =>
-          rw [hq] at h ⊢
-          simp only at h
-          rw [h]
-        · rfl
-  | 0, qc, s, h | 1, qc, s, h | 2, qc, s, h | 3, qc, s, h => by
-    subst h
-    simp [exploreTPLC, exploreTPL, potLoWith]
-
-/-- **Bounds on `Ω_U2` with the lower bound on open text**, data-mode bounds (`dataBound` with
-`prm`, and `qprm` for `qOf`), the potential, the check for unreachable `%` capped at `T` with
-search budget `budget`, and a data margin of `k` bits: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)`. -/
-theorem omega2_bounds_potLQ (T budget : Nat) (prm qprm : DBParams) (lazy fuel r k : Nat) :
-    let t := u2TallyPotLQ T budget prm qprm lazy fuel r k
-    (t.lo : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi : ℝ≥0∞) / 2 ^ (r + k) := by
-  intro t
-  have he : t = exploreTPL (fun P pc regs => deadFrom P T budget pc regs)
-      (fun P pc regs => mkTable P prm pc regs) lazy fuel
-      ((mkPotTable potRounds).potIf (mkPotTable potRounds).ok) (potLoWith slTable qprm) k r
-      PState.init :=
-    exploreTPLC_eq _ _ _ _ _ _ _ _ r _ _ rfl
-  have hs := exploreTPL_sound (deadFrom_check_sound (T := T) (budget := budget))
-    (mkTable_maker_sound prm) lazy fuel
-    (fun _ _ hp hm => tailOf_le_pot (mkPotTable potRounds) hp hm)
-    (fun _ _ hp hm => tailOf_ge_potLo (prm := qprm) hp hm) k r PState.init [] rfl (by intro bits h; cases h)
-  simp only [List.length_nil, zero_add] at hs
-  rw [he]
-  exact omega2_bounds_of_boundsB hs
-
-theorem omega2_bounds_potL_with (T budget : Nat) (prm : DBParams) (lazy fuel r k lo hi : Nat)
-    (h : u2BoundsPotLWith T budget prm lazy fuel r k = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ (r + k) := by
-  simp only [u2BoundsPotLWith, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_potLQ T budget prm prm lazy fuel r k
-
-/-- **Bounds on `Ω_U2` with the lower bound on open text** (`potLo`), data-mode bounds, the
-potential, the check for unreachable `%` and a data margin of `k` bits:
-`lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)`. -/
-theorem omega2_bounds_potL (fuel r k lo hi : Nat) (h : u2BoundsPotL fuel r k = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ (r + k) :=
-  omega2_bounds_potL_with deadCap deadBudget dbDefault dbLazy fuel r k lo hi h
 
 end Chaitin.U2

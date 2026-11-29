@@ -24,12 +24,8 @@ the trivial bound.
 state without an index, and `0` for a rejected symbol. `Chaitin.U2.tailOf_le_potT` then proves
 `tail p · potD ≤ 2^{-|p|} · T(key of p)` at a symbol boundary.
 
-`exploreTP` (`Chaitin.U2.Explore`) with `pot := tb.potIf tb.ok` uses that bound at the open text
-prefixes instead of their full weight; its `text` field is in units of `2^{-r} / potD`. It also
-takes a *data margin* `k`: the text is cut at `r` bits as before, but the data of a complete
-program is walked to `r + k` bits, and every field is in units of `2^{-(r+k)}`. Almost every run still reading at `r` bits
-halts within a few more data bits, so `k` moves their mass from the upper to the lower bound.
-Soundness: `Chaitin.U2.omega2_bounds_potK` (and `omega2_bounds_pot` for `k = 0`).
+The combined explorer (`Chaitin.U2.Best`) charges open text prefixes with `u2Pot`
+(`Chaitin.U2.Jobs`), which is `tb.potIf tb.ok` for this table.
 -/
 
 namespace Chaitin.U2
@@ -132,31 +128,5 @@ def mkPotTable (rounds : Nat) : PotTable :=
 is a separate argument so that the check runs once, not at every leaf. -/
 def PotTable.potIf (tb : PotTable) (ok : Bool) (s : PState) : Nat :=
   if ok then tb.potT s else potD
-
-/-! ## The explorer with the potential -/
-
-/-- The upper bound of a tally of `exploreTP`, in units of `2^{-(r+k)}`, rounding the open text
-up. -/
-def Tally.hiPot (t : Tally) : Nat := t.halt + t.data + t.undec + (t.text + potD - 1) / potD
-
-/-- The tally of every word with at most `r` bits of text and `r + k` bits in all, with `deadFrom`
-and the potential, in units of `2^{-(r+k)}`. -/
-def u2TallyPotWith (T budget fuel r k : Nat) : Tally :=
-  let tb := mkPotTable potRounds
-  let ok := tb.ok
-  exploreTP (fun P pc regs => deadFrom P T budget pc regs) fuel (tb.potIf ok) k r PState.init
-
-def u2TallyPotK (fuel r k : Nat) : Tally := u2TallyPotWith deadCap deadBudget fuel r k
-
-/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potK_with`). -/
-def u2BoundsPotWith (T budget fuel r k : Nat) : Nat × Nat :=
-  let t := u2TallyPotWith T budget fuel r k
-  (t.halt, t.hiPot)
-
-/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potK`). -/
-def u2BoundsPotK (fuel r k : Nat) : Nat × Nat := u2BoundsPotWith deadCap deadBudget fuel r k
-
-/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_pot`). -/
-def u2BoundsPot (fuel r : Nat) : Nat × Nat := u2BoundsPotK fuel r 0
 
 end Chaitin.U2

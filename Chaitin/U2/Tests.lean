@@ -3,6 +3,7 @@ import Chaitin.U2.Explore
 import Chaitin.U2.Potential
 import Chaitin.U2.Jobs
 import Chaitin.U2.DataBound
+import Chaitin.U2.Best
 
 /-!
 # Tests for U2
@@ -278,30 +279,18 @@ def acceptedCount (k : PState) : Nat := ((List.finRange 16).filter fun c => (fee
 #guard !(PotTable.mk (Array.replicate 1413 0)).ok
 #guard (mkPotTable potRounds).ok
 
-/-! ## The data margin, derived by hand
+/-! ## Open text, derived by hand
 
-`exploreTP … k b s` walks 4-bit symbols while at least 4 text bits are left and the data of a
-complete program to `b + k` bits; a unit is `2^{-(r+k)}`. With the potential `1` everywhere an
-open text prefix with `b` bits left counts `2^(b+k)`. The 5 symbols accepted after `!a` are `%`
-and the 4 opcodes; with 4 bits left, each opcode leaves 0 text bits, so it counts `2^k`.
-* `!a%` with `k = 0` reads past its empty data: `1` still reading. With `k = 1` both data bits
-  halt (`2`), and with `k = 2` all four 2-bit extensions halt (`4`), though only 1 bit is read:
-  each counts `2^{k-1}`.
-* `!a!a%` reads 2 bits: with `k = 1` both 1-bit prefixes still read (`2`); with `k = 2` all four
-  halt (`4`).
-* The empty text with 4 bits: `%` halts with every one of the `2^k` data extensions counted
-  (it reads nothing, and the word `%` weighs `2^k` units), and the 4 opcodes are open. -/
+`exploreT … b s` walks 4-bit symbols while at least 4 text bits are left and the data of a
+complete program to `b` bits; an open text prefix with `b` bits left counts `2^b`. The 5 symbols
+accepted after `!a` are `%` and the 4 opcodes; with 4 bits left, each opcode leaves 0 text bits,
+so it counts `1`, and `!a%` reads past its empty data: `1` still reading. Below the empty text
+with 4 bits, `%` halts (`1`) and the 4 opcodes are open. -/
 
 def noDead : DeadCheck := fun _ _ _ => false
 
-#guard exploreTP noDead 100 (fun _ => 1) 0 4 (stateOf "!a") == ⟨0, 4, 1, 0⟩
-#guard exploreTP noDead 100 (fun _ => 1) 1 4 (stateOf "!a") == ⟨2, 8, 0, 0⟩
-#guard exploreTP noDead 100 (fun _ => 1) 2 4 (stateOf "!a") == ⟨4, 16, 0, 0⟩
-#guard exploreTP noDead 100 (fun _ => 1) 1 4 (stateOf "!a!a") == ⟨0, 8, 2, 0⟩
-#guard exploreTP noDead 100 (fun _ => 1) 2 4 (stateOf "!a!a") == ⟨4, 16, 0, 0⟩
-#guard exploreTP noDead 100 (fun _ => 1) 3 4 PState.init == ⟨8, 32, 0, 0⟩
-/- `k = 0` is the cut of `u2BoundsPot`. -/
-#guard u2BoundsPotK 1000 20 0 == u2BoundsPot 1000 20
+#guard exploreT noDead 100 4 (stateOf "!a") == ⟨0, 4, 1, 0⟩
+#guard exploreT noDead 100 4 PState.init == ⟨1, 4, 0, 0⟩
 
 /-! ## Data-mode bounds, derived by hand
 
@@ -342,45 +331,44 @@ otherwise read `b` again; on `1` jump back to label 0 (in `c`); on `0` set `d :=
 /- `=a,a,a%`, from label 0, jumps to label `a = 0` forever: `h = 0`, as `deadFrom` shows. -/
 #guard dataBound (prog u2!"=a,a,a%") dbDefault 0 #[0] == (0, 0)
 
-/- The explorer below `!a=a,0,b%` with no data: the run reads past the data at once, at
-label 0 with `a = b = 0`. With no bits left it adds the bounds above; with one bit left the
-table built there is exact up to rounding (`hi ≤ lo + 1`), so it stops and adds twice the
-bounds. -/
-#guard exploreDBS noDead (fun P pc regs => mkTable P dbDefault pc regs) dbLazy
-  (prog u2!"!a=a,0,b%") 1000 0 [] == ⟨0, 0, 0, 0, potD - 1, potD⟩
-#guard exploreDBS noDead (fun P pc regs => mkTable P dbDefault pc regs) dbLazy
-  (prog u2!"!a=a,0,b%") 1000 1 [] == ⟨0, 0, 0, 0, 2 * (potD - 1), 2 * potD⟩
+/- The data walk below `!a=a,0,b%` with no data: the run reads past the data at once, at
+label 0 with `a = b = 0`, where the table is built. With no bits left it adds the bounds above;
+with one bit left they are exact up to rounding (`lo + 1 = hi`), so it stops and adds twice the
+bounds. One data node each. -/
+#guard exploreDBtS noDead potD u2Charger 0 (prog u2!"!a=a,0,b%") 1000 0 [] ==
+  ⟨0, 0, 0, potD - 1, potD, 0, 1⟩
+#guard exploreDBtS noDead potD u2Charger 0 (prog u2!"!a=a,0,b%") 1000 1 [] ==
+  ⟨0, 0, 0, 2 * (potD - 1), 2 * potD, 0, 1⟩
 
 /- Below `&a,10!b=b,1,a%` with 3 bits left: the run reads past the data at label 1 with
-`a = 2`, where `h = 1/2` exactly, so the explorer stops there with `2^3 · potD / 2`. -/
-#guard exploreDBS noDead (fun P pc regs => mkTable P dbDefault pc regs) dbLazy
-  (prog u2!"&a,10!b=b,1,a%") 1000 3 [] == ⟨0, 0, 0, 0, 4 * potD, 4 * potD⟩
+`a = 2`, where `h = 1/2` exactly, so the walk stops there with `2^3 · potD / 2`. -/
+#guard exploreDBtS noDead potD u2Charger 0 (prog u2!"&a,10!b=b,1,a%") 1000 3 [] ==
+  ⟨0, 0, 0, 4 * potD, 4 * potD, 0, 1⟩
 
 /- Below `!a%` with the data `0` and no bits left, the run halts: one unit of `2^{-R}`. -/
-#guard exploreDBS noDead (fun P pc regs => mkTable P dbDefault pc regs) dbLazy
-  (prog u2!"!a%") 1000 0 [false] == ⟨1, 0, 0, 0, 0, 0⟩
+#guard exploreDBtS noDead potD u2Charger 0 (prog u2!"!a%") 1000 0 [false] ==
+  ⟨1, 0, 0, 0, 0, 0, 1⟩
 
-/- The data-mode bounds only tighten: at 28 bits they keep every halting word of
-`u2BoundsPot` and bound the 41 units still reading (`u2-bounds 28`). -/
+/- The combined explorer only tightens: at 28 bits it keeps every halting word of
+`u2BoundsDead`, and bounds the runs still reading and the open text. -/
 #guard
-  let (lo, hi) := u2BoundsPotB 1000 28 0
-  let (lo', hi') := u2BoundsPot 1000 28
+  let (lo, hi) := u2BoundsBest 1000 28 0 0
+  let (lo', hi') := u2BoundsDead 1000 28
   lo' ≤ lo && hi ≤ hi'
 
 /-! ## Jobs, derived by hand
 
 Splitting only the empty text gives one job per accepted first symbol, in code order: `+` (8),
 `=` (10), `&` (11), `!` (12) and `%` (13), each with 4 of the 8 bits left. The `%` job reads no
-data and halts on the empty data; with `k = 0` its 4 bits of data margin make it count `2^4`.
+data and halts on the empty data, so its 4 bits of data count `2^4`, in one data node.
 Splitting nothing leaves the root as the only job. -/
 
 #guard (u2Jobs [[]] 8).map (fun j => (j.1, j.2.1)) ==
   [([8], 4), ([10], 4), ([11], 4), ([12], 4), ([13], 4)]
-#guard u2ChunkSum 1000 0 8 [[]] 4 1 == ⟨16, 0, 0, 0⟩
+#guard u2ChunkSumBest 1000 0 0 8 [[]] 4 1 == ⟨16, 0, 0, 0, 0, 0, 1⟩
 #guard (u2Jobs [] 8).map (fun j => (j.1, j.2.1)) == [([], 8)]
-#guard u2JobsFrom 1000 2 20 [[], [12], [12, 0]] 0 == u2TallyPotK 1000 20 2
-#guard u2JobsFrom 1000 2 20 [[], [12], [12, 0]] 0 ==
-  u2ChunkSum 1000 2 20 [[], [12], [12, 0]] 0 3 + u2JobsFrom 1000 2 20 [[], [12], [12, 0]] 3
+#guard u2JobsFromBest 1000 0 0 20 [[], [12], [12, 0]] 0 ==
+  u2ChunkSumBest 1000 0 0 20 [[], [12], [12, 0]] 0 3 + u2JobsFromBest 1000 0 0 20 [[], [12], [12, 0]] 3
 
 /-! ## Frozen regression values: 30–52 bits
 
