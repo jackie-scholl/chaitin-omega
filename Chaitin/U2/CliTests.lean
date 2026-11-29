@@ -1,4 +1,4 @@
-import Chaitin.U2.Cli
+import Chaitin.U2.Compare
 import Chaitin.U2.BestSound
 
 /-!
@@ -79,6 +79,30 @@ run_cmd do
   for (p, s) in certFiles mode splits cuts vals do
     unless (← rd p) == s do
       throwError "{p} differs from what `omega u2-chunks-best 32 32 0 . 3 1000 Chaitin.U2.ChunksTest` writes"
+
+/-! ### `u2-compare` -/
+
+section Compare
+
+open Chaitin.U2.Compare
+
+def cfg (s : String) : Option Compare.Config := (parseConfig s).toOption
+
+#guard (cfg "default").isSome
+#guard ((cfg "nolow").map (·.low)) == some false
+#guard ((cfg "notext,tcap=4").map fun c => (c.text, c.tcap)) == some (false, 4)
+#guard ((cfg "dbbudget=500,nodata").map fun c => (c.db.budget, c.data)) == some (500, false)
+#guard ((cfg "t=70").map (·.t)) == some (some 70)
+#guard (cfg "nolo").isNone
+#guard (cfg "dcap=x").isNone
+#guard (cfg "dcap=1=2").isNone
+
+-- `default` is the job value of the certificates.
+example : (u2Jobs (runSplits 36 100) 36).map (({} : Compare.Config).val 36) =
+    (u2Jobs (runSplits 36 100) 36).map (u2JobVal 1000 (u2Thresh 36 36) (u2Thresh 36 0)) := by
+  native_decide
+
+end Compare
 
 /-! ### `u2-run` -/
 

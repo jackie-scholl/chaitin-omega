@@ -1,0 +1,318 @@
+import Chaitin.U2.Cli
+
+/-!
+# `omega u2-compare`: two job values on one random sample
+
+`u2-compare R A B [samples] [seed] [budget] [full] [threads]` runs one seeded stratified random sample of
+the jobs at depth `R` (the frontier and strata of `u2-estimate-best`) under two configurations
+`A` and `B` of the job value, and estimates with 95% intervals the total gap under each, the
+precision difference `B − A`, the CPU-time ratio `B / A` and the difference of `lo`. Both
+configurations run on the same jobs, so the differences and ratios are estimated from the paired
+values per job, which cancels most of the sampling noise. Sampling stops when `budget` seconds
+have passed since the start. With `full = 1` (depth at most 62) it then runs every job under both
+and checks the intervals against the exact totals. The frontier and the strata depend only on
+`R` and `A` (unless the time limit stops the refinement), and the sample on the seed too. The
+times are wall-clock times per run on `threads` threads (0: all), so they include the slowdown of
+parallel runs in one process, which grows with the load. Untrusted: nothing here is a proof.
+
+A configuration is a comma-separated list of names from `variants` and `key=value` knobs from
+`knobs`, applied in order to the default (the job value `u2JobVal` of the certificates), e.g.
+`nolow`, `dbbudget=500` or `notext,tcap=4`. To test a new optimization, add its variant to
+`variants`, in one line.
+-/
+
+namespace Chaitin.U2.Compare
+
+open Chaitin.Cli Chaitin.U2.Cli
+
+/-- The knobs of a job value. `t = none` stands for `R`. -/
+structure Config where
+  t : Option Nat := none
+  td : Nat := 0
+  fuel : Nat := 1000
+  dead : Bool := true
+  dcap : Nat := Chaitin.U2.deadCap
+  dbudget : Nat := Chaitin.U2.deadBudget
+  text : Bool := true
+  tcap : Nat := Chaitin.U2.textCap
+  tbudget : Nat := Chaitin.U2.textBudget
+  data : Bool := true
+  db : DBParams := dbDefault
+  low : Bool := true
+
+/-- The named configurations: name, what it changes, and the change. -/
+def variants : List (String × String × (Config → Config)) := [
+  ("default", "the job value of the certificates, u2JobVal", id),
+  ("nolow", "no lower bound on open text (potL = 0)", fun c => { c with low := false }),
+  ("notext", "no text check", fun c => { c with text := false }),
+  ("nodata", "no dataBound: a read past the data counts its full weight",
+    fun c => { c with data := false }),
+  ("nodead", "no dead check", fun c => { c with dead := false })]
+
+/-- The knobs `key=value`. -/
+def knobs : List (String × String × (Config → Nat → Config)) := [
+  ("t", "open text stops below 2^-t", fun c v => { c with t := some v }),
+  ("td", "data stops below 2^-td", fun c v => { c with td := v }),
+  ("fuel", "steps before a run counts as undecided", fun c v => { c with fuel := v }),
+  ("dcap", "dead check: cap on abstract values", fun c v => { c with dcap := v }),
+  ("dbudget", "dead check: node budget", fun c v => { c with dbudget := v }),
+  ("tcap", "text check: cap on abstract values", fun c v => { c with tcap := v }),
+  ("tbudget", "text check: node budget", fun c v => { c with tbudget := v }),
+  ("dbcap", "dataBound: cap on abstract values", fun c v => { c with db.cap := v }),
+  ("dbbudget", "dataBound: node budget", fun c v => { c with db.budget := v }),
+  ("dblo", "dataBound: sweeps for lo", fun c v => { c with db.loRounds := v }),
+  ("dbhi", "dataBound: sweeps for hi", fun c v => { c with db.hiRounds := v })]
+
+def parseConfig (s : String) : Except String Config := do
+  let mut c : Config := {}
+  for item in s.splitOn "," do
+    match item.splitOn "=" with
+    | [name] =>
+      let some (_, _, f) := variants.find? (·.1 == name)
+        | throw s!"unknown configuration {name}"
+      c := f c
+    | [k, v] =>
+      let some (_, _, f) := knobs.find? (·.1 == k) | throw s!"unknown knob {k}"
+      let some n := v.toNat? | throw s!"{k}={v}: not a natural number"
+      c := f c n
+    | _ => throw s!"cannot read {item}"
+  return c
+
+def Config.show (c : Config) : String :=
+  let onOff (b : Bool) (s : String) := if b then s else "off"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} budget {c.dbudget}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}"
+
+/-- The job value of `c` with the charger `ch`, as `jobValQ` (or `jobVal` with `potL = 0`). -/
+def valWith {α : Type} (c : Config) (ch : Charger α) (E Ed : Nat) (j : Job) : Tally :=
+  let dead : DeadCheck :=
+    if c.dead then fun P pc regs => deadFrom P c.dcap c.dbudget pc regs else fun _ _ _ => false
+  let chk : TextCheck := if c.text then textCheckWith c.tcap c.tbudget else fun _ => false
+  match j.2.2.finish with
+  | some (P, d) => exploreDataS dead potD ch Ed P c.fuel j.2.1 d
+  | none =>
+    if chk j.2.2 then 0
+    else if c.low then
+      exploreTextQ dead chk potD ch c.fuel u2Pot slTable c.db E Ed j.2.1
+        (j.2.2.done, qOf c.db j.2.2.done) j.2.2
+    else exploreText dead chk potD ch c.fuel u2Pot (fun _ => 0) E Ed j.2.1 j.2.2
+
+/-- The value of the job `j` at depth `R` under `c`. -/
+def Config.val (c : Config) (R : Nat) (j : Job) : Tally :=
+  let E := u2Thresh R (c.t.getD R)
+  let Ed := u2Thresh R c.td
+  if c.data then valWith c (chargerTable c.db) E Ed j else valWith c Charger.none E Ed j
+
+instance : Inhabited Tally := ⟨0⟩
+
+/-! ### Estimates -/
+
+/-- The gap `hi − lo` of a job in units of `2^{-R}`, before rounding. -/
+def gapF (x : Tally) : Float :=
+  x.undec.toFloat + Float.ofInt ((x.text + x.dhi : Nat) - (x.dlo : Int)) / potD.toFloat
+
+/-- `lo` of `y` minus `lo` of `x`, in units of `2^{-R}`, before rounding. -/
+def loDiff (x y : Tally) : Float :=
+  Float.ofInt (((y.halt * potD + y.dlo : Nat) : Int) - (x.halt * potD + x.dlo : Nat)) /
+    potD.toFloat
+
+/-- `x` with `d` decimals and its sign. -/
+def fmtS (x : Float) (d : Nat) : String := if x < 0 then "-" ++ fmtF (-x) d else fmtF x d
+
+def fmtCI (v s : Float) (d : Nat) : String :=
+  s!"{fmtS v d} (95%: {fmtS (v - 1.96 * s) d} to {fmtS (v + 1.96 * s) d})"
+
+/-- `R − log2 g` with `g`'s interval, `∞` where the interval reaches 0. -/
+def precCI (R : Nat) (g s : Float) : String :=
+  let p (x : Float) := if x ≤ 0 then "∞" else fmtS (R.toFloat - x.log2) 2
+  s!"{p g} (95%: {p (g + 1.96 * s)} to {p (g - 1.96 * s)})"
+
+/-- The stratified ratio estimate of the total of `ys` over all jobs, from the sampled jobs
+`smp` (stratum, job) with the values `ys`, and the auxiliary `fx` known for every job. -/
+def stratEst (strata : Array (Nat × Nat)) (order : Array Nat) (fx : Nat → Float)
+    (smp : Array (Nat × Nat)) (ys : Array Float) : Est := Id.run do
+  let xs := smp.map fun (_, j) => fx j
+  let fb := if sumF xs > 0 then sumF ys / sumF xs else 0
+  let mut e : Est := 0
+  for h in [0:strata.size] do
+    let (a, m) := strata[h]!
+    let X := sumF ((order.extract a (a + m)).map fx)
+    let sel := (Array.range smp.size).filter fun i => smp[i]!.1 == h
+    e := e + stratumEst m X (sel.map (ys[·]!)) (sel.map (xs[·]!)) true fb
+  return e
+
+/-- The ratio of the totals of `yb` and `ya` and its standard error (linearized: the variance of
+the estimated total of `yb − ρ·ya`, over the total of `ya` squared). -/
+def ratioEst (est : Array Float → Est) (ya yb : Array Float) : Option (Float × Float) :=
+  let a := est ya
+  let b := est yb
+  if a.val ≤ 0 then none
+  else
+    let ρ := b.val / a.val
+    let e := est ((ya.zip yb).map fun (x, y) => y - ρ * x)
+    some (ρ, e.var.sqrt / a.val)
+
+/-- `−log2 ρ` with `ρ`'s interval: the precision gained when the gap is multiplied by `ρ`. -/
+def precGainCI (ρ s : Float) : String :=
+  let p (x : Float) := if x ≤ 0 then "+∞" else fmtS (-x.log2) 2
+  s!"{p ρ} (95%: {p (ρ + 1.96 * s)} to {p (ρ - 1.96 * s)})"
+
+def covers (est s exact : Float) : String :=
+  if (est - exact).abs ≤ 1.96 * s then "covered" else "NOT covered"
+
+/-! ### The command -/
+
+/-- Run `A` and `B` on one sample of the jobs at depth `R`; see the module docstring. -/
+def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat) :
+    IO UInt32 := do
+  let (ca, cb) ← match parseConfig sa, parseConfig sb with
+    | .ok a, .ok b => pure (a, b)
+    | .error e, _ | _, .error e =>
+      IO.eprintln s!"u2-compare: {e}; configurations: {", ".intercalate (variants.map (·.1))}; knobs: {", ".intercalate (knobs.map (·.1))}"
+      return 2
+  let budget := 1000 * min 140 (max 10 budgetS)
+  let workers := if threads == 0 then max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
+    else threads
+  let shift := if R ≤ 76 then min 8 R else R - 68
+  let tStart ← IO.monoMsNow
+  IO.println s!"u2-compare depth {R}, seed {seed}: an untrusted estimate from sampled runs, not a proof"
+  IO.println s!"  A = {sa}: {ca.show}"
+  IO.println s!"  B = {sb}: {cb.show}"
+  (← IO.getStdout).flush
+  -- The frontier and the strata of `u2-estimate-best`, measured under `A` at depth `R − shift`
+  -- by the nodes visited (not the time), so that they do not depend on the load.
+  let stragglers ← IO.mkRef false
+  let force (x : Tally) := x.halt + x.text == 0
+  let measure (todo : Array Job) : IO (Option (Array (Nat × Tally))) := do
+    let (out, going) ← pool workers (todo.map fun (p, b, s) => (p, b - shift, s))
+      (ca.val (R - shift)) force (tStart + budget / 4) (tStart + budget / 3)
+    unless going.isEmpty do stragglers.set true
+    return (out.mapM id).map (·.map fun (_, x) => (x.tnodes + x.dnodes, x))
+  let more (round : Nat) : IO Bool := do
+    return round < 8 && (← IO.monoMsNow) - tStart ≤ budget / 4
+  let some (splits, jobs, px) ← refineFrontier R 64 measure more (fun _ _ _ => pure ())
+    | IO.eprintln s!"the first proxy round at depth {R - shift} did not finish within {budget / 3000} s: depth {R} is too deep to compare"
+      IO.Process.exit 1
+  let tProxy ← IO.monoMsNow
+  IO.println s!"frontier: {jobs.size} jobs ({splits.length} split prefixes), measured under A at depth {R - shift} in {tProxy - tStart} ms"
+  let scale := jobs.map fun (_, b, _) => (2 ^ (min b shift) : Nat).toFloat
+  let pxNodes (j : Nat) : Float := px[j]!.1.toFloat
+  let pxGap (j : Nat) : Float := scale[j]! * gapF px[j]!.2
+  let order := (Array.range jobs.size).qsort fun a b => px[a]!.1 < px[b]!.1
+  let strata := (cutSlices (order.map (px[·]!.1)) 8).filter (·.2 > 0)
+  let quota := (samples + strata.size - 1) / max strata.size 1
+  let mut g := mkStdGen seed
+  let mut picks : Array (Array Nat) := #[]
+  for (a, m) in strata do
+    let (p, g') := shuffle (order.extract a (a + m)) g
+    g := g'
+    picks := picks.push (p.extract 0 quota)
+  -- One job per stratum in turn, each under `A` then `B`, so that a cut keeps the pairs.
+  let mut queue : Array (Nat × Nat × Bool) := #[]
+  for i in [0:quota] do
+    for h in (List.range picks.size).reverse do
+      if let some j := (picks[h]!)[i]? then
+        queue := queue.push (h, j, false) |>.push (h, j, true)
+  let deadline := tStart + budget
+  let hard := min (deadline + 25000) (tStart + 170000)
+  let (out, going) ← pool workers queue (fun (_, j, w) => (if w then cb else ca).val R jobs[j]!)
+    force deadline hard
+  let tSample ← IO.monoMsNow
+  let now ← IO.monoNanosNow
+  let cens : Std.HashMap Nat Nat := going.foldl (fun m (i, t0) => m.insert i (now - t0)) {}
+  let mut tSmp : Array (Nat × Nat) := #[]
+  let mut tA : Array Float := #[]
+  let mut tB : Array Float := #[]
+  let mut vSmp : Array (Nat × Nat) := #[]
+  let mut vA : Array Tally := #[]
+  let mut vB : Array Tally := #[]
+  for k in [0:queue.size / 2] do
+    let (h, j, _) := queue[2 * k]!
+    let ra := out[2 * k]!
+    let rb := out[2 * k + 1]!
+    if let (some na, some nb) := ((ra.map (·.1)).orElse fun _ => cens[2 * k]?,
+        (rb.map (·.1)).orElse fun _ => cens[2 * k + 1]?) then
+      tSmp := tSmp.push (h, j)
+      tA := tA.push na.toFloat
+      tB := tB.push nb.toFloat
+    if let (some (_, xa), some (_, xb)) := (ra, rb) then
+      vSmp := vSmp.push (h, j)
+      vA := vA.push xa
+      vB := vB.push xb
+  let cut := tSmp.size < queue.size / 2
+  IO.println s!"sampled {vSmp.size} of {queue.size / 2} queued jobs under both (up to {quota} in each of {strata.size} strata), seed {seed}, on {workers} threads in {tSample - tProxy} ms{if cut then s!"; the {budget / 1000} s budget cut the sample short" else ""}"
+  unless going.isEmpty do
+    let nA := going.filter (fun (i, _) => i % 2 == 0) |>.size
+    IO.println s!"  {going.size} runs were still going at the end ({nA} under A, {going.size - nA} under B): they count at their elapsed time, a lower bound, in the CPU times, and their jobs are left out of the other estimates"
+  let estT := stratEst strata order pxNodes tSmp
+  let estV := stratEst strata order pxGap vSmp
+  let gA := vA.map gapF
+  let gB := vB.map gapF
+  let eA := estV gA
+  let eB := estV gB
+  let dG := estV ((gA.zip gB).map fun (a, b) => b - a)
+  let dLo := estV ((vA.zip vB).map fun (a, b) => loDiff a b)
+  let rG := ratioEst estV gA gB
+  let rT := ratioEst estT tA tB
+  let cpuA := estT tA
+  let cpuB := estT tB
+  IO.println s!"gap:        A {fmtCI eA.val eA.var.sqrt 0} / 2^{R}"
+  IO.println s!"            B {fmtCI eB.val eB.var.sqrt 0}"
+  IO.println s!"            B − A {fmtCI dG.val dG.var.sqrt 0}"
+  IO.println s!"precision:  A {precCI R eA.val eA.var.sqrt}"
+  IO.println s!"            B {precCI R eB.val eB.var.sqrt}"
+  match rG with
+  | some (ρ, s) =>
+    IO.println s!"            B − A {precGainCI ρ s} (gap ratio B / A {fmtCI ρ s 4})"
+  | none => IO.println "            B − A: no gap under A"
+  IO.println s!"CPU time:   A {fmtCI (cpuA.val / 1e9) (cpuA.var.sqrt / 1e9) 1} s, B {fmtCI (cpuB.val / 1e9) (cpuB.var.sqrt / 1e9) 1} s, summed over the jobs as timed on {workers} threads"
+  match rT with
+  | some (ρ, s) => IO.println s!"            ratio B / A {fmtCI ρ s 3}"
+  | none => IO.println "            ratio B / A: no time under A"
+  IO.println s!"lo:         B − A {fmtCI dLo.val dLo.var.sqrt 0} / 2^{R}"
+  IO.println "  for reference, one more depth step gives about +0.8 precision for 1.5–2× the time"
+  (← IO.getStdout).flush
+  if full == 1 then
+    if R > 62 then
+      IO.println "full: only at depth ≤ 62"
+    else
+      let tFull ← IO.monoMsNow
+      let all := (Array.range jobs.size).flatMap fun j => #[(j, false), (j, true)]
+      let (o2, g2) ← pool workers all (fun (j, w) => (if w then cb else ca).val R jobs[j]!) force
+        (tStart + 170000) (tStart + 175000)
+      let some r2 := o2.mapM id
+        | IO.println s!"full: cut short at 175 s with {g2.size} runs still going; no exact totals"
+          IO.Process.exit 1
+      let xa := (Array.range jobs.size).map fun j => r2[2 * j]!
+      let xb := (Array.range jobs.size).map fun j => r2[2 * j + 1]!
+      let GA := sumF (xa.map (gapF ·.2))
+      let GB := sumF (xb.map (gapF ·.2))
+      let DL := sumF ((xa.zip xb).map fun (a, b) => loDiff a.2 b.2)
+      let TA := sumF (xa.map (·.1.toFloat))
+      let TB := sumF (xb.map (·.1.toFloat))
+      IO.println s!"full: every job under both in {(← IO.monoMsNow) - tFull} ms; exact totals and whether the 95% intervals cover them:"
+      IO.println s!"  gap A {fmtS GA 0} ({covers eA.val eA.var.sqrt GA}), B {fmtS GB 0} ({covers eB.val eB.var.sqrt GB}), B − A {fmtS (GB - GA) 0} ({covers dG.val dG.var.sqrt (GB - GA)})"
+      IO.println s!"  precision A {precision R 0 GA.round.toUInt64.toNat}, B {precision R 0 GB.round.toUInt64.toNat}"
+      if let some (ρ, s) := rG then
+        if GA > 0 then IO.println s!"  gap ratio B / A {fmtS (GB / GA) 4} ({covers ρ s (GB / GA)})"
+      if let some (ρ, s) := rT then
+        if TA > 0 then IO.println s!"  CPU time A {fmtF (TA / 1e9) 1} s ({covers cpuA.val cpuA.var.sqrt TA}), B {fmtF (TB / 1e9) 1} s ({covers cpuB.val cpuB.var.sqrt TB}), ratio B / A {fmtS (TB / TA) 3} ({covers ρ s (TB / TA)}), as timed in this run"
+      IO.println s!"  lo B − A {fmtS DL 0} ({covers dLo.val dLo.var.sqrt DL})"
+  IO.println s!"done in {(← IO.monoMsNow) - tStart} ms"
+  (← IO.getStdout).flush
+  -- Runs still going (sampled or of a dropped proxy round) are stopped by exiting.
+  if !going.isEmpty || (← stragglers.get) then IO.Process.exit (if going.isEmpty then 0 else 1)
+  return 0
+
+def compareCommand : Command :=
+  { names := ["u2-compare"]
+    params := [req "R", req "A" .str, req "B" .str, opt "samples" "256", opt "seed" "2026",
+      opt "budget" "120", opt "full" "0", opt "threads" "0"]
+    help := s!"run one random sample of the jobs at depth R under configurations A and B (untrusted); a configuration is a comma-separated list of {", ".intercalate (variants.map (·.1))} and knobs key=value ({", ".intercalate (knobs.map (·.1))}); budget in seconds; full = 1 (R ≤ 62) checks against the exact totals"
+    run := fun a => compare (a.nat 0) (a.str 1) (a.str 2) (a.nat 3) (a.nat 4) (a.nat 5) (a.nat 6)
+      (a.nat 7) }
+
+def commands : List Command := Cli.commands ++ [compareCommand]
+
+def main (args : List String) : IO UInt32 := dispatch "omega" commands args
+
+end Chaitin.U2.Compare
