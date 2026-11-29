@@ -91,13 +91,95 @@ theorem trList_push (N : ℕ) (b : Bool) (hN : 1 ≤ N) :
 /-- Every local state of the machine: no symbol, or one of the four. -/
 def statesΓ : List (Option Γ') := [none, some .consₗ, some .cons, some .bit0, some .bit1]
 
+/-! ## The labels as a list
+
+`trStmts₁`, `codeSupp'`, `contSupp` and `codeSupp` of `PartrecToTM2` give finite sets of labels;
+these copies give lists, so that the compiled program is computable. -/
+
+/-- The labels of `trStmts₁ q`. -/
+def trStmtsL : Λ' → List Λ'
+  | Q@(Λ'.move _ _ _ q) => Q :: trStmtsL q
+  | Q@(Λ'.push _ _ q) => Q :: trStmtsL q
+  | Q@(Λ'.read q) => Q :: statesΓ.flatMap fun s => trStmtsL (q s)
+  | Q@(Λ'.clear _ _ q) => Q :: trStmtsL q
+  | Q@(Λ'.copy q) => Q :: trStmtsL q
+  | Q@(Λ'.succ q) => Q :: unrev q :: trStmtsL q
+  | Q@(Λ'.pred q₁ q₂) => Q :: (trStmtsL q₁ ++ unrev q₂ :: trStmtsL q₂)
+  | Q@(Λ'.ret _) => [Q]
+
+theorem mem_statesΓ (s : Option Γ') : s ∈ statesΓ := by
+  rcases s with _ | (_ | _ | _ | _) <;> simp [statesΓ]
+
+theorem mem_trStmtsL {q l : Λ'} : l ∈ trStmtsL q ↔ l ∈ trStmts₁ q := by
+  induction q with
+  | read q ih => simp [trStmtsL, trStmts₁, ih, mem_statesΓ]
+  | pred q₁ q₂ ih₁ ih₂ => simp [trStmtsL, trStmts₁, ih₁, ih₂]; tauto
+  | _ => simp_all [trStmtsL, trStmts₁]
+
+/-- The labels of `codeSupp' c k`. -/
+def codeSuppL' : ToPartrec.Code → Cont' → List Λ'
+  | c@ToPartrec.Code.zero', k => trStmtsL (trNormal c k)
+  | c@ToPartrec.Code.succ, k => trStmtsL (trNormal c k)
+  | c@ToPartrec.Code.tail, k => trStmtsL (trNormal c k)
+  | c@(ToPartrec.Code.cons f fs), k =>
+    trStmtsL (trNormal c k) ++
+      (codeSuppL' f (Cont'.cons₁ fs k) ++
+        (trStmtsL
+            (move₂ (fun _ => false) .main .aux <|
+              move₂ (fun s => s = Γ'.consₗ) .stack .main <|
+                move₂ (fun _ => false) .aux .stack <| trNormal fs (Cont'.cons₂ k)) ++
+          (codeSuppL' fs (Cont'.cons₂ k) ++ trStmtsL (head .stack <| Λ'.ret k))))
+  | c@(ToPartrec.Code.comp f g), k =>
+    trStmtsL (trNormal c k) ++
+      (codeSuppL' g (Cont'.comp f k) ++ (trStmtsL (trNormal f k) ++ codeSuppL' f k))
+  | c@(ToPartrec.Code.case f g), k =>
+    trStmtsL (trNormal c k) ++ (codeSuppL' f k ++ codeSuppL' g k)
+  | c@(ToPartrec.Code.fix f), k =>
+    trStmtsL (trNormal c k) ++
+      (codeSuppL' f (Cont'.fix f k) ++
+        (trStmtsL (Λ'.clear natEnd .main <| trNormal f (Cont'.fix f k)) ++ [Λ'.ret k]))
+
+theorem mem_codeSuppL' {c : ToPartrec.Code} {k : Cont'} {l : Λ'} :
+    l ∈ codeSuppL' c k ↔ l ∈ codeSupp' c k := by
+  induction c generalizing k with
+  | _ =>
+    simp only [codeSuppL', codeSupp', List.mem_append, List.mem_cons, List.mem_nil_iff,
+      Finset.mem_union, Finset.mem_singleton, mem_trStmtsL, or_false, *]
+
+/-- The labels of `contSupp k`. -/
+def contSuppL : Cont' → List Λ'
+  | Cont'.cons₁ fs k =>
+    trStmtsL
+        (move₂ (fun _ => false) .main .aux <|
+          move₂ (fun s => s = Γ'.consₗ) .stack .main <|
+            move₂ (fun _ => false) .aux .stack <| trNormal fs (Cont'.cons₂ k)) ++
+      (codeSuppL' fs (Cont'.cons₂ k) ++ (trStmtsL (head .stack <| Λ'.ret k) ++ contSuppL k))
+  | Cont'.cons₂ k => trStmtsL (head .stack <| Λ'.ret k) ++ contSuppL k
+  | Cont'.comp f k => codeSuppL' f k ++ contSuppL k
+  | Cont'.fix f k => codeSuppL' (ToPartrec.Code.fix f) k ++ contSuppL k
+  | Cont'.halt => []
+
+theorem mem_contSuppL {k : Cont'} {l : Λ'} : l ∈ contSuppL k ↔ l ∈ contSupp k := by
+  induction k with
+  | halt => simp [contSuppL, contSupp]
+  | _ =>
+    simp only [contSuppL, contSupp, List.mem_append, Finset.mem_union, mem_trStmtsL,
+      mem_codeSuppL', *]
+
+/-- The labels of `codeSupp c k`, without repetitions. -/
+def codeSuppL (c : ToPartrec.Code) (k : Cont') : List Λ' := (codeSuppL' c k ++ contSuppL k).dedup
+
+theorem mem_codeSuppL {c : ToPartrec.Code} {k : Cont'} {l : Λ'} :
+    l ∈ codeSuppL c k ↔ l ∈ codeSupp c k := by
+  simp [codeSuppL, codeSupp, mem_codeSuppL', mem_contSuppL]
+
 /-- The compiler's data for code `c`, with block 0 at fragment `base` and halting going to
 fragment `onHalt`. -/
-noncomputable def specAt (c : ToPartrec.Code) (base onHalt : ℕ) : Spec K' Γ' Λ' (Option Γ') where
+def specAt (c : ToPartrec.Code) (base onHalt : ℕ) : Spec K' Γ' Λ' (Option Γ') where
   reg := regK
   syms := [.consₗ, .cons, .bit0, .bit1]
   sym := symΓ
-  labels := (codeSupp c Cont'.halt).toList
+  labels := codeSuppL c Cont'.halt
   states := statesΓ
   base := base
   onHalt := onHalt
@@ -109,8 +191,7 @@ theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base o
   sym_pos := by intro γ; cases γ <;> simp [specAt, symΓ]
   sym_lt := symΓ_lt
   sym_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, symΓ]
-  states_complete := by
-    rintro (_ | (_ | _ | _ | _)) <;> simp [specAt, statesΓ]
+  states_complete := mem_statesΓ
 
 /-! ## The output -/
 
@@ -147,8 +228,7 @@ theorem enc_num_nil : enc symΓ (trList [num []]) = 260 := by
   simp [num, trList, trNat_eq, enc, symΓ, bitΓ]
 
 /-- The number of blocks of the compiled machine for `c`. -/
-noncomputable def nblk (c : ToPartrec.Code) : ℕ :=
-  (codeSupp c Cont'.halt).toList.length * statesΓ.length
+def nblk (c : ToPartrec.Code) : ℕ := (codeSuppL c Cont'.halt).length * statesΓ.length
 
 theorem length_blocksOf_specAt {α : Type} (c : ToPartrec.Code) (b h : ℕ)
     (g : Λ' → Option Γ' → α) :
@@ -158,12 +238,14 @@ theorem length_blocksOf_specAt {α : Type} (c : ToPartrec.Code) (b h : ℕ)
 theorem supports_specAt (c : ToPartrec.Code) (b h : ℕ) :
     ∀ l ∈ (specAt c b h).labels, TM2.SupportsStmt (specAt c b h).labels.toFinset (tr l) := by
   intro l hl
-  simp only [specAt, Finset.toList_toFinset, Finset.mem_toList] at hl ⊢
-  exact (tr_supports c Cont'.halt).2 l hl
+  have e : (specAt c b h).labels.toFinset = codeSupp c Cont'.halt := by
+    ext l; simp [specAt, mem_codeSuppL]
+  rw [e]
+  exact (tr_supports c Cont'.halt).2 l (mem_codeSuppL.1 hl)
 
 /-- The machine's first label has a block. -/
 theorem init_mem_labels (c : ToPartrec.Code) (b h : ℕ) :
-    trNormal c Cont'.halt ∈ (specAt c b h).labels := by
-  simpa [specAt] using codeSupp_self c Cont'.halt (trStmts₁_self _)
+    trNormal c Cont'.halt ∈ (specAt c b h).labels :=
+  mem_codeSuppL.2 (codeSupp_self c Cont'.halt (trStmts₁_self _))
 
 end Chaitin.Compile

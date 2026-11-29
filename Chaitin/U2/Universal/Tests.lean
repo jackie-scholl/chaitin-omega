@@ -198,6 +198,45 @@ small values run here. -/
 #guard Chaitin.Compile.outVal 1 == 4 + 2 * 128 &&
   Chaitin.Compile.outVal 6 == 3 + 4 * 128 + 4 * 128 ^ 2 + 2 * 128 ^ 3
 
+/-! ## Compiled `ToPartrec.Code` machines -/
+
+section Codes
+
+open Chaitin.Compile PartrecToTM2
+
+/-- Register `a` at the halt, with the steps left, within `n` steps from `c`. -/
+def outRun (P : Program) : Nat → Config → Option (Nat × Nat)
+  | 0, _ => none
+  | n + 1, c => match Chaitin.U2.step P c with
+    | Result.next c' => outRun P n c'
+    | Result.halt => some (c.get 0, n)
+    | _ => none
+
+/-- Register `a` at the halt of `P` on empty data, within `n` steps. -/
+def outOf (P : Program) (n : Nat) : Option Nat := (outRun P n (P.start [])).map Prod.fst
+
+/-- The machine for `c` on input `n`: `a := trList [n]`, a jump to its first block, its blocks
+(with scratch registers from `M = g`), then `aitOut` and the final `%`. -/
+def machProg (c : ToPartrec.Code) (n : ℕ) : Program :=
+  layout 11 ([fun A _ => [.set 0 (.const (enc symΓ (trList [n])))] ++
+      jmpTo 6 (A ((specAt c 1 (1 + nblk c)).blk (trNormal c Cont'.halt) none))] ++
+    TM2ToU2.blocks (specAt c 1 (1 + nblk c)) 6 tr ++ [aitOut])
+
+/- The compiler is computable: `zero'` has 2 labels and `succ` 8, five blocks each. -/
+#guard nblk .zero' == 10 && nblk .succ == 40
+
+#guard (aitProg .zero' .zero').body.size == 193 && (aitProg .succ .zero').body.size == 1693
+
+#guard (machProg .succ 0).WF
+
+/- `zero'` conses `0` onto its input and `succ` adds one, run on `0` (about 2,000 steps) and
+`1` (about 270,000: a pop costs about `128 ^ |stack|` steps). -/
+#guard outOf (machProg .zero' 0) 10000 == some 0 && outOf (machProg .zero' 1) 400000 == some 0
+
+#guard outOf (machProg .succ 0) 10000 == some 1 && outOf (machProg .succ 1) 400000 == some 2
+
+end Codes
+
 /-! ## Axioms -/
 
 /-- info: 'Chaitin.U2.Universal.U2_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/

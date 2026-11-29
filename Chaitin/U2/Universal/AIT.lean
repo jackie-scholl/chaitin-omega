@@ -114,27 +114,27 @@ def aitOut : Piece := fun _ p =>
 @[simp] theorem length_outLoop (q exit : ℕ) : (outLoop q exit).length = 24 := rfl
 
 /-- The search machine: blocks from `pBlocks`, stopping at the test. -/
-noncomputable def spec₁ (c₁ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') :=
+def spec₁ (c₁ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') :=
   specAt c₁ pBlocks pTest
 
 /-- The index of `aitOut`, after the blocks of both machines. -/
-noncomputable def pOut (c₁ c₂ : ToPartrec.Code) : ℕ := pBlocks + nblk c₁ + nblk c₂
+def pOut (c₁ c₂ : ToPartrec.Code) : ℕ := pBlocks + nblk c₁ + nblk c₂
 
 /-- The output machine: blocks after the search's, stopping at `aitOut`. -/
-noncomputable def spec₂ (c₁ c₂ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') :=
+def spec₂ (c₁ c₂ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') :=
   specAt c₂ (pBlocks + nblk c₁) (pOut c₁ c₂)
 
 /-- Pieces 0–5. -/
-noncomputable def aitHead (c₁ c₂ : ToPartrec.Code) : List Piece :=
+def aitHead (c₁ c₂ : ToPartrec.Code) : List Piece :=
   [aitStart, aitCall ((spec₁ c₁).blk (trNormal c₁ Cont'.halt) none), aitTest, pushBit 3,
     pushBit 4, aitCall ((spec₂ c₁ c₂).blk (trNormal c₂ Cont'.halt) none)]
 
 /-- The loop: pieces 0–5, the blocks of the two machines, then `aitOut`. -/
-noncomputable def aitPieces (c₁ c₂ : ToPartrec.Code) : List Piece :=
+def aitPieces (c₁ c₂ : ToPartrec.Code) : List Piece :=
   aitHead c₁ c₂ ++ blocks (spec₁ c₁) regM tr ++ blocks (spec₂ c₁ c₂) regM tr ++ [aitOut]
 
 /-- The U2 program for search code `c₁` and output code `c₂`, with `aitRegs` registers. -/
-noncomputable def aitProg (c₁ c₂ : ToPartrec.Code) : Program := layout aitRegs (aitPieces c₁ c₂)
+def aitProg (c₁ c₂ : ToPartrec.Code) : Program := layout aitRegs (aitPieces c₁ c₂)
 
 section Prog
 
