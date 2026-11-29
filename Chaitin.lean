@@ -16,6 +16,7 @@ import Chaitin.U2.TextDead
 import Chaitin.U2.TextDeadSound
 import Chaitin.U2.FeedFacts
 import Chaitin.U2.HaltMass
+import Chaitin.U2.StraightLine
 import Chaitin.Computability.Kraft
 import Chaitin.Computability.Words
 import Chaitin.Computability.Complexity

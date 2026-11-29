@@ -118,8 +118,12 @@ theorem step_det {P : Program} {c : Config} {i : Instr} (hb : P.body[c.pc]? = so
   | read r => exact absurd rfl (hr r)
   | halt => exact absurd rfl hh
   | eq r y t =>
-    simp only [step, hb, exec, Config.get, Config.val]
-    cases y <;> simp only <;> split_ifs <;> simp_all [Config.adv] <;> split_ifs <;> simp_all
+    have hg : ∀ (q : Nat) (l : List Bool), ({ c with input := l } : Config).get q = c.get q :=
+      fun _ _ => rfl
+    have hv : ∀ l : List Bool, ({ c with input := l } : Config).val y = c.val y := by
+      cases y <;> intro l <;> rfl
+    simp only [step, hb, exec, hg, hv]
+    split_ifs <;> rfl
   | set r y =>
     simp only [step, hb, exec, Config.get, Config.val, Config.put, Config.adv]
   | add r y =>
