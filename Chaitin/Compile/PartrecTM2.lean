@@ -20,7 +20,7 @@ Universal programs run Mathlib's `PartrecToTM2` machine for a `ToPartrec.Code`, 
   is a push on the stack `trList [num p]` (`enc_num`).
 -/
 
-namespace Chaitin.Universal
+namespace Chaitin.Compile
 
 open Turing PartrecToTM2 TM2C
 
@@ -195,4 +195,4 @@ theorem init_mem_labels (c : ToPartrec.Code) (b h : ℕ) :
     trNormal c Cont'.halt ∈ (specAt c b h).labels := by
   simpa [specAt] using codeSupp_self c Cont'.halt (trStmts₁_self _)
 
-end Chaitin.Universal
+end Chaitin.Compile

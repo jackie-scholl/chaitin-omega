@@ -11,7 +11,7 @@ and undefined when `w` does not halt (`mem_Uf`, `Uf_eq_of`).
 
 namespace Chaitin.U2
 
-open Chaitin.Universal
+open Chaitin.Compile
 
 /-- `w` halts on U2, and at the `%` that halts it, register `a` holds `y`. -/
 def HaltsWith (w : Word) (y : ℕ) : Prop :=

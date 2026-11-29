@@ -58,7 +58,7 @@ example : (⟨#[.halt, .halt], 0⟩ : Program).WF = false := by decide
 /-- Register `a` when `w` halts within `n` steps. -/
 def haltWithin (n : Nat) (w : Word) : Option Nat := (List.range n).findSome? (haltReg · w)
 
-open Turing Chaitin.Universal.TM2C
+open Turing Chaitin.Compile.TM2C
 
 /-- One label, which pushes `true` and halts. -/
 def tm0 : Nat → TM2.Stmt (fun _ : Unit => Bool) Nat Unit := fun _ =>
@@ -180,12 +180,12 @@ def aitMore : List Piece :=
 /-- The prefix `e` after reading `1` then `0`: the stack `trList [num [true, false]]`. Each
 round pushes the bit on `e` with seven doublings and `+e,4` or `+e,3`. -/
 example : 260 * 128 * 128 + 4 * 128 + 3 =
-    enc Chaitin.Universal.symΓ (PartrecToTM2.trList [Chaitin.num [true, false]]) := by
+    enc Chaitin.Compile.symΓ (PartrecToTM2.trList [Chaitin.num [true, false]]) := by
   decide
 
 /-! ## Reading the output -/
 
-open Chaitin.Universal (outDec) in
+open Chaitin.Compile (outDec) in
 /- `outDec` reads base-128 digits, lowest first, `3` as `0` and `4` as `1`, up to the first other
 digit, so it also decodes registers that are not an `outVal`: `0`, `3` (no end digit), `7`, and
 `517 = 5 + 4 · 128` (`5` first) all give `0`; `515 = 3 + 4 · 128` gives `10₂` and

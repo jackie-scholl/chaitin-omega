@@ -14,7 +14,7 @@ numbered by `Spec.blk`, and `Spec.blocksOf` lists the blocks in that order. A co
 particular machine (`Chaitin.U2.Universal.TM2C` for U2) supplies the code of a block.
 -/
 
-namespace Chaitin.Universal.TM2C
+namespace Chaitin.Compile.TM2C
 
 open Turing
 
@@ -140,4 +140,4 @@ theorem Spec.blocksOf_getElem? {α : Type} (S : Spec K Γ Λ σ) (g : Λ → σ 
   rw [hb, Spec.blocksOf, getElem?_flatMap_map _ _ _ _ _ h1 h2, List.getElem_idxOf h1,
     List.getElem_idxOf h2]
 
-end Chaitin.Universal.TM2C
+end Chaitin.Compile.TM2C

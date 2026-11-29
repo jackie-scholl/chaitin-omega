@@ -12,7 +12,7 @@ gives a U2 text for it (`turing_of_ait`).
 namespace Chaitin.U2.Universal
 
 open Chaitin.U2
-open Chaitin.Universal (outVal)
+open Chaitin.Compile (outVal)
 
 /-- Every partial computable `g : ℕ →. ℕ` has a U2 text `t` such that U2 halts on `t` followed
 by the data `encIn n` exactly when `g n` is defined, and then register `a` holds

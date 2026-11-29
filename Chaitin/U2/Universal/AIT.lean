@@ -42,7 +42,7 @@ search on a proper prefix of a word in the domain never answers `0`, and when it
 
 namespace Chaitin.U2.Universal
 
-open Turing PartrecToTM2 Chaitin.U2 Chaitin.Universal Chaitin.Universal.TM2C
+open Turing PartrecToTM2 Chaitin.U2 Chaitin.Compile Chaitin.Compile.TM2C
   Chaitin.U2.Universal.TM2C
 
 /-! ## The program -/

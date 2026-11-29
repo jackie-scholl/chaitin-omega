@@ -103,7 +103,7 @@ One line per module; the module docstrings have the details.
 * `Tests`.
 
 `Chaitin/Compile/`, the compiler pieces that do not depend on the machine (namespace
-`Chaitin.Universal`):
+`Chaitin.Compile`):
 
 * `TM2`: TM2 stacks as base-128 numbers (`enc`) and the numbering of compiled blocks
   (`Spec.blk`).
