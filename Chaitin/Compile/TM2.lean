@@ -12,7 +12,7 @@ digits `sym γ ∈ 1..127`, so the lowest digit is `0` exactly when the stack is
 
 The local state is resolved at compile time: there is one block for each pair (label, state),
 numbered by `Spec.blk`, and `Spec.blocksOf` lists the blocks in that order. A compiler for a
-particular machine (`Chaitin.U2.Universal.TM2C` for U2) supplies the code of a block.
+particular machine (`Chaitin.U2.Universal.TM2ToU2` for U2) supplies the code of a block.
 -/
 
 namespace Chaitin.Compile.TM2C

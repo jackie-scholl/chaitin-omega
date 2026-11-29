@@ -400,17 +400,18 @@ optimizations pay off by far more than a depth step.
 * With the converses (U2 is partial computable and its domain is prefix-free), both are
   characterizations, like Mathlib's `Nat.Partrec.Code.exists_code`:
   `U2_turing_universal_iff : Partrec g ↔ ∃ t, evalNat t = g` and
-  `U2_ait_universal_iff : (Partrec C ∧ PrefixFree (C · |>.Dom)) ↔ ∃ σ, ∀ x, Uf (σ.toBits ++ x) = C x`.
+  `U2_ait_universal_iff : (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔
+  ∃ σ, ∀ x, Uf (σ.toBits ++ x) = C x`.
 
 `Uf w` is register `a` at the halt, with no decoding: the compiled program turns the
 machine's base-128 output into the number itself (`aitOut`) before its `%`.
 
 Mathlib's `PartrecToTM2` machine (`Turing.PartrecToTM2` in
 `Mathlib.Computability.TuringMachine.ToPartrec`, a `Turing.TM2` machine) is compiled to U2
-(`Chaitin.U2.Universal.TM2ToU2`, `stmt_sim`, `eval_sim`, `diverges_sim`), and a read-on-demand loop
-over `!f` runs the compiled domain search on the prefix read so far, reading one more bit until
-the search answers that the prefix is in the domain, and then runs the compiled machine
-(`aitProg_spec`). Each TM2 stack lives in a register as a base-128 numeral, top symbol lowest. A
+(`Chaitin.U2.Universal.TM2ToU2`, `stmt_sim`, `eval_sim`, `diverges_sim`; the compiler is
+computable, and the tests compile and run small codes), and a read-on-demand loop over `!f`
+runs the compiled domain search on the prefix read so far, reading one more bit until the search
+answers that the prefix is in the domain, and then runs the compiled machine (`aitProg_spec`). Each TM2 stack lives in a register as a base-128 numeral, top symbol lowest. A
 push is seven doublings `+R,R` and an addition; a pop or a peek runs `divmod`, a loop that counts
 up to the value using only equality tests, and then dispatches on the digit with a chain of
 `&t,L=D,s,t`. A jump loads its target label into a scratch register first (`&t,L=t,t,t`). Code

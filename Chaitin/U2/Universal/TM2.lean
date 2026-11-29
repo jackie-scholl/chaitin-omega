@@ -7,8 +7,8 @@ import Chaitin.U2.Universal.TM2Code
 The stacks of a TM2 machine sit in their registers (`StkOK`), and the other registers below the
 scratch registers keep their values (`Frame`). `stmt_sim` proves that running a block compiled
 by `Chaitin.U2.Universal.TM2Code` simulates `TM2.stepAux`, for any placement of the blocks: it
-only assumes `CodeAt` facts. `eval_sim` and `diverges_sim` lift it to whole runs, and
-`compiled_layout` places the blocks with `layout`.
+only assumes `CodeAt` facts. `eval_sim` and `diverges_sim` lift it to whole runs with the
+generic lemmas of `Chaitin.Compile.Sim`, and `compiled_layout` places the blocks with `layout`.
 -/
 
 namespace Chaitin.U2.Universal.TM2ToU2
