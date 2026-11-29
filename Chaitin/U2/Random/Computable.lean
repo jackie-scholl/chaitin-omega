@@ -1,5 +1,3 @@
-import Chaitin.Computability.Random
-import Chaitin.Computability.Primrec
 import Chaitin.U2.Random.ParserPrimrec
 import Chaitin.U2.Uf
 

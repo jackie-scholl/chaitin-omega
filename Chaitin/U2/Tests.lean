@@ -1,8 +1,5 @@
 import Chaitin.U2.Count
 import Chaitin.U2.Explore
-import Chaitin.U2.Potential
-import Chaitin.U2.Jobs
-import Chaitin.U2.DataBound
 import Chaitin.U2.Best
 
 /-!

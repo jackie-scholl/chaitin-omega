@@ -1,6 +1,4 @@
 import Chaitin.U2.Jobs
-import Chaitin.U2.DataBound
-import Chaitin.U2.TextDead
 import Chaitin.U2.LowPot
 
 /-!

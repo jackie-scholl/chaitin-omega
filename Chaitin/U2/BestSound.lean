@@ -1,5 +1,4 @@
 import Chaitin.U2.Best
-import Chaitin.U2.DataBoundSound
 import Chaitin.U2.TextDeadSound
 import Chaitin.U2.LowPotSound
 

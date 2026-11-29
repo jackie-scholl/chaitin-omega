@@ -1,4 +1,3 @@
-import Chaitin.Computability.Machine
 import Chaitin.Computability.Complexity
 import Chaitin.Computability.Search
 import Chaitin.U2.Uf
