@@ -114,14 +114,10 @@ theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
   simp only [aitPieces, aitHead, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hf
   have hreg : ∀ k, regK k < aitRegs := fun k => by cases k <;> decide
   rcases hf with ((rfl | rfl | rfl | rfl | rfl | rfl) | hf) | hf
-  · exact List.all_eq_true.1 (by simp [aitStart, jmpTo, Instr.ok, Arg.ok])
-  · exact List.all_eq_true.1 (by simp [aitCall, jmpTo, Instr.ok, Arg.ok])
-  · exact List.all_eq_true.1 (by simp [aitTest, Instr.ok, Arg.ok])
-  · exact List.all_eq_true.1 (by simp [pushBit, dbl7, jmpTo, Instr.ok, Arg.ok])
-  · exact List.all_eq_true.1 (by simp [pushBit, dbl7, jmpTo, Instr.ok, Arg.ok])
-  · exact List.all_eq_true.1 (by simp [aitCall, jmpTo, Instr.ok, Arg.ok])
-  · exact blocks_ok _ tr hreg (by decide) f hf A p
-  · exact blocks_ok _ tr hreg (by decide) f hf A p
+  all_goals first
+    | exact blocks_ok _ tr hreg (by decide) f hf A p
+    | exact List.all_eq_true.1
+        (by simp [aitStart, aitCall, aitTest, pushBit, dbl7, jmpTo, Instr.ok, Arg.ok])
 
 theorem compiled₁ :
     Compiled (spec₁ c₁) regM tr (aitProg c₁ c₂) (addrs aitRegs (aitPieces c₁ c₂)) :=
@@ -142,6 +138,20 @@ theorem codeAt_ait (i : ℕ) (hi : i < 6) :
         (addrs aitRegs (aitPieces c₁ c₂) i)) :=
   codeAt_layout aitRegs (lenOK_ait c₁ c₂) i _
 
+theorem codeAt_test :
+    CodeAt (aitProg c₁ c₂) (addrs aitRegs (aitPieces c₁ c₂) 2)
+      (aitTest (addrs aitRegs (aitPieces c₁ c₂)) (addrs aitRegs (aitPieces c₁ c₂) 2)) :=
+  codeAt_ait c₁ c₂ 2 (by omega)
+
+/-- Piece 3 pushes the bit `0`, piece 4 the bit `1`. -/
+theorem codeAt_push (b : Bool) :
+    CodeAt (aitProg c₁ c₂) (if b then addrs aitRegs (aitPieces c₁ c₂) 4 else
+        addrs aitRegs (aitPieces c₁ c₂) 3)
+      (pushBit (symΓ (bitΓ b)) (addrs aitRegs (aitPieces c₁ c₂))
+        (if b then addrs aitRegs (aitPieces c₁ c₂) 4 else addrs aitRegs (aitPieces c₁ c₂) 3)) := by
+  cases b
+  exacts [codeAt_ait c₁ c₂ 3 (by omega), codeAt_ait c₁ c₂ 4 (by omega)]
+
 /-- The test falls through to piece 3. -/
 theorem addrs_ait_three :
     addrs aitRegs (aitPieces c₁ c₂) 3 = addrs aitRegs (aitPieces c₁ c₂) 2 + 5 :=
@@ -150,15 +160,6 @@ theorem addrs_ait_three :
 end Prog
 
 /-! ## Runs of the program -/
-
-theorem enc_num_nil : enc symΓ (trList [num []]) = 260 := by
-  simp [num, trList, trNat_eq, enc, symΓ, bitΓ]
-
-theorem outVal_ne_two {m : ℕ} (hm : m ≠ 0) : outVal m ≠ 2 := fun h =>
-  hm ((outVal_mod m).1 (by rw [h]))
-
-theorem outVal_zero : outVal 0 = 2 := by
-  simp [outVal, trList, trNat_eq, enc, symΓ]
 
 /-- Registers `b c d` are empty, `e` holds `trList [num p]` for the prefix `p` read so far, and
 `rest` is still to read. -/
@@ -266,8 +267,8 @@ theorem test_zero (h₂ : ∀ n, c₂.eval [n] = pure <$> C (pre n)) {u : Config
       u'.pc = addrs aitRegs (aitPieces c₁ c₂) (aitPieces c₁ c₂).length ∧ u'.input = rest ∧
       u'.get 0 = outVal v := by
   obtain ⟨hpc, h0, hu⟩ := hu
+  have hcode := codeAt_test c₁ c₂
   set A := addrs aitRegs (aitPieces c₁ c₂)
-  have hcode : CodeAt (aitProg c₁ c₂) (A 2) (aitTest A (A 2)) := codeAt_ait c₁ c₂ 2 (by omega)
   set u1 := (u.put regM (Config.val u (.const (A 5)))).adv
   have g1 : u1.get regM = A 5 := by
     simp only [u1, get_adv, val_const]; exact get_put_self (by rw [hu.2.1]; omega)
@@ -297,23 +298,21 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
     ∀ b rest', rest = b :: rest' → ∃ u', Reach (aitProg c₁ c₂) u u' ∧
       AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u' (p ++ [b]) rest' := by
   obtain ⟨hpc, h0, hin, hsz, h1, h2, h3, h4⟩ := hu
+  have hcode := codeAt_test c₁ c₂
   set A := addrs aitRegs (aitPieces c₁ c₂)
-  have hcode : CodeAt (aitProg c₁ c₂) (A 2) (aitTest A (A 2)) := codeAt_ait c₁ c₂ 2 (by omega)
-  have hhead := hcode
   set u1 := (u.put regM (Config.val u (.const (A 5)))).adv
   have hne : u1.get 0 ≠ Config.val u1 (.const 2) := by
     simp only [u1]; regs; rw [h0]; exact outVal_ne_two hm
   have r0 : Reach (aitProg c₁ c₂) u u1.adv :=
-    Reach.at hhead (j := 0) rfl (by simp [hpc]) (exec_set _ _ _ _) <|
-      Reach.at hhead (j := 1) rfl (by simp [hpc]) (exec_eq_next _ hne) (Reach.refl _ _)
-  have s2 := step_at hhead (j := 2) rfl (c := u1.adv) (by simp [u1, hpc])
-  have hin1 : u1.adv.input = rest := by simp [u1, hin]
-  have hin1' : u1.input = rest := by simp [u1, hin]
+    Reach.at hcode (j := 0) rfl (by simp [hpc]) (exec_set _ _ _ _) <|
+      Reach.at hcode (j := 1) rfl (by simp [hpc]) (exec_eq_next _ hne) (Reach.refl _ _)
+  have s2 := step_at hcode (j := 2) rfl (c := u1.adv) (by simp [u1, hpc])
+  have hin1 : u1.input = rest := by simp [u1, hin]
   refine ⟨fun hr => run_ne_halt_of_next r0.choose_spec (run_ne_halt_of_final (n := 1)
-    (by simp [run, s2, exec, hin1', hr]) (.inr rfl)), fun b rest' hr => ?_⟩
+    (by simp [run, s2, exec, hin1, hr]) (.inr rfl)), fun b rest' hr => ?_⟩
   set u2 : Config := { (u1.adv.put regF b.toNat).adv with input := rest' }
   have s2' : U2.step (aitProg c₁ c₂) u1.adv = .next u2 := by
-    rw [s2]; simp [exec, hin1', hr, u2]
+    rw [s2]; simp [exec, hin1, hr, u2]
   set u3 := (u2.put regM (Config.val u2 (.const (A 4)))).adv
   have g3 : u3.get regM = A 4 := by simp only [u3, u2, u1]; regs
   have g35 : u3.get regF = b.toNat := by simp only [u3, u2, u1]; regs
@@ -322,13 +321,11 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
   have z3 : u3.regs.size = aitRegs := by simp [u3, u2, u1, hsz]
   have i3 : u3.input = rest' := by simp [u3, u2]
   have hp3 : u3.pc = A 2 + 4 := by simp [u3, u2, u1, hpc]
-  have hpush3 : CodeAt (aitProg c₁ c₂) (A 3) (pushBit 3 A (A 3)) := codeAt_ait c₁ c₂ 3 (by omega)
-  have hpush4 : CodeAt (aitProg c₁ c₂) (A 4) (pushBit 4 A (A 4)) := codeAt_ait c₁ c₂ 4 (by omega)
   set q := if b then A 4 else A 3
   have r1 : Reach (aitProg c₁ c₂) u2 ⟨q, u3.regs, u3.input⟩ := by
-    refine Reach.at hhead (j := 3) rfl (by simp [u2, u1, hpc]) (exec_set _ _ _ _) ?_
+    refine Reach.at hcode (j := 3) rfl (by simp [u2, u1, hpc]) (exec_set _ _ _ _) ?_
     cases b
-    · refine Reach.at hhead (j := 4) rfl (by simp [u2, u1, hpc]) (exec_eq_next _ ?_) ?_
+    · refine Reach.at hcode (j := 4) rfl (by simp [u2, u1, hpc]) (exec_eq_next _ ?_) ?_
       · rw [g35]; simp
       · have : u3.adv = ⟨q, u3.regs, u3.input⟩ := by
           simp [q, Config.adv, hp3, A, addrs_ait_three]
@@ -336,13 +333,9 @@ theorem test_more {u : Config} {p rest : Word} {m : ℕ} (hm : m ≠ 0)
     · have hj := exec_eq_jump (aitProg c₁ c₂) (r := regF) (x := .const 1) (t := regM) (c := u3)
         (by rw [g35]; rfl) (by rw [g3]; exact addrs_lt aitRegs (lenOK_ait c₁ c₂) 4)
       rw [g3] at hj
-      exact Reach.at hhead (j := 4) rfl (by simp [u2, u1, hpc]) hj (Reach.refl _ _)
-  have hpush : CodeAt (aitProg c₁ c₂) q (pushBit (symΓ (bitΓ b)) A q) := by
-    cases b
-    · exact hpush3
-    · exact hpush4
-  obtain ⟨u4, r4, p4, i4, z4, g44, k4⟩ := pushBit_run hpush (addrs_lt aitRegs (lenOK_ait c₁ c₂) 1)
-    (u := ⟨q, u3.regs, u3.input⟩) rfl z3
+      exact Reach.at hcode (j := 4) rfl (by simp [u2, u1, hpc]) hj (Reach.refl _ _)
+  obtain ⟨u4, r4, p4, i4, z4, g44, k4⟩ := pushBit_run (codeAt_push c₁ c₂ b)
+    (addrs_lt aitRegs (lenOK_ait c₁ c₂) 1) (u := ⟨q, u3.regs, u3.input⟩) rfl z3
   refine ⟨u4, r0.trans (Reach.step s2' (r1.trans r4)), p4, by rw [i4]; exact i3, z4, ?_,
     ?_, ?_, ?_⟩
   · rw [k4 1 (by omega) (by omega), get_mk, gr 1 (by omega) (by omega), h1]

@@ -7,8 +7,8 @@ import Mathlib.Logic.Equiv.Array
 
 Machine-independent facts used to show that a machine is effective: `Primcodable` arrays,
 `sum_elim₂` (one level of a case split on a sum, keeping the context), `Primrec.finite_cases`
-(a primitive recursive choice among finitely many cases) and `foldlM_option` (a monadic fold in
-`Option` as a plain fold).
+(a primitive recursive choice among finitely many cases), `foldlM_option` (a monadic fold in
+`Option` as a plain fold), and the `primrec` tactic: `fun_prop` with `Primrec` rules.
 -/
 
 /-! Upstream candidates for Mathlib, at the root on purpose: drop them if Mathlib adds them. -/
@@ -45,6 +45,137 @@ theorem Primrec.array_setIfInBounds :
 theorem Primrec.nat_pow : Primrec₂ ((· ^ ·) : ℕ → ℕ → ℕ) := Primrec₂.unpaired'.1 Nat.Primrec.pow
 
 end Upstream
+
+/-! ## `fun_prop` rules
+
+`Primrec` and `PrimrecPred` as `fun_prop` properties, with Mathlib's combinators restated in
+compositional form (`Primrec fun a => f a + g a` from `Primrec f` and `Primrec g`). A
+combinator that takes a function of two arguments takes it uncurried, as
+`Primrec fun p : α × β => g p.1 p.2`, so that `fun_prop` can prove it. -/
+section FunProp
+
+attribute [fun_prop] Primrec PrimrecPred
+attribute [fun_prop] Primrec.id Primrec.const Primrec.fst Primrec.snd Primrec.comp Primrec.pair
+  Primrec.succ Primrec.nat_div2 Primrec.nat_bodd Primrec.not Primrec.fin_val Primrec.decode₂
+  Primrec.option_some
+  Primrec.option_isSome Primrec.list_length Primrec.list_reverse Primrec.list_range
+  Primrec.list_toArray Primrec.array_size
+
+namespace Primrec
+
+variable {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+
+@[fun_prop] theorem nat_add' {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a + g a := nat_add.comp hf hg
+
+@[fun_prop] theorem nat_sub' {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a - g a := nat_sub.comp hf hg
+
+@[fun_prop] theorem nat_mul' {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a * g a := nat_mul.comp hf hg
+
+@[fun_prop] theorem nat_div' {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a / g a := nat_div.comp hf hg
+
+@[fun_prop] theorem nat_mod' {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a % g a := nat_mod.comp hf hg
+
+@[fun_prop] theorem nat_pow' {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a ^ g a := nat_pow.comp hf hg
+
+@[fun_prop] theorem bool_toNat : Primrec Bool.toNat := dom_bool _
+
+@[fun_prop] theorem and' {f g : α → Bool} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a && g a := Primrec.and.comp hf hg
+
+@[fun_prop] theorem beq' [DecidableEq β] {f g : α → β} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a == g a := Primrec.beq.comp hf hg
+
+@[fun_prop] theorem eq' {f g : α → β} (hf : Primrec f) (hg : Primrec g) :
+    PrimrecPred fun a => f a = g a := by
+  classical exact Primrec.eq.comp hf hg
+
+@[fun_prop] theorem decide' {p : α → Prop} [DecidablePred p] (hp : PrimrecPred p) :
+    Primrec fun a => decide (p a) := hp.decide
+
+@[fun_prop] theorem nat_lt' {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) :
+    PrimrecPred fun a => f a < g a := nat_lt.comp hf hg
+
+@[fun_prop] theorem nat_le' {f g : α → ℕ} (hf : Primrec f) (hg : Primrec g) :
+    PrimrecPred fun a => f a ≤ g a := nat_le.comp hf hg
+
+@[fun_prop] theorem or' {p q : α → Prop} (hp : PrimrecPred p) (hq : PrimrecPred q) :
+    PrimrecPred fun a => p a ∨ q a := hp.or hq
+
+@[fun_prop] theorem ite' {c : α → Prop} [DecidablePred c] {f g : α → σ} (hc : PrimrecPred c)
+    (hf : Primrec f) (hg : Primrec g) : Primrec fun a => if c a then f a else g a :=
+  Primrec.ite hc hf hg
+
+@[fun_prop] theorem option_casesOn' {o : α → Option β} {f : α → σ} {g : α → β → σ}
+    (ho : Primrec o) (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
+    Primrec fun a => Option.casesOn (motive := fun _ => σ) (o a) (f a) (g a) :=
+  option_casesOn ho hf hg
+
+@[fun_prop] theorem option_bind' {f : α → Option β} {g : α → β → Option σ} (hf : Primrec f)
+    (hg : Primrec fun p : α × β => g p.1 p.2) : Primrec fun a => (f a).bind (g a) :=
+  option_bind hf hg
+
+@[fun_prop] theorem option_map' {f : α → Option β} {g : α → β → σ} (hf : Primrec f)
+    (hg : Primrec fun p : α × β => g p.1 p.2) : Primrec fun a => (f a).map (g a) :=
+  option_map hf hg
+
+@[fun_prop] theorem option_getD' {f : α → Option β} {g : α → β} (hf : Primrec f)
+    (hg : Primrec g) : Primrec fun a => (f a).getD (g a) := option_getD.comp hf hg
+
+@[fun_prop] theorem list_casesOn'' {f : α → List β} {g : α → σ} {h : α → β → List β → σ}
+    (hf : Primrec f) (hg : Primrec g) (hh : Primrec fun p : α × β × List β => h p.1 p.2.1 p.2.2) :
+    Primrec fun a => List.casesOn (motive := fun _ => σ) (f a) (g a) (h a) :=
+  list_casesOn (h := fun a p => h a p.1 p.2) hf hg hh
+
+@[fun_prop] theorem list_cons' {f : α → β} {g : α → List β} (hf : Primrec f)
+    (hg : Primrec g) : Primrec fun a => f a :: g a := list_cons.comp hf hg
+
+@[fun_prop] theorem list_append' {f g : α → List β} (hf : Primrec f) (hg : Primrec g) :
+    Primrec fun a => f a ++ g a := list_append.comp hf hg
+
+@[fun_prop] theorem list_getElem?' {f : α → List β} {g : α → ℕ} (hf : Primrec f)
+    (hg : Primrec g) : Primrec fun a => (f a)[g a]? := list_getElem?.comp hf hg
+
+@[fun_prop] theorem list_map' {f : α → List β} {g : α → β → σ} (hf : Primrec f)
+    (hg : Primrec fun p : α × β => g p.1 p.2) : Primrec fun a => (f a).map (g a) :=
+  list_map hf hg
+
+@[fun_prop] theorem list_any' {f : α → List β} {p : α → β → Bool} (hf : Primrec f)
+    (hp : Primrec fun q : α × β => p q.1 q.2) : Primrec fun a => (f a).any (p a) :=
+  list_any hf hp
+
+@[fun_prop] theorem list_foldl'' {f : α → List β} {g : α → σ} {h : α → σ → β → σ}
+    (hf : Primrec f) (hg : Primrec g) (hh : Primrec fun p : α × σ × β => h p.1 p.2.1 p.2.2) :
+    Primrec fun a => (f a).foldl (h a) (g a) :=
+  list_foldl (h := fun a p => h a p.1 p.2) hf hg hh
+
+@[fun_prop] theorem nat_iterate' {f : α → ℕ} {g : α → β} {h : α → β → β} (hf : Primrec f)
+    (hg : Primrec g) (hh : Primrec fun p : α × β => h p.1 p.2) :
+    Primrec fun a => (h a)^[f a] (g a) :=
+  nat_iterate hf hg hh
+
+@[fun_prop] theorem array_getD' {f : α → Array β} {g : α → ℕ} (d : β) (hf : Primrec f)
+    (hg : Primrec g) : Primrec fun a => (f a).getD (g a) d := (array_getD d).comp hf hg
+
+@[fun_prop] theorem array_getElem?' {f : α → Array β} {g : α → ℕ} (hf : Primrec f)
+    (hg : Primrec g) : Primrec fun a => (f a)[g a]? := array_getElem?.comp hf hg
+
+@[fun_prop] theorem array_setIfInBounds' {f : α → Array β} {g : α → ℕ} {h : α → β}
+    (hf : Primrec f) (hg : Primrec g) (hh : Primrec h) :
+    Primrec fun a => (f a).setIfInBounds (g a) (h a) :=
+  array_setIfInBounds.comp hf (hg.pair hh)
+
+end Primrec
+
+/-- Prove `Primrec f` or `Primrec₂ f` with `fun_prop`. -/
+macro "primrec" : tactic => `(tactic| ((try unfold Primrec₂); fun_prop))
+
+end FunProp
 
 namespace Chaitin
 

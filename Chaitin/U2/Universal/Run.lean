@@ -1,5 +1,5 @@
 import Chaitin.U2.RunFacts
-import Chaitin.U2.Universal.Render
+import Chaitin.U2.Render
 
 /-!
 # Code at a label

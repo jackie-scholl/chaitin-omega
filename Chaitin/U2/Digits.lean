@@ -32,23 +32,6 @@ theorem val_Ω2pre_le (n : ℕ) : (val (Ω2pre n) : ℝ≥0∞) ≤ Ω_U2 * 2 ^ 
 theorem lt_val_Ω2pre (n : ℕ) : Ω_U2 * 2 ^ n < val (Ω2pre n) + 1 :=
   val_binPre omega2_lt_one n ▸ lt_binA (ne_top_of_lt omega2_lt_one) n
 
-theorem val_inj {u v : List Bool} (hl : u.length = v.length) (hv : val u = val v) : u = v := by
-  induction u generalizing v with
-  | nil => cases v <;> simp_all
-  | cons b u ih =>
-    cases v with
-    | nil => simp at hl
-    | cons c v =>
-      simp only [List.length_cons, Nat.add_right_cancel_iff] at hl
-      rw [val_cons, val_cons, hl] at hv
-      have hu := val_lt u
-      have hw := val_lt v
-      rw [hl] at hu
-      have hbc : b = c := by
-        cases b <;> cases c <;> simp only [Bool.toNat_false, Bool.toNat_true] at hv ⊢ <;> omega
-      subst hbc
-      rw [ih hl (by omega)]
-
 theorem val_Ω2pre_of_bounds {r k lo hi N : ℕ} (hk : k ≤ r)
     (h : (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ hi / 2 ^ r)
     (hlo : lo / 2 ^ (r - k) = N) (hhi : hi / 2 ^ (r - k) = N) : val (Ω2pre k) = N := by

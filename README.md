@@ -98,7 +98,7 @@ One line per module; the module docstrings have the details.
 * `Search`: the dovetailed domain search (`exists_domSearch`).
 * `EncIn`: self-delimiting numbers (`encIn`, `onEncIn`, `turing_of_ait`).
 * `Machine`: a machine as a partial function (`HaltSpec.fn`).
-* `Primrec`: primitive recursion helpers.
+* `Primrec`: primitive recursion helpers and the `primrec` tactic (`fun_prop` rules).
 * `Random`: Martin-Löf tests and optimal machines (`IsOptimal`, `IsOptimal.of_simulation`).
 * `Measure`: `coverMeasure` is the fair-coin measure (`coverMeasure_eq`, `MLTest.ofCantor`).
 * `ChaitinBound`: Chaitin's bound `K(Ω↾n) ≥ n − c` for every optimal machine (`IsOptimal`).
@@ -122,6 +122,7 @@ One line per module; the module docstrings have the details.
 * `RunFacts`, `ParseFacts`, `FeedFacts`: facts about runs (`Reach`, `halt_config_unique`), the
   parser (`feedText`, `foldlM_toBits`, `foldlM_text`, `foldlM_data`, `parse_append_code`) and `feed` (`feed_ops`, `feed_map_key`,
   `feed_key`).
+* `Render`: printing U2 programs, read back by `decode` (`decode_render`).
 * `Uf`: U2 as a partial function (`HaltsWith`, `mem_Uf`).
 * `Omega`: `Ω_U2`, `halts_prefixFree`, `omega2_le_half`.
 * `HaltMass`: the halting mass of a configuration (`hmass`, `tailOf_eq_hmass`).
@@ -162,7 +163,6 @@ One line per module; the module docstrings have the details.
 
 `Chaitin/U2/Universal/`, universality of U2 (namespace `Chaitin.U2.Universal`):
 
-* `Render`: printing U2 programs (`decode_render`).
 * `Run`: code at a label (`CodeAt`).
 * `Macros`: the jump and division macros.
 * `Layout`: programs laid out by label.
@@ -176,8 +176,8 @@ One line per module; the module docstrings have the details.
 `Chaitin/U2/Random/`, randomness of Ω_U2:
 
 * `Primcodable`: the `Primcodable` structure on U2's types.
-* `Copies`: hand copies of the semantics written with eliminators (`execS`, `buildS`, `closeS`,
-  `feedS`, `feedBitS`).
+* `Copies`: hand copies of the semantics written with eliminators (`execS`, `stepS`, `feedS`,
+  …), each with its `*_eq` lemma.
 * `MachinePrimrec`, `ParserPrimrec`: `step`, `run` and `decode` are primitive recursive.
 * `Computable`: `Uf_partrec`, `halts_re`.
 * `MartinLof`: `U2_universal`, `chaitin`, `omega_mlRandom`.
