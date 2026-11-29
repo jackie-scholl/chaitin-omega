@@ -50,16 +50,7 @@ theorem sumT_frontier (fuel k : Nat) (splits : List (List Nat)) :
     · show u2JobVal fuel k _ + 0 = _
       rw [Tally.add_zero]
       simp only [u2JobVal, hs]
-  | 0, path, s, hs => by
-    show u2JobVal fuel k _ + 0 = _
-    rw [Tally.add_zero]; simp only [u2JobVal, hs]
-  | 1, path, s, hs => by
-    show u2JobVal fuel k _ + 0 = _
-    rw [Tally.add_zero]; simp only [u2JobVal, hs]
-  | 2, path, s, hs => by
-    show u2JobVal fuel k _ + 0 = _
-    rw [Tally.add_zero]; simp only [u2JobVal, hs]
-  | 3, path, s, hs => by
+  | 0, path, s, hs | 1, path, s, hs | 2, path, s, hs | 3, path, s, hs => by
     show u2JobVal fuel k _ + 0 = _
     rw [Tally.add_zero]; simp only [u2JobVal, hs]
 
@@ -73,6 +64,7 @@ theorem omega2_bounds_jobs {fuel k r : Nat} {splits : List (List Nat)} {t : Tall
     (h : u2JobsFrom fuel k r splits 0 = t) (hlo : t.halt = lo) (hhi : t.hiPot = hi) :
     (lo : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ (r + k) := by
   rw [u2JobsFrom_zero] at h
-  exact omega2_bounds_potK fuel r k lo hi (by rw [u2BoundsPotK, h, hlo, hhi])
+  exact omega2_bounds_potK fuel r k lo hi (by
+    rw [u2BoundsPotK, u2BoundsPotWith, ← u2TallyPotK, h, hlo, hhi])
 
 end Chaitin.U2
