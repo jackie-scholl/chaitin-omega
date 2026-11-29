@@ -81,21 +81,33 @@ theorem Uf_eq_of {w : Word} {f : Part ℕ} (h1 : Halts w ↔ f.Dom)
 
 /-! ## The program -/
 
+/-- Register `e`: the prefix read so far. -/
+abbrev regE : ℕ := 4
+
+/-- Register `f`: the bit just read. -/
+abbrev regF : ℕ := 5
+
+/-- The first scratch register of the compiled code, `M = g`. -/
+abbrev regM : ℕ := 6
+
+/-- The number of registers: the scratch registers `M` to `M + 4` are the last ones. -/
+abbrev aitRegs : ℕ := regM + 5
+
 /-- Piece 0: `e := trList [num []]`, then the loop (piece 1). -/
-def aitStart : Piece := fun A _ => [.set 4 (.const 260)] ++ jmpTo 6 (A 1)
+def aitStart : Piece := fun A _ => [.set regE (.const 260)] ++ jmpTo regM (A 1)
 
 /-- Copy `e` to `a` and jump to piece `k`, the first block of a machine. -/
-def aitCall (k : ℕ) : Piece := fun A _ => [.set 0 (.reg 4)] ++ jmpTo 6 (A k)
+def aitCall (k : ℕ) : Piece := fun A _ => [.set 0 (.reg regE)] ++ jmpTo regM (A k)
 
 /-- Push the digit `s` on `e` and jump to the loop. -/
 def pushBit (s : ℕ) (A : ℕ → ℕ) : List Instr :=
-  dbl7 4 ++ ([.add 4 (.const s)] ++ jmpTo 6 (A 1))
+  dbl7 regE ++ ([.add regE (.const s)] ++ jmpTo regM (A 1))
 
 /-- Piece 2, where the search stops: if it returned `0`, go to piece 3; otherwise read a bit
 into `f`, push it on `e`, and loop. -/
 def aitTest : Piece := fun A p =>
-  [.set 6 (.const (A 3)), .eq 0 (.const 2) 6, .read 5, .set 6 (.const (p + 15)),
-    .eq 5 (.const 1) 6] ++ (pushBit 3 A ++ pushBit 4 A)
+  [.set regM (.const (A 3)), .eq 0 (.const 2) regM, .read regF, .set regM (.const (p + 15)),
+    .eq regF (.const 1) regM] ++ (pushBit 3 A ++ pushBit 4 A)
 
 /-- The search machine: blocks from piece 4, stopping at the test. -/
 noncomputable def spec₁ (c₁ : ToPartrec.Code) : Spec K' Γ' Λ' (Option Γ') := specAt c₁ 4 2
@@ -108,10 +120,10 @@ noncomputable def spec₂ (c₁ c₂ : ToPartrec.Code) : Spec K' Γ' Λ' (Option
 noncomputable def aitPieces (c₁ c₂ : ToPartrec.Code) : List Piece :=
   [aitStart, aitCall ((spec₁ c₁).blk (trNormal c₁ Cont'.halt) none), aitTest,
     aitCall ((spec₂ c₁ c₂).blk (trNormal c₂ Cont'.halt) none)] ++
-    blocks (spec₁ c₁) 6 tr ++ blocks (spec₂ c₁ c₂) 6 tr
+    blocks (spec₁ c₁) regM tr ++ blocks (spec₂ c₁ c₂) regM tr
 
-/-- The U2 program for search code `c₁` and output code `c₂`, with 11 registers. -/
-noncomputable def aitProg (c₁ c₂ : ToPartrec.Code) : Program := layout 11 (aitPieces c₁ c₂)
+/-- The U2 program for search code `c₁` and output code `c₂`, with `aitRegs` registers. -/
+noncomputable def aitProg (c₁ c₂ : ToPartrec.Code) : Program := layout aitRegs (aitPieces c₁ c₂)
 
 section Prog
 
@@ -135,12 +147,12 @@ theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
   simp only [aitPieces, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hf
   have hreg : ∀ k, regK k < 11 := fun k => by cases k <;> decide
   rcases hf with ((rfl | rfl | rfl | rfl) | hf) | hf
-  · exact List.all_eq_true.1 (by simp [aitStart, jmpTo, Instr.ok, Arg.ok])
-  · exact List.all_eq_true.1 (by simp [aitCall, jmpTo, Instr.ok, Arg.ok])
-  · exact List.all_eq_true.1 (by simp [aitTest, pushBit, dbl7, jmpTo, Instr.ok, Arg.ok])
-  · exact List.all_eq_true.1 (by simp [aitCall, jmpTo, Instr.ok, Arg.ok])
-  · exact blocks_ok _ tr hreg (by omega) f hf A p
-  · exact blocks_ok _ tr hreg (by omega) f hf A p
+  · exact List.all_eq_true.1 (by simp [aitStart, jmpTo, Instr.ok, Arg.ok, regE, regM])
+  · exact List.all_eq_true.1 (by simp [aitCall, jmpTo, Instr.ok, Arg.ok, regE, regM])
+  · exact List.all_eq_true.1 (by simp [aitTest, pushBit, dbl7, jmpTo, Instr.ok, Arg.ok, regE, regF, regM])
+  · exact List.all_eq_true.1 (by simp [aitCall, jmpTo, Instr.ok, Arg.ok, regE, regM])
+  · exact blocks_ok _ tr hreg (by decide) f hf A p
+  · exact blocks_ok _ tr hreg (by decide) f hf A p
 
 theorem compiled₁ : Compiled (spec₁ c₁) 6 tr (aitProg c₁ c₂) (addrs 11 (aitPieces c₁ c₂)) :=
   compiled_layout (specAt_valid c₁ _ _) 11 _ _ rfl (supports_specAt c₁ _ _) (lenOK_ait c₁ c₂)
@@ -200,8 +212,8 @@ theorem call_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval [n]
   set u1 := (u.put 0 (Config.val u (.reg 4))).adv
   have r1 : Reach P u u1 := Reach.at hcode (j := 0) rfl (by simp [hpc]) (exec_set _ _ _ _)
     (Reach.refl _ _)
-  have r2 := jmpTo_run (M := 6) (v := A k) (codeAt_right hcode rfl) (c := u1)
-    (by simp [u1, hpc]) (by simp [u1, hsz]) (hC.blk_lt _ _)
+  have r2 := jmpTo_run (M := regM) (v := A k) (codeAt_right hcode rfl) (c := u1)
+    (by simp [u1, hpc]) (by simp [u1, hsz, regM]) (hC.blk_lt _ _)
   set u2 : Config := { u1.put 6 (A k) with pc := A k }
   have g : ∀ r, r ≠ 0 → r ≠ 6 → u2.get r = u.get r := fun r h0 h6 => by
     simp only [u2, u1, get_mk]; regs
@@ -222,15 +234,16 @@ theorem pushBit_run {P : Program} {A : ℕ → ℕ} {q s : ℕ} (h : CodeAt P q 
     (hA : A 1 < P.body.size) {u : Config} (hpc : u.pc = q) (hsz : u.regs.size = 11) :
     ∃ u', Reach P u u' ∧ u'.pc = A 1 ∧ u'.input = u.input ∧ u'.regs.size = 11 ∧
       u'.get 4 = u.get 4 * 128 + s ∧ ∀ r, r ≠ 4 → r ≠ 6 → u'.get r = u.get r := by
-  obtain ⟨u1, r1, p1, i1, z1, g1, k1⟩ := dbl_run 7 q h.left u hpc (by omega)
+  obtain ⟨u1, r1, p1, i1, z1, g1, k1⟩ := dbl_run 7 q h.left u hpc (by simp only [regE]; omega)
+  simp only [regE] at g1 k1
   have hrest := codeAt_right h rfl
   set u2 := (u1.put 4 (u1.get 4 + Config.val u1 (.const s))).adv
   have r2 : Reach P u1 u2 := Reach.at hrest.left (j := 0) rfl (by simp [p1, dbl7])
     (exec_add _ _ _ _) (Reach.refl _ _)
-  have r3 := jmpTo_run (M := 6) (v := A 1) (codeAt_right hrest rfl) (c := u2)
-    (by simp [u2, p1, dbl7]) (by simp [u2, z1, hsz]) hA
+  have r3 := jmpTo_run (M := regM) (v := A 1) (codeAt_right hrest rfl) (c := u2)
+    (by simp [u2, p1, dbl7]) (by simp [u2, z1, hsz, regM]) hA
   refine ⟨_, r1.trans (r2.trans (Reach.of_reach1 r3)), rfl, by simp [u2, i1],
-    by simp [u2, z1, hsz], ?_, fun r h4 h6 => ?_⟩
+    by simp [u2, z1, hsz], ?_, fun r h4 h6 => ?_⟩ <;> simp only [regM] at r3 ⊢
   · simp only [get_mk, u2]
     rw [get_put_ne (by omega), get_adv, get_put_self (by rw [z1, hsz]; omega), g1, val_const]
   · simp only [get_mk, u2]
@@ -250,10 +263,10 @@ theorem ait_start (x : Word) :
   set u1 := (u0.put 4 (Config.val u0 (.const 260))).adv
   have r1 : Reach (aitProg c₁ c₂) u0 u1 := Reach.at hcode (j := 0) rfl (by simp [hA0, p0])
     (exec_set _ _ _ _) (Reach.refl _ _)
-  have r2 := jmpTo_run (M := 6) (v := A 1) (codeAt_right hcode rfl) (c := u1)
-    (by simp [u1, p0, hA0]) (by simp [u1, z0]) (addrs_lt 11 (lenOK_ait c₁ c₂) 1)
+  have r2 := jmpTo_run (M := regM) (v := A 1) (codeAt_right hcode rfl) (c := u1)
+    (by simp [u1, p0, hA0]) (by simp [u1, z0, regM]) (addrs_lt 11 (lenOK_ait c₁ c₂) 1)
   refine ⟨_, r0.trans (r1.trans (Reach.of_reach1 r2)), rfl, by simp [u1, i0],
-    by simp [u1, z0], ?_, ?_, ?_, ?_⟩ <;> simp only [get_mk, u1] <;> regs
+    by simp [u1, z0], ?_, ?_, ?_, ?_⟩ <;> simp only [get_mk, u1, regM] <;> regs
   · exact g0 1
   · exact g0 2
   · exact g0 3
