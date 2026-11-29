@@ -185,13 +185,19 @@ example : 260 * 128 * 128 + 4 * 128 + 3 =
 
 /-! ## Reading the output -/
 
-open Chaitin.Compile (outDec) in
-/- `outDec` reads base-128 digits, lowest first, `3` as `0` and `4` as `1`, up to the first other
-digit, so it also decodes registers that are not an `outVal`: `0`, `3` (no end digit), `7`, and
-`517 = 5 + 4 · 128` (`5` first) all give `0`; `515 = 3 + 4 · 128` gives `10₂` and
-`516 = 4 + 4 · 128` gives `11₂`. -/
-#guard outDec 0 == 0 && outDec 3 == 0 && outDec 7 == 0 && outDec 517 == 0 && outDec 515 == 2 &&
-  outDec 516 == 3
+/-- `a := v`, then `aitOut` and the final `%`. -/
+def outProg (v : ℕ) : Program := layout 11 [fun _ _ => [.set 0 (.const v)], aitOut]
+
+#guard (outProg 0).WF
+
+/- `aitOut` turns `outVal m` into `m`: `outVal 0 = 2`, `outVal 1 = 4 + 2 · 128`,
+`outVal 6 = 3 + 4 · 128 + 4 · 128² + 2 · 128³`. `divmod` counts up to its argument, so only
+small values run here. -/
+#guard [0, 1].all fun m =>
+  haltWithin 5000 (outProg (Chaitin.Compile.outVal m)).render.toBits == some m
+
+#guard Chaitin.Compile.outVal 1 == 4 + 2 * 128 &&
+  Chaitin.Compile.outVal 6 == 3 + 4 * 128 + 4 * 128 ^ 2 + 2 * 128 ^ 3
 
 /-! ## Axioms -/
 

@@ -392,14 +392,14 @@ optimizations pay off by far more than a depth step.
 `Quot.sound`:
 
 * `U2_turing_universal`: every partial computable `g : ℕ →. ℕ` has a U2 text `t` with
-  `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `outVal (g n)` at the `%`
+  `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `g n` at the `%`
   (`U2_turing_haltsWith`).
 * `U2_ait_universal`: every partial computable `C` with a prefix-free domain has a U2 text `σ`
   with `Uf (σ.toBits ++ x) = C x` for all `x` (`U2_ait_haltsWith` with registers), so
   `U2_K_invariance` gives `K Uf y ≤ K C y + 4·|σ|`.
 
-`Uf` reads its output register through the compiler's base-128 decoder `outDec`, so universality
-and `K Uf` are relative to that decoder, while `Ω_U2` depends only on the domain of U2.
+`Uf w` is register `a` at the halt, with no decoding: the compiled program turns the
+machine's base-128 output into the number itself (`aitOut`) before its `%`.
 
 Mathlib's `PartrecToTM2` machine (`Turing.PartrecToTM2` in
 `Mathlib.Computability.TuringMachine.ToPartrec`, a `Turing.TM2` machine) is compiled to U2

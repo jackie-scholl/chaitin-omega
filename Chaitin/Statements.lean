@@ -130,17 +130,11 @@ fun w y ↦
 #guard_msgs in
 #print HaltsWith
 
-/-- The output decoding: `outDec y` reads `y` in base 128, digit `3` as bit `0` and digit `4`
-as bit `1`, from the least significant digit, up to the first other digit. -/
-example (y : ℕ) : outDec y =
-    if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0 := by
-  rw [outDec]
-
 /-- `Uf`, U2 as a partial function, is defined exactly on the words on which U2 halts. -/
 example (w : List Bool) : (Uf w).Dom ↔ Halts w := dom_Uf
 
-/-- Its value is `outDec` of register `a` at the halt. -/
-example (w : List Bool) (m : ℕ) : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m := mem_Uf
+/-- Its value is register `a` at the halt. -/
+example (w : List Bool) (m : ℕ) : m ∈ Uf w ↔ HaltsWith w m := mem_Uf
 
 /--
 info: def Chaitin.Random.ΩOf : (List Bool →. ℕ) → ℝ≥0∞ :=

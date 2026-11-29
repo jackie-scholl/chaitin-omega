@@ -11,8 +11,7 @@ Universal programs run Mathlib's `PartrecToTM2` machine for a `ToPartrec.Code`, 
 * **Input.** The stack `main` holds `trList [n]` for input `n`, as the number
   `enc symΓ (trList [n])`.
 * **Output.** `outVal m = enc symΓ (trList [m])`: the base-128 number whose digits, lowest
-  first, are `4` or `3` for the binary digits of `m` (lowest first), then `2`. `outDec` reads it
-  back (`outDec_outVal`).
+  first, are `4` or `3` for the binary digits of `m` (lowest first), then `2` (`outVal_eq`).
 * **Registers.** `a b c d` hold the machine's stacks `main rev aux stack` (`regK`).
 * **Prefixes.** Appending a bit to the prefix `p` (as `num p`, `Chaitin.Computability.Words`)
   is a push on the stack `trList [num p]` (`enc_num`).
@@ -113,50 +112,31 @@ theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base o
   states_complete := by
     rintro (_ | (_ | _ | _ | _)) <;> simp [specAt, statesΓ]
 
-/-! ## Reading the output -/
+/-! ## The output -/
 
-/-- The value `outVal` encodes: read base-128 digits, lowest first, as binary digits (`4` is
-`1`, `3` is `0`) up to the first other digit. Every number decodes to something. -/
-def outDec (y : ℕ) : ℕ :=
-  if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0
-decreasing_by omega
+/-- The digits `4` (for `1`) and `3` (for `0`) of the bits `l`, lowest first, then `2`. -/
+def bitDigits (l : List Bool) : ℕ := l.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2
 
-theorem outDec_primrec : Primrec outDec := by
-  have hg : Primrec₂ fun (_ : Unit) (L : List ℕ) =>
-      if L.length % 128 = 3 ∨ L.length % 128 = 4 then
-        (L[L.length / 128]?).map fun v => 2 * v + (L.length % 128 - 3)
-      else some 0 := by
-    primrec
-  have := Primrec.nat_strong_rec (fun (_ : Unit) n => outDec n) hg fun _ n => by
-    simp only [List.length_map, List.length_range]
-    rw [outDec]
-    split
-    · next h =>
-      rw [List.getElem?_map, List.getElem?_range (by omega)]
-      simp
-    · rfl
-  exact this.comp (Primrec.const ()) Primrec.id
+/-- The number with binary digits `l`, lowest first. -/
+def ofBits (l : List Bool) : ℕ := l.foldr (fun b n => b.toNat + 2 * n) 0
 
-theorem enc_bits (l : List Bool) :
-    TM2C.enc symΓ (l.map bitΓ ++ [Γ'.cons]) =
-      l.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 := by
+theorem ofBits_bits (m : ℕ) : ofBits m.bits = m := by
+  induction m using Nat.binaryRec' with
+  | zero => rfl
+  | bit b n hb ih =>
+    rw [Nat.bits_append_bit n b hb, ofBits, List.foldr_cons, ← ofBits, ih, Nat.bit_val,
+      Nat.add_comm]
+
+theorem enc_bits (l : List Bool) : enc symΓ (l.map bitΓ ++ [Γ'.cons]) = bitDigits l := by
   induction l with
   | nil => rfl
   | cons b l ih =>
-    simp only [List.map_cons, List.cons_append, List.foldr_cons, TM2C.enc, ih]
+    simp only [List.map_cons, List.cons_append, bitDigits, List.foldr_cons, enc] at ih ⊢
+    rw [ih]
     cases b <;> rfl
 
-theorem outDec_outVal (m : ℕ) : outDec (outVal m) = m := by
+theorem outVal_eq (m : ℕ) : outVal m = bitDigits m.bits := by
   rw [outVal, show trList [m] = trNat m ++ [Γ'.cons] by simp [trList], trNat_eq, enc_bits]
-  have h2 : outDec 2 = 0 := by rw [outDec]; norm_num
-  induction m using Nat.binaryRec' with
-  | zero => simpa using h2
-  | bit b n hb ih =>
-    rw [Nat.bits_append_bit n b hb, List.foldr_cons, Nat.bit_val]
-    conv_rhs => rw [← ih]
-    generalize n.bits.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 = v
-    rw [outDec]
-    cases b <;> simp [Nat.add_mul_mod_self_left, Nat.add_mul_div_left]
 
 theorem enc_num (p : List Bool) (b : Bool) :
     enc symΓ (trList [num (p ++ [b])]) =
