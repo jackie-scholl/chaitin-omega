@@ -4,9 +4,13 @@ Lean 4 + Mathlib proofs about the halting probability `Ω_U2` of the register ma
 Calude & Dinneen, *Exact Approximations of Omega Numbers* (IJBC 17(6), 2007; CDMTCS report 293;
 see [References](#references)), who got 40 bits of it from all programs of up to 84 bits, without a proof of non-halting.
 
-* **Certified bits of `Ω_U2`.** `Chaitin.U2.Chunks.omega2_bounds_B72T72D0` (the combined
-  explorer at text depth 72, with data-mode bounds, checked by `native_decide` in 16 slices) fixes
-  the first 49 bits of `Ω_U2` (46 significant):
+* **Certified bounds on `Ω_U2`, to precision 50.74** (precision is `-log2` of the width of the
+  certified interval, `-log2(hi - lo)`; it moves with every improvement, while the count of fixed
+  bits jumps). `Chaitin.U2.Chunks.omega2_bounds_B72T72D0` (the combined explorer at text depth
+  72, with data-mode bounds, checked by `native_decide` in 16 slices) gives
+  `296347957225652117099/2^72 ≤ Ω_U2 ≤ 296347957225654637094/2^72`. The previous certificate,
+  `omega2_bounds_D72K4`, had precision 49.36. The interval fixes the first 49 bits of `Ω_U2` (46
+  significant):
   `0.0001000000010000101001110111000011111010010110111`, stated as
   `omega2_pre_49 : Ω2pre 49 = numeral 49 0b0001…0111`. They agree with all 40 bits the paper
   claims.
@@ -435,12 +439,12 @@ loses about as much as text depth `R - 4` would (`68 66 0` gives the bounds of d
 that work), so the best setting is a uniform text depth, `t = R`, with `td = 0`. Against
 `u2-bounds-b R … 0`, the text check removes text without changing `lo`:
 
-| `R` | gap of `u2-bounds-b R … 0` | gap of `u2-best R R 0` | bits fixed (both) |
-|---|---|---|---|
-| 60 | 40583 / 2^60 | 36330 / 2^60 | 44 |
-| 64 | 266465 / 2^64 | 222143 / 2^64 | 45, 46 |
-| 68 | 466600 / 2^68 | 405623 / 2^68 | 48 |
-| 72 | 3122528 / 2^72 | 2519995 / 2^72 | 49 |
+| `R` | gap of `u2-bounds-b R … 0` | gap of `u2-best R R 0` | precision (`-log2` gap) | bits fixed (both) |
+|---|---|---|---|---|
+| 60 | 40583 / 2^60 | 36330 / 2^60 | 44.69 → 44.85 | 44 |
+| 64 | 266465 / 2^64 | 222143 / 2^64 | 45.98 → 46.24 | 45, 46 |
+| 68 | 466600 / 2^68 | 405623 / 2^68 | 49.17 → 49.37 | 48 |
+| 72 | 3122528 / 2^72 | 2519995 / 2^72 | 50.43 → 50.74 | 49 |
 
 At 72 bits it fixes 49 bits, one more than `omega2_bounds_D72K4`; this is the headline
 certificate `omega2_bounds_B72T72D0`, written by `u2-chunks-best 72 72 0` with 16 slices. A

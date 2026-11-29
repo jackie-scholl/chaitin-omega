@@ -13,13 +13,21 @@ def binDigits (n d k : Nat) : String :=
 def sharedBits (n lo hi : Nat) : Nat :=
   ((List.range (n + 1)).takeWhile fun j => lo * 2 ^ j / 2 ^ n = hi * 2 ^ j / 2 ^ n).length - 1
 
-/-- The line that says how many leading bits `lo / 2^n` and `hi / 2^n` share, and how many of
-them come after the leading zeros. -/
+/-- `-log2` of the width of `[lo / 2^n, hi / 2^n]`, to two decimals: the precision of the bounds,
+which moves with every improvement, unlike the shared bits. -/
+def precision (n lo hi : Nat) : String :=
+  if hi ≤ lo then "∞"
+  else
+    let c := ((n.toFloat - Float.log2 (hi - lo).toFloat) * 100).round.toUInt64.toNat
+    s!"{c / 100}.{if c % 100 < 10 then "0" else ""}{c % 100}"
+
+/-- The line that gives the precision of `lo / 2^n` and `hi / 2^n`, how many leading bits they
+share, and how many of those come after the leading zeros. -/
 def sharedLine (n lo hi : Nat) : String :=
   let k := sharedBits n lo hi
   let bits := binDigits lo (2 ^ n) k
   let zeros := (bits.toList.takeWhile (· == '0')).length
-  s!"  the endpoints share {k} leading bits, {k - zeros} significant: 0.{bits}"
+  s!"  precision -log2(hi - lo) = {precision n lo hi}; the endpoints share {k} leading bits, {k - zeros} significant: 0.{bits}"
 
 /-- Cut the jobs into about `k` contiguous slices `(start, count)` of similar cost. -/
 def cutSlices (costs : Array Nat) (k : Nat) : Array (Nat × Nat) := Id.run do
