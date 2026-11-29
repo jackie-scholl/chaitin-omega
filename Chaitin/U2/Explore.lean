@@ -22,10 +22,7 @@ An open prefix of `k` bits adds its full weight `2^{r-k}` to the upper bound: te
 with fewer than 4 bits left (`Tally.text`), and data prefixes of `r` bits whose run still
 wants to read (`Tally.data`). The soundness proof is `Chaitin.U2.omega2_bounds`.
 
-`exploreTP` generalizes `exploreT`: it bounds open text by a potential instead of its full
-weight, and walks the data of complete programs a margin of `k` bits past the text. One
-soundness proof, `Chaitin.U2.exploreTP_sound`, serves both. `exploreT` stays a separate
-definition, which the kernel evaluates for the certificates checked by `decide +kernel`.
+The kernel evaluates `exploreT` for the certificates checked by `decide +kernel`.
 -/
 
 namespace Chaitin.U2
@@ -258,22 +255,6 @@ def exploreT (dead : DeadCheck) (fuel : Nat) : Nat → PState → Tally
           | some (P, d) => exploreD dead P fuel b d
           | none => exploreT dead fuel b s') + acc
   | b, _ => ⟨0, 2 ^ b, 0, 0⟩
-
-/-- `exploreT` with `pot s` (in units of `2^{-|p|} / D`, for a denominator `D` fixed by `pot`) at
-the open text prefixes, and the data of complete programs walked `k` bits further than the text.
-The `text` field of the result is in units of `2^{-(r+k)} / D`, the others in units of
-`2^{-(r+k)}`. With `pot := fun _ => 1` and `k := 0` it is `exploreT` (`exploreT_eq`, with
-`D = 1`); `Chaitin.U2.Potential` gives the potential table. -/
-def exploreTP (dead : DeadCheck) (fuel : Nat) (pot : PState → Nat) (k : Nat) :
-    Nat → PState → Tally
-  | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>
-      (match feed s c with
-        | none => 0
-        | some s' =>
-          match s'.finish with
-          | some (P, d) => exploreDS dead P fuel (b + k) d
-          | none => exploreTP dead fuel pot k b s') + acc
-  | b, s => ⟨0, 2 ^ (b + k) * pot s, 0, 0⟩
 
 /-- The tally of every word of at most `r` bits, with no check for unreachable `%`. -/
 def u2Tally (fuel r : Nat) : Tally := exploreT (fun _ _ _ => false) fuel r PState.init

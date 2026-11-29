@@ -11,7 +11,7 @@ import Chaitin.U2.TextDead
   covers it.
 * `textDead_sound`: if `textDead T budget s` holds, no word whose parse passes through `s`
   halts, and `tailOf_textDead`: the mass below it is 0.
-* `exploreTPX_sound` and `omega2_bounds_potX`: the explorer with a sound text check.
+* `textCheck_sound`: the check of the combined explorer is sound (`TextCheck.Sound`).
 -/
 
 open scoped ENNReal
@@ -344,7 +344,7 @@ theorem tailOf_textDead {T budget : Nat} {s : PState} (h : textDead T budget s =
     {p : Word} {x : BState} (hp : parse p = some x) (hs : x.ps = s) : tailOf Halts p = 0 :=
   tailOf_of_dead (textDead_sound h hp hs)
 
-/-! ## The explorer with a text check -/
+/-! ## Text checks -/
 
 /-- `chk` accepts only parser states of text prefixes below which no word halts. -/
 def TextCheck.Sound (chk : TextCheck) : Prop :=
@@ -364,90 +364,5 @@ theorem textCheck_sound : textCheck.Sound := textCheckWith_sound textCap textBud
 theorem textCheckAll_sound : textCheckAll.Sound := by
   intro p s hp h u
   exact textDead_sound h hp rfl u
-
-/-- `exploreTPX` is sound for a sound text check and any `pot` that bounds the mass below open
-text, in units of `1 / D`. -/
-theorem exploreTPX_sound {dead : DeadCheck} (hdead : dead.Sound) {chk : TextCheck}
-    (hchk : chk.Sound) (fuel : Nat) {D : Nat} {pot : PState → Nat}
-    (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      tailOf Halts p * D ≤ weight p * pot s) (k : Nat) :
-    ∀ (b : Nat) (s : PState) (p : Word),
-    parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      (exploreTPX dead chk fuel pot k b s).BoundsD D p (p.length + (b + k))
-  | b + 4, s, p, hp, hm => by
-    rw [exploreTPX]
-    have hc : ∀ c : Code, (match feed s c with
-        | none => 0
-        | some s' =>
-          match s'.finish with
-          | some (P, d) => exploreDS dead P fuel (b + k) d
-          | none => if chk s' then 0 else exploreTPX dead chk fuel pot k b s' : Tally).BoundsD D
-            (p ++ c.toBits) (p.length + (b + 4 + k)) := by
-      intro c
-      have hpc : parse (p ++ c.toBits) = (feed s c).map (⟨·, 0, 0⟩) := by
-        rw [parse_append, hp, Option.bind_some, parse_toBits hm]
-      have hl : p.length + (b + 4 + k) = (p ++ c.toBits).length + (b + k) := by
-        simp [toBits_length]; omega
-      cases hf : feed s c with
-      | none =>
-        rw [hf] at hpc
-        exact boundsD_dead (not_halts_of_parse_none hpc) _
-      | some s' =>
-        rw [hf] at hpc
-        simp only
-        cases hfin : s'.finish with
-        | some x =>
-          obtain ⟨P, d⟩ := x
-          simp only
-          rw [hl, exploreDS_eq]
-          refine boundsD_of_bounds (exploreD_sound hdead P fuel (b + k) d _ ?_)
-            (exploreD_text _ _ _ _ _)
-          simp [decode, hpc, hfin]
-        | none =>
-          simp only
-          have hpc' : parse (p ++ c.toBits) = some ⟨s', 0, 0⟩ := by simpa using hpc
-          split
-          · next hk => exact boundsD_dead (hchk _ _ hpc' hk) _
-          · rw [hl]
-            refine exploreTPX_sound hdead hchk fuel hpot k b s' _ hpc' ?_
-            intro bits h
-            simp [PState.finish, h] at hfin
-    rw [Tally.BoundsD, tailOf_eq_codes hp hm, cast_foldr_add Tally.halt rfl Tally.add_halt,
-      cast_foldr_add (Tally.hiScaled D) (Tally.zero_hiScaled D) (Tally.add_hiScaled D)]
-    simp only [← List.sum_map_mul_right]
-    exact ⟨List.sum_le_sum fun c _ => (hc c).1, List.sum_le_sum fun c _ => (hc c).2⟩
-  | 0, s, p, hp, hm | 1, s, p, hp, hm | 2, s, p, hp, hm | 3, s, p, hp, hm =>
-    exploreTP_sound.leaf hpot _ s p hp hm (by simp [exploreTPX])
-
-/-- Bounds on `Ω_U2` from `exploreTPX`, for a sound text check and any `pot` that bounds the
-mass below open text in units of `1 / D`. -/
-theorem omega2_bounds_potXOf {dead : DeadCheck} (hdead : dead.Sound) {chk : TextCheck}
-    (hchk : chk.Sound) (fuel r k : Nat) {D : Nat} (hD : 0 < D) {pot : PState → Nat}
-    (hpot : ∀ p s, parse p = some ⟨s, 0, 0⟩ → (∀ bits, s.mode ≠ .data bits) →
-      tailOf Halts p * D ≤ weight p * pot s) :
-    let t := exploreTPX dead chk fuel pot k r PState.init
-    (t.halt : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧
-      Ω_U2 ≤ ((t.halt + t.data + t.undec + (t.text + D - 1) / D : Nat) : ℝ≥0∞) / 2 ^ (r + k) := by
-  have hs := exploreTPX_sound hdead hchk fuel hpot k r PState.init [] rfl
-    (by intro bits h; cases h)
-  simp only [List.length_nil, zero_add] at hs
-  exact omega2_bounds_of_boundsD hD hs
-
-/-- **Bounds on `Ω_U2` with the potential and a text check**, for any sound check `chk`, the
-check for unreachable `%` capped at `T` and searching for at most `budget` steps, and a data
-margin of `k` bits: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)`. -/
-theorem omega2_bounds_potX_with {chk : TextCheck} (hchk : chk.Sound) (T budget fuel r k lo hi : Nat)
-    (h : let t := u2TallyPotXWith chk T budget fuel r k; (t.halt, t.hiPot) = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ (r + k) := by
-  simp only [Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_potXOf deadFrom_check_sound hchk fuel r k (by simp [potD])
-    (fun _ _ hp hm => tailOf_le_pot (mkPotTable potRounds) hp hm)
-
-/-- **Bounds on `Ω_U2` with the potential and the dead check on unfinished text** (`textCheck`),
-and a data margin of `k` bits: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)`. -/
-theorem omega2_bounds_potX (fuel r k lo hi : Nat) (h : u2BoundsPotX fuel r k = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ (r + k) ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ (r + k) :=
-  omega2_bounds_potX_with textCheck_sound deadCap deadBudget fuel r k lo hi h
 
 end Chaitin.U2

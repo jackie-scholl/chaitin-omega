@@ -4,12 +4,14 @@ import Chaitin.U2.Count
 import Chaitin.U2.Dead
 import Chaitin.U2.Explore
 import Chaitin.U2.DeadSound
+import Chaitin.U2.RunFacts
+import Chaitin.U2.ParseFacts
 import Chaitin.U2.Omega
+import Chaitin.U2.Uf
 import Chaitin.U2.Bounds
 import Chaitin.U2.Potential
 import Chaitin.U2.PotentialSound
 import Chaitin.U2.Jobs
-import Chaitin.U2.JobsSound
 import Chaitin.U2.TextDead
 import Chaitin.U2.TextDeadSound
 import Chaitin.U2.Adaptive
@@ -27,6 +29,7 @@ import Chaitin.U2.Universal.Render
 import Chaitin.U2.Universal.Run
 import Chaitin.U2.Universal.Macros
 import Chaitin.U2.Universal.Layout
+import Chaitin.U2.Universal.TM2Code
 import Chaitin.U2.Universal.TM2
 import Chaitin.U2.Universal.Partrec
 import Chaitin.U2.Universal.AIT
@@ -39,6 +42,7 @@ import Chaitin.Computability.ChaitinBound
 import Chaitin.Computability.KraftChaitin
 import Chaitin.Computability.MartinLof
 import Chaitin.U2.Random.Primcodable
+import Chaitin.U2.Random.Copies
 import Chaitin.U2.Random.MachinePrimrec
 import Chaitin.U2.Random.ParserPrimrec
 import Chaitin.U2.Random.Computable

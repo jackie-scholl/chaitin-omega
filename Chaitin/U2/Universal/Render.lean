@@ -1,4 +1,4 @@
-import Chaitin.U2.Machine
+import Chaitin.U2.ParseFacts
 
 /-!
 # Printing U2 programs
@@ -12,27 +12,24 @@ A register `r` is named by the bijective base-8 numeral of `r + 1` over `a`–`h
 constant is written in binary without leading zeros.
 
 The file is in namespace `Chaitin.U2`, not `Chaitin.U2.Universal`, because it adds methods to
-U2's types (`Program.render`, `Instr.ok`, `BState.feedProg`, …).
+U2's types (`Program.render`, `Instr.ok`, …).
 -/
 
 namespace Chaitin.U2
 
 /-! ## Rendering -/
 
-/-- The bijective base-8 digits (`0`–`7`) of `v ≥ 1`, most significant first, when
-`v ≤ fuel`. -/
-def nameDigitsF : Nat → Nat → List Nat
-  | 0, v => [v - 1]
-  | f + 1, v => if v ≤ 8 then [v - 1] else nameDigitsF f ((v - 1) / 8) ++ [(v - 1) % 8]
+/-- The digits of `v` in base `b`, most significant first, when `v ≤ fuel`: with offset `o = 0`
+the ordinary digits, with `o = 1` the bijective ones of `v ≥ 1` (digit `d` standing for `d + 1`). -/
+def digitsF (b o : Nat) : Nat → Nat → List Nat
+  | 0, v => [v - o]
+  | f + 1, v => if v < b + o then [v - o] else digitsF b o f ((v - o) / b) ++ [(v - o) % b]
 
-def nameDigits (v : Nat) : List Nat := nameDigitsF v v
+/-- The bijective base-8 digits (`0`–`7`) of `v ≥ 1`. -/
+def nameDigits (v : Nat) : List Nat := digitsF 8 1 v v
 
-/-- Binary digits, most significant first, when `k ≤ fuel`. -/
-def binDigitsF : Nat → Nat → List Nat
-  | 0, k => [k]
-  | f + 1, k => if k < 2 then [k] else binDigitsF f (k / 2) ++ [k % 2]
-
-def binDigits (k : Nat) : List Nat := binDigitsF k k
+/-- Binary digits. -/
+def binDigits (k : Nat) : List Nat := digitsF 2 0 k k
 
 def letterCode (d : Nat) : Code := ⟨d % 8, by omega⟩
 
@@ -81,69 +78,46 @@ def Program.WF (P : Program) : Bool :=
 
 /-! ## Digits -/
 
-theorem nameDigitsF_fuel : ∀ f g v, v ≤ f → v ≤ g → nameDigitsF f v = nameDigitsF g v
+theorem digitsF_fuel {b o : Nat} (hb : 2 ≤ b) :
+    ∀ f g v, v ≤ f → v ≤ g → digitsF b o f v = digitsF b o g v
   | 0, 0, _, _, _ => rfl
   | 0, g + 1, v, h, _ => by
     have : v = 0 := by omega
-    subst this; simp [nameDigitsF]
+    subst this; simp [digitsF]; omega
   | f + 1, 0, v, _, h => by
     have : v = 0 := by omega
-    subst this; simp [nameDigitsF]
+    subst this; simp [digitsF]; omega
   | f + 1, g + 1, v, hf, hg => by
-    simp only [nameDigitsF]
+    simp only [digitsF]
     split
     · rfl
-    · rw [nameDigitsF_fuel f g ((v - 1) / 8) (by omega) (by omega)]
+    · have := Nat.div_lt_self (n := v - o) (by omega) (show 1 < b by omega)
+      rw [digitsF_fuel hb f g ((v - o) / b) (by omega) (by omega)]
+
+theorem digitsF_eq {b o : Nat} (hb : 2 ≤ b) (v : Nat) :
+    digitsF b o v v = if v < b + o then [v - o] else
+      digitsF b o ((v - o) / b) ((v - o) / b) ++ [(v - o) % b] := by
+  cases v with
+  | zero => simp [digitsF]; omega
+  | succ m =>
+    simp only [digitsF]
+    split
+    · rfl
+    · have := Nat.div_lt_self (n := m + 1 - o) (by omega) (show 1 < b by omega)
+      rw [digitsF_fuel hb m _ _ (by omega) (Nat.le_refl _)]
 
 theorem nameDigits_eq (v : Nat) :
     nameDigits v = if v ≤ 8 then [v - 1] else nameDigits ((v - 1) / 8) ++ [(v - 1) % 8] := by
-  unfold nameDigits
-  cases v with
-  | zero => rfl
-  | succ m =>
-    simp only [nameDigitsF]
-    split
-    · rfl
-    · rw [nameDigitsF_fuel m ((m + 1 - 1) / 8) ((m + 1 - 1) / 8) (by omega) (Nat.le_refl _)]
-
-theorem binDigitsF_fuel : ∀ f g k, k ≤ f → k ≤ g → binDigitsF f k = binDigitsF g k
-  | 0, 0, _, _, _ => rfl
-  | 0, g + 1, k, h, _ => by
-    have : k = 0 := by omega
-    subst this; simp [binDigitsF]
-  | f + 1, 0, k, _, h => by
-    have : k = 0 := by omega
-    subst this; simp [binDigitsF]
-  | f + 1, g + 1, k, hf, hg => by
-    simp only [binDigitsF]
-    split
-    · rfl
-    · rw [binDigitsF_fuel f g (k / 2) (by omega) (by omega)]
+  rw [nameDigits, digitsF_eq (by decide)]
+  simp only [show v < 8 + 1 ↔ v ≤ 8 by omega]
+  rfl
 
 theorem binDigits_eq (k : Nat) :
     binDigits k = if k < 2 then [k] else binDigits (k / 2) ++ [k % 2] := by
-  unfold binDigits
-  cases k with
-  | zero => rfl
-  | succ m =>
-    simp only [binDigitsF]
-    split
-    · rfl
-    · rw [binDigitsF_fuel m ((m + 1) / 2) ((m + 1) / 2) (by omega) (Nat.le_refl _)]
+  rw [binDigits, digitsF_eq (by decide)]
+  rfl
 
 /-! ## Reading symbols -/
-
-def feedText (s : PState) (t : Text) : Option PState := t.foldlM feed s
-
-theorem feedText_append (s : PState) (a b : Text) :
-    feedText s (a ++ b) = (feedText s a).bind fun s' => feedText s' b := by
-  simp [feedText, List.foldlM_append]
-
-theorem feedText_cons (s : PState) (c : Code) (t : Text) :
-    feedText s (c :: t) = (feed s c).bind fun s' => feedText s' t := by
-  simp [feedText]
-
-theorem feedText_nil (s : PState) : feedText s [] = some s := rfl
 
 /-- `s` is between instructions, or inside one that finishes as `done.head`. -/
 def Ready (done : List Instr) (N : Nat) (s : PState) : Prop :=
@@ -368,90 +342,6 @@ theorem feedText_instrs {N : Nat} (is : List Instr) (hi : ∀ i ∈ is, i.ok N)
     rw [List.flatMap_cons, feedText_append, h1, Option.bind_some, h2]
 
 /-! ## Reading bits -/
-
-theorem code_bits : ∀ c : Code, ∃ b3 b2 b1 b0 : Bool, c.toBits = [b3, b2, b1, b0] ∧
-    b3.toNat = c.val >>> 3 ∧ 2 * b3.toNat + b2.toNat = c.val >>> 2 ∧
-    2 * (2 * b3.toNat + b2.toNat) + b1.toNat = c.val >>> 1 ∧
-    2 * (2 * (2 * b3.toNat + b2.toNat) + b1.toNat) + b0.toNat = c.val := by
-  decide
-
-theorem Code.toBits_length (c : Code) : c.toBits.length = 4 := by simp [Code.toBits]
-
-theorem length_toBits (t : Text) : t.toBits.length = 4 * t.length := by
-  induction t with
-  | nil => rfl
-  | cons c t ih =>
-    simp only [Text.toBits, List.flatMap_cons, List.length_append, List.length_cons] at ih ⊢
-    rw [Code.toBits_length, ih]; omega
-
-/-- `BState.feedBit` in program text: collect 4 bits, then `feed` the symbol. -/
-def BState.feedProg (s : BState) (b : Bool) : Option BState :=
-  if s.n + 1 < 4 then
-    (if viable s.ps (s.n + 1) (2 * s.acc + b.toNat) then
-      some ⟨s.ps, s.n + 1, 2 * s.acc + b.toNat⟩ else none)
-  else if h : 2 * s.acc + b.toNat < 16 then (feed s.ps ⟨_, h⟩).map (⟨·, 0, 0⟩) else none
-
-theorem feedBit_prog {s : BState} (hs : ∀ bits, s.ps.mode ≠ .data bits) (b : Bool) :
-    s.feedBit b = s.feedProg b := by
-  unfold BState.feedBit
-  cases hm : s.ps.mode with
-  | data bits => exact absurd hm (hs bits)
-  | _ => rfl
-
-/-- The four bits of a symbol that `feed` accepts. -/
-theorem foldlM_code {ps ps' : PState} {c : Code} (h : feed ps c = some ps') :
-    c.toBits.foldlM BState.feedBit ⟨ps, 0, 0⟩ = some ⟨ps', 0, 0⟩ := by
-  have hnd : ∀ bits, ps.mode ≠ .data bits := by
-    intro bits hb; simp [feed, hb] at h
-  have hv : ∀ n, viable ps n (c.val >>> (4 - n)) = true := by
-    intro n
-    unfold viable
-    rw [List.any_eq_true]
-    exact ⟨c, List.mem_finRange c, by simp [h]⟩
-  obtain ⟨b3, b2, b1, b0, hb, e3, e2, e1, e0⟩ := code_bits c
-  have h1 : viable ps 1 (c.val >>> 3) = true := hv 1
-  have h2 : viable ps 2 (c.val >>> 2) = true := hv 2
-  have h3 : viable ps 3 (c.val >>> 1) = true := hv 3
-  have s1 : BState.feedBit ⟨ps, 0, 0⟩ b3 = some ⟨ps, 1, c.val >>> 3⟩ := by
-    rw [feedBit_prog hnd, BState.feedProg, show 2 * 0 + b3.toNat = c.val >>> 3 by omega]
-    simp [h1]
-  have s2 : BState.feedBit ⟨ps, 1, c.val >>> 3⟩ b2 = some ⟨ps, 2, c.val >>> 2⟩ := by
-    rw [feedBit_prog hnd, BState.feedProg, ← e3, e2]; simp [h2]
-  have s3 : BState.feedBit ⟨ps, 2, c.val >>> 2⟩ b1 = some ⟨ps, 3, c.val >>> 1⟩ := by
-    rw [feedBit_prog hnd, BState.feedProg, ← e2, e1]; simp [h3]
-  have s4 : BState.feedBit ⟨ps, 3, c.val >>> 1⟩ b0 = some ⟨ps', 0, 0⟩ := by
-    rw [feedBit_prog hnd, BState.feedProg, ← e1, e0]; simp [h]
-  rw [hb]
-  simp [s1, s2, s3, s4]
-
-theorem foldlM_text (t : Text) : ∀ ps ps' : PState, feedText ps t = some ps' →
-    t.toBits.foldlM BState.feedBit ⟨ps, 0, 0⟩ = some ⟨ps', 0, 0⟩ := by
-  induction t with
-  | nil => intro ps ps' h; cases h; rfl
-  | cons c t ih =>
-    intro ps ps' h
-    rw [feedText_cons] at h
-    cases h1 : feed ps c with
-    | none => rw [h1] at h; cases h
-    | some ps1 =>
-      rw [h1, Option.bind_some] at h
-      simp only [Text.toBits, List.flatMap_cons, List.foldlM_append]
-      rw [foldlM_code h1]
-      simp only [Option.bind_eq_bind, Option.bind_some]
-      exact ih ps1 ps' h
-
-theorem foldlM_data (s : BState) (bits : List Bool) (hs : s.ps.mode = .data bits) (d : List Bool) :
-    d.foldlM BState.feedBit s = some { s with ps := { s.ps with mode := .data (bits ++ d) } } := by
-  induction d generalizing s bits with
-  | nil => rw [List.append_nil, ← hs]; rfl
-  | cons b d ih =>
-    simp only [List.foldlM_cons]
-    have h1 : s.feedBit b = some { s with ps := { s.ps with mode := .data (bits ++ [b]) } } := by
-      unfold BState.feedBit; rw [hs]
-    rw [h1]
-    simp only [Option.bind_eq_bind, Option.bind_some]
-    rw [ih _ (bits ++ [b]) rfl]
-    simp
 
 theorem decode_render (P : Program) (hP : P.WF = true) (d : List Bool) :
     decode (P.render.toBits ++ d) = some (P, d) := by

@@ -5,7 +5,7 @@ import Chaitin.U2.Bounds
 
 In the non-default target `ChaitinDeep`, with the check for unreachable `%` but not the
 potential, so open text counts at full weight and makes up most of the gap. It fixes fewer bits
-than `omega2_bounds_52` (36 bits, with the potential).
+than `omega2_bounds_52` (42 bits, with the combined explorer).
 -/
 
 open scoped ENNReal

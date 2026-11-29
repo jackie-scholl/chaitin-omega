@@ -7,7 +7,7 @@ import Chaitin.U2.LowPotSound
 /-!
 # Soundness of the combined explorer
 
-The halting mass of the adaptive explorer (`haltMass`, data appended to the input) and that of
+The halting mass of a leaf charge (`haltMass`, data appended to the input) and that of
 the data-mode bounds (`hmass`, input replaced) agree at every configuration with all its data
 read (`haltMass_eq_hmass`), so `dataBound` is a sound leaf charge (`chargeData_sound`). A
 `Charger` is sound (`Charger.Sound`) when some invariant on its states holds for every state it
@@ -17,10 +17,7 @@ invariant is `BTable.Sound`.
 * `omega2_bounds_best_with`: bounds on `Ω_U2` for any sound text check, sound charger,
   potential that bounds open text from above and lower potential that bounds it from below;
 * `omega2_bounds_best` for `u2BoundsBest` (with `potLo`, by `tailOf_ge_potLo` and
-  `exploreTBC_eq`), and `omega2_bounds_jobsBest` for its jobs; `omega2_bounds_best0` and
-  `omega2_bounds_jobsBest0` without the lower bound on open text;
-* `exploreTB_none`: with no check, no charge and `potL = 0`, `exploreTB` is `exploreTA` with the
-  full-weight charge.
+  `exploreTBC_eq`), and `omega2_bounds_jobsBest` for its jobs.
 -/
 
 open scoped ENNReal
@@ -331,13 +328,6 @@ theorem omega2_bounds_best_with {α : Type} {chk : TextCheck} (hchk : chk.Sound)
   simp only [List.length_nil, zero_add] at hs
   exact omega2_bounds_of_boundsA (by simp [potD]) hs
 
-/-- No lower bound on open text. -/
-theorem zero_le_tailOf_mul : ∀ (p : Word) (s : PState), parse p = some ⟨s, 0, 0⟩ →
-    (∀ bits, s.mode ≠ .data bits) →
-      weight p * (((fun _ => 0) : PState → Nat) s : ℝ≥0∞) ≤ tailOf Halts p * potD := by
-  intro _ _ _ _
-  simp
-
 /-- **Bounds on `Ω_U2` from the combined explorer** (`deadFrom`, `textCheck`, `dataBound` with
 one table per program, `u2Pot`, `potLo`): `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` for any thresholds. -/
 theorem omega2_bounds_best (fuel R E Ed lo hi : Nat) (h : u2BoundsBest fuel R E Ed = (lo, hi)) :
@@ -346,14 +336,6 @@ theorem omega2_bounds_best (fuel R E Ed lo hi : Nat) (h : u2BoundsBest fuel R E 
   obtain ⟨rfl, rfl⟩ := h
   exact omega2_bounds_best_with textCheck_sound u2Charger_sound u2Pot_sound
     (fun _ _ hp hm => tailOf_ge_potLo hp hm) fuel R E Ed
-
-/-- `omega2_bounds_best` without the lower bound on open text. -/
-theorem omega2_bounds_best0 (fuel R E Ed lo hi : Nat) (h : u2BoundsBest0 fuel R E Ed = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
-  simp only [u2BoundsBest0, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_best_with textCheck_sound u2Charger_sound u2Pot_sound zero_le_tailOf_mul
-    fuel R E Ed
 
 /-! ## Jobs -/
 
@@ -443,77 +425,5 @@ theorem omega2_bounds_jobsBest {fuel E Ed R : Nat} {splits : List (List Nat)} {t
   rw [e] at hs
   subst hlo hhi
   exact omega2_bounds_of_boundsA (by simp [potD]) hs
-
-/-- `omega2_bounds_jobsBest` without the lower bound on open text. -/
-theorem omega2_bounds_jobsBest0 {fuel E Ed R : Nat} {splits : List (List Nat)} {t : ATally}
-    {lo hi : Nat} (h : u2JobsFromBest0 fuel E Ed R splits 0 = t) (hlo : t.lo potD = lo)
-    (hhi : t.hi potD = hi) :
-    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
-  have hs := frontier_boundsBest textCheck_sound u2Charger_sound u2Pot_sound zero_le_tailOf_mul
-    fuel E Ed splits R [] PState.init [] rfl (by intro bits h; cases h)
-  simp only [List.length_nil, zero_add] at hs
-  rw [u2JobsFromBest0, List.drop_zero] at h
-  have e : sumTA ((frontier splits [] R PState.init).map
-      (jobValBest textCheck u2Charger u2Pot (fun _ => 0) fuel E Ed)) = t := h
-  rw [e] at hs
-  subst hlo hhi
-  exact omega2_bounds_of_boundsA (by simp [potD]) hs
-
-/-! ## No check and no charge -/
-
-theorem exploreDBt_none (dead : DeadCheck) {D : Nat} (hD : 1 < D) (Ed : Nat) (P : Program) :
-    ∀ x b n sp c pow lam, exploreDBt dead D Charger.none Ed P x b n sp c pow lam =
-      exploreDA dead (chargeFull D) Ed P b n sp c pow lam
-  | x, b, n, sp, c, pow, lam => by
-    rw [exploreDBt, exploreDA]
-    cases brentS P n sp c pow lam with
-    | halt | fatal | loops => rfl
-    | undecided c' =>
-      simp only [Charger.none]
-      split <;> [rfl; split <;> rfl]
-    | eof m sp' c' pow' lam' =>
-      simp only [Charger.none, chargeFull, Option.getD_none]
-      split
-      · rfl
-      match b with
-      | 0 => rfl
-      | b + 1 =>
-        simp only [Nat.zero_add, Nat.sub_zero, hD, Nat.zero_lt_of_lt hD, true_and]
-        split
-        · have i0 := exploreDBt_none dead hD Ed P (some ()) b m (sp'.push false) (c'.push false) pow' lam'
-          have i1 := exploreDBt_none dead hD Ed P (some ()) b m (sp'.push true) (c'.push true) pow' lam'
-          simp only [Charger.none] at i0 i1
-          rw [i0, i1]
-        · rfl
-
-/-- With no text check, no charge and no lower potential, the combined explorer is the adaptive
-one with the full-weight charge. -/
-theorem exploreTB_none (dead : DeadCheck) {D : Nat} (hD : 1 < D) (fuel : Nat) (pot : PState → Nat)
-    (E Ed : Nat) : ∀ b s,
-    exploreTB dead (fun _ => false) D Charger.none fuel pot (fun _ => 0) E Ed b s =
-      exploreTA dead (chargeFull D) fuel pot E Ed b s
-  | b + 4, s => by
-    rw [exploreTB, exploreTA]
-    by_cases h : E ≤ 2 ^ (b + 4) * pot s
-    · simp only [h, ↓reduceIte]
-      congr 1
-      refine congrArg (fun f => List.foldr f 0 (List.finRange 16)) (funext fun c => funext fun acc => ?_)
-      congr 1
-      cases feed s c with
-      | none => rfl
-      | some s' =>
-        simp only
-        cases s'.finish with
-        | some x =>
-          obtain ⟨P, d⟩ := x
-          exact exploreDBt_none dead hD Ed P _ _ _ _ _ _ _
-        | none => exact exploreTB_none dead hD fuel pot E Ed b s'
-    · simp only [h, ↓reduceIte, mul_zero]
-  | 0, s | 1, s | 2, s | 3, s => by simp only [exploreTB, exploreTA, mul_zero]
-
-theorem u2TallyBestWith_none (fuel R E Ed : Nat) :
-    u2TallyBestWith (fun _ => false) Charger.none u2Pot (fun _ => 0) fuel R E Ed =
-      u2TallyA fuel R E Ed :=
-  exploreTB_none u2Dead (by simp [potD]) fuel u2Pot E Ed R PState.init
 
 end Chaitin.U2

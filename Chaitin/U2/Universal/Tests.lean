@@ -1,11 +1,12 @@
 import Chaitin.U2.Universal.Turing
+import Chaitin.U2.Random.Computable
 
 /-!
 # Tests for the universality of U2
 
 * the printer: rendered texts against hand-written strings, which `decode` must read back;
 * the TM2 compiler: small hand-written TM2 machines, compiled, laid out and run;
-* the loop of `U2_ait_universal` with stub machines;
+* the loop of `aitProg_spec` with stub machines;
 * the axioms of the headline theorems.
 -/
 
@@ -54,14 +55,8 @@ example : (⟨#[.halt, .halt], 0⟩ : Program).WF = false := by decide
 
 /-! ## The TM2 compiler -/
 
-/-- Register `a` when the run halts within `n` steps. -/
-def haltA (P : Program) : Nat → Config → Option Nat
-  | 0, _ => none
-  | n + 1, c =>
-    match U2.step P c with
-    | .halt => some (c.get 0)
-    | .next c' => haltA P n c'
-    | _ => none
+/-- Register `a` when `w` halts within `n` steps. -/
+def haltWithin (n : Nat) (w : Word) : Option Nat := (List.range n).findSome? (haltReg · w)
 
 open Turing Chaitin.Universal.TM2C
 
@@ -87,7 +82,7 @@ example : p0.WF = true := by decide
 
 /- Seventeen steps: the prologue (6), the doublings and the push (8), the jump (2) and the `%`;
 `a` is then `0 · 128 + 2`. -/
-#guard haltA p0 17 (p0.start []) == some 2 && haltA p0 16 (p0.start []) == none
+#guard haltWithin 17 p0.render.toBits == some 2 && haltWithin 16 p0.render.toBits == none
 
 /-- One stack of booleans. Label 0 pushes `true` then `false` and goes to label 1, which pops
 until the stack is empty and then halts. The local state remembers the last pop. -/
@@ -135,20 +130,20 @@ the `%`. Then the jumps for `true` (to block `(1, some true)` at 112) and `false
 
 /- `tm1` pops both symbols and halts with the stack empty; `tm2` pops `false` and halts with
 the stack `[true]`, the number `2`. -/
-#guard haltA p1 100000 (p1.start []) == some 0 && haltA p2 100000 (p2.start []) == some 2
+#guard haltWithin 100000 p1.render.toBits == some 0 && haltWithin 100000 p2.render.toBits == some 2
 
 /-! ## The loop with stub machines -/
 
-/-- The loop's pieces with one-piece stubs for the two machines: the "search" (piece 4) sets
-`a := 2` (the answer `0`) and goes to the test, and the "output machine" (piece 5) goes
-straight to the final `%` (piece 6). -/
+/-- The loop's pieces with one-piece stubs for the two machines: the "search" (piece 6) sets
+`a := 2` (the answer `0`) and goes to the test, and the "output machine" (piece 7) goes
+straight to the final `%` (piece 8). -/
 def aitStub : List Piece :=
-  [aitStart, aitCall 4, aitTest, aitCall 5, fun A _ => [.set 0 (.const 2)] ++ jmpTo 6 (A 2),
-    fun A _ => jmpTo 6 (A 6)]
+  [aitStart, aitCall 6, aitTest, pushBit 3, pushBit 4, aitCall 7,
+    fun A _ => [.set 0 (.const 2)] ++ jmpTo 6 (A 2), fun A _ => jmpTo 6 (A 8)]
 
-/- Eleven registers `a`–`h`, `aa`, `ab`, `ac`, with `M = g`. The pieces have lengths 3, 3, 25,
-3, 3 and 2, so they start at labels 11, 14, 17, 42, 45 and 48, and the `%` is at 50:
-`260 = 100000100₂`, `14 = 1110₂`, `45 = 101101₂`, `42 = 101010₂`, `17 + 15 = 100000₂`,
+/- Eleven registers `a`–`h`, `aa`, `ab`, `ac`, with `M = g`. The pieces have lengths 3, 3, 5,
+10, 10, 3, 3 and 2, so they start at labels 11, 14, 17, 22, 32, 42, 45 and 48, and the `%` is
+at 50: `260 = 100000100₂`, `14 = 1110₂`, `45 = 101101₂`, `42 = 101010₂`, `32 = 100000₂`,
 `48 = 110000₂`, `17 = 10001₂` and `50 = 110010₂`. -/
 #guard (layout 11 aitStub).render.toString =
   "&a,0&b,0&c,0&d,0&e,0&f,0&g,0&h,0&aa,0&ab,0&ac,0" ++
@@ -174,8 +169,8 @@ data left it fails at the `%`. -/
 /-- A stub search that always answers "read more" (`a := 3`): the run reads all the data, one
 bit per round, and then fails reading past it. -/
 def aitMore : List Piece :=
-  [aitStart, aitCall 4, aitTest, aitCall 5, fun A _ => [.set 0 (.const 3)] ++ jmpTo 6 (A 2),
-    fun A _ => jmpTo 6 (A 6)]
+  [aitStart, aitCall 6, aitTest, pushBit 3, pushBit 4, aitCall 7,
+    fun A _ => [.set 0 (.const 3)] ++ jmpTo 6 (A 2), fun A _ => jmpTo 6 (A 8)]
 
 #guard (layout 11 aitMore).WF
 
@@ -188,23 +183,25 @@ example : 260 * 128 * 128 + 4 * 128 + 3 =
     enc Chaitin.Universal.symΓ (PartrecToTM2.trList [Chaitin.num [true, false]]) := by
   decide
 
+/-! ## Reading the output -/
+
+open Chaitin.Universal (outDec) in
+/- `outDec` reads base-128 digits, lowest first, `3` as `0` and `4` as `1`, up to the first other
+digit, so it also decodes registers that are not an `outVal`: `0`, `3` (no end digit), `7`, and
+`517 = 5 + 4 · 128` (`5` first) all give `0`; `515 = 3 + 4 · 128` gives `10₂` and
+`516 = 4 + 4 · 128` gives `11₂`. -/
+#guard outDec 0 == 0 && outDec 3 == 0 && outDec 7 == 0 && outDec 517 == 0 && outDec 515 == 2 &&
+  outDec 516 == 3
+
 /-! ## Axioms -/
 
 /-- info: 'Chaitin.U2.Universal.U2_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms U2_turing_universal
 
-/-- info: 'Chaitin.U2.Universal.U2_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms U2_computes
-
 /-- info: 'Chaitin.U2.Universal.U2_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms U2_ait_universal
-
-/-- info: 'Chaitin.U2.Universal.U2_ait_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms U2_ait_computes
 
 /-- info: 'Chaitin.U2.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

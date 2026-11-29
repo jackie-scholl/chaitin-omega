@@ -1,4 +1,5 @@
 import Chaitin.U2.TextDeadSound
+import Chaitin.U2.Best
 
 /-!
 # Tests of the dead check on unfinished text, derived by hand
@@ -19,8 +20,6 @@ instruction before it, so `=a,a,a&` has the finished code `=a,a,a` and `=a,a,a` 
 * `&a,1=a,1,b+`: `a = 1`, so it jumps to label `b = 0`, forever: dead.
 * `=a,a,a%`, a complete program that loops: dead.
 -/
-
-open scoped ENNReal
 
 namespace Chaitin.U2.TextDeadTests
 
@@ -52,33 +51,16 @@ example (u : Word) : ¬ Halts (u2!"=a,a,a&" ++ u) :=
 
 After `=a,a,a` (3 finished operands) no letter, digit or `,` is accepted, so the 5 accepted
 symbols are `+ = & !`, which finish `=a,a,a` and leave dead text, and `%`, which gives the
-complete program `=a,a,a%`, which loops. With 4 text bits left and the potential `1`, each of
-the 4 open children counts `1` without the check and nothing with it, and their subtrees are not
-walked: 5 text states (the root and the 4 children) become 1. -/
+complete program `=a,a,a%`, which loops (one data node). With 4 text bits left, both thresholds
+`0` and the potential `1`, each of the 4 open children counts `1` without the check and nothing
+with it, and their subtrees are not walked: 5 text nodes (the root and the 4 children) become
+1. -/
 
 def noDead : DeadCheck := fun _ _ _ => false
 
-#guard exploreTPX noDead (fun _ => false) 100 (fun _ => 1) 0 4 (stateOf "=a,a,a") == ⟨0, 4, 0, 0⟩
-#guard exploreTPX noDead textCheck 100 (fun _ => 1) 0 4 (stateOf "=a,a,a") == ⟨0, 0, 0, 0⟩
-#guard textNodesX (fun _ => false) 4 (stateOf "=a,a,a") == (5, 1)
-#guard textNodesX textCheck 4 (stateOf "=a,a,a") == (1, 1)
-
-/-! Without a text check `exploreTPX` is `exploreTP`; checking at every state finds nothing
-more than checking at boundaries. -/
-
-#guard exploreTPX noDead (fun _ => false) 100 (fun _ => 1) 2 20 PState.init ==
-  exploreTP noDead 100 (fun _ => 1) 2 20 PState.init
-#guard u2TallyPotXWith (fun _ => false) deadCap deadBudget 1000 36 0 == u2TallyPotK 1000 36 0
-#guard u2TallyPotXWith textCheckAll deadCap deadBudget 1000 36 0 == u2TallyPotX 1000 36 0
-
-/-! ## A certificate -/
-
-/-- Every word of at most 36 bits, with the check for unreachable `%`, the potential and the dead
-check on unfinished text: one unit better than `omega2_bounds_potK 1000 36 0`. -/
-theorem omega2_bounds_36_x :
-    (4312430100 : ℝ≥0∞) / 2 ^ (36 + 0) ≤ Ω_U2 ∧ Ω_U2 ≤ 4312430354 / 2 ^ (36 + 0) :=
-  omega2_bounds_potX 1000 36 0 4312430100 4312430354 (by native_decide)
-
-#guard u2BoundsPotK 1000 36 0 == (4312430100, 4312430355)
+#guard exploreTB noDead (fun _ => false) potD Charger.none 100 (fun _ => 1) (fun _ => 0) 0 0 4
+  (stateOf "=a,a,a") == ⟨0, 0, 4, 0, 0, 5, 1⟩
+#guard exploreTB noDead textCheck potD Charger.none 100 (fun _ => 1) (fun _ => 0) 0 0 4
+  (stateOf "=a,a,a") == ⟨0, 0, 0, 0, 0, 1, 1⟩
 
 end Chaitin.U2.TextDeadTests

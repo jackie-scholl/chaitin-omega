@@ -14,19 +14,20 @@ namespace Chaitin.U2.Universal
 open Chaitin.U2
 open Chaitin.Universal (outVal)
 
-/-- **U2 is Turing universal.** Every partial computable `g : ℕ →. ℕ` has a U2 text `t` such
-that U2 halts on `t` followed by the data `encIn n` exactly when `g n` is defined, and then
-register `a` holds `outVal (g n)`. -/
-theorem U2_turing_universal (g : ℕ →. ℕ) (hg : Partrec g) :
+/-- Every partial computable `g : ℕ →. ℕ` has a U2 text `t` such that U2 halts on `t` followed
+by the data `encIn n` exactly when `g n` is defined, and then register `a` holds
+`outVal (g n)`. -/
+theorem U2_turing_haltsWith (g : ℕ →. ℕ) (hg : Partrec g) :
     ∃ t : Text, ∀ n : ℕ,
       (Halts (t.toBits ++ encIn n) ↔ (g n).Dom) ∧
       ∀ m ∈ g n, HaltsWith (t.toBits ++ encIn n) (outVal m) :=
   turing_of_ait (Φ := fun (t : Text) x f => (Halts (t.toBits ++ x) ↔ f.Dom) ∧
-    ∀ m ∈ f, HaltsWith (t.toBits ++ x) (outVal m)) U2_ait_universal hg
+    ∀ m ∈ f, HaltsWith (t.toBits ++ x) (outVal m)) U2_ait_haltsWith hg
 
-/-- Turing universality as an equation of partial functions. -/
-theorem U2_computes (g : ℕ →. ℕ) (hg : Partrec g) :
+/-- **U2 is Turing universal.** Every partial computable `g : ℕ →. ℕ` has a U2 text `t` with
+`Uf (t.toBits ++ encIn n) = g n` for every `n`. -/
+theorem U2_turing_universal (g : ℕ →. ℕ) (hg : Partrec g) :
     ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n :=
-  turing_of_ait (Φ := fun (t : Text) x f => Uf (t.toBits ++ x) = f) U2_ait_computes hg
+  turing_of_ait (Φ := fun (t : Text) x f => Uf (t.toBits ++ x) = f) U2_ait_universal hg
 
 end Chaitin.U2.Universal
