@@ -6,7 +6,7 @@ import Chaitin.U2.Random.Computable
 
 * the printer: rendered texts against hand-written strings, which `decode` must read back;
 * the TM2 compiler: small hand-written TM2 machines, compiled, laid out and run;
-* the loop of `U2_ait_universal` with stub machines;
+* the loop of `aitProg_spec` with stub machines;
 * the axioms of the headline theorems.
 -/
 
@@ -199,17 +199,9 @@ digit, so it also decodes registers that are not an `outVal`: `0`, `3` (no end d
 #guard_msgs in
 #print axioms U2_turing_universal
 
-/-- info: 'Chaitin.U2.Universal.U2_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms U2_computes
-
 /-- info: 'Chaitin.U2.Universal.U2_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms U2_ait_universal
-
-/-- info: 'Chaitin.U2.Universal.U2_ait_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms U2_ait_computes
 
 /-- info: 'Chaitin.U2.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

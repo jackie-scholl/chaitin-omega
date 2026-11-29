@@ -546,11 +546,12 @@ with slices `u2ChunkSumBest … = ⟨…⟩` by `native_decide` and a top module
 
 `Chaitin.U2.Universal` proves U2 universal, with only `propext`, `Classical.choice` and `Quot.sound`:
 
-* `U2_turing_universal` and `U2_computes`: every partial computable `g : ℕ →. ℕ` has a U2 text
-  `t` with `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `outVal (g n)` at the `%`.
-* `U2_ait_universal` and `U2_ait_computes`: every partial computable `C` with a prefix-free
-  domain has a U2 text `σ` with `Uf (σ.toBits ++ x) = C x` for all `x`, so `K_invariance`
-  gives `K Uf y ≤ K C y + 4·|σ|`.
+* `U2_turing_universal`: every partial computable `g : ℕ →. ℕ` has a U2 text `t` with
+  `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `outVal (g n)` at the `%`
+  (`U2_turing_haltsWith`).
+* `U2_ait_universal`: every partial computable `C` with a prefix-free domain has a U2 text `σ`
+  with `Uf (σ.toBits ++ x) = C x` for all `x` (`U2_ait_haltsWith` with registers), so
+  `K_invariance` gives `K Uf y ≤ K C y + 4·|σ|`.
 
 The proof uses the machine-independent pieces of `Chaitin/Computability` and `Chaitin/Compile`: Mathlib's
 `PartrecToTM2` machine (`Turing.PartrecToTM2` in `Mathlib.Computability.TuringMachine.ToPartrec`,

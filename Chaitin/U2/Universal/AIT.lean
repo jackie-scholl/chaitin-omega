@@ -8,7 +8,8 @@ import Chaitin.U2.Universal.Partrec
 
 For every partial computable `C : Word →. ℕ` with a prefix-free domain there is a U2 text `σ`
 such that U2, on `σ` followed by any data `x`, halts exactly when `C x` is defined, and then
-register `a` holds `outVal (C x)` (`U2_ait_universal`). So `K_{U2}(y) ≤ K_C(y) + 4·|σ|`
+register `a` holds `outVal (C x)` (`U2_ait_haltsWith`); read with `outDec`, this is
+`Uf (σ.toBits ++ x) = C x` (`U2_ait_universal`). So `K_{U2}(y) ≤ K_C(y) + 4·|σ|`
 (`K_invariance`). The output convention is the one of `Chaitin.Compile.PartrecTM2`: `Uf`
 reads register `a` with `outDec`.
 
@@ -458,10 +459,10 @@ theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word �
 
 /-! ## Universality -/
 
-/-- **U2 is universal for prefix-free machines.** For every partial computable `C` with a
-prefix-free domain there is a U2 text `σ` such that U2 halts on `σ` followed by `x` exactly
-when `C x` is defined, and then register `a` holds `outVal (C x)`. -/
-theorem U2_ait_universal (C : Word →. ℕ) (hC : Partrec C)
+/-- For every partial computable `C` with a prefix-free domain there is a U2 text `σ` such that
+U2 halts on `σ` followed by `x` exactly when `C x` is defined, and then register `a` holds
+`outVal (C x)`. -/
+theorem U2_ait_haltsWith (C : Word →. ℕ) (hC : Partrec C)
     (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ x : Word,
       (Halts (σ.toBits ++ x) ↔ (C x).Dom) ∧ ∀ m ∈ C x, HaltsWith (σ.toBits ++ x) (outVal m) := by
@@ -472,10 +473,11 @@ theorem U2_ait_universal (C : Word →. ℕ) (hC : Partrec C)
   exact ⟨(aitProg c₁ c₂).render, aitProg_spec (fun n => hc₁ ⟨[n], rfl⟩)
     (fun n => hc₂ ⟨[n], rfl⟩) hpf hs⟩
 
-/-- Universality as an equation of partial functions. -/
-theorem U2_ait_computes (C : Word →. ℕ) (hC : Partrec C)
+/-- **U2 is universal for prefix-free machines.** For every partial computable `C` with a
+prefix-free domain there is a U2 text `σ` with `Uf (σ.toBits ++ x) = C x` for every `x`. -/
+theorem U2_ait_universal (C : Word →. ℕ) (hC : Partrec C)
     (hpf : PrefixFree fun x => (C x).Dom) : ∃ σ : Text, ∀ x : Word, Uf (σ.toBits ++ x) = C x := by
-  obtain ⟨σ, hσ⟩ := U2_ait_universal C hC hpf
+  obtain ⟨σ, hσ⟩ := U2_ait_haltsWith C hC hpf
   exact ⟨σ, fun x => Uf_eq_of (hσ x).1 (hσ x).2⟩
 
 /-! ## Complexity -/
@@ -484,7 +486,7 @@ theorem U2_ait_computes (C : Word →. ℕ) (hC : Partrec C)
 text `σ` with `K_{U2}(y) ≤ K_C(y) + 4·|σ|` for every `y`. -/
 theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 4 * σ.length := by
-  obtain ⟨σ, hσ⟩ := U2_ait_computes C hC hpf
+  obtain ⟨σ, hσ⟩ := U2_ait_universal C hC hpf
   exact ⟨σ, fun y => by simpa [U2.length_toBits] using K_le_of_prefix _ hσ y⟩
 
 end Chaitin.U2.Universal
