@@ -25,12 +25,14 @@ open Chaitin.Random Chaitin.U2.Universal
 /-! ## U2 is an optimal machine -/
 
 theorem U2_universal : IsOptimal Uf :=
-  .of_simulation Uf_partrec halts_prefixFree fun C hC hpf =>
+  .of_simulation Uf_partrec (by simpa only [dom_Uf] using halts_prefixFree) fun C hC hpf =>
     let ⟨σ, hσ⟩ := U2_ait_universal C hC hpf
     ⟨σ.toBits, hσ⟩
 
 /-- The halting probability of `Uf` is `Ω_U2`. -/
-theorem ΩOf_Uf : ΩOf Uf = Ω_U2 := rfl
+theorem ΩOf_Uf : ΩOf Uf = Ω_U2 := by
+  rw [ΩOf_eq_tailOf, show (fun w => (Uf w).Dom) = Halts from funext fun _ => propext dom_Uf]
+  rfl
 
 /-! ## Randomness -/
 

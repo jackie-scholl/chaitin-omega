@@ -36,17 +36,25 @@ theorem halts_iff_haltsWith {w : Word} : Halts w ↔ ∃ y, HaltsWith w y := by
   exact ⟨c.get 0, P, d, hd, k, c, hk, hs, rfl⟩
 
 /-- U2's halting behaviour. -/
-def haltSpec : HaltSpec := ⟨Halts, HaltsWith, fun _ => halts_iff_haltsWith, HaltsWith.unique⟩
+def haltSpec : HaltSpec := ⟨HaltsWith, HaltsWith.unique⟩
+
+theorem haltSpec_halts {w : Word} : haltSpec.Halts w ↔ Halts w := halts_iff_haltsWith.symm
 
 /-- U2 as a partial function: defined exactly when `w` halts, with value `outDec` of register
 `a` at the halt. -/
-noncomputable def Uf : Word →. ℕ := haltSpec.fn outDec
+noncomputable def Uf : Word →. ℕ := fun w => (haltSpec.fn w).map outDec
 
-theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m :=
-  HaltSpec.mem_fn
+theorem dom_Uf {w : Word} : (Uf w).Dom ↔ Halts w := haltSpec_halts
+
+theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m := by
+  simp only [Uf, Part.mem_map_iff, HaltSpec.mem_fn]
+  rfl
 
 theorem Uf_eq_of {w : Word} {f : Part ℕ} (h1 : Halts w ↔ f.Dom)
-    (h2 : ∀ m ∈ f, HaltsWith w (outVal m)) : Uf w = f :=
-  HaltSpec.fn_eq_of outDec_outVal h1 h2
+    (h2 : ∀ m ∈ f, HaltsWith w (outVal m)) : Uf w = f := by
+  refine Part.ext fun m => ⟨fun h => ?_, fun h => mem_Uf.2 ⟨_, h2 m h, outDec_outVal m⟩⟩
+  obtain ⟨y, hy, rfl⟩ := mem_Uf.1 h
+  obtain ⟨m', hm'⟩ := Part.dom_iff_mem.1 (h1.1 hy.halts)
+  rwa [HaltsWith.unique hy (h2 m' hm'), outDec_outVal]
 
 end Chaitin.U2

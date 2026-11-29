@@ -137,7 +137,7 @@ example (y : ℕ) : outDec y =
   rw [outDec]
 
 /-- `Uf`, U2 as a partial function, is defined exactly on the words on which U2 halts. -/
-example (w : List Bool) : (Uf w).Dom ↔ Halts w := Iff.rfl
+example (w : List Bool) : (Uf w).Dom ↔ Halts w := dom_Uf
 
 /-- Its value is `outDec` of register `a` at the halt. -/
 example (w : List Bool) (m : ℕ) : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ outDec y = m := mem_Uf
