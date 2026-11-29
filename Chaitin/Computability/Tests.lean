@@ -52,6 +52,26 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms IsOptimal.kraft_chaitin_re
 
+/-- info: 'Chaitin.Random.exists_kraftChaitin_machine'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms exists_kraftChaitin_machine
+
+/-- info: 'Chaitin.Random.exists_kraftChaitin_machine_re'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms exists_kraftChaitin_machine_re
+
+/-- info: 'Chaitin.Random.exists_kraftChaitin_machine_computable'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms exists_kraftChaitin_machine_computable
+
+/-- info: 'Chaitin.Random.IsOptimal.kraft_chaitin_computable'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms IsOptimal.kraft_chaitin_computable
+
 /-- info: 'Chaitin.Random.IsOptimal.chaitin'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
