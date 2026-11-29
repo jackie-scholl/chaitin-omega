@@ -10,6 +10,8 @@ import Chaitin.U2.Potential
 import Chaitin.U2.PotentialSound
 import Chaitin.U2.Jobs
 import Chaitin.U2.JobsSound
+import Chaitin.U2.Adaptive
+import Chaitin.U2.AdaptiveSound
 import Chaitin.Computability.Kraft
 import Chaitin.Computability.Output
 import Chaitin.Computability.Evaln

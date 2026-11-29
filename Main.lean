@@ -2,6 +2,7 @@ import Chaitin.U.Cli
 import Chaitin.U2.Count
 import Chaitin.U2.Potential
 import Chaitin.U2.Jobs
+import Chaitin.U2.Adaptive
 
 /-!
 The machine U2:
@@ -18,6 +19,9 @@ The machine U2:
   `2^{-(depth+k)}`. `u2-bounds-dead` does the same with open text at full weight
   (`u2TallyDeadWith`, `omega2_bounds_dead_with`), and `u2-bounds-plain` with neither the check
   nor the potential (`u2Tally`, `omega2_bounds`).
+* `lake exe omega u2-adaptive R t td [fuel]` prints the bounds of the adaptive explorer
+  (`Chaitin.U2.u2TallyA`, `omega2_bounds_adaptive`) with depth at most `R`: a text prefix stops
+  when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
 
 The commands for the deprecated machine `U` are in `Chaitin.U.Cli`, under the prefix `u`.
 -/
@@ -77,6 +81,23 @@ def u2BoundsCmd (mode : BoundsMode) (depth fuel cap budget margin : Nat) : IO Un
   IO.println s!"{t.halt} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
   IO.println s!"  gap {hi - t.halt} / 2^{n}: open text {text}, complete programs still reading {t.data}, undecided after {fuel} steps {t.undec}"
   IO.println (sharedLine n t.halt hi)
+
+/-! ### `u2-adaptive` -/
+
+/-- The threshold for open mass below `2^{-t}`, in the units `2^{-R} / potD` of `exploreTA`. -/
+def u2Thresh (R t : Nat) : Nat := 2 ^ (R + 32) / 2 ^ t
+
+def u2AdaptiveCmd (R t td fuel : Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let x := U2.u2TallyA fuel R (u2Thresh R t) (u2Thresh R td)
+  let lo := x.lo U2.potD
+  let hi := x.hi U2.potD
+  let t1 ← if hi == 0 then IO.monoMsNow else IO.monoMsNow
+  IO.println s!"{lo} / 2^{R} ≤ Ω_U2 ≤ {hi} / 2^{R}   ({t1 - t0} ms)"
+  let up (n : Nat) := (n + U2.potD - 1) / U2.potD
+  IO.println s!"  gap {hi - lo} / 2^{R}: open text {up x.text}, data leaves {up (x.dhi - x.dlo)}, undecided after {fuel} steps {x.undec}"
+  IO.println s!"  nodes: text {x.tnodes}, data {x.dnodes}"
+  IO.println (sharedLine R lo hi)
 
 /-! ### `u2-chunks` -/
 
@@ -495,7 +516,8 @@ def u2Estimate (r k samples threads fuel : Nat) : IO Unit := do
 def usage : String :=
   "usage: omega (u2-table [maxBits] [fuel] | u2-bounds [depth] [fuel] [cap] [budget] [k] | " ++
   "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel] | " ++
-  "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads])\n" ++
+  "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads] | " ++
+  "u2-adaptive R t td [fuel])\n" ++
   "  `u2-estimate` estimates the time and result of `u2-chunks r k` from sampled runs, within\n" ++
   "  3 minutes; it is untrusted (timings and sampling, not a proof).\n" ++
   "  `table` and `bounds` are `u2-table` and `u2-bounds`.\n" ++
@@ -516,6 +538,7 @@ def main (args : List String) : IO Unit := do
     match (args[3]? : Option String) with
     | some root => u2Chunks (num 1 76) (num 2 0) root (num 4 32) (num 5 1000)
     | none => IO.println "usage: omega u2-chunks depth k root [slices] [fuel]"
+  | some "u2-adaptive" => u2AdaptiveCmd (num 1 48) (num 2 50) (num 3 50) (num 4 1000)
   | some "u2-estimate" => u2Estimate (num 1 76) (num 2 4) (num 3 256) (num 4 0) 1000
   | some "compare" | some "chunks" =>
     IO.println s!"`{args[0]!}` is a command of the deprecated machine U: run `omega u {args[0]!} …`"
