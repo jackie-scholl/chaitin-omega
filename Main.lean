@@ -6,6 +6,8 @@ import Chaitin.U2.ProfileCli
 import Chaitin.U2.TextDead
 import Chaitin.U2.DataBound
 import Chaitin.U2.Adaptive
+import Chaitin.U2.HeadroomCli
+import Chaitin.U2.LowPot
 import Chaitin.U2.Best
 
 /-!
@@ -30,6 +32,12 @@ The machine U2:
   is `u2-bounds` with the bounds on the halting mass in data mode at the runs still reading
   (`Chaitin.U2.u2TallyPotB`, `omega2_bounds_potB_with`); `cap`, `budget` and the rounds are those
   of `dataBound`, and the check for unreachable `%` keeps its defaults.
+* `lake exe omega u2-bounds-l [depth] [fuel] [k] [qcap] [qbudget] [qrounds]` prints
+  `u2-bounds-b` and the same with the lower bound on open text (`Chaitin.U2.u2TallyPotLQ`,
+  `omega2_bounds_potLQ`), with precision `−log2(hi − lo)` and the ratio of the run times; the
+  `q…` knobs are those of `dataLo` in `qOf`.
+* `lake exe omega u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`,
+  untrusted) measure how much of the open text charge is real halting mass.
 * `lake exe omega u2-adaptive R t td [fuel]` prints the bounds of the adaptive explorer
   (`Chaitin.U2.u2TallyA`, `omega2_bounds_adaptive`) with depth at most `R`: a text prefix stops
   when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
@@ -134,6 +142,42 @@ def u2BoundsBCmd (depth fuel cap budget margin lazy loR hiR : Nat) : IO Unit := 
   IO.println s!"{lo} / 2^{n} ≤ Ω_U2 ≤ {hi} / 2^{n}   ({t1 - t0} ms)"
   IO.println s!"  gap {hi - lo} / 2^{n}: open text {(t.text + U2.potD - 1) / U2.potD}, data-mode bounds {(t.bhi - t.blo + U2.potD - 1) / U2.potD}, still reading without a bound {t.data}, undecided after {fuel} steps {t.undec}"
   IO.println (sharedLine n lo hi)
+
+/-! ### `u2-bounds-l` -/
+
+/-- `u2-bounds-b` and the same with the lower bound `potLo` on the open text (`u2TallyPotL`,
+sound by `omega2_bounds_potL_with`). -/
+def fmtRatio (a b : Nat) : String :=
+  if b == 0 then "-" else
+  let i := (a.toFloat / b.toFloat * 100).round.toUInt64.toNat
+  let f := toString (i % 100)
+  s!"{i / 100}.{if f.length < 2 then "0" ++ f else f}"
+
+/-- `-log2((hi - lo) / 2^n)`, two decimals. -/
+def precisionStr (n lo hi : Nat) : String :=
+  if hi ≤ lo then "∞" else
+  let x := n.toFloat - (hi - lo).toFloat.log2
+  let i := (x * 100).round.toUInt64.toNat
+  let f := toString (i % 100)
+  s!"{i / 100}.{if f.length < 2 then "0" ++ f else f}"
+
+def u2BoundsLCmd (depth fuel margin qcap qbudget qrounds : Nat) : IO Unit := do
+  let n := depth + margin
+  let up (x : Nat) := (x + U2.potD - 1) / U2.potD
+  let t0 ← IO.monoMsNow
+  let b := U2.u2TallyPotB U2.deadCap U2.deadBudget U2.dbDefault U2.dbLazy fuel depth margin
+  let t1 ← if b.hi == 0 then IO.monoMsNow else IO.monoMsNow
+  let l := U2.u2TallyPotLQ U2.deadCap U2.deadBudget U2.dbDefault ⟨qcap, qbudget, qrounds, 0⟩ U2.dbLazy fuel depth margin
+  let t2 ← if l.hi == 0 then IO.monoMsNow else IO.monoMsNow
+  IO.println s!"u2-bounds-b: {b.lo} / 2^{n} ≤ Ω_U2 ≤ {b.hi} / 2^{n}   ({t1 - t0} ms)"
+  IO.println s!"  gap {b.hi - b.lo}: open text {up b.text}, data-mode bounds {up (b.bhi - b.blo)}, still reading {b.data}, undecided {b.undec}"
+  IO.println (sharedLine n b.lo b.hi)
+  IO.println s!"  precision {precisionStr n b.lo b.hi}"
+  IO.println s!"u2-bounds-l: {l.lo} / 2^{n} ≤ Ω_U2 ≤ {l.hi} / 2^{n}   ({t2 - t1} ms)"
+  let tlo := l.blo - b.blo
+  IO.println s!"  gap {l.hi - l.lo}: open text {up b.text} above, {tlo / U2.potD} below (left {up (b.text - tlo)}), data-mode bounds {up (b.bhi - b.blo)}, still reading {l.data}, undecided {l.undec}"
+  IO.println (sharedLine n l.lo l.hi)
+  IO.println s!"  precision {precisionStr n l.lo l.hi}; time ratio {fmtRatio (t2 - t1) (t1 - t0)}"
 
 /-! ### `u2-adaptive` -/
 
@@ -725,6 +769,8 @@ def usage : String :=
   "u2-bounds-b [depth] [fuel] [cap] [budget] [k] [lazy] [loRounds] [hiRounds] | " ++
   "u2-bounds-dead [depth] [fuel] [cap] [budget] | u2-bounds-plain [depth] [fuel] | " ++
   "u2-bounds-x [depth] [fuel] [cap] [budget] [k] [tcap] [tbudget] | " ++
+  "u2-bounds-l [depth] [fuel] [k] [qcap] [qbudget] [qrounds] | " ++
+  "u2-headroom r extra [top] | u2-hfrac L extra | " ++
   "u2-adaptive R t td [fuel] | " ++
   "u2-chunks depth k root [slices] [fuel] | u2-estimate r k [samples] [threads] | " ++
   "u2-best R t td [fuel] | u2-chunks-best R t td root [slices] [fuel] | " ++
@@ -770,6 +816,9 @@ def main (args : List String) : IO Unit := do
   | some "u2-profile" =>
     U2.Profile.u2Profile (num 1 52) (num 2 0) (num 3 30) (num 4 1000) (num 5 U2.deadCap)
       (num 6 U2.deadBudget)
+  | some "u2-bounds-l" => u2BoundsLCmd (num 1 44) (num 2 1000) (num 3 0) (num 4 64) (num 5 2000) (num 6 200)
+  | some "u2-headroom" => U2.Headroom.u2Headroom (num 1 40) (num 2 16) (num 3 20)
+  | some "u2-hfrac" => U2.Headroom.u2HaltFrac (num 1 12) (num 2 16)
   | some "compare" | some "chunks" =>
     IO.println s!"`{args[0]!}` is a command of the deprecated machine U: run `omega u {args[0]!} …`"
   | _ => IO.println usage

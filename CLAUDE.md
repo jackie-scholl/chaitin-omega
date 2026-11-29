@@ -34,8 +34,8 @@ keep it building and its tests passing, but don't extend it.
 - No `sorry` in committed code. Run `#print axioms` on new headline theorems. `native_decide` is
   fine for certificates; prefer `decide` for small facts.
 - Keep the computational cores free of Mathlib: U2's `Syntax`, `Machine`, `Count`, `Dead`,
-  `DeadFast`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `Adaptive` and `Best` (library
-  `ChaitinCore`), and `U`'s `Syntax`, `Machine`, `Decide`,
+  `DeadFast`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `Adaptive`, `LowPot` and
+  `Best` (library `ChaitinCore`), and `U`'s `Syntax`, `Machine`, `Decide`,
   `Count`, `Potential` and `Explore` (library `ChaitinUCore`).
 - Any change to the semantics in a machine's `Syntax.lean` or `Machine.lean` must keep that
   machine's tests (`Chaitin/U2/Tests.lean`, `Chaitin/U/Tests.lean`) passing (via `lake build`), and
