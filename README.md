@@ -226,13 +226,6 @@ words of 20, 24 and 28 bits are exactly the ones listed (`halts_table2_20`, `_24
   | 74 | 15704835 | 12432992 |
   | 75 | 9097745 | 4798158 |
 
-  At 76 bits 4 runs are undecided, such as `+a,b+c,b+b,1=a,c,d%`: `a` and `c` both grow by
-  the growing `b`, so they stay equal, which differences known only from exact values cannot
-  show. A relational domain (linear equalities between registers) would settle them. The
-  explorer's checks (`deadFrom`, `dataBound`) do not track differences at all, so it charges
-  such a program its full weight as a data leaf: the program widens the gap but leaves no proof
-  to do by hand.
-
 ## Results
 
 ### Certified bounds on Ω_U2
