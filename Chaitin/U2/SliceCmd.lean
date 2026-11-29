@@ -5,8 +5,9 @@ import Chaitin.U2.Best
 /-!
 The commands of the chunked certificates (`omega u2-chunks-best`), which compute each slice once.
 
-`u2_slice% chunk : term` elaborates `term : Tally` (closed), compiles it as an auxiliary
-definition, evaluates it once with `evalConst` and adds the theorem `chunk : term = v`, where `v`
+`u2_slice% chunk : u2ChunkSum fuel E Ed R splits a n` elaborates the term (closed, with literals
+`a` and `n`, the shape that `u2_total%` reads; any other term is rejected), compiles it as an
+auxiliary definition, evaluates it once with `evalConst` and adds the theorem `chunk : term = v`, where `v`
 is the value as `Tally.mk` of seven `Nat` literals. Its proof is an auxiliary axiom
 `chunk._native.u2_slice.ax_<k>` of exactly that statement, added the way `native_decide` adds its
 own (`Lean.Meta.nativeEqTrue`, which this follows step by step), so `#print axioms` lists it as it
@@ -75,6 +76,10 @@ syntax (name := u2Slice) "u2_slice% " ident " : " term : command
     let e ← instantiateMVars e
     if e.hasFVar || e.hasMVar || e.hasLevelParam || e.hasSorry then
       throwError m!"`u2_slice%` needs a closed term:{indentExpr e}"
+    let args := e.getAppArgs
+    unless e.isAppOfArity ``u2ChunkSum 7 && args[5]!.nat?.isSome && args[6]!.nat?.isSome do
+      throwError m!"`u2_slice%` needs `u2ChunkSum fuel E Ed R splits a n` with literals `a`, `n`:\
+        {indentExpr e}"
     let v ← evalTally e
     let stmt := mkApp3 (mkConst ``Eq [1]) (mkConst ``Tally) e (toExpr v)
     let auxAxiomName ← mkAuxDeclName <| `_native ++ `u2_slice ++ `ax

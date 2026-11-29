@@ -3,8 +3,9 @@ import Chaitin.U2.BestSound
 
 /-!
 Tests of `u2_slice%` and `u2_total%` (`Chaitin.U2.SliceCmd`): their statements agree with
-`decide` and `native_decide` on the same equations, their axioms are those of `native_decide`,
-a value cannot be supplied, and `u2_total%` rejects slices that are not contiguous.
+`native_decide` on the same equations, their axioms are those of `native_decide`, a value
+cannot be supplied, `u2_slice%` takes only `u2ChunkSum` slices, and `u2_total%` rejects slices
+that are not contiguous.
 -/
 
 open scoped ENNReal
@@ -13,13 +14,21 @@ namespace Chaitin.U2.SliceCmdTests
 
 open Chaitin.U2
 
+-- Only slices of `u2ChunkSum` with literal bounds: any other `Tally` is rejected.
+/--
+error: `u2_slice%` needs `u2ChunkSum fuel E Ed R splits a n` with literals `a`, `n`:
+  { halt := 1, undec := 2, text := 3, dlo := 4, dhi := 5, tnodes := 6, dnodes := 7 } +
+    { halt := 10, undec := 20, text := 30, dlo := 40, dhi := 50, tnodes := 60, dnodes := 70 }
+-/
+#guard_msgs in
 u2_slice% tiny : (⟨1, 2, 3, 4, 5, 6, 7⟩ : Tally) + ⟨10, 20, 30, 40, 50, 60, 70⟩
 
-example : (⟨1, 2, 3, 4, 5, 6, 7⟩ : Tally) + ⟨10, 20, 30, 40, 50, 60, 70⟩ =
-    ⟨11, 22, 33, 44, 55, 66, 77⟩ := tiny
-
-example : (⟨1, 2, 3, 4, 5, 6, 7⟩ : Tally) + ⟨10, 20, 30, 40, 50, 60, 70⟩ =
-    ⟨11, 22, 33, 44, 55, 66, 77⟩ := by decide
+/--
+error: `u2_slice%` needs `u2ChunkSum fuel E Ed R splits a n` with literals `a`, `n`:
+  u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] (2 * 0) 4
+-/
+#guard_msgs in
+u2_slice% notLit : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] (2 * 0) 4
 
 u2_slice% small : u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 [[]] 0 4
 
