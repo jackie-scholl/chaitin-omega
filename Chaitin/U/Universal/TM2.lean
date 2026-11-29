@@ -1,4 +1,4 @@
-import Chaitin.Computability.TM2
+import Chaitin.Compile.TM2
 import Chaitin.U.Universal.Asm
 
 /-! **Deprecated.** Part of the machine `U`, which is kept for reference but not extended; the
@@ -10,7 +10,7 @@ set_option linter.deprecated false
 # Compiling TM2 machines to `U`
 
 A TM2 machine is compiled to fragments of `U` code, with the stacks, symbols and block
-numbering of `Chaitin.Computability.TM2`. Push is `(R,s`, pop is `)R`, and peek is a chain of
+numbering of `Chaitin.Compile.TM2`. Push is `(R,s`, pop is `)R`, and peek is a chain of
 `=R,s,L`.
 
 `load`, `branch` and `goto` are evaluated by the compiler. `peek` and `pop` dispatch on the
@@ -19,7 +19,7 @@ top symbol to code compiled for each possible new state.
 `stmt_sim` proves that running a block simulates `TM2.stepAux` for any placement of the
 blocks: it only assumes `CodeAt` facts.
 
-The compiler extends `Spec` of `Chaitin.Computability.TM2` with methods (`S.compile`,
+The compiler extends `Spec` of `Chaitin.Compile.TM2` with methods (`S.compile`,
 `S.eval_sim`, …), so unlike the rest of `U` it lives in `Spec`'s namespace
 `Chaitin.Universal.TM2C`, where dot notation finds it.
 -/

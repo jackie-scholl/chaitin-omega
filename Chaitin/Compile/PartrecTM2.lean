@@ -1,7 +1,7 @@
 import Mathlib.Computability.TuringMachine.ToPartrec
 import Mathlib.Computability.PartrecBasis
 import Mathlib.Computability.Primrec.List
-import Chaitin.Computability.TM2
+import Chaitin.Compile.TM2
 import Chaitin.Computability.Search
 
 /-!

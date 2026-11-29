@@ -8,7 +8,7 @@ import Chaitin.U2.Universal.Partrec
 For every partial computable `C : Word →. ℕ` with a prefix-free domain there is a U2 text `σ`
 such that U2, on `σ` followed by any data `x`, halts exactly when `C x` is defined, and then
 register `a` holds `outVal (C x)` (`U2_ait_universal`). So `K_{U2}(y) ≤ K_C(y) + 4·|σ|`
-(`K_invariance`). The output convention is the one of `Chaitin.Computability.PartrecTM2`: `Uf`
+(`K_invariance`). The output convention is the one of `Chaitin.Compile.PartrecTM2`: `Uf`
 reads register `a` with `outDec`.
 
 The program keeps the prefix `p` read so far in register `e`, as the stack `trList [num p]`,

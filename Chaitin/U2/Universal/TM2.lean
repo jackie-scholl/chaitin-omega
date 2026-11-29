@@ -1,4 +1,4 @@
-import Chaitin.Computability.TM2
+import Chaitin.Compile.TM2
 import Chaitin.U2.Universal.Macros
 import Chaitin.U2.Universal.Layout
 
@@ -6,7 +6,7 @@ import Chaitin.U2.Universal.Layout
 # Compiling TM2 machines to U2
 
 A TM2 machine is compiled to U2 code, with the stacks, symbols and block numbering of
-`Chaitin.Computability.TM2`: stack `k` is the base-128 number `enc l` in register `reg k`. The
+`Chaitin.Compile.TM2`: stack `k` is the base-128 number `enc l` in register `reg k`. The
 macros of `Chaitin.U2.Universal.Macros` use the scratch registers `M` (jumps), `M + 2` (a
 quotient), `M + 3` (a digit) and `M + 4`, which lie above every stack register.
 

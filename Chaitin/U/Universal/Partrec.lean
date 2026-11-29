@@ -1,4 +1,4 @@
-import Chaitin.Computability.PartrecTM2
+import Chaitin.Compile.PartrecTM2
 import Chaitin.U.Universal.TM2
 import Chaitin.U.Universal.Uf
 
@@ -12,7 +12,7 @@ set_option linter.deprecated false
 
 The `U` programs for partial computable functions run Mathlib's `PartrecToTM2` machine for a
 `ToPartrec.Code`, compiled by `TM2C` with the layout `specAt`
-(`Chaitin.Computability.PartrecTM2`): register `a` holds the input `enc symΓ (trList [n])`
+(`Chaitin.Compile.PartrecTM2`): register `a` holds the input `enc symΓ (trList [n])`
 and, when the machine stops, the output `outVal m`. `outDec` reads `outVal m` back as `m`, so a
 program that halts with `outVal m` in `a` computes `m` (`Uf_eq_of`).
 -/

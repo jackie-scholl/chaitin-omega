@@ -17,7 +17,7 @@ The approach follows the BB(5)/BB(6) proofs: executable deciders with soundness 
 by `decide`/`native_decide`, plus hand proofs for the programs the deciders can't settle. The
 theory that does not depend on the machine (Kraft's inequality (Kraft 1949), prefix complexity
 (Chaitin 1975), Martin-Löf tests (Martin-Löf 1966), the compilation of Mathlib's `PartrecToTM2`
-machine) is in `Chaitin/Computability/`.
+machine) is in `Chaitin/Computability/` and `Chaitin/Compile/`.
 
 The project started with a different machine, `U`, after Calude, Dinneen & Shu (2002). `U` is
 **deprecated**: it is kept for reference, still builds and is still tested, but it is not being
@@ -27,7 +27,8 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 
 | file | contents |
 |---|---|
-| `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U` (namespace `Chaitin`; `Chaitin.Random` for randomness, `Chaitin.Universal` for compiling universal programs): `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet, `tailOf` and `tailOf_nil_lt_one` (`Kraft`); the prefix complexity `K` and `K_le_of_prefix` (`Output`); a partial computable function run for a bounded time, `boundedEval` (`Evaln`); stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal`, read back by `outDec` (`outDec_outVal`, `PartrecTM2`); words as numbers (`val`, `num`) and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn`, `onEncIn` and `turing_of_ait` (`EncIn`); a machine as a partial function, `HaltSpec.fn`, partial computable when its output register is primitive recursive (`Machine`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`); `coverMeasure` is the fair-coin product measure of the open set a test level generates (`coverMeasure_eq` in `Measure`); and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
+| `Chaitin/Computability/*.lean` | machine-independent pieces, shared by U2 and `U` (namespace `Chaitin`; `Chaitin.Random` for randomness, `Chaitin.Universal` for compiling universal programs): `weight`, `PrefixFree`, Kraft's inequality over a finite alphabet, `tailOf` and `tailOf_nil_lt_one` (`Kraft`); the prefix complexity `K` and `K_le_of_prefix` (`Output`); a partial computable function run for a bounded time, `boundedEval` (`Evaln`); words as numbers (`val`, `num`) and the dovetailed domain search `exists_domSearch` (`Search`); the input reader `encIn`, `onEncIn` and `turing_of_ait` (`EncIn`); a machine as a partial function, `HaltSpec.fn`, partial computable when its output register is primitive recursive (`Machine`); primitive recursion helpers (`Primrec`); binary expansions, Martin-Löf tests and `UniversalMachine` (`Random`); `coverMeasure` is the fair-coin product measure of the open set a test level generates (`coverMeasure_eq` in `Measure`); and for every `UniversalMachine` Chaitin's bound (`ChaitinBound`), Kraft–Chaitin (`KraftChaitin`) and Martin-Löf randomness of its halting probability (`MartinLof`) |
+| `Chaitin/Compile/*.lean` | machine-independent pieces of the compilers from Mathlib's machines, shared by U2 and `U` (namespace `Chaitin.Universal`): stacks as base-128 numbers `enc` and the numbering of compiled blocks `Spec.blk` (`TM2`); the layout `specAt` of Mathlib's `PartrecToTM2` machine and the output encoding `outVal`, read back by `outDec` (`outDec_outVal`, `PartrecTM2`) |
 | `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), and the certificates `Examples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
@@ -40,7 +41,7 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 
 The Lean libraries (see `lakefile.toml`):
 
-* `Chaitin` (root `Chaitin.lean`): U2 and `Chaitin/Computability`. `ChaitinCore` is U2's
+* `Chaitin` (root `Chaitin.lean`): U2, `Chaitin/Computability` and `Chaitin/Compile`. `ChaitinCore` is U2's
   Mathlib-free computational core, compiled with `precompileModules`.
 * `ChaitinTests`: U2's tests and certificates.
 * `ChaitinDeep`: U2's slow certificates, not in the default build.
@@ -255,7 +256,7 @@ the tally of `u2-bounds` exactly.
   gives `K Uf y ≤ K C y + 4·|σ|`.
 
 The proof compiles straight to U2 and does not use `U` (no U2 module imports a `U` module).
-It follows `U`'s proof, on the shared pieces of `Chaitin/Computability`: Mathlib's
+It follows `U`'s proof, on the shared pieces of `Chaitin/Computability` and `Chaitin/Compile`: Mathlib's
 `PartrecToTM2` machine (`Turing.PartrecToTM2` in `Mathlib.Computability.TuringMachine.ToPartrec`,
 a `Turing.TM2` machine from `Mathlib.Computability.TuringMachine.StackTuringMachine`) is compiled to U2 (`Chaitin.U2.Universal.TM2C`, `stmt_sim`,
 `eval_sim`, `diverges_sim`), and a read-on-demand loop over `!f` runs the compiled domain
@@ -346,7 +347,7 @@ reference. It lives in `Chaitin/U/` (namespace `Chaitin.U`, libraries `ChaitinU`
 `ChaitinUCore`, `ChaitinUTests`, `ChaitinUDeep`, `ChaitinUChunks`), still builds and is still
 tested by `lake build`, but it is not being extended, and it may be removed if it becomes
 annoying to maintain. Its headline definitions and theorems carry `@[deprecated]`. No U2 or
-`Computability` module imports a `U` module.
+`Computability` or `Compile` module imports a `U` module.
 
 `U` is a register machine based on the one that Calude, Dinneen & Shu used in *Computing a
 Glimpse of Randomness* (Experimental Mathematics 11:3, 2002, 361–370;

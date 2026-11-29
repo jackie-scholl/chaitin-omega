@@ -1,5 +1,5 @@
 import Mathlib.Computability.RE
-import Chaitin.Computability.PartrecTM2
+import Chaitin.Compile.PartrecTM2
 
 /-!
 # A machine as a partial function

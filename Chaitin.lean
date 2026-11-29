@@ -13,9 +13,9 @@ import Chaitin.U2.JobsSound
 import Chaitin.Computability.Kraft
 import Chaitin.Computability.Output
 import Chaitin.Computability.Evaln
-import Chaitin.Computability.TM2
+import Chaitin.Compile.TM2
 import Chaitin.Computability.Search
-import Chaitin.Computability.PartrecTM2
+import Chaitin.Compile.PartrecTM2
 import Chaitin.Computability.EncIn
 import Chaitin.Computability.Machine
 import Chaitin.U2.Universal.Render
