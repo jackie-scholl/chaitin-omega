@@ -1,6 +1,6 @@
 import Chaitin.U2.Compare
 import Chaitin.U2.BestSound
-import Chaitin.U2.ChunksTest.B32T32D0
+import Chaitin.U2.ChunksTest.B32T32D0.Total
 
 /-!
 Tests of `omega`'s argument parser and of the certificate text of `u2-chunks-best`: the parsers

@@ -166,7 +166,7 @@ def planSlices {τ : Type} (m : ChunkMode τ) (slices : Nat) :
   let some (sp, jobs, px) ← run k | return none
   return some (sp, px, ← predict jobs px)
 
-/-- Write the chunked certificate `m.pkg.m.base` under `root`: refine the frontier where a job's
+/-- Write the chunked certificate `m.pkg.m.base` (root module `m.rootModule`) under `root`: refine the frontier where a job's
 cost (`m.cost` of its value with 8 fewer text bits) is more than a quarter of a slice's share, and
 cut the jobs into slices of similar cost (`planSlices`). It computes no slice value: building the
 certificate computes each slice once (`u2_slice%`), Lake builds the slices in parallel and keeps
@@ -197,8 +197,8 @@ def chunksWith {τ : Type} (m : ChunkMode τ) (root : System.FilePath) (slices :
       pure (splits, cut)
   for (p, s) in certFiles m splits cuts do
     writeIfChanged (root / p) s
-  IO.println s!"wrote {dir}/ and {root / m.topPath}: {cuts.size} slices of {(u2Jobs splits m.n).length} jobs"
-  IO.println s!"build with `lake build {m.full}`: it computes each slice once, keeps the finished ones, and prints the bounds"
+  IO.println s!"wrote {dir}/: {cuts.size} slices of {(u2Jobs splits m.n).length} jobs and the root {m.topPath.fileName.getD ""}"
+  IO.println s!"build with `lake build {m.rootModule}`: it computes each slice once, keeps the finished ones, and prints the bounds"
   return 0
 
 /-! ### `u2-estimate-best` -/
@@ -375,7 +375,7 @@ def commands : List Command := [
   { names := ["u2-chunks-best"]
     params := [req "R", req "t", req "td", req "root" .str, opt "slices" "0", opt "fuel" "1000",
       opt "module" "Chaitin.U2.Chunks" .str]
-    help := "write the chunked certificate <module>.B<R>T<t>D<td> under `root`, slices of about a minute when slices = 0; lake build computes it"
+    help := "write the chunked certificate <module>.B<R>T<t>D<td> under `root`, slices of about a minute when slices = 0; lake build <module>.B<R>T<t>D<td>.Total computes it"
     run := fun a =>
       chunksWith (u2BestMode (a.str 6) (a.nat 5) (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 4))
         (a.str 3) (a.nat 4) },

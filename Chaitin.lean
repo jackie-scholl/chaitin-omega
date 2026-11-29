@@ -58,7 +58,6 @@ import Chaitin.U2.LowPotSound
 import Chaitin.U2.Best
 import Chaitin.U2.BestSound
 import Chaitin.U2.ParRun
-import Chaitin.U2.SliceCmd
 
 /-!
 # Chaitin's Ω in Lean
@@ -68,6 +67,7 @@ probability `Ω_U2`, the explorers that bound it with their soundness proofs, it
 (`Chaitin.U2.Universal.U2_turing_universal`, `Chaitin.U2.Universal.U2_ait_universal`) and randomness
 (`Chaitin.U2.omega_mlRandom`); the theory that does not depend on the machine
 (`Chaitin/Computability/`); and the pieces of the compilers from Mathlib's machines
-(`Chaitin/Compile/`). The tests, the certificates and the `omega` commands are outside it (see
+(`Chaitin/Compile/`). The tests, the certificates, the commands of the chunked certificates
+(`ChaitinCert`, with their `unsafe` elaborator) and the `omega` commands are outside it (see
 `lakefile.toml` and the README).
 -/

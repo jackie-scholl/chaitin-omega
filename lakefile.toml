@@ -1,6 +1,6 @@
 name = "chaitin"
 version = "0.1.0"
-defaultTargets = ["Chaitin", "ChaitinTests", "ChaitinReadme", "omega"]
+defaultTargets = ["Chaitin", "ChaitinCert", "ChaitinTests", "ChaitinReadme", "omega"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -34,6 +34,12 @@ roots = ["Chaitin.U2.Syntax", "Chaitin.U2.Machine", "Chaitin.U2.Count", "Chaitin
   "Chaitin.U2.Best"]
 precompileModules = true
 
+# The commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator that evaluates a
+# slice, and `u2_total%`) and the generator of their text, kept out of `Chaitin`.
+[[lean_lib]]
+name = "ChaitinCert"
+roots = ["Chaitin.U2.SliceCmd", "Chaitin.U2.TotalCmd", "Chaitin.U2.ChunkGen"]
+
 # Tests and certificates, built by default but not imported by `Chaitin`.
 [[lean_lib]]
 name = "ChaitinTests"
@@ -41,7 +47,7 @@ roots = ["Chaitin.U2.Tests", "Chaitin.U2.KernelExamples", "Chaitin.U2.Examples",
   "Chaitin.U2.BestExamples",
   "Chaitin.U2.Universal.Tests", "Chaitin.U2.Random.Tests", "Chaitin.U2.TextDeadTests",
   "Chaitin.U2.LowPotTests", "Chaitin.Computability.Tests", "Chaitin.U2.CoreTests",
-  "Chaitin.U2.CliTests", "Chaitin.U2.ChunksTest.B32T32D0", "Chaitin.U2.SliceCmdTests",
+  "Chaitin.U2.CliTests", "Chaitin.U2.ChunksTest.B32T32D0.Total", "Chaitin.U2.SliceCmdTests",
   "Chaitin.Statements"]
 
 # The check that the README states the certificates in the tree. A library of its own, so that a
@@ -68,7 +74,7 @@ globs = ["Chaitin.Deep.+"]
 
 # U2's chunked certificates written by `omega u2-chunks-best` (see `Chaitin/U2/Jobs.lean`), one
 # directory per depth and thresholds. Not built by default:
-# `lake build Chaitin.U2.Chunks.B<R>T<t>D<td>`.
+# `lake build Chaitin.U2.Chunks.B<R>T<t>D<td>.Total`.
 [[lean_lib]]
 name = "ChaitinChunks"
 globs = ["Chaitin.U2.Chunks.+"]

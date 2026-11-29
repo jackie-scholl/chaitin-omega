@@ -41,7 +41,7 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 
 * a **certificate**, a Lean theorem `lo/2^r ≤ Ω_U2 ≤ hi/2^r` whose computation `native_decide`
   checks (or the kernel, for the plain certificates), or, for a chunked certificate
-  (`lake build Chaitin.U2.Chunks.<name>`), the `u2_slice%` command computes, or
+  (`lake build Chaitin.U2.Chunks.<name>.Total`), the `u2_slice%` command computes, or
 * a **proved-program run**, the compiled `omega` binary evaluating the same proved function and
   printing its result (`omega u2-run R`), with the theorem it relies on named in the output.
 
@@ -61,7 +61,8 @@ A slice of a chunked certificate is computed once, while its module is built, by
 `u2_slice%`, which states the slice's value with an auxiliary axiom of exactly that statement,
 as `native_decide` does, and trusts what `native_decide` trusts plus the conversion of the value
 to a term; `u2_total%` adds the slices up in the kernel, adding no axiom. The module docstring
-of `Chaitin/U2/SliceCmd.lean` gives the details.
+of `Chaitin/U2/SliceCmd.lean` gives the details. Both commands are in the library `ChaitinCert`,
+outside `Chaitin`.
 
 The theorems can be rechecked by the toolchain's independent kernel `nanoda_bin`:
 `lake env leanexport <module> -- <theorem> > t.ndjson` exports a theorem with everything it
@@ -82,17 +83,19 @@ The toolchain (Lean 4.36, from `lean-toolchain`) comes from elan; if `~/.elan/bi
 `PATH`, run `export PATH=$HOME/.elan/bin:$PATH` first. Before the first build, fetch Mathlib's
 compiled files with `lake exe cache get`, or `lake build` compiles all of Mathlib.
 
-The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the first four:
+The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the first five:
 
 * `Chaitin` (root `Chaitin.lean`): U2, `Chaitin/Computability` and `Chaitin/Compile`. Its
   sub-library `ChaitinCore` is U2's Mathlib-free computational core, compiled to native code.
+* `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
+  and `u2_total%`) and the generator of their text.
 * `ChaitinTests`: the tests, the certificates and `Chaitin/Statements.lean`.
 * `ChaitinReadme`: `Chaitin/U2/ReadmeTests.lean`, rerun whenever `README.md` changes.
 * `omega`: the executable (`Main.lean`). `lake exe omega help` lists the commands with their
   arguments and defaults.
 * `ChaitinDeep`: the slow kernel-checked certificates at depth 44, not in the default build.
 * `ChaitinChunks`: chunked certificates written by `omega u2-chunks-best` (none at present),
-  not in the default build: `lake build Chaitin.U2.Chunks.B<R>T<t>D<td>`.
+  not in the default build: `lake build Chaitin.U2.Chunks.B<R>T<t>D<td>.Total`.
 
 Quick commands, at small depths:
 
@@ -113,7 +116,7 @@ Deep commands; estimate them with `u2-estimate-best R t td` first:
 lake exe omega u2-run 72                # the headline bounds
 lake exe omega u2-best 68               # the combined explorer at depth 68
 lake exe omega u2-chunks-best 72 72 0 . # a chunked certificate, then
-                                        #   lake build Chaitin.U2.Chunks.B72T72D0
+                                        #   lake build Chaitin.U2.Chunks.B72T72D0.Total
 lake exe omega u2-table 61              # the exact counts up to the paper's 61 bits
 lake build ChaitinDeep                  # the kernel-checked certificates at depth 44
 ```
@@ -355,8 +358,9 @@ exactly.
 **Chunked certificates.** `omega u2-chunks-best R t td root [slices] [fuel] [module]` writes the
 certificate `<module>.B<R>T<t>D<td>` as modules under `root`, without computing anything: a jobs
 module with the settings and the frontier, one slice module per range of jobs whose
-`u2_slice%` computes its value when it is built, and a root module whose `u2_total%` adds them up
-into bounds by `omega2_bounds_jobs` (`Chaitin/U2/ChunkGen.lean`, `Chaitin/U2/SliceCmd.lean`). The
+`u2_slice%` computes its value when it is built, and a root module `<module>.B<R>T<t>D<td>.Total`
+whose `u2_total%` adds them up into bounds by `omega2_bounds_jobs` (`Chaitin/U2/ChunkGen.lean`,
+`Chaitin/U2/SliceCmd.lean`, `Chaitin/U2/TotalCmd.lean`, the library `ChaitinCert`). The
 jobs are cut into `slices` slices of similar predicted cost (with `slices = 0`, the default, it
 picks the number). A `#guard_msgs` check on `#print axioms` requires exactly the standard axioms,
 the `native_decide` axiom of the number of jobs and one `u2_slice%` axiom per slice. `lake build`
