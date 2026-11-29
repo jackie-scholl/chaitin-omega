@@ -7,7 +7,7 @@ parallel run of the proved bounds function is in `Chaitin.U2.ParRun`.
 namespace Chaitin.Cli
 
 /-- The first `k` binary digits of `n / d`, for `n < d`. -/
-def binDigits (n d k : Nat) : String :=
+def binString (n d k : Nat) : String :=
   String.ofList ((List.range k).map fun i => if (n * 2 ^ (i + 1) / d) % 2 = 1 then '1' else '0')
 
 /-- The leading bits that `lo / 2^n` and `hi / 2^n` share. -/
@@ -32,7 +32,7 @@ def precision (n lo hi : Nat) : String :=
 share, and how many of those come after the leading zeros. -/
 def sharedLine (n lo hi : Nat) : String :=
   let k := sharedBits n lo hi
-  let bits := binDigits lo (2 ^ n) k
+  let bits := binString lo (2 ^ n) k
   let zeros := (bits.toList.takeWhile (· == '0')).length
   s!"  precision -log2(hi - lo) = {precision n lo hi}; the endpoints share {k} leading bits, {k - zeros} significant: 0.{bits}"
 
@@ -96,12 +96,17 @@ def wrapList (first indent : String) (items : List String) (width : Nat := 100) 
 
 /-! ### Timing and a worker pool -/
 
-/-- The value of `x ()` and the milliseconds it took; `force` branches on the value so that it is
-computed before the second clock read. -/
-def timed {α : Type} (force : α → Bool) (x : Unit → α) : IO (α × Nat) := do
+/-- `force v`, as an `IO` call that is not inlined: the actions after the call come after the
+computation of `v`. A pure `let` gives no such order, since the compiler may move or drop it. -/
+@[noinline] def forceIO {α : Type} (force : α → Bool) (v : α) : IO Bool := pure (force v)
+
+/-- The value of `x ()` and the milliseconds it took; `forceIO` computes the value before the
+second clock read. Not inlined, so that `x ()` cannot become a closed term computed elsewhere. -/
+@[noinline] def timed {α : Type} (force : α → Bool) (x : Unit → α) : IO (α × Nat) := do
   let t0 ← IO.monoMsNow
   let v := x ()
-  let t1 ← if force v then IO.monoMsNow else IO.monoMsNow
+  discard <| forceIO force v
+  let t1 ← IO.monoMsNow
   return (v, t1 - t0)
 
 /-- Runs `f` on the `items` on `workers` dedicated threads, starting none after the monotonic
@@ -122,7 +127,8 @@ def pool {α β : Type} (workers : Nat) (items : Array α) (f : α → β) (forc
         let t0 ← IO.monoNanosNow
         cur.set (some (i, t0))
         let x := f items[i]
-        let t1 ← if force x then IO.monoNanosNow else IO.monoNanosNow
+        discard <| forceIO force x
+        let t1 ← IO.monoNanosNow
         rf.modify (·.push (i, t1 - t0, x))
         cur.set none
       else break

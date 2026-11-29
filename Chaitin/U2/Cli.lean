@@ -321,7 +321,7 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
   IO.println s!"estimated bits fixed: about {b} ({b - 3} significant), from n − ⌈log2 gap⌉ (one fewer when a carry crosses the interval); {bitsAt (gap.val + sg)} to {bitsAt (max 1 (gap.val - sg))} over the gap's interval"
   let hiEst := loEst + gap.val.round.toUInt64.toNat
   let sb := sharedBits n loEst hiEst
-  IO.println s!"  the estimated interval [lo, lo + gap] shares {sb} leading bits (indicative, since lo is sampled too): 0.{binDigits loEst (2 ^ n) sb}"
+  IO.println s!"  the estimated interval [lo, lo + gap] shares {sb} leading bits (indicative, since lo is sampled too): 0.{binString loEst (2 ^ n) sb}"
   IO.println "sampled time per job at full depth, by stratum (jobs sorted by proxy cost):"
   for h in [0:strata.size] do
     let (a, m) := strata[h]!
