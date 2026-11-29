@@ -4,9 +4,10 @@ Lean 4 + Mathlib proofs about the halting probability `Ω_U2` of the register ma
 Calude & Dinneen, *Exact Approximations of Omega Numbers* (IJBC 17(6), 2007; CDMTCS report 293;
 see [References](#references)), who got 40 bits of it from all programs of up to 84 bits, without a proof of non-halting.
 
-* **Certified bits of `Ω_U2`.** The bounds at 76 bits fix the first 48 bits of `Ω_U2` (45
-  significant): `0.000100000001000010100111011100001111101001011011`. They agree with all 40 bits
-  the paper claims.
+* **Certified bits of `Ω_U2`.** `Chaitin.U2.Chunks.omega2_bounds_D72K4` (text of up to 72
+  bits, data to 76, checked by `native_decide` in 16 slices) fixes the first 48 bits of `Ω_U2`
+  (45 significant): `0.000100000001000010100111011100001111101001011011`. They agree with all
+  40 bits the paper claims.
 * **U2 is universal**, both as a Turing machine (`U2_turing_universal`) and as a prefix-free
   machine (`U2_ait_universal`, with `K_invariance`), so `Ω_U2` is a Chaitin Ω.
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
@@ -30,8 +31,8 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 | `Chaitin/U2/*.lean` | the machine U2 of Calude & Dinneen (2007): `Syntax`, `Machine`, the exact counter `Count` (`countU2`), `Tests`, `Ω_U2` and its prefix-free domain (`Omega`), the check for unreachable `%` `Dead` (`deadFrom`) and its soundness `DeadSound` (`deadFrom_sound`), the explorer `Explore` (`u2Tally`, `u2Bounds`, and `u2BoundsDead` with the check), its soundness `Bounds` (`omega2_bounds`, `omega2_bounds_dead`), the potential bound on open text `Potential` (`PotTable`, `exploreTP`, `u2BoundsPot`) and its soundness `PotentialSound` (`feed_key`, `tailOf_le_pot`, `omega2_bounds_pot`, and `omega2_bounds_potK` with a data margin), the split into jobs for chunked certificates `Jobs` (`u2Jobs`, `u2ChunkSum`, `u2JobsFrom_step`) and its soundness `JobsSound` (`sumT_frontier`, `omega2_bounds_jobs`), and the certificates `Examples` |
 | `Chaitin/U2/Universal/*.lean` | universality of U2: the printer and `decode_render` (`Render`), runs and `CodeAt` (`Run`), the jump and division macros (`Macros`), programs laid out by label (`Layout`), the compiler from TM2 machines to U2 (`TM2`), compiled `PartrecToTM2` machines (`Partrec`), the read-on-demand loop, `U2_ait_universal` and `K_invariance` (`AIT`), `U2_turing_universal` (`Turing`), and `Tests` |
 | `Chaitin/U2/Random/*.lean` | randomness of Ω_U2: `decode`, `step` and `run` are primitive recursive (`Primcodable`, `MachinePrimrec`, `ParserPrimrec`), `Uf_partrec` (`Computable`), `omega2_lt_one`, `U2_universal`, `chaitin` and `omega_mlRandom` (`MartinLof`), and `Tests` |
-| `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 and 76 bits and the kernel-checked 44-bit one (`U2Omega56` to `U2Omega68`, `U2Omega76`, `U2Omega44`) |
-| `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the chunked certificate at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks` |
+| `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 bits and the kernel-checked 44-bit one (`U2Omega56` to `U2Omega68`, `U2Omega44`) |
+| `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the headline certificate, chunked, at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks` |
 | `Chaitin/U.lean`, `Chaitin/U/**` | the deprecated machine `U` (namespace `Chaitin.U`); see [its layout](#layout-of-u) |
 | `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2 and (under `omega u`) for `U` |
 
@@ -51,7 +52,8 @@ The Lean libraries (see `lakefile.toml`):
 
 ```
 lake build                    # U2, Computability and U, with their tests
-lake build ChaitinDeep        # U2 at 44, 56 to 68 and 76 bits
+lake build Chaitin.U2.Chunks.D72K4  # the headline certificate: 48 bits of Ω_U2
+lake build ChaitinDeep        # U2 at 44 and 56 to 68 bits
 lake exe omega u2-table 61    # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-bounds 76   # bounds on Ω_U2
 lake exe omega u2-estimate 80 4  # estimated cost, gap and bits of a certificate, from samples
@@ -166,12 +168,13 @@ after them. The gap is in units of `2^{-r}`.
 | 68 | both | `18521747326599182355/2^68` | `18521747326603485534/2^68` | 4303179 | 464753 | 3837310 | 1116 | 44 | 41 | `u2-bounds` only |
 | 72 | both | `296347957225638395532/2^72` | `296347957225655245405/2^72` | 16849873 | 3093783 | 13738050 | 18040 | 47 | 44 | `u2-bounds` only |
 | 72, `k = 4` | both | `4741567315610379263291/2^76` | `4741567315610483822178/2^76` | 6534931 | 3093783 | 3423097 | 18052 | 48 | 45 | `native_decide`, chunked (16 slices), in `ChaitinChunks` |
-| 76 | both | `4741567315610381705472/2^76` | `4741567315610473490621/2^76` | 91785149 | 5660872 | 85834611 | 289666 | 48 | 45 | `native_decide`, in `ChaitinDeep` |
+| 76 | both | `4741567315610381705472/2^76` | `4741567315610473490621/2^76` | 91785149 | 5660872 | 85834611 | 289666 | 48 | 45 | `u2-bounds` only |
 
 "both" is `deadFrom` and the potential; the open text with the potential is rounded up. The row
 with `k = 4` walks data to 76 bits (see **Data margin** below); its counts are in units of
-`2^{-72}`, rounded up. `omega2_bounds_D72K4` (`Chaitin/U2/Chunks/D72K4.lean`) certifies it and
-fixes the same 48 bits as depth 76.
+`2^{-72}`, rounded up. It is the headline certificate, `omega2_bounds_D72K4`
+(`Chaitin/U2/Chunks/D72K4.lean`, `lake build Chaitin.U2.Chunks.D72K4`), and fixes the same 48
+bits as depth 76, which is not certified.
 
 Without the check, the gap at 52 bits was 835185 (564152 still reading, 2366 undecided) and at
 56 bits 9769303 (8697752 still reading, 38146 undecided), and 56 fixed no more bits than 52.
@@ -179,7 +182,8 @@ The check removes 96% of the still-reading mass at 52 bits and over 99% at 56, a
 undecided run up to 56 bits. The potential cuts the open text by a factor of 75 at 44 bits and
 66 at 68 bits, and leaves every lower bound unchanged.
 
-Depth 76 fixes 48 bits (45 significant), `0.000100000001000010100111011100001111101001011011`.
+`omega2_bounds_D72K4` fixes 48 bits (45 significant),
+`0.000100000001000010100111011100001111101001011011`.
 The paper claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper
 bound at 85 bits and lower bound at 84, without a proof of non-halting); our 48 bits agree with
 all 40,
