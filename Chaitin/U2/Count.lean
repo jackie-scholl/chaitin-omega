@@ -1,4 +1,4 @@
-import Chaitin.U2.Machine
+import Chaitin.U2.Explore
 import Std.Data.HashSet
 
 /-!
@@ -41,8 +41,8 @@ inductive AVal where
   | ge (n : Nat)
   deriving DecidableEq, Hashable, Repr, Inhabited
 
-/-- The cap for abstract values. -/
-def aT : Nat := 64
+/-- The cap for abstract values, the same as `deadFrom`'s in the explorer. -/
+def aT : Nat := deadCap
 
 def AVal.norm : AVal → AVal
   | .exact n => if n < aT then .exact n else .ge aT
@@ -254,6 +254,9 @@ def runSeg (P : Program) : Nat → Nat → Array Nat → Nat → Array Nat → N
 
 /-! ## The counter -/
 
+/-- A halting run with more executions of `=` than this is listed in `Counts.long`. -/
+def longEqs : Nat := 1000
+
 structure Counts where
   /-- `halts[k]`: halting words of `k` bits. -/
   halts : Array Nat
@@ -263,7 +266,7 @@ structure Counts where
   /-- The most executions of `=` in a halting run, and a word with that many. -/
   maxEqs : Nat
   maxEqsWord : String
-  /-- Halting words that execute `=` more than 1000 times. -/
+  /-- Halting words that execute `=` more than `longEqs` times. -/
   long : Array String
   deriving Repr
 
@@ -277,7 +280,8 @@ def wordString (text : List Code) (data : List Bool) : String :=
 /-- Read nodes with at least this many bits left try `aDead` first. -/
 def pruneAt : Nat := 4
 
-def aBudget : Nat := 2000
+/-- The search budget of `aDead`, the same as `deadFrom`'s in the explorer. -/
+def aBudget : Nat := deadBudget
 
 /-- The halting words below a complete text `text` (reversed) of `base` bits, from a run at
 `(pc, regs)` that has read `depth` bits (`data`, reversed), with `budget` more bits allowed. -/
@@ -290,7 +294,7 @@ def countData (P : Program) (fuel base : Nat) (text : List Code) :
       let acc := { acc with halts := acc.halts.modify len (· + 1) }
       let acc := if e > acc.maxEqs then { acc with maxEqs := e, maxEqsWord := wordString text data }
         else acc
-      if e > 1000 then { acc with long := acc.long.push (wordString text data) } else acc
+      if e > longEqs then { acc with long := acc.long.push (wordString text data) } else acc
     | .fatal | .loops => acc
     | .unknown pc' regs' =>
       if aDead P aBudget pc' regs' then acc

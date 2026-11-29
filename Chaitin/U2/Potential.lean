@@ -14,7 +14,8 @@ operands by placeholders and constants by `0` (keeping whether the constant is t
 the register name in progress exactly. `Chaitin.U2.feed_key` proves that whatever `feed`
 accepts on a state it accepts on the key, with the same key afterwards. Keys with at most 8
 registers, at most 2 finished operands and a name of rank at most 9 have an index
-(`PState.kidx`); there are `9 · 157 = 1413` of them (`allKeys`). A state without an index gets
+(`PState.kidx`); there are `9 · 157 = 1413` of them (`allKeys`, checked by `#guard` against
+`PState.kidx`). A state without an index gets
 the trivial bound.
 
 `mkPotTable` computes by value iteration a table `T`, in units of `1 / potD`, and
@@ -23,10 +24,10 @@ the trivial bound.
 state without an index, and `0` for a rejected symbol. `Chaitin.U2.tailOf_le_potT` then proves
 `tail p · potD ≤ 2^{-|p|} · T(key of p)` at a symbol boundary.
 
-`exploreTP` is `exploreT` with that bound at the open text prefixes instead of their full
-weight; its `text` field is in units of `2^{-r} / potD`. It also takes a *data margin* `k`: the
-text is cut at `r` bits as before, but the data of a complete program is walked to `r + k`
-bits, and every field is in units of `2^{-(r+k)}`. Almost every run still reading at `r` bits
+`exploreTP` (`Chaitin.U2.Explore`) with `pot := tb.potIf tb.ok` uses that bound at the open text
+prefixes instead of their full weight; its `text` field is in units of `2^{-r} / potD`. It also
+takes a *data margin* `k`: the text is cut at `r` bits as before, but the data of a complete
+program is walked to `r + k` bits, and every field is in units of `2^{-(r+k)}`. Almost every run still reading at `r` bits
 halts within a few more data bits, so `k` moves their mass from the upper to the lower bound.
 Soundness: `Chaitin.U2.omega2_bounds_potK` (and `omega2_bounds_pot` for `k = 0`).
 -/
@@ -56,14 +57,17 @@ def Tok.idx : Tok → Option Nat
   | .name v => if v ≤ 9 then some (v + 1) else Option.none
   | .num _ z => some (if z then 12 else 11)
 
+/-- The number of token keys in an operand slot, `allToks.length`. -/
+def toksPerSlot : Nat := 13
+
 def Mode.idx : Mode → Option Nat
   | .idle => some 0
   | .ops op args tok =>
-    if args.length ≤ 2 then tok.idx.map fun t => 1 + (op.idx * 3 + args.length) * 13 + t
+    if args.length ≤ 2 then tok.idx.map fun t => 1 + (op.idx * 3 + args.length) * toksPerSlot + t
     else Option.none
   | .data _ => Option.none
 
-/-- The number of keys per register count. -/
+/-- The number of keys per register count, `allModes.length`. -/
 def modesPerRegs : Nat := 157
 
 /-- The index of the key of `s`, if it has one. -/
@@ -80,6 +84,11 @@ def allModes : List Mode :=
 
 /-- Every key with an index, in the order of `PState.kidx`. -/
 def allKeys : List PState := (List.range 9).flatMap fun n => allModes.map (⟨[], n, ·⟩)
+
+#guard toksPerSlot == allToks.length
+#guard modesPerRegs == allModes.length
+#guard allKeys.length == 1413
+#guard allKeys.zipIdx.all fun (k, i) => k.kidx == some i
 
 /-! ## Tables -/
 
@@ -124,21 +133,7 @@ is a separate argument so that the check runs once, not at every leaf. -/
 def PotTable.potIf (tb : PotTable) (ok : Bool) (s : PState) : Nat :=
   if ok then tb.potT s else potD
 
-/-! ## The explorer -/
-
-/-- `exploreT` with `pot s` (in units of `2^{-|p|} / potD`) at the open text prefixes, and the
-data of complete programs walked `k` bits further than the text. The `text` field of the result
-is in units of `2^{-(r+k)} / potD`, the others in units of `2^{-(r+k)}`. -/
-def exploreTP (dead : DeadCheck) (fuel : Nat) (pot : PState → Nat) (k : Nat) :
-    Nat → PState → Tally
-  | b + 4, s => (List.finRange 16).foldr (init := 0) fun c acc =>
-      (match feed s c with
-        | none => 0
-        | some s' =>
-          match s'.finish with
-          | some (P, d) => exploreDS dead P fuel (b + k) d
-          | none => exploreTP dead fuel pot k b s') + acc
-  | b, s => ⟨0, 2 ^ (b + k) * pot s, 0, 0⟩
+/-! ## The explorer with the potential -/
 
 /-- The upper bound of a tally of `exploreTP`, in units of `2^{-(r+k)}`, rounding the open text
 up. -/
@@ -153,10 +148,13 @@ def u2TallyPotWith (T budget fuel r k : Nat) : Tally :=
 
 def u2TallyPotK (fuel r k : Nat) : Tally := u2TallyPotWith deadCap deadBudget fuel r k
 
-/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potK`). -/
-def u2BoundsPotK (fuel r k : Nat) : Nat × Nat :=
-  let t := u2TallyPotK fuel r k
+/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potK_with`). -/
+def u2BoundsPotWith (T budget fuel r k : Nat) : Nat × Nat :=
+  let t := u2TallyPotWith T budget fuel r k
   (t.halt, t.hiPot)
+
+/-- `(lo, hi)`: `lo / 2^(r+k) ≤ Ω_U2 ≤ hi / 2^(r+k)` (`Chaitin.U2.omega2_bounds_potK`). -/
+def u2BoundsPotK (fuel r k : Nat) : Nat × Nat := u2BoundsPotWith deadCap deadBudget fuel r k
 
 /-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_pot`). -/
 def u2BoundsPot (fuel r : Nat) : Nat × Nat := u2BoundsPotK fuel r 0

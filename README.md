@@ -34,7 +34,7 @@ extended and may be removed. See [Deprecated: the machine U](#deprecated-the-mac
 | `Chaitin/Deep/*` | U2 certificates in the non-default target `ChaitinDeep`, one module each: 56 to 68 bits and the kernel-checked 44-bit one (`U2Omega56` to `U2Omega68`, `U2Omega44`) |
 | `Chaitin/U2/Chunks/D72K4.lean`, `Chaitin/U2/Chunks/D72K4/*` | the headline certificate, chunked, at text depth 72 with data margin 4 (`omega2_bounds_D72K4`), written by `omega u2-chunks 72 4`, in the non-default target `ChaitinChunks` |
 | `Chaitin/U.lean`, `Chaitin/U/**` | the deprecated machine `U` (namespace `Chaitin.U`); see [its layout](#layout-of-u) |
-| `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2 and (under `omega u`) for `U` |
+| `Main.lean` | `lake exe omega`: halting counts per bit length, and bounds, for U2 and (under `omega u`, in `Chaitin/U/Cli.lean`) for `U`; helpers shared by both in `Chaitin/Cli.lean` |
 
 ## Building
 
@@ -129,7 +129,8 @@ on each branch. A worklist collects the abstract configurations reachable from t
 and the check verifies that the set contains it, is closed under the abstract step, and has
 none at `%`. A prefix it proves dead adds nothing. `omega2_bounds fuel r lo hi h` turns
 `u2Bounds fuel r = (lo, hi)` (without the check) into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and
-`omega2_bounds_dead` does the same for `u2BoundsDead` (with it). The kernel does not evaluate
+`omega2_bounds_dead` does the same for `u2BoundsDead` (with it; `omega2_bounds_dead_with` for
+any cap and search budget). The kernel does not evaluate
 the check (its hash set uses an opaque hash function), so the certificates that use it rely on
 `native_decide`. The unproved abstract check of `countU2` is not used.
 
@@ -143,7 +144,9 @@ entry per key (1413 keys), computed by value iteration and checked once to be a 
 (`T(k) · 16 ≥ ∑_c T(k after c)`, with full weight after `%`), bounds the mass below each open
 text prefix; a table that fails the check falls back to full weight. The table's entry at the
 empty text is `0.06276` (rounded up), itself an upper bound on Ω_U2. `omega2_bounds_pot` certifies `u2BoundsPot fuel r`, which uses both
-the check and the potential.
+the check and the potential. All of these bounds come from one soundness proof, `exploreTP_sound` in
+`Chaitin/U2/Bounds.lean`, for any potential in units of `1 / D`; open text at full weight is the
+case `D = 1`.
 
 `lake exe omega u2-bounds r` prints these numbers, `u2-bounds-dead r` those with open text at
 full weight, and `u2-bounds-plain r` those with neither the check nor the potential. Ω_U2 starts with 3 zeros (`%` has 4 bits), so the significant bits are the fixed bits
@@ -195,7 +198,8 @@ the search budget (2000 to 20000) at 60 bits.
 **Data margin.** Almost every complete program still reading at the cutoff halts within a few
 more data bits. `exploreTP` takes a margin `k`: the text is cut at `r` bits as before, the data
 of complete programs is walked to `r + k` bits, and everything is counted in units of
-`2^{-(r+k)}` (`omega2_bounds_potK`, from `exploreD_sound` unchanged; `k = 0` is
+`2^{-(r+k)}` (`omega2_bounds_potK`, and `omega2_bounds_potK_with` for any cap and search budget
+of `deadFrom`; `k = 0` is
 `omega2_bounds_pot`). `lake exe omega u2-bounds r fuel cap budget k` prints these bounds;
 `omega2_bounds_52_k4` in `Examples` is the certificate for `r = 52`, `k = 4`. The gap, in units
 of `2^{-r}`:
