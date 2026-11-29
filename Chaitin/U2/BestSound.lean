@@ -22,8 +22,8 @@ and the open text leaves (`exploreTextWith_sound`), and, for the jobs, with the 
 (`frontier_bounds`).
 
 * `omega2_bounds_with`: bounds on `Ω_U2` for any `Kit`: a sound dead check and text check, a
-  sound charger, a potential that bounds open text from above (`PotUpper`) and a lower potential
-  that bounds it from below (`PotLower`), all in units of `1 / potD`;
+  sound charger, a potential that bounds open text from above (`Pot.UpperSound`) and a lower
+  potential that bounds it from below (`Pot.LowerSound`), all in units of `1 / potD`;
 * `omega2_bounds` for `u2Bounds` (with `u2Kit`, whose `potLo` is sound by `tailOf_ge_potLo`, and
   `qOf` cached: `exploreTextQ_sound`, and shared among siblings: `exploreTextS_eq`), and
   `omega2_bounds_jobs` for its jobs.
@@ -36,17 +36,20 @@ namespace Chaitin.U2
 /-! ## Potentials, and the default dead check -/
 
 /-- `pot` bounds the mass below open text from above, in units of `1 / potD` of its weight. -/
-def PotUpper (pot : PState → Nat) : Prop :=
+def Pot.UpperSound (pot : PState → Nat) : Prop :=
   ∀ p s, OpenText p s → tailOf Halts p * potD ≤ weight p * pot s
 
 /-- `potL` bounds the mass below open text from below, in units of `1 / potD` of its weight. -/
-def PotLower (potL : PState → Nat) : Prop :=
+def Pot.LowerSound (potL : PState → Nat) : Prop :=
   ∀ p s, OpenText p s → weight p * potL s ≤ tailOf Halts p * potD
 
-theorem u2Pot_sound : PotUpper u2Pot :=
+@[deprecated (since := "2026-11-29")] alias PotUpper := Pot.UpperSound
+@[deprecated (since := "2026-11-29")] alias PotLower := Pot.LowerSound
+
+theorem u2Pot_sound : Pot.UpperSound u2Pot :=
   fun _ _ ho => tailOf_le_pot (mkPotTable potRounds) ho
 
-theorem potLoWith_sound (prm : DBParams) : PotLower (potLoWith slTable prm) :=
+theorem potLoWith_sound (prm : DBParams) : Pot.LowerSound (potLoWith slTable prm) :=
   fun _ _ ho => tailOf_ge_potLo ho
 
 /-- Either of two sound dead checks is sound. -/
@@ -136,7 +139,7 @@ theorem TextCheck.sound_iff_tailOf {chk : TextCheck} :
 
 /-- A potential, set to `0` where a sound text check holds, still bounds open text from above. -/
 theorem TextCheck.Sound.potUpper {chk : TextCheck} (hchk : chk.Sound) {pot : PState → Nat}
-    (hpot : PotUpper pot) : PotUpper fun s => if chk s then 0 else pot s := by
+    (hpot : Pot.UpperSound pot) : Pot.UpperSound fun s => if chk s then 0 else pot s := by
   intro p s ho
   change _ ≤ weight p * ((if chk s then 0 else pot s : Nat) : ℝ≥0∞)
   split
@@ -151,8 +154,8 @@ structure Kit (α : Type) extends Parts α where
   dead_ok : dead.Sound
   chk_ok : chk.Sound
   ch_ok : ch.Sound
-  pot_ok : PotUpper pot
-  potL_ok : PotLower potL
+  pot_ok : Pot.UpperSound pot
+  potL_ok : Pot.LowerSound potL
 
 /-- The default kit: `u2Parts` (`deadFrom`, `textCheck`, `dataBound` with one table per program,
 `u2Pot`, `potLo`). -/
@@ -264,8 +267,8 @@ theorem exploreDataS_sound {α : Type} (K : Kit α) (Ed : Nat) (P : Program) (fu
 /-! ## Text nodes -/
 
 /-- An open text leaf charged `pot s` from above and `potL s` from below. -/
-theorem bounds_textL {pot potL : PState → Nat} (hpot : PotUpper pot) (hlo : PotLower potL)
-    {p : Word} {s : PState} (ho : OpenText p s) (b : Nat) :
+theorem bounds_textL {pot potL : PState → Nat} (hpot : Pot.UpperSound pot)
+    (hlo : Pot.LowerSound potL) {p : Word} {s : PState} (ho : OpenText p s) (b : Nat) :
     (Tally.tnode + .ofText (2 ^ b * potL s) (2 ^ b * pot s)).Bounds potD p (p.length + b) :=
   Tally.Bounds.node rfl rfl <| bounds_leaf (lo := potL s) (hi := pot s)
     (by rw [mul_comm (potL s : ℝ≥0∞)]; exact hlo p s ho)

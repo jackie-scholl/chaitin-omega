@@ -552,9 +552,9 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) (b :
     (fun b _ _ _ P d _ _ _ hd => exploreD_sound hdead P fuel b d _ hd) b () s p trivial ho
 
 theorem omega2_bounds_plain_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) :
-    let t := exploreT dead fuel r PState.init
-    (t.lo 1 : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi 1 : ℝ≥0∞) / 2 ^ r := by
-  exact omega2_bounds_of_root Nat.one_pos
+    ((exploreT dead fuel r PState.init).lo 1 : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧
+      Ω_U2 ≤ ((exploreT dead fuel r PState.init).hi 1 : ℝ≥0∞) / 2 ^ r :=
+  omega2_bounds_of_root Nat.one_pos
     (exploreT_sound hdead fuel r PState.init [] OpenText.init)
 
 /-- Plain bounds on `Ω_U2` from the explorer: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
