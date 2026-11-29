@@ -1,6 +1,7 @@
 import Chaitin.U2.Examples
 import Chaitin.U2.ParRun
 import Chaitin.U2.Universal.Iff
+import Chaitin.U2.Universal.Acceptable
 import Chaitin.U2.Random.MartinLof
 import Chaitin.U2.Random.Corollaries
 import Chaitin.Computability.Measure
@@ -705,6 +706,21 @@ info: 'Chaitin.U2.Universal.U2_ait_universal_iff' depends on axioms: [propext, C
 -/
 #guard_msgs in
 #print axioms U2_ait_universal_iff
+
+/-- U2's texts are an acceptable numbering: primitive recursive translations go both ways
+between Mathlib's codes `Nat.Partrec.Code` and U2 texts, preserving the function computed. -/
+example :
+    (∃ comp : Nat.Partrec.Code → Text, Primrec comp ∧
+        ∀ c, (fun n => Uf ((comp c).toBits ++ encIn n)) = c.eval) ∧
+      ∃ dec : Text → Nat.Partrec.Code, Primrec dec ∧
+        ∀ t, (dec t).eval = fun n => Uf (t.toBits ++ encIn n) :=
+  U2_acceptable
+
+/--
+info: 'Chaitin.U2.Universal.U2_acceptable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms U2_acceptable
 
 /--
 info: def Chaitin.K : (List Bool →. ℕ) → ℕ → ℕ∞ :=
