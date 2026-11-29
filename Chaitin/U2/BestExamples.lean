@@ -71,4 +71,23 @@ info: 'Chaitin.U2.omega2_bounds_44_thresh' depends on axioms: [propext,
 #guard_msgs in
 #print axioms omega2_bounds_44_thresh
 
+/--
+info: 'Chaitin.U2.omega2_bounds_48_jobs' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega2_bounds_48_jobs._native.native_decide.ax_1_1,
+ omega2_bounds_48_jobs._native.native_decide.ax_1_2]
+-/
+#guard_msgs in
+#print axioms omega2_bounds_48_jobs
+
+/--
+info: 'Chaitin.U2.omega2_bounds_36' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega2_bounds_36._native.native_decide.ax_1_1]
+-/
+#guard_msgs in
+#print axioms omega2_bounds_36
+
 end Chaitin.U2

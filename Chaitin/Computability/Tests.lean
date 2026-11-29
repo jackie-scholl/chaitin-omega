@@ -2,6 +2,7 @@ import Chaitin.Computability.EncIn
 import Chaitin.Computability.Machine
 import Chaitin.Computability.Measure
 import Chaitin.Computability.MartinLof
+import Chaitin.Computability.Search
 import Chaitin.Compile.PartrecTM2
 
 /-!
@@ -65,6 +66,36 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms MLTest.ofCantor
+
+/-- info: 'Chaitin.Random.coverMeasure_eq'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms coverMeasure_eq
+
+/-- info: 'Chaitin.Random.UniversalMachine.mlRandom_of_K'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms UniversalMachine.mlRandom_of_K
+
+/-- info: 'Chaitin.Random.UniversalMachine.omega_lt_one'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms UniversalMachine.omega_lt_one
+
+/-- info: 'Chaitin.Random.UniversalMachine.omega_le_one'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms UniversalMachine.omega_le_one
+
+/-- info: 'Chaitin.exists_domSearch'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms exists_domSearch
+
+/-- info: 'Chaitin.turing_of_ait'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms turing_of_ait
 
 /-- info: 'Chaitin.Universal.outDec_outVal'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/

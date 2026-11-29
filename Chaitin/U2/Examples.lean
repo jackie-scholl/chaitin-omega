@@ -141,6 +141,27 @@ info: 'Chaitin.U2.omega2_pre_20' depends on axioms: [propext, Classical.choice, 
 #print axioms omega2_pre_20
 
 /--
+info: 'Chaitin.U2.omega2_bounds_plain_20' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms omega2_bounds_plain_20
+
+/--
+info: 'Chaitin.U2.omega2_bounds_plain_28' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms omega2_bounds_plain_28
+
+/--
+info: 'Chaitin.U2.omega2_bounds_28' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ omega2_bounds_28._native.native_decide.ax_1_1]
+-/
+#guard_msgs in
+#print axioms omega2_bounds_28
+
+/--
 info: 'Chaitin.U2.omega2_bounds_plain_28_dead' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
