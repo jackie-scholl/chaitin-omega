@@ -40,6 +40,11 @@ structure Config where
   dcap : Nat := Chaitin.U2.deadCap
   /-- The dead check's node budget. -/
   dbudget : Nat := Chaitin.U2.deadBudget
+  /-- A second cap for the dead check where the first fails (0: none). -/
+  dcap2 : Nat := 0
+  /-- Whether `countU2`'s dead check `aDead` (with exact differences between registers, not proved
+  sound) runs where the others fail: what a relational dead check would gain. -/
+  rel : Bool := false
   /-- Whether the text check runs. -/
   text : Bool := true
   /-- The text check's cap on abstract values. -/
@@ -52,6 +57,13 @@ structure Config where
   db : DBParams := dbDefault
   /-- Whether open text gets a lower bound (`potL`); otherwise `potL = 0`. -/
   low : Bool := true
+  /-- Sharing among the children of a text node that finish the same instruction (`walkShare`,
+  with `dataBound` only): 0 none, 1 one text check and one `qOf` for all of them, 2 also the
+  table of the program that ends there (`%`), built once for both. -/
+  share : Nat := 0
+  /-- Whether open text is expanded by the width `pot − potL` of its charges instead of `pot`
+  (with `dataBound` only). -/
+  width : Bool := false
 
 /-- The named configurations: name, what it changes, and the change. -/
 def variants : List (String × String × (Config → Config)) := [
@@ -60,7 +72,15 @@ def variants : List (String × String × (Config → Config)) := [
   ("notext", "no text check", fun c => { c with text := false }),
   ("nodata", "no dataBound: a read past the data counts its full weight",
     fun c => { c with data := false }),
-  ("nodead", "no dead check", fun c => { c with dead := false })]
+  ("nodead", "no dead check", fun c => { c with dead := false }),
+  ("share", "one text check and one qOf per instruction boundary, shared by the sibling opcodes",
+    fun c => { c with share := max c.share 1 }),
+  ("sharetab", "share, and the dataBound table of the % sibling built once for qOf too",
+    fun c => { c with share := 2 }),
+  ("width", "expand open text by the width pot − potL instead of pot",
+    fun c => { c with width := true }),
+  ("rel", "also countU2's relational dead check aDead (not proved sound): what one would gain",
+    fun c => { c with rel := true })]
 
 /-- The knobs `key=value`. -/
 def knobs : List (String × String × (Config → Nat → Config)) := [
@@ -69,6 +89,8 @@ def knobs : List (String × String × (Config → Nat → Config)) := [
   ("fuel", "steps before a run counts as undecided", fun c v => { c with fuel := v }),
   ("dcap", "dead check: cap on abstract values", fun c v => { c with dcap := v }),
   ("dbudget", "dead check: node budget", fun c v => { c with dbudget := v }),
+  ("dcap2", "dead check: a second cap where the first fails (0: none)",
+    fun c v => { c with dcap2 := v }),
   ("tcap", "text check: cap on abstract values", fun c v => { c with tcap := v }),
   ("tbudget", "text check: node budget", fun c v => { c with tbudget := v }),
   ("dbcap", "dataBound: cap on abstract values", fun c v => { c with db.cap := v }),
@@ -95,12 +117,18 @@ def parseConfig (s : String) : Except String Config := do
 /-- The settings of `c`, in one line. -/
 def Config.show (c : Config) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} budget {c.dbudget}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} budget {c.dbudget}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {c.share}, expansion by {if c.width then "width" else "pot"}"
+
+/-- The dead check of `c`: `deadFrom` at the cap `dcap`, and where it fails at `dcap2` too. -/
+def Config.deadCheck (c : Config) : DeadCheck :=
+  if c.dead then fun P pc regs =>
+    deadFrom P c.dcap c.dbudget pc regs || (c.dcap2 > 0 && deadFrom P c.dcap2 c.dbudget pc regs) ||
+      (c.rel && aDead P c.dbudget pc regs)
+  else fun _ _ _ => false
 
 /-- The job value of `c` with the charger `ch`, as `jobValQ` (or with the lower potential 0). -/
 def valWith {α : Type} (c : Config) (ch : Charger α) (E Ed : Nat) (j : Job) : Tally :=
-  let dead : DeadCheck :=
-    if c.dead then fun P pc regs => deadFrom P c.dcap c.dbudget pc regs else fun _ _ _ => false
+  let dead := c.deadCheck
   let chk : TextCheck := if c.text then textCheckWith c.tcap c.tbudget else fun _ => false
   match j.2.2.finish with
   | some (P, d) => exploreDataS dead potD ch Ed P c.fuel j.2.1 d
@@ -111,11 +139,91 @@ def valWith {α : Type} (c : Config) (ch : Charger α) (E Ed : Nat) (j : Job) : 
         (j.2.2.done, qOf c.db j.2.2.done) j.2.2
     else exploreText dead chk potD ch c.fuel u2Pot (fun _ => 0) E Ed j.2.1 j.2.2
 
+/-- What the children of a text node that finish the same instruction share: the finished code
+`B` and its registers, whether the text check holds, `qOf B`, and the program `Q = B%` with its
+table at its first read, when `qOf` built one. -/
+structure Memo where
+  /-- The finished code. -/
+  B : List Instr
+  /-- The registers. -/
+  nregs : Nat
+  /-- Whether the text check holds. -/
+  dead : Bool
+  /-- `qOf B`. -/
+  q : Nat
+  /-- `B%` and its table, if `qOf` built it. -/
+  tab : Option (Program × BTable)
+
+/-- The `Memo` of the child `s'` (just after an instruction was finished). With `share ≥ 2`,
+`qOf` is computed from the full table `mkTable` instead of `dataLo` (the same lower end), and the
+table is kept for the `%` sibling. -/
+def mkMemo (c : Config) (chk : TextCheck) (s' : PState) : Memo :=
+  let B := s'.done
+  if chk s' then ⟨B, s'.nregs, true, 0, none⟩
+  else if c.share ≥ 2 && c.fuel == qFuel then
+    let Q := progQ B
+    if B.all fun i => i.regsBelow Q.nregs && i != .halt then
+      match outcome Q qFuel [] with
+      | .halt => ⟨B, s'.nregs, false, potD, none⟩
+      | .eof cf =>
+        if (Q.body.toList.drop cf.pc).all (!·.isEq) then ⟨B, s'.nregs, false, potD, none⟩
+        else
+          let tb := mkTable Q c.db cf.pc cf.regs
+          ⟨B, s'.nregs, false, ((tb.findC cf.pc cf.regs).map (·.1)).getD 0, some (Q, tb)⟩
+      | _ => ⟨B, s'.nregs, false, 0, none⟩
+    else ⟨B, s'.nregs, false, 0, none⟩
+  else ⟨B, s'.nregs, false, qOf c.db B, none⟩
+
+/-- `exploreTextQ` with the charger `chargerTable c.db` and the sharing `c.share` and expansion
+by width `c.width` of `Config` (untrusted: the same bounds as `exploreTextQ` without `width`, by
+the argument of `Memo`, checked on samples by `u2-compare`). -/
+partial def walkShare (c : Config) (dead : DeadCheck) (chk : TextCheck) (E Ed : Nat) :
+    Nat → List Instr × Nat → PState → Tally
+  | b + 4, qc, s =>
+    let pot := u2Pot s
+    let pl := if c.low then potLoQ slTable s qc.2 else 0
+    if E ≤ 2 ^ (b + 4) * (if c.width then pot - pl else pot) then Id.run do
+      let ch := chargerTable c.db
+      let mut acc : Tally := .tnode
+      let mut memo : Option Memo := none
+      for k in List.finRange 16 do
+        match feed s k with
+        | none => pure ()
+        | some s' =>
+          match s'.finish with
+          | some (P, d) =>
+            let x := match memo with
+              | some { tab := some (Q, tb), .. } =>
+                if Q.nregs == P.nregs && Q.body == P.body then some tb else none
+              | _ => none
+            acc := acc + exploreData dead potD ch Ed P x b c.fuel (P.start d) (P.start d) 1 0
+          | none =>
+            if c.share ≥ 1 && s'.atBoundary then
+              let m := match memo with
+                | some m => if m.nregs == s'.nregs && m.B == s'.done then m else mkMemo c chk s'
+                | none => mkMemo c chk s'
+              memo := some m
+              unless m.dead do acc := acc + walkShare c dead chk E Ed b (m.B, m.q) s'
+            else unless chk s' do
+              acc := acc + walkShare c dead chk E Ed b (qCache c.db qc s'.done) s'
+      return acc
+    else .tnode + .ofText (2 ^ (b + 4) * pl) (2 ^ (b + 4) * pot)
+  | b, qc, s =>
+    .tnode + .ofText (2 ^ b * (if c.low then potLoQ slTable s qc.2 else 0)) (2 ^ b * u2Pot s)
+
 /-- The value of the job `j` at depth `R` under `c`. -/
 def Config.val (c : Config) (R : Nat) (j : Job) : Tally :=
   let E := u2Thresh R (c.t.getD R)
   let Ed := u2Thresh R c.td
-  if c.data then valWith c (chargerTable c.db) E Ed j else valWith c Charger.none E Ed j
+  if c.data && (c.share > 0 || c.width) then
+    let dead := c.deadCheck
+    let chk : TextCheck := if c.text then textCheckWith c.tcap c.tbudget else fun _ => false
+    match j.2.2.finish with
+    | some (P, d) => exploreDataS dead potD (chargerTable c.db) Ed P c.fuel j.2.1 d
+    | none =>
+      if chk j.2.2 then 0
+      else walkShare c dead chk E Ed j.2.1 (j.2.2.done, qOf c.db j.2.2.done) j.2.2
+  else if c.data then valWith c (chargerTable c.db) E Ed j else valWith c Charger.none E Ed j
 
 /-! ### Estimates -/
 

@@ -1,8 +1,8 @@
-import Chaitin.U2.Compare
+import Chaitin.U2.Study
 
-/-! `lake exe omega COMMAND [ARGS]`: the commands of `Chaitin.U2.Cli` and `u2-compare`
-(`Chaitin.U2.Compare`); `omega help` lists them. -/
+/-! `lake exe omega COMMAND [ARGS]`: the commands of `Chaitin.U2.Cli`, `u2-compare`
+(`Chaitin.U2.Compare`) and `u2-study` (`Chaitin.U2.Study`); `omega help` lists them. -/
 
 open Chaitin.U2 in
 def main (args : List String) : IO UInt32 :=
-  Chaitin.Cli.dispatch "omega" (Cli.commands ++ Compare.commands) args
+  Chaitin.Cli.dispatch "omega" (Cli.commands ++ Compare.commands ++ Study.commands) args
