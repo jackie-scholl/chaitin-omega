@@ -103,9 +103,7 @@ private theorem scaledMass_cast (i : ℕ) : (scaledMass req i : ℝ) =
   cases (req j).isSome
   · simp
   · simp only [Bool.cond_true, Nat.cast_pow, Nat.cast_ofNat, ite_true]
-    rw [show commonExp req i = (commonExp req i - reqLen req j) + reqLen req j by omega, pow_add,
-      Nat.add_sub_cancel, mul_assoc, ← mul_pow, mul_inv_cancel₀ (by norm_num : (2 : ℝ) ≠ 0),
-      one_pow, mul_one]
+    rw [inv_pow, pow_sub₀ _ two_ne_zero hj']
 
 /-- `codeVal` is `⌈Sᵢ 2^{dᵢ+1}⌉`. -/
 private theorem codeVal_bounds (i : ℕ) :
@@ -144,8 +142,7 @@ private theorem codeVal_succ_le {i d y : ℕ} (hi : req i = some (d, y)) :
   have := (codeVal_bounds req i).2
   rw [hd] at this
   rw [reqMass_succ, hw, add_mul, show (2 : ℝ)⁻¹ ^ d * 2 ^ (d + 1) = 2 by
-    rw [pow_succ, ← mul_assoc, ← mul_pow, inv_mul_cancel₀ (by norm_num : (2 : ℝ) ≠ 0), one_pow,
-      one_mul]]
+    rw [pow_succ, ← mul_assoc, inv_pow, inv_mul_cancel₀ (pow_ne_zero _ two_ne_zero), one_mul]]
   linarith
 
 private theorem val_cw {i d y : ℕ} (hS : ∀ n, reqMass req n ≤ 1) (hi : req i = some (d, y)) :

@@ -1,4 +1,5 @@
 import Mathlib.Probability.ProductMeasure
+import Mathlib.Probability.UniformOn
 import Chaitin.Computability.Random
 
 /-!
@@ -19,16 +20,13 @@ namespace Chaitin.Random
 
 open Chaitin
 
-/-- A fair coin. -/
-noncomputable def coin : Measure Bool := (2 : ℝ≥0∞)⁻¹ • Measure.count
+/-- A fair coin: the uniform measure on `Bool`. -/
+noncomputable def coin : Measure Bool := ProbabilityTheory.uniformOn Set.univ
 
-instance : IsProbabilityMeasure coin :=
-  ⟨by
-    simp only [coin, smul_apply, Measure.count_univ, smul_eq_mul, ENat.card_eq_coe_fintype_card,
-      Fintype.card_bool]
-    exact ENNReal.inv_mul_cancel (by norm_num) (by norm_num)⟩
+instance : IsProbabilityMeasure coin := by unfold coin; infer_instance
 
-theorem coin_singleton (b : Bool) : coin {b} = 2⁻¹ := by simp [coin]
+theorem coin_singleton (b : Bool) : coin {b} = 2⁻¹ := by
+  rw [coin, ProbabilityTheory.uniformOn_univ]; simp
 
 /-- The fair-coin measure on Cantor space. -/
 noncomputable def cantor : Measure (ℕ → Bool) := Measure.infinitePi fun _ => coin
