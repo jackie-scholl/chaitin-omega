@@ -1,6 +1,4 @@
-import Mathlib.Computability.Primrec.List
-import Mathlib.Data.Fintype.EquivFin
-import Mathlib.Logic.Equiv.Array
+import Chaitin.Computability.Primrec
 import Chaitin.Machine
 
 /-!
@@ -10,84 +8,13 @@ Each type gets its `Primcodable` instance from an equivalence with sums and prod
 lists and finite types. For each type with data, `T.elim` is a non-dependent eliminator, and
 `Primrec.T_elim` says that eliminating a primitive recursive value with primitive recursive
 branches is primitive recursive. Constructors and projections get their own lemmas.
-`Primrec.finite_cases` handles a primitive recursive choice among finitely many cases.
 -/
-
-/-! ## Arrays and powers, independent of this project -/
-
-section Upstream
-
-variable {β : Type*} [Primcodable β]
-
-instance : Primcodable (Array β) := Primcodable.ofEquiv _ (Equiv.arrayEquivList β)
-
-theorem Primrec.array_toList : Primrec (@Array.toList β) :=
-  Primrec.of_equiv (e := Equiv.arrayEquivList β)
-
-theorem Primrec.list_toArray : Primrec (@List.toArray β) :=
-  Primrec.of_equiv_symm (e := Equiv.arrayEquivList β)
-
-theorem Primrec.array_getD (d : β) : Primrec₂ fun (a : Array β) (i : ℕ) => a.getD i d :=
-  ((Primrec.list_getD d).comp (Primrec.array_toList.comp Primrec.fst) Primrec.snd).of_eq
-    fun p => by simp [List.getD_eq_getElem?_getD]
-
-theorem Primrec.array_getElem? : Primrec₂ fun (a : Array β) (i : ℕ) => a[i]? :=
-  (Primrec.list_getElem?.comp (Primrec.array_toList.comp Primrec.fst) Primrec.snd).of_eq
-    fun p => by simp
-
-theorem Primrec.array_size : Primrec (@Array.size β) :=
-  (Primrec.list_length.comp Primrec.array_toList).of_eq fun _ => rfl
-
-theorem Primrec.array_setIfInBounds :
-    Primrec₂ fun (a : Array β) (p : ℕ × β) => a.setIfInBounds p.1 p.2 :=
-  (Primrec.list_toArray.comp (Primrec.list_set.comp (Primrec.array_toList.comp Primrec.fst)
-    Primrec.snd)).of_eq fun p => by
-      apply Array.toList_inj.1
-      simp
-
-theorem Primrec.nat_pow : Primrec₂ ((· ^ ·) : ℕ → ℕ → ℕ) := Primrec₂.unpaired'.1 Nat.Primrec.pow
-
-end Upstream
 
 namespace Chaitin
 
 open Primrec
 
 variable {α σ : Type*} [Primcodable α] [Primcodable σ]
-
-/-- One level of a case split on a sum, keeping the context `α`. -/
-theorem sum_elim₂ {β γ : Type*} [Primcodable β] [Primcodable γ] {g : α → β → σ}
-    {h : α → γ → σ} (hg : Primrec₂ g) (hh : Primrec₂ h) :
-    Primrec₂ fun a (x : β ⊕ γ) => Sum.elim (g a) (h a) x :=
-  (Primrec.sumCasesOn (g := fun p y => g p.1 y) (h := fun p y => h p.1 y) Primrec.snd
-    (hg.comp (Primrec.fst.comp Primrec.fst) Primrec.snd)
-    (hh.comp (Primrec.fst.comp Primrec.fst) Primrec.snd)).of_eq fun p => by
-      rcases p with ⟨a, x | x⟩ <;> rfl
-
-/-! ## Finite case splits -/
-
-theorem _root_.Primrec.finite_cases {β : Type*} [Primcodable β] [Fintype β] [DecidableEq β] [Inhabited β]
-    {F : β → α → σ} {g : α → β} (hg : Primrec g) (hF : ∀ b, Primrec (F b)) :
-    Primrec fun a => F (g a) a := by
-  have key : ∀ L : List β,
-      Primrec fun a => L.foldr (fun b acc => if g a = b then F b a else acc) (F default a) := by
-    intro L
-    induction L with
-    | nil => exact hF default
-    | cons b L ih => exact Primrec.ite (Primrec.eq.comp hg (Primrec.const b)) (hF b) ih
-  refine (key Finset.univ.toList).of_eq fun a => ?_
-  have : ∀ L : List β, g a ∈ L →
-      L.foldr (fun b acc => if g a = b then F b a else acc) (F default a) = F (g a) a := by
-    intro L
-    induction L with
-    | nil => simp
-    | cons b L ih =>
-      intro h
-      simp only [List.foldr_cons]
-      split_ifs with hb
-      · rw [hb]
-      · exact ih ((List.mem_cons.1 h).resolve_left hb)
-  exact this _ (Finset.mem_toList.2 (Finset.mem_univ _))
 
 /-! ## Operands -/
 

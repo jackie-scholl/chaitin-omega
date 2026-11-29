@@ -1,4 +1,3 @@
-import Chaitin.Random.ParserPrimrec
 import Chaitin.U2.Random.MachinePrimrec
 
 /-!

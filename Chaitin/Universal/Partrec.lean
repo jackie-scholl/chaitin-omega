@@ -1,110 +1,20 @@
-import Mathlib.Computability.TuringMachine.ToPartrec
-import Mathlib.Computability.PartrecBasis
+import Chaitin.Computability.PartrecTM2
 import Chaitin.Universal.TM2
 import Chaitin.Universal.Uf
 
 /-!
-# Compiling `ToPartrec.Code` machines
+# Compiling `ToPartrec.Code` machines to `U`
 
 The `U` programs for partial computable functions run Mathlib's `PartrecToTM2` machine for a
-`ToPartrec.Code`, compiled by `TM2C` with the layout `specAt`.
-
-* **Input.** Register `a` holds `enc symΓ (trList [n])` for input `n`.
-* **Output.** `outVal m = enc symΓ (trList [m])`: the base-128 number whose digits, lowest
-  first, are `4` or `3` for the binary digits of `m` (lowest first), then `2`.
-* **Registers.** `a b c d` hold the machine's stacks `main rev aux stack`.
-
-`outDec` (in `Chaitin.Universal.Uf`) reads `outVal m` back as `m`, so a program that halts with
-`outVal m` in `a` computes `m` (`Uf_eq_of`).
+`ToPartrec.Code`, compiled by `TM2C` with the layout `specAt`
+(`Chaitin.Computability.PartrecTM2`): register `a` holds the input `enc symΓ (trList [n])`
+and, when the machine stops, the output `outVal m`. `outDec` reads `outVal m` back as `m`, so a
+program that halts with `outVal m` in `a` computes `m` (`Uf_eq_of`).
 -/
 
 namespace Chaitin.Universal
 
 open Turing PartrecToTM2 Chaitin Asm TM2C
-
-/-! ## Encodings -/
-
-def symΓ : Γ' → Nat
-  | .consₗ => 1
-  | .cons => 2
-  | .bit0 => 3
-  | .bit1 => 4
-
-def regK : K' → Nat
-  | .main => 0
-  | .rev => 1
-  | .aux => 2
-  | .stack => 3
-
-def bitΓ (b : Bool) : Γ' := if b then .bit1 else .bit0
-
-/-- What register `a` holds when the program for `g` halts with value `m`. -/
-def outVal (m : ℕ) : ℕ := enc symΓ (trList [m])
-
-theorem trPosNum_eq (p : PosNum) : trPosNum p = ((p : ℕ).bits).map bitΓ := by
-  induction p with
-  | one => simp [trPosNum, bitΓ]
-  | bit0 p ih =>
-    have hp : (p : ℕ) ≠ 0 := Nat.pos_iff_ne_zero.mp (PosNum.cast_pos p)
-    rw [trPosNum, ih, PosNum.cast_bit0, ← Nat.two_mul, Nat.bit0_bits _ hp]
-    simp [bitΓ]
-  | bit1 p ih =>
-    rw [trPosNum, ih, PosNum.cast_bit1, ← Nat.two_mul, Nat.bit1_bits]
-    simp [bitΓ]
-
-theorem trNat_eq (n : ℕ) : trNat n = n.bits.map bitΓ := by
-  have h := Num.to_of_nat n
-  rw [trNat]
-  cases hn : (n : Num) with
-  | zero => rw [hn] at h; simp at h; subst h; simp [trNum]
-  | pos p => rw [hn, Num.cast_pos] at h; rw [trNum, trPosNum_eq, h]
-
-theorem symΓ_lt (x : Γ') : symΓ x < 128 := by cases x <;> decide
-
-theorem outVal_mod (m : ℕ) : outVal m % 128 = 2 ↔ m = 0 := by
-  rw [outVal, enc_mod symΓ_lt, trList, trNat_eq]
-  rcases m with _ | m
-  · simp [topCode, symΓ]
-  · have hb : (m + 1).bits ≠ [] := by
-      intro h
-      have := Nat.eq_of_testBit_eq (x := m + 1) (y := 0) fun i => by
-        rw [Nat.testBit_eq_inth, h]; simp [List.getI]
-      omega
-    obtain ⟨b, l, hbl⟩ := List.exists_cons_of_ne_nil hb
-    rw [hbl]
-    cases b <;> simp [topCode, symΓ, bitΓ]
-
-theorem trList_push (N : ℕ) (b : Bool) (hN : 1 ≤ N) :
-    enc symΓ (trList [2 * N + b.toNat]) = enc symΓ (trList [N]) * 128 + symΓ (bitΓ b) % 128 := by
-  rw [enc_cons symΓ_lt]
-  simp only [trList, trNat_eq]
-  cases b
-  · simp [Nat.bit0_bits N (by omega), bitΓ]
-  · simp [bitΓ]
-
-/-! ## The layout for a `ToPartrec.Code` -/
-
-def statesΓ : List (Option Γ') := [none, some .consₗ, some .cons, some .bit0, some .bit1]
-
-/-- The compiler's data for code `c`, with block 0 at fragment `base` and halting going to
-fragment `onHalt`. -/
-noncomputable def specAt (c : ToPartrec.Code) (base onHalt : ℕ) : Spec K' Γ' Λ' (Option Γ') where
-  reg := regK
-  syms := [.consₗ, .cons, .bit0, .bit1]
-  sym := symΓ
-  labels := (codeSupp c Cont'.halt).toList
-  states := statesΓ
-  base := base
-  onHalt := onHalt
-
-theorem specAt_valid (c : ToPartrec.Code) (base onHalt : ℕ) : (specAt c base onHalt).Valid where
-  reg_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, regK]
-  syms_complete := by intro γ; cases γ <;> simp [specAt]
-  sym_pos := by intro γ; cases γ <;> simp [specAt, symΓ]
-  sym_lt := symΓ_lt
-  sym_inj := by intro a b h; cases a <;> cases b <;> simp_all [specAt, symΓ]
-  states_complete := by
-    intro v; rcases v with _ | γ <;> [simp [specAt, statesΓ]; cases γ <;> simp [specAt, statesΓ]]
 
 /-! ## Running a compiled machine -/
 
@@ -161,59 +71,6 @@ theorem machine_run {c : ToPartrec.Code} {g : ℕ →. ℕ} (hc : ∀ n, c.eval 
     · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .aux).2
     · simpa [PartrecToTM2.halt, S, specAt, regK, enc] using (hT .stack).2
     · intro k; cases k <;> simp [S, specAt, regK] <;> omega
-
-/-! ## Reading the output -/
-
-/-- `outVal m`, computed digit by digit. -/
-def ov (m : ℕ) : ℕ := if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2)
-decreasing_by omega
-
-theorem ov_eq (m : ℕ) : ov m = if m = 0 then 2 else (3 + m % 2) + 128 * ov (m / 2) := by
-  rw [ov]
-
-theorem enc_bits (l : List Bool) :
-    TM2C.enc symΓ (l.map bitΓ ++ [Γ'.cons]) = l.foldr (fun b v => (if b then 4 else 3) + 128 * v) 2 := by
-  induction l with
-  | nil => rfl
-  | cons b l ih =>
-    simp only [List.map_cons, List.cons_append, List.foldr_cons, TM2C.enc, ih]
-    cases b <;> rfl
-
-theorem outVal_eq_ov (m : ℕ) : outVal m = ov m := by
-  rw [outVal, show trList [m] = trNat m ++ [Γ'.cons] by simp [trList], trNat_eq, enc_bits]
-  induction m using Nat.strong_induction_on with
-  | _ m ih =>
-    rw [ov_eq]
-    by_cases h0 : m = 0
-    · subst h0; simp
-    · simp only [h0, ↓reduceIte]; rw [← ih (m / 2) (by omega)]
-      rcases Nat.mod_two_eq_zero_or_one m with hm | hm
-      · have hk : m / 2 ≠ 0 := by omega
-        have : m = 2 * (m / 2) := by omega
-        conv_lhs => rw [this, Nat.bit0_bits _ hk]
-        simp [hm]
-      · have : m = 2 * (m / 2) + 1 := by omega
-        conv_lhs => rw [this, Nat.bit1_bits]
-        simp [hm]
-
-theorem outDec_outVal (m : ℕ) : outDec (outVal m) = m := by
-  rw [outVal_eq_ov]
-  induction m using Nat.strong_induction_on with
-  | _ m ih =>
-    rw [ov_eq]
-    by_cases h0 : m = 0
-    · subst h0; simp only [↓reduceIte]; rw [outDec_eq]; simp
-    · simp only [h0, ↓reduceIte]
-      have h1 : (3 + m % 2 + 128 * ov (m / 2)) % 128 = 3 + m % 2 := by omega
-      have h2 : (3 + m % 2 + 128 * ov (m / 2)) / 128 = ov (m / 2) := by omega
-      have h3 : 3 + m % 2 = 3 ∨ 3 + m % 2 = 4 := by omega
-      rw [outDec_eq, h1, h2]
-      simp only [h3, ↓reduceIte]
-      rw [ih _ (by omega)]
-      omega
-
-theorem outVal_injective : Function.Injective outVal := fun m m' h => by
-  rw [← outDec_outVal m, h, outDec_outVal]
 
 /-! ## `U` as a partial function -/
 

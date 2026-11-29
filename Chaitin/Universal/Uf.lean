@@ -1,13 +1,11 @@
-import Mathlib.Data.ENat.Lattice
-import Mathlib.Data.PFun
+import Chaitin.Computability.Output
 import Chaitin.Run
 
 /-!
-# `U` as a partial function, and prefix complexity
+# `U` as a partial function
 
 `Uf w` is defined exactly when `w` halts, and is then `outDec` of register `a`, so a program
-that halts with `outVal m` in `a` computes `m`. `K V y` is the prefix complexity of `y` for a
-machine `V`.
+that halts with `outVal m` in `a` computes `m`.
 -/
 
 namespace Chaitin.Universal
@@ -36,27 +34,6 @@ theorem halts_iff_haltsWith {w : Word} : Halts w ↔ ∃ y, HaltsWith w y := by
   obtain ⟨k, c, -, hk, hs⟩ := run_halt_split n _ hn
   exact ⟨c.get 0, P, d, hd, k, c, hk, hs, rfl⟩
 
-/-! ## Reading the output -/
-
-/-- The value `outVal` encodes: read base-128 digits, lowest first, as binary digits (`4` is
-`1`, `3` is `0`) up to the first other digit. Every number decodes to something. -/
-def outDec (y : ℕ) : ℕ :=
-  if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0
-decreasing_by omega
-
-theorem outDec_eq (y : ℕ) :
-    outDec y = if y % 128 = 3 ∨ y % 128 = 4 then 2 * outDec (y / 128) + (y % 128 - 3) else 0 := by
-  rw [outDec]
-
-theorem outDec_le (y : ℕ) : outDec y ≤ y := by
-  induction y using Nat.strong_induction_on with
-  | _ y ih =>
-    rw [outDec_eq]
-    split
-    · have := ih (y / 128) (by omega)
-      omega
-    · omega
-
 /-! ## `U` as a partial function -/
 
 /-- `U` as a partial function: defined exactly when `w` halts, with value `outDec` of register
@@ -73,11 +50,5 @@ theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ ∃ y, HaltsWith w y ∧ ou
   · rintro ⟨y, hy, rfl⟩
     exact ⟨hy.halts,
       congrArg outDec ((Classical.choose_spec (halts_iff_haltsWith.1 hy.halts)).unique hy)⟩
-
-/-! ## Complexity -/
-
-/-- The prefix complexity of `y` for the machine `V`: the length of a shortest `w` with
-`V w = y`, and `⊤` when there is none. -/
-noncomputable def K (V : Word →. ℕ) (y : ℕ) : ℕ∞ := ⨅ (w : Word) (_ : y ∈ V w), (w.length : ℕ∞)
 
 end Chaitin.Universal

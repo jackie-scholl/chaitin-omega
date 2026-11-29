@@ -1,4 +1,4 @@
-import Chaitin.Random.MartinLof
+import Chaitin.Computability.MartinLof
 import Chaitin.U2.Random.Computable
 import Chaitin.U2.Omega
 

@@ -77,31 +77,6 @@ theorem haltReg_primrec : Primrec₂ haltReg := by
 
 /-! ## `U` is partial computable -/
 
-theorem outDec_primrec : Primrec outDec := by
-  have hg : Primrec₂ fun (_ : Unit) (L : List ℕ) =>
-      if L.length % 128 = 3 ∨ L.length % 128 = 4 then
-        (L[L.length / 128]?).map fun v => 2 * v + (L.length % 128 - 3)
-      else some 0 := by
-    have hmod : Primrec fun p : Unit × List ℕ => p.2.length % 128 :=
-      Primrec.nat_mod.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)
-    refine Primrec.ite
-      (PrimrecPred.or (Primrec.eq.comp hmod (Primrec.const 3)) (Primrec.eq.comp hmod (Primrec.const 4)))
-      (Primrec.option_map
-        (Primrec.list_getElem?.comp Primrec.snd
-          (Primrec.nat_div.comp (Primrec.list_length.comp Primrec.snd) (Primrec.const 128)))
-        (Primrec.nat_add.comp (Primrec.nat_mul.comp (Primrec.const 2) Primrec.snd)
-          (Primrec.nat_sub.comp (hmod.comp Primrec.fst) (Primrec.const 3))).to₂)
-      (Primrec.const _)
-  have := Primrec.nat_strong_rec (fun (_ : Unit) n => outDec n) hg fun _ n => by
-    simp only [List.length_map, List.length_range]
-    rw [outDec_eq n]
-    split
-    · next h =>
-      rw [List.getElem?_map, List.getElem?_range (by omega)]
-      simp
-    · rfl
-  exact this.comp (Primrec.const ()) Primrec.id
-
 theorem Uf_eq (w : Word) : Uf w = (Nat.rfindOpt fun s => haltReg s w).map outDec := by
   refine Part.ext fun m => ?_
   rw [mem_Uf, Part.mem_map_iff]

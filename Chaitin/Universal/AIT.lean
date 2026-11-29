@@ -1,5 +1,4 @@
 import Chaitin.Universal.Partrec
-import Chaitin.Universal.Search
 
 /-!
 # `U` is universal for prefix-free machines
@@ -26,17 +25,7 @@ namespace Chaitin.Universal
 
 open Turing PartrecToTM2 Chaitin Asm TM2C
 
-/-! ## Encodings -/
-
-theorem enc_num (p : Word) (b : Bool) :
-    enc symΓ (trList [num (p ++ [b])]) = enc symΓ (trList [num p]) * 128 + symΓ (bitΓ b) % 128 := by
-  rw [num_append, trList_push _ _ (one_le_num p)]
-
 /-! ## The program -/
-
-/-- The number of blocks of the compiled machine for `c`. -/
-noncomputable def nblk (c : ToPartrec.Code) : ℕ :=
-  (codeSupp c Cont'.halt).toList.length * statesΓ.length
 
 /-- Fragment 0: `e := trList [num []]`, then the loop (fragment 1). -/
 def aitStart : Frag := [.left 4 (.const 2), .left 4 (.const 4), .goto (.ext 1)]
@@ -100,12 +89,6 @@ theorem aitProg_WF : (aitProg c₁ c₂).WF = true := by
       (by rw [hl₁, hlen]; omega) (by simp [spec₁, specAt, hlen]; omega) f hf
   · exact (spec₂ c₁ c₂).blocks_ok tr (fun k => by cases k <;> simp [spec₂, specAt, regK]) symΓ_lt
       (by rw [hl₂, hlen]) (by simp [spec₂, specAt, hlen]) f hf
-
-theorem supports_specAt (c : ToPartrec.Code) (b h : ℕ) :
-    ∀ l ∈ (specAt c b h).labels, TM2.SupportsStmt (specAt c b h).labels.toFinset (tr l) := by
-  intro l hl
-  simp only [specAt, Finset.toList_toFinset, Finset.mem_toList] at hl ⊢
-  exact (tr_supports c Cont'.halt).2 l hl
 
 theorem compiled₁ : (spec₁ c₁).Compiled tr (aitProg c₁ c₂) (addr (aitFrags c₁ c₂)) := by
   exact (spec₁ c₁).compiled_program (specAt_valid c₁ _ _) tr 6 _ _ rfl (supports_specAt c₁ _ _)

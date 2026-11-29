@@ -1,4 +1,4 @@
-import Chaitin.Omega
+import Chaitin.Computability.Kraft
 import Chaitin.U2.Machine
 
 /-!

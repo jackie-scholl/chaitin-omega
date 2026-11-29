@@ -27,7 +27,12 @@ import Chaitin.Universal.Asm
 import Chaitin.Universal.TM2
 import Chaitin.Universal.Uf
 import Chaitin.Universal.Partrec
-import Chaitin.Universal.Search
+import Chaitin.Computability.Kraft
+import Chaitin.Computability.Output
+import Chaitin.Computability.TM2
+import Chaitin.Computability.Search
+import Chaitin.Computability.PartrecTM2
+import Chaitin.Computability.EncIn
 import Chaitin.Universal.AIT
 import Chaitin.Universal.Turing
 import Chaitin.U2.Universal.Render
@@ -36,6 +41,11 @@ import Chaitin.U2.Universal.Macros
 import Chaitin.U2.Universal.Sim
 import Chaitin.U2.Universal.AIT
 import Chaitin.U2.Universal.Turing
+import Chaitin.Computability.Random
+import Chaitin.Computability.Primrec
+import Chaitin.Computability.ChaitinBound
+import Chaitin.Computability.KraftChaitin
+import Chaitin.Computability.MartinLof
 import Chaitin.Random.Defs
 import Chaitin.Random.Chaitin
 import Chaitin.Random.Primcodable

@@ -1,4 +1,4 @@
-import Chaitin.Random.Primcodable
+import Chaitin.Computability.Primrec
 import Chaitin.U2.Machine
 
 /-!

@@ -517,20 +517,6 @@ theorem feedBit_primrec : Primrec₂ BState.feedBit := by
       (Primrec.snd.comp Primrec.fst) (Primrec.const [])))))
     (Primrec.bstate_n.comp hs) (Primrec.bstate_acc.comp hs))
 
-theorem foldlM_option {β γ : Type*} (f : β → γ → Option β) :
-    ∀ (l : List γ) (o : Option β),
-      l.foldl (fun o b => o.bind fun s => f s b) o = o.bind fun s => l.foldlM f s := by
-  intro l
-  induction l with
-  | nil => intro o; cases o <;> rfl
-  | cons b l ih =>
-    intro o
-    cases o with
-    | none => simp only [List.foldl_cons, Option.bind_none]; rw [ih]; rfl
-    | some s =>
-      simp only [List.foldl_cons, Option.bind_some, List.foldlM_cons]
-      rw [ih]; rfl
-
 theorem parse_primrec : Primrec parse := by
   refine (Primrec.list_foldl Primrec.id (Primrec.const (some BState.init))
     (Primrec.option_bind (Primrec.fst.comp Primrec.snd)
