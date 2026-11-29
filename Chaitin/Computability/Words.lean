@@ -53,6 +53,23 @@ theorem val_append_mem (u v : List Bool) :
   rw [val_append, add_one_mul]
   exact ⟨Nat.le_add_right _ _, Nat.add_lt_add_left (val_lt v) _⟩
 
+theorem val_inj {u v : List Bool} (hl : u.length = v.length) (hv : val u = val v) : u = v := by
+  induction u generalizing v with
+  | nil => cases v <;> simp_all
+  | cons b u ih =>
+    cases v with
+    | nil => simp at hl
+    | cons c v =>
+      simp only [List.length_cons, Nat.add_right_cancel_iff] at hl
+      rw [val_cons, val_cons, hl] at hv
+      have hu := val_lt u
+      have hw := val_lt v
+      rw [hl] at hu
+      have hbc : b = c := by
+        cases b <;> cases c <;> simp only [Bool.toNat_false, Bool.toNat_true] at hv ⊢ <;> omega
+      subst hbc
+      rw [ih hl (by omega)]
+
 theorem val_primrec : Primrec val := by
   unfold val; primrec
 

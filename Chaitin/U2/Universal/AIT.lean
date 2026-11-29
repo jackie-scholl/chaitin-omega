@@ -161,15 +161,6 @@ end Prog
 
 /-! ## Runs of the program -/
 
-theorem enc_num_nil : enc symΓ (trList [num []]) = 260 := by
-  simp [num, trList, trNat_eq, enc, symΓ, bitΓ]
-
-theorem outVal_ne_two {m : ℕ} (hm : m ≠ 0) : outVal m ≠ 2 := fun h =>
-  hm ((outVal_mod m).1 (by rw [h]))
-
-theorem outVal_zero : outVal 0 = 2 := by
-  simp [outVal, trList, trNat_eq, enc, symΓ]
-
 /-- Registers `b c d` are empty, `e` holds `trList [num p]` for the prefix `p` read so far, and
 `rest` is still to read. -/
 def Clean (u : Config) (p rest : Word) : Prop :=

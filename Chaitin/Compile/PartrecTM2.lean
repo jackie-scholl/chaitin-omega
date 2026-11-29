@@ -74,6 +74,12 @@ theorem outVal_mod (m : ℕ) : outVal m % 128 = 2 ↔ m = 0 := by
     · rw [Nat.bit0_bits k hk]; simp [topCode, symΓ, bitΓ, hk]
   · rw [Nat.bit1_bits]; simp [topCode, symΓ, bitΓ]
 
+theorem outVal_zero : outVal 0 = 2 := by
+  simp [outVal, trList, trNat_eq, enc, symΓ]
+
+theorem outVal_ne_two {m : ℕ} (hm : m ≠ 0) : outVal m ≠ 2 := fun h =>
+  hm ((outVal_mod m).1 (by rw [h]))
+
 theorem trList_push (N : ℕ) (b : Bool) (hN : 1 ≤ N) :
     enc symΓ (trList [2 * N + b.toNat]) =
       enc symΓ (trList [N]) * 128 + symΓ (bitΓ b) % 128 := by
@@ -158,6 +164,9 @@ theorem enc_num (p : List Bool) (b : Bool) :
     enc symΓ (trList [num (p ++ [b])]) =
       enc symΓ (trList [num p]) * 128 + symΓ (bitΓ b) % 128 := by
   rw [num_append, trList_push _ _ (one_le_num p)]
+
+theorem enc_num_nil : enc symΓ (trList [num []]) = 260 := by
+  simp [num, trList, trNat_eq, enc, symΓ, bitΓ]
 
 /-- The number of blocks of the compiled machine for `c`. -/
 noncomputable def nblk (c : ToPartrec.Code) : ℕ :=
