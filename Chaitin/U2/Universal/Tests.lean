@@ -1,5 +1,4 @@
-import Chaitin.U2.Universal.Turing
-import Chaitin.U2.Random.Computable
+import Chaitin.U2.Universal.Iff
 
 /-!
 # Tests for the universality of U2
@@ -208,6 +207,14 @@ small values run here. -/
 /-- info: 'Chaitin.U2.Universal.U2_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms U2_ait_universal
+
+/-- info: 'Chaitin.U2.Universal.U2_turing_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms U2_turing_universal_iff
+
+/-- info: 'Chaitin.U2.Universal.U2_ait_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms U2_ait_universal_iff
 
 /-- info: 'Chaitin.U2.Universal.U2_K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

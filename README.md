@@ -392,11 +392,15 @@ optimizations pay off by far more than a depth step.
 `Quot.sound`:
 
 * `U2_turing_universal`: every partial computable `g : ℕ →. ℕ` has a U2 text `t` with
-  `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `g n` at the `%`
-  (`U2_turing_haltsWith`).
+  `evalNat t = g`, that is `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `g n` at the
+  `%` (`U2_turing_haltsWith`).
 * `U2_ait_universal`: every partial computable `C` with a prefix-free domain has a U2 text `σ`
   with `Uf (σ.toBits ++ x) = C x` for all `x` (`U2_ait_haltsWith` with registers), so
   `U2_K_invariance` gives `K Uf y ≤ K C y + 4·|σ|`.
+* With the converses (U2 is partial computable and its domain is prefix-free), both are
+  characterizations, like Mathlib's `Nat.Partrec.Code.exists_code`:
+  `U2_turing_universal_iff : Partrec g ↔ ∃ t, evalNat t = g` and
+  `U2_ait_universal_iff : (Partrec C ∧ PrefixFree (C · |>.Dom)) ↔ ∃ σ, ∀ x, Uf (σ.toBits ++ x) = C x`.
 
 `Uf w` is register `a` at the halt, with no decoding: the compiled program turns the
 machine's base-128 output into the number itself (`aitOut`) before its `%`.

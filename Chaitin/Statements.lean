@@ -1,5 +1,5 @@
 import Chaitin.U2.Examples
-import Chaitin.U2.Universal.Turing
+import Chaitin.U2.Universal.Iff
 import Chaitin.U2.Random.MartinLof
 import Chaitin.Computability.Measure
 
@@ -146,29 +146,31 @@ fun M ↦ ∑' (w : List Bool), if (M w).Dom then weight w else 0
 /-- The halting probability of `Uf` as a partial function is `Ω_U2`. -/
 example : ΩOf Uf = Ω_U2 := ΩOf_Uf
 
-/-- U2 is a universal Turing machine: every partial computable function is computed by a text,
-with the argument encoded by `encIn` as data. -/
-example (g : ℕ →. ℕ) (hg : Partrec g) :
-    ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n :=
-  U2_turing_universal g hg
+/-- U2 is a universal Turing machine: the functions computed by U2 texts, with the argument
+encoded by `encIn` as data, are exactly the partial computable functions. -/
+example (g : ℕ →. ℕ) :
+    Partrec g ↔ ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n := by
+  rw [U2_turing_universal_iff]
+  exact ⟨fun ⟨t, h⟩ => ⟨t, congrFun h⟩, fun ⟨t, h⟩ => ⟨t, funext h⟩⟩
 
 /--
-info: 'Chaitin.U2.Universal.U2_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Universal.U2_turing_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms U2_turing_universal
+#print axioms U2_turing_universal_iff
 
-/-- U2 is a universal prefix-free machine: every partial computable function with a prefix-free
-domain is simulated by a text. -/
-example (C : List Bool →. ℕ) (hC : Partrec C) (hpf : ∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) :
-    ∃ σ : Text, ∀ x : List Bool, Uf (σ.toBits ++ x) = C x :=
-  U2_ait_universal C hC hpf
+/-- U2 is a universal prefix-free machine: the machines that U2 runs after a text are exactly
+the partial computable functions with a prefix-free domain. -/
+example (C : List Bool →. ℕ) :
+    (Partrec C ∧ ∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) ↔
+      ∃ σ : Text, ∀ x : List Bool, Uf (σ.toBits ++ x) = C x :=
+  U2_ait_universal_iff C
 
 /--
-info: 'Chaitin.U2.Universal.U2_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Universal.U2_ait_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms U2_ait_universal
+#print axioms U2_ait_universal_iff
 
 /--
 info: def Chaitin.K : (List Bool →. ℕ) → ℕ → ℕ∞ :=
