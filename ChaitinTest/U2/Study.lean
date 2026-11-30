@@ -3,9 +3,9 @@ import Chaitin.U2.Study
 /-!
 # Tests of `omega u2-study`
 
-`u2-study` values the jobs with `sJob`, an instrumented copy of `u2JobVal`. Its weight slots
-(halt 2, undec 3, text upper 4 and lower 5, data lower 6 and upper 7) must give each job's
-weights under `u2JobVal`, on the jobs of `omega u2-run 36`.
+`u2-study` values the jobs with `sJob`, which counts the events of the walk of `u2JobVal`. Its
+weight slots (halt 2, undec 3, text upper 4 and lower 5, data lower 6 and upper 7) must give each
+job's weights under `u2JobVal`, on the jobs of `omega u2-run 36`.
 -/
 
 namespace Chaitin.U2.StudyTests
@@ -15,7 +15,7 @@ open Chaitin.U2 Chaitin.U2.Study
 /-- The weights that `sJob` counts for the job `j`, as `u2-study R` runs it. -/
 def studyWeights (R : Nat) (j : Job) : Weights :=
   let env : Env := { fuel := 1000, E := u2Thresh R R, Ed := u2Thresh R 0, extra := 0, msample := 1 }
-  let st := ((sJob env (freshJob j)).run (Array.replicate nStats 0)).2
+  let st := sJob env (freshJob j) (Array.replicate nStats 0)
   ⟨st[2]!, st[3]!, st[4]!, st[5]! + st[6]!, st[7]!⟩
 
 #guard (u2Jobs (runSplits 36 4096) 36).all fun j =>

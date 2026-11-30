@@ -460,8 +460,12 @@ nothing, and their output is not a result.
   deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
 * `omega u2-headroom r extra [top]` and `omega u2-hfrac L extra` measure how much of the charge
   on open text, and of the mass of complete texts, is real halting mass.
-* `omega u2-study R …` values the jobs of `u2-run R` with an instrumented job value and splits
+* `omega u2-study R …` counts the events of the job value on the jobs of `u2-run R` and splits
   the gap and the work by kind (`Chaitin/U2/Study.lean`).
+* `omega u2-gap R [t] [td] [top] [file]` lists the leaves of `u2-run R t td` whose charges
+  differ, the ones that make up the gap: the widest, by kind, by bits left, by text prefix and by
+  program, and with `file` all of them as TSV; it checks that their widths add up to the gap
+  (`Chaitin/U2/Gap.lean`).
 * `omega u2-study-time R [cfg] [every] [seed] [target]` times the jobs of `u2-run R` under
   `u2JobVal` (`cfg = jobval`, the default) or a `u2-compare` configuration, and their schedules
   on 16 threads.
