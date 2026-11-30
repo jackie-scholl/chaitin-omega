@@ -766,27 +766,27 @@ example : haltingProb Uf = Ω_U2 := haltingProb_Uf
 encoded by `encIn` as data, are exactly the partial computable functions. -/
 example (g : ℕ →. ℕ) :
     Partrec g ↔ ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n := by
-  rw [U2_turing_universal_iff]
+  rw [turing_universal_iff]
   exact ⟨fun ⟨t, h⟩ => ⟨t, congrFun h⟩, fun ⟨t, h⟩ => ⟨t, funext h⟩⟩
 
 /--
-info: 'Chaitin.U2.Universal.U2_turing_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Universal.turing_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms U2_turing_universal_iff
+#print axioms turing_universal_iff
 
 /-- U2 is a universal prefix-free machine: the machines that U2 runs after a text are exactly
 the partial computable functions with a prefix-free domain. -/
 example (C : List Bool →. ℕ) :
     (Partrec C ∧ ∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) ↔
       ∃ σ : Text, ∀ x : List Bool, Uf (σ.toBits ++ x) = C x :=
-  U2_ait_universal_iff C
+  ait_universal_iff C
 
 /--
-info: 'Chaitin.U2.Universal.U2_ait_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Universal.ait_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms U2_ait_universal_iff
+#print axioms ait_universal_iff
 
 /-- U2's texts are an acceptable numbering: primitive recursive translations go both ways
 between Mathlib's codes `Nat.Partrec.Code` and U2 texts, preserving the function computed. -/
@@ -795,13 +795,13 @@ example :
         ∀ c, (fun n => Uf ((comp c).toBits ++ encIn n)) = c.eval) ∧
       ∃ dec : Text → Nat.Partrec.Code, Primrec dec ∧
         ∀ t, (dec t).eval = fun n => Uf (t.toBits ++ encIn n) :=
-  U2_acceptable
+  acceptable
 
 /--
-info: 'Chaitin.U2.Universal.U2_acceptable' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Universal.acceptable' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms U2_acceptable
+#print axioms acceptable
 
 /--
 info: def Chaitin.AIT.prefixComplexity.{u_1} : {β : Type u_1} → (List Bool →. β) → β → ℕ∞ :=
@@ -814,13 +814,13 @@ fun {β} V y ↦ ⨅ w, ⨅ (_ : y ∈ V w), ↑w.length
 machine plus a constant. -/
 example (C : List Bool →. ℕ) (hC : Partrec C) (hpf : ∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 4 * σ.length :=
-  U2_K_invariance C hC hpf
+  K_invariance C hC hpf
 
 /--
-info: 'Chaitin.U2.Universal.U2_K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms U2_K_invariance
+#print axioms K_invariance
 
 /-! ## Randomness -/
 

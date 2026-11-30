@@ -5,14 +5,15 @@ import Chaitin.U2.Universal.Iff
 
 The texts of U2 are an acceptable numbering of the partial computable functions (Rogers): there
 are primitive recursive translations both ways between them and Mathlib's codes
-`Nat.Partrec.Code`, preserving the function computed (`U2_acceptable`).
+`Nat.Partrec.Code`, preserving the function computed (`acceptable`).
 
-* `U2_compile`: one fixed text `σ` runs code number `e` written after it. A code is written as
-  the text `numText e`, which spells `encIn e` with one symbol `1 b 1 b` per bit `b` and ends with
-  `0000`, so `σ` is the text that `U2_ait_universal` gives for the prefix-free machine `univC`
-  reading `numText e` and then `encIn n`, and the compiler is `c ↦ σ ++ numText (encode c)`.
-* `U2_decompile`: `(t, n) ↦ evalNat t n` is partial computable (`Uf_partrec`), so Mathlib's
-  `curry` of a code for it is the translation back.
+* `exists_primrec_compiler`: one fixed text `σ` runs code number `e` written after it. A code is
+  written as the text `numText e`, which spells `encIn e` with one symbol `1 b 1 b` per bit `b`
+  and ends with `0000`, so `σ` is the text that `ait_universal` gives for the prefix-free machine
+  `univC` reading `numText e` and then `encIn n`, and the compiler is
+  `c ↦ σ ++ numText (encode c)`.
+* `exists_primrec_decompiler`: `(t, n) ↦ evalNat t n` is partial computable (`Uf_partrec`), so
+  Mathlib's `curry` of a code for it is the translation back.
 -/
 
 namespace Chaitin.U2.Universal
@@ -125,9 +126,9 @@ theorem univC_partrec : Partrec univC := by
 
 /-- **A primitive recursive compiler.** There is a primitive recursive `comp` from Mathlib's codes
 to U2 texts with `evalNat (comp c) = c.eval`. -/
-theorem U2_compile :
+theorem exists_primrec_compiler :
     ∃ comp : Nat.Partrec.Code → Text, Primrec comp ∧ ∀ c, evalNat (comp c) = c.eval := by
-  obtain ⟨σ, hσ⟩ := U2_ait_universal univC univC_partrec univC_prefixFree
+  obtain ⟨σ, hσ⟩ := ait_universal univC univC_partrec univC_prefixFree
   refine ⟨fun c => σ ++ numText (Encodable.encode c),
     Primrec.list_append.comp (Primrec.const σ) (numText_primrec.comp Primrec.encode),
     fun c => funext fun n => ?_⟩
@@ -136,7 +137,7 @@ theorem U2_compile :
 
 /-- **A primitive recursive decompiler.** There is a primitive recursive `dec` from U2 texts to
 Mathlib's codes with `(dec t).eval = evalNat t`. -/
-theorem U2_decompile :
+theorem exists_primrec_decompiler :
     ∃ dec : Text → Nat.Partrec.Code, Primrec dec ∧ ∀ t, (dec t).eval = evalNat t := by
   have hrun : Partrec₂ fun (t : Text) (n : ℕ) => evalNat t n :=
     Uf_partrec.comp (Primrec.list_append.comp (toBits_primrec.comp Primrec.fst)
@@ -154,9 +155,9 @@ theorem U2_decompile :
 
 /-- **U2 is an acceptable numbering**: primitive recursive translations both ways between U2 texts
 and Mathlib's codes, preserving the function computed. -/
-theorem U2_acceptable :
+theorem acceptable :
     (∃ comp : Nat.Partrec.Code → Text, Primrec comp ∧ ∀ c, evalNat (comp c) = c.eval) ∧
       ∃ dec : Text → Nat.Partrec.Code, Primrec dec ∧ ∀ t, (dec t).eval = evalNat t :=
-  ⟨U2_compile, U2_decompile⟩
+  ⟨exists_primrec_compiler, exists_primrec_decompiler⟩
 
 end Chaitin.U2.Universal

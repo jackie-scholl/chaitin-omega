@@ -239,28 +239,28 @@ end Codes
 
 /-! ## Axioms -/
 
-/-- info: 'Chaitin.U2.Universal.U2_turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Universal.turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms U2_turing_universal
+#print axioms turing_universal
 
-/-- info: 'Chaitin.U2.Universal.U2_ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Universal.ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms U2_ait_universal
+#print axioms ait_universal
 
-/-- info: 'Chaitin.U2.Universal.U2_turing_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Universal.turing_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms U2_turing_universal_iff
+#print axioms turing_universal_iff
 
-/-- info: 'Chaitin.U2.Universal.U2_ait_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Universal.ait_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms U2_ait_universal_iff
+#print axioms ait_universal_iff
 
-/-- info: 'Chaitin.U2.Universal.U2_K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms U2_K_invariance
+#print axioms K_invariance
 
-/-- info: 'Chaitin.U2.Universal.U2_acceptable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Universal.acceptable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms U2_acceptable
+#print axioms acceptable
 
 end Chaitin.U2.Universal.Tests

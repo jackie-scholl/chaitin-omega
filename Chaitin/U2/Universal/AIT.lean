@@ -8,8 +8,8 @@ import Chaitin.U2.Universal.Partrec
 
 For every partial computable `C : Word →. ℕ` with a prefix-free domain there is a U2 text `σ`
 such that U2, on `σ` followed by any data `x`, halts exactly when `C x` is defined, and then
-register `a` holds `C x` (`U2_ait_haltsWith`), that is, `Uf (σ.toBits ++ x) = C x`
-(`U2_ait_universal`). So `K_{U2}(y) ≤ K_C(y) + 4·|σ|` (`U2_K_invariance`).
+register `a` holds `C x` (`ait_haltsWith`), that is, `Uf (σ.toBits ++ x) = C x`
+(`ait_universal`). So `K_{U2}(y) ≤ K_C(y) + 4·|σ|` (`K_invariance`).
 
 The program keeps the prefix `p` read so far in register `e`, as the stack
 `trList [prefixNum p]`, and loops:
@@ -630,7 +630,7 @@ theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word �
 /-- For every partial computable `C` with a prefix-free domain there is a U2 text `σ` such that
 U2 halts on `σ` followed by `x` exactly when `C x` is defined, and then register `a` holds
 `C x`. -/
-theorem U2_ait_haltsWith (C : Word →. ℕ) (hC : Partrec C)
+theorem ait_haltsWith (C : Word →. ℕ) (hC : Partrec C)
     (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ x : Word,
       (Halts (σ.toBits ++ x) ↔ (C x).Dom) ∧ ∀ m ∈ C x, HaltsWith (σ.toBits ++ x) m := by
@@ -643,9 +643,9 @@ theorem U2_ait_haltsWith (C : Word →. ℕ) (hC : Partrec C)
 
 /-- **U2 is universal for prefix-free machines.** For every partial computable `C` with a
 prefix-free domain there is a U2 text `σ` with `Uf (σ.toBits ++ x) = C x` for every `x`. -/
-theorem U2_ait_universal (C : Word →. ℕ) (hC : Partrec C)
+theorem ait_universal (C : Word →. ℕ) (hC : Partrec C)
     (hpf : PrefixFree fun x => (C x).Dom) : ∃ σ : Text, ∀ x : Word, Uf (σ.toBits ++ x) = C x := by
-  obtain ⟨σ, hσ⟩ := U2_ait_haltsWith C hC hpf
+  obtain ⟨σ, hσ⟩ := ait_haltsWith C hC hpf
   exact ⟨σ, fun x => Uf_eq_of (hσ x).1 (hσ x).2⟩
 
 /-! ## Complexity -/
@@ -653,9 +653,9 @@ theorem U2_ait_universal (C : Word →. ℕ) (hC : Partrec C)
 open Chaitin.AIT in
 /-- **Invariance.** For every partial computable `C` with a prefix-free domain, there is a U2
 text `σ` with `K_{U2}(y) ≤ K_C(y) + 4·|σ|` for every `y`. -/
-theorem U2_K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
+theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 4 * σ.length := by
-  obtain ⟨σ, hσ⟩ := U2_ait_universal C hC hpf
+  obtain ⟨σ, hσ⟩ := ait_universal C hC hpf
   exact ⟨σ, fun y => by simpa [U2.length_toBits] using K_le_of_prefix _ hσ y⟩
 
 end Chaitin.U2.Universal

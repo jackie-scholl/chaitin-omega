@@ -21,8 +21,9 @@ a proof of non-halting.
   29 bits (`Ω_U2_bounds_plain_44_dead`). The deeper chunked certificates `omega2_bounds_B72T72D0`
   (depth 72, precision 50.74, 49 fixed bits) and `omega2_bounds_D72K4` (49.36, 48 fixed bits)
   are at the tag `archive/explorers-v1` (named `omega2_…` there, as all `Ω_U2_…` theorems were).
-* **U2 is universal**, both as a Turing machine (`U2_turing_universal`) and as a prefix-free
-  machine (`U2_ait_universal`, with `U2_K_invariance`), so `Ω_U2` is a Chaitin Ω.
+* **U2 is universal**, both as a Turing machine (`Universal.turing_universal`) and as a
+  prefix-free machine (`Universal.ait_universal`, with `Universal.K_invariance`), so `Ω_U2` is a
+  Chaitin Ω.
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
   Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_binPrefix_Ω_U2_add`; Chaitin 1975) on the way, and so
   irrational (`Ω_U2_irrational`).
@@ -397,22 +398,22 @@ nothing, and their output is not a result.
 `Chaitin.U2.Universal` proves U2 universal, with only `propext`, `Classical.choice` and
 `Quot.sound`:
 
-* `U2_turing_universal`: every partial computable `g : ℕ →. ℕ` has a U2 text `t` with
+* `turing_universal`: every partial computable `g : ℕ →. ℕ` has a U2 text `t` with
   `evalNat t = g`, that is `Uf (t.toBits ++ encIn n) = g n`, register `a` holding `g n` at the
-  `%` (`U2_turing_haltsWith`).
-* `U2_ait_universal`: every partial computable `C` with a prefix-free domain has a U2 text `σ`
-  with `Uf (σ.toBits ++ x) = C x` for all `x` (`U2_ait_haltsWith` with registers), so
-  `U2_K_invariance` gives `K Uf y ≤ K C y + 4·|σ|`.
+  `%` (`turing_haltsWith`).
+* `ait_universal`: every partial computable `C` with a prefix-free domain has a U2 text `σ`
+  with `Uf (σ.toBits ++ x) = C x` for all `x` (`ait_haltsWith` with registers), so
+  `K_invariance` gives `K Uf y ≤ K C y + 4·|σ|`.
 * With the converses (U2 is partial computable and its domain is prefix-free), both are
   characterizations, like Mathlib's `Nat.Partrec.Code.exists_code`:
-  `U2_turing_universal_iff : Partrec g ↔ ∃ t, evalNat t = g` and
-  `U2_ait_universal_iff : (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔
+  `turing_universal_iff : Partrec g ↔ ∃ t, evalNat t = g` and
+  `ait_universal_iff : (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔
   ∃ σ, ∀ x, Uf (σ.toBits ++ x) = C x`.
-* `U2_acceptable`: U2 texts are an acceptable numbering (Rogers), with primitive recursive
+* `acceptable`: U2 texts are an acceptable numbering (Rogers), with primitive recursive
   translations both ways to Mathlib's `Nat.Partrec.Code`. The compiler is
   `c ↦ σ ++ numText (encode c)` for one fixed text `σ`, a universal prefix-free machine that
-  reads the code number written after it (`U2_compile`); the way back is Mathlib's `curry`
-  (`U2_decompile`).
+  reads the code number written after it (`exists_primrec_compiler`); the way back is Mathlib's
+  `curry` (`exists_primrec_decompiler`).
 
 `Uf w` is register `a` at the halt, with no decoding: the compiled program turns the
 machine's base-128 output into the number itself (`aitOut`) before its `%`.
@@ -439,7 +440,7 @@ read with floors. The machine-independent theory of prefix complexity is in `Cha
 halting probability of `M`, and `IsOptimal M` says that `M` is an optimal prefix-free machine;
 randomness (`MLTest`, `MLRandom`, `coverMeasure`) is in `Chaitin.Random`. U2 is an optimal
 machine (`Uf_isOptimal`): `Uf_partrec` (from `decode`, `step` and `run` being primitive
-recursive), `halts_prefixFree` and `U2_K_invariance`, and `haltingProb Uf = Ω_U2`
+recursive), `halts_prefixFree` and `K_invariance`, and `haltingProb Uf = Ω_U2`
 (`haltingProb_Uf`). Every optimal machine has halting probability below `1`
 (`IsOptimal.haltingProb_lt_one`: if `Ω = 1`, the search behind Chaitin's bound, run on the
 `(m + 1)`-bit words `1ᵐ0`, would output numbers of complexity at least `2^{m+1}`); for U2 this is

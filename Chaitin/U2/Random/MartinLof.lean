@@ -9,7 +9,7 @@ import Chaitin.U2.Digits
 
 U2 is an optimal machine, `IsOptimal` (`Uf_isOptimal`): it is partial computable
 (`Uf_partrec`), its domain is prefix-free (`halts_prefixFree`), and it runs every partial
-computable prefix-free machine after a fixed program (`U2_ait_universal`). The
+computable prefix-free machine after a fixed program (`ait_universal`). The
 general theorems of `Chaitin.AIT` and `Chaitin.Random` apply: Chaitin's bound
 (`exists_le_K_binPrefix_Ω_U2_add`), Kraft–Chaitin (`kraft_chaitin`), Schnorr's direction of
 Levin–Schnorr (`mlRandom_of_K`), and the Martin-Löf randomness of the binary expansion
@@ -27,7 +27,7 @@ open Chaitin.AIT Chaitin.Random Chaitin.U2.Universal
 
 theorem Uf_isOptimal : IsOptimal Uf :=
   .of_simulation Uf_partrec (by simpa only [dom_Uf] using halts_prefixFree) fun C hC hpf =>
-    let ⟨σ, hσ⟩ := U2_ait_universal C hC hpf
+    let ⟨σ, hσ⟩ := ait_universal C hC hpf
     ⟨σ.toBits, hσ⟩
 
 /-- The halting probability of `Uf` is `Ω_U2`. -/
