@@ -3,10 +3,11 @@ module
 public import Mathlib.Algebra.BigOperators.Group.List.Basic
 
 /-!
-# List and array facts
+# List, array and digit facts
 
-Small facts about `List.foldr`, `List.foldl`, membership in an append and `Array.getD`, used by
-the soundness proofs of U2's explorers and missing from Mathlib and Batteries.
+Small facts about `List.foldr`, `List.foldl`, membership in an append, `Array.getD` and digits in
+a mixed radix, used by the soundness proofs of U2's explorers and missing from Mathlib and
+Batteries.
 -/
 
 @[expose] public section
@@ -61,5 +62,32 @@ theorem getD_setIfInBounds_some {α : Type} {rel : Array (Option α)} {k k' : Na
   · exact .inl ⟨h1, by simpa using h⟩
   · cases h
   · exact .inr ⟨h1, h⟩
+
+/-! ## Mixed radix -/
+
+/-- The two digits of `a * B + b` in radix `B`. -/
+theorem mixed_radix_two {a b B : Nat} (hb : b < B) : (a * B + b) / B = a ∧ (a * B + b) % B = b :=
+  ⟨by rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hb, Nat.zero_add],
+    by rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hb]⟩
+
+/-- The three digits of `(a * B + b) * C + c` in the mixed radix `(·, B, C)`. -/
+theorem mixed_radix {a b c B C : Nat} (hb : b < B) (hc : c < C) :
+    ((a * B + b) * C + c) / (B * C) = a ∧ ((a * B + b) * C + c) / C % B = b ∧
+      ((a * B + b) * C + c) % C = c := by
+  obtain ⟨h1, h2⟩ := mixed_radix_two (a := a * B + b) hc
+  obtain ⟨h3, h4⟩ := mixed_radix_two (a := a) hb
+  refine ⟨?_, by rw [h1, h4], h2⟩
+  rw [Nat.mul_comm B C, ← Nat.div_div_eq_div_mul, h1, h3]
+
+theorem mixed_radix_two_inj {n i j i' j' : Nat} (hj : j < n) (hj' : j' < n)
+    (h : i * n + j = i' * n + j') : i = i' ∧ j = j' := by
+  obtain ⟨h1, h2⟩ := mixed_radix_two (a := i) hj
+  obtain ⟨h1', h2'⟩ := mixed_radix_two (a := i') hj'
+  exact ⟨by rw [← h1, h, h1'], by rw [← h2, h, h2']⟩
+
+theorem mixed_radix_two_lt {n i j : Nat} (hi : i < n) (hj : j < n) : i * n + j < n * n := by
+  have : i * n + n ≤ n * n := by
+    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi
+  omega
 
 end Chaitin

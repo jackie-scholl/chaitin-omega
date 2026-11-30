@@ -7,7 +7,6 @@ public import Chaitin.U2.StraightLine
 /-!
 # Soundness of the lower bound on unfinished U2 text
 
-* `PState.ofIdx_kidx`: the key with index `i` is `PState.ofIdx i`.
 * `slNext_key`: by `feed_map_key` (`Chaitin.U2.FeedFacts`), `slNext` at a well-formed state is
   `slNext` at its key.
 * `feed_straight`: after a symbol outside `=`, the finished code grows only by instructions
@@ -22,91 +21,6 @@ public import Chaitin.U2.StraightLine
 open scoped ENNReal
 
 namespace Chaitin.U2
-
-/-! ## Keys from their index -/
-
-theorem Tok.ofIdx_idx {tok : Tok} {t : Nat} (h : tok.idx = some t) :
-    t < toksPerSlot ∧ Tok.ofIdx t = tok.key := by
-  cases tok with
-  | none =>
-    simp only [Tok.idx, Option.some.injEq] at h; subst h; simp [Tok.ofIdx, Tok.key, toksPerSlot]
-  | name v =>
-    simp only [Tok.idx] at h
-    split at h
-    · next hv =>
-      simp only [Option.some.injEq] at h; subst h
-      refine ⟨by simp [toksPerSlot]; omega, ?_⟩
-      simp [Tok.ofIdx, Tok.key, show v + 1 ≤ 10 by omega]
-    · cases h
-  | num n z =>
-    simp only [Tok.idx, Option.some.injEq] at h; subst h
-    cases z <;> simp [Tok.ofIdx, Tok.key, toksPerSlot]
-
-theorem Op.ofIdx_idx (op : Op) : Op.ofIdx op.idx = op := by cases op <;> rfl
-
-theorem Op.idx_lt (op : Op) : op.idx < 4 := by cases op <;> simp [Op.idx]
-
-/-- Digits in the mixed radix `(·, B, C)`. -/
-private theorem mixed_radix {a b c B C : Nat} (hb : b < B) (hc : c < C) :
-    ((a * B + b) * C + c) / (B * C) = a ∧ ((a * B + b) * C + c) / C % B = b ∧
-      ((a * B + b) * C + c) % C = c := by
-  have h1 : ((a * B + b) * C + c) / C = a * B + b := by
-    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hc, Nat.zero_add]
-  refine ⟨?_, ?_, ?_⟩
-  · rw [Nat.mul_comm B C, ← Nat.div_div_eq_div_mul, h1, Nat.add_comm,
-      Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hb, Nat.zero_add]
-  · rw [h1, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hb]
-  · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hc]
-
-theorem Mode.ofIdx_idx {m : Mode} {j : Nat} (h : m.idx = some j) :
-    j < modesPerRegs ∧ Mode.ofIdx j = m.key := by
-  cases m with
-  | idle =>
-    simp only [Mode.idx, Option.some.injEq] at h; subst h; simp [Mode.ofIdx, Mode.key, modesPerRegs]
-  | data => simp [Mode.idx] at h
-  | ops op args tok =>
-    simp only [Mode.idx] at h
-    split at h
-    · next hl =>
-      cases ht : tok.idx with
-      | none => rw [ht] at h; cases h
-      | some t =>
-        rw [ht] at h
-        simp only [Option.map_some, Option.some.injEq] at h
-        subst h
-        obtain ⟨htl, hto⟩ := Tok.ofIdx_idx ht
-        have ho := op.idx_lt
-        refine ⟨by simp only [modesPerRegs]; simp only [toksPerSlot] at htl ⊢; omega, ?_⟩
-        obtain ⟨e1, e2, e3⟩ := mixed_radix (a := op.idx) (hb := show args.length < 3 by omega) htl
-        have hj : 1 + (op.idx * 3 + args.length) * toksPerSlot + t - 1 =
-            (op.idx * 3 + args.length) * toksPerSlot + t := by omega
-        rw [Mode.ofIdx, ite_eq_right_of_eq_false _ _ (eq_false (by omega)), hj, e1, e2, e3,
-          Op.ofIdx_idx, hto]
-        rfl
-    · cases h
-
-/-- The key with index `i` is `PState.ofIdx i`. -/
-theorem PState.ofIdx_kidx {s : PState} {i : Nat} (h : s.kidx = some i) :
-    i < keyCount ∧ PState.ofIdx i = s.key := by
-  unfold PState.kidx at h
-  split at h
-  · next hn =>
-    cases hm : s.mode.idx with
-    | none => rw [hm] at h; cases h
-    | some j =>
-      rw [hm] at h
-      simp only [Option.map_some, Option.some.injEq] at h
-      subst h
-      obtain ⟨hj, hk⟩ := Mode.ofIdx_idx hm
-      have hM : 0 < modesPerRegs := Nat.zero_lt_of_lt hj
-      refine ⟨?_, ?_⟩
-      · calc s.nregs * modesPerRegs + j < (s.nregs + 1) * modesPerRegs := by
-              rw [Nat.succ_mul]; omega
-          _ ≤ keyCount := Nat.mul_le_mul_right _ (by omega)
-      · rw [PState.ofIdx, Nat.mul_comm, Nat.mul_add_div hM, Nat.div_eq_of_lt hj, Nat.add_zero,
-          Nat.mul_add_mod, Nat.mod_eq_of_lt hj, hk]
-        rfl
-  · cases h
 
 /-! ## `slNext` on keys -/
 

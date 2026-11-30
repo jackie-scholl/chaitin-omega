@@ -23,20 +23,6 @@ namespace Chaitin.U2
 
 /-! ## Arrays of known differences -/
 
-theorem idx_inj {n i j i' j' : Nat} (hj : j < n) (hj' : j' < n) (h : i * n + j = i' * n + j') :
-    i = i' ∧ j = j' := by
-  have hn : 0 < n := by omega
-  have hd : ∀ a b, b < n → (a * n + b) / n = a := fun a b hb => by
-    rw [Nat.add_comm, Nat.add_mul_div_right _ _ hn, Nat.div_eq_of_lt hb, Nat.zero_add]
-  have hm : ∀ a b, b < n → (a * n + b) % n = b := fun a b hb => by
-    rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hb]
-  exact ⟨by rw [← hd i j hj, h, hd i' j' hj'], by rw [← hm i j hj, h, hm i' j' hj']⟩
-
-theorem idx_lt {n i j : Nat} (hi : i < n) (hj : j < n) : i * n + j < n * n := by
-  have : i * n + n ≤ n * n := by
-    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi
-  omega
-
 theorem capDiff_some {T : Nat} {e : Option Int} {z : Int} (h : capDiff T e = some z) :
     e = some z := by
   unfold capDiff at h
@@ -195,7 +181,7 @@ theorem AConf.Rel.assign {a : AConf} {c : Config} (h : a.Rel c) {T r : Nat}
     split at hk
     · next hmr =>
       rcases getD_setIfInBounds_some hk with ⟨he, hz⟩ | ⟨hne, hk⟩
-      · obtain ⟨rfl, rfl⟩ := idx_inj hr hj he
+      · obtain ⟨rfl, rfl⟩ := mixed_radix_two_inj hr hj he
         cases hE' : a.assignE T r v row m with
         | none => rw [hE'] at hz; cases hz
         | some z =>
@@ -205,7 +191,7 @@ theorem AConf.Rel.assign {a : AConf} {c : Config} (h : a.Rel c) {T r : Nat}
           simp only [hget, hmr, ite_true, ite_false]
           omega
       rcases getD_setIfInBounds_some hk with ⟨he, hz⟩ | ⟨hne', hk⟩
-      · obtain ⟨rfl, rfl⟩ := idx_inj hm hj he
+      · obtain ⟨rfl, rfl⟩ := mixed_radix_two_inj hm hj he
         have := hE m k hm hmr hz
         simp only [hget, hmr, ite_true, ite_false]
         omega
@@ -244,7 +230,7 @@ theorem RelValid.set {c : Config} {n : Nat} {rel : Array (Option Int)} (h : RelV
     RelValid c n (rel.setIfInBounds (i0 * n + j0) e) := by
   intro i j hi hj hij k hk
   rcases getD_setIfInBounds_some hk with ⟨hx, hz⟩ | ⟨_, hk⟩
-  · obtain ⟨rfl, rfl⟩ := idx_inj hj0 hj hx
+  · obtain ⟨rfl, rfl⟩ := mixed_radix_two_inj hj0 hj hx
     exact he k hz
   · exact h i j hi hj hij k hk
 
@@ -553,7 +539,7 @@ theorem AConf.ofConcrete_rel (T pc : Nat) (regs : Array Nat) (input : List Bool)
   refine ⟨DConf.ofConcrete_rel T pc regs input, ?_⟩
   simp only [AConf.ofConcrete, Array.size_map]
   intro i j hi hj _ k hk
-  have hlt := idx_lt hi hj
+  have hlt := mixed_radix_two_lt hi hj
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hlt,
     ↓reduceIte, Option.map_some, Option.getD_some] at hk
   have hk := capDiff_some hk
