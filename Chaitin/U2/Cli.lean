@@ -132,7 +132,7 @@ def chunksWith (m : ChunkCert) (root : System.FilePath) (cache : String) : IO UI
   IO.println s!"wrote {dir}/: {cuts.size} slices of {(u2Jobs splits m.R).length} jobs and the root {m.topPath.fileName.getD ""}"
   IO.println s!"build with `lake build {m.rootModule}`: it computes each slice once, keeps the finished ones, and prints the bounds"
   if let some c := c then
-    let vals ← cachedSlices m c splits cuts
+    let vals ← cachedSlices m c splits (u2Jobs splits m.R).length cuts
     if vals.all (·.isSome) then
       let x := vals.foldl (fun s v => s + v.getD 0) 0
       IO.println s!"the cache {c.dir} holds every slice (from `u2-run`; untrusted), so the build will give"
@@ -144,10 +144,10 @@ def chunksWith (m : ChunkCert) (root : System.FilePath) (cache : String) : IO UI
 /-- Whether a proxy or sampled run of `u2-estimate-best` may be stopped: it found nothing yet. -/
 def estimateForce (x : Tally) : Bool := x.halt + x.text == 0
 
-/-- The proxy of `u2-estimate-best`: the frontier at depth `r` as `u2-chunks-best` builds it (a
-finer one, so that the sample has more jobs), with every job's time and tally with `shift` fewer
-text bits, refined for at most 40 s from `tStart`. `none` when the first round did not finish
-within 60 s; a round cut short sets `stragglers`. -/
+/-- The proxy of `u2-estimate-best`: a frontier at depth `r` built as `u2-chunks-best` builds its
+own (`refineFrontier`, for the share 64 and without `refineUniform`), with every job's time and
+tally with `shift` fewer text bits, refined for at most 40 s from `tStart`. `none` when the first
+round did not finish within 60 s; a round cut short sets `stragglers`. -/
 def estimateFrontier (jv : Job → Tally) (r shift workers tStart : Nat)
     (stragglers : IO.Ref Bool) : IO (Option (List (List Nat) × Array Job × Array (Nat × Tally))) :=
   let measure (todo : Array Job) : IO (Option (Array (Nat × Tally))) := do
@@ -297,7 +297,7 @@ def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fu
     IO UInt32 := do
   let hw ← hwThreads
   let threads := if threads == 0 then hw else threads
-  let shift := max (chunkShift r) (r - 68)
+  let shift := max (min 8 r) (r - 68)
   let tStart ← IO.monoMsNow
   let workers := hw
   IO.println s!"{label}: an untrusted estimate from sampled runs, not a proof"

@@ -2,6 +2,7 @@ module
 
 public import Chaitin.U2.Best
 public import Std.Data.HashMap
+public import Std.Data.HashSet
 
 /-!
 # The parallel run of the proved bounds function
@@ -145,8 +146,8 @@ theorem u2JobsFrom_tiles {fuel E Ed R : Nat} {splits : List (List Nat)} :
 /-! ### The frontier of the chunked certificates -/
 
 /-- The text bits that the frontier of the chunked certificates drops from a job to measure its
-cost cheaply. -/
-def chunkShift (R : Nat) : Nat := min 8 R
+cost cheaply: the cost then is about a percent of the job's. -/
+def chunkShift (R : Nat) : Nat := min 20 R
 
 /-- The cost of a job measured `shift` text bits short: the nodes its value visits. Deterministic,
 so the frontier and the cut that it decides are too. -/
@@ -164,10 +165,14 @@ def refineFrontier {m : Type → Type} [Monad m] {α : Type} [Inhabited α] (dep
     (report : Nat → Nat → Nat → m Unit) :
     m (Option (List (List Nat) × Array Job × Array (Nat × α))) := do
   let mut splits : List (List Nat) := []
+  let mut split : Std.HashSet (List Nat) := {}
   for _ in [0:12] do
-    if (u2Jobs splits depth).length ≥ 256 then break
-    splits := splits ++ ((u2Jobs splits depth).filter fun j =>
-      j.bits ≥ 4 && j.state.finish.isNone && !splits.contains j.path).map (·.path)
+    let jobs := u2Jobs splits depth
+    if jobs.length ≥ 256 then break
+    let new := (jobs.filter fun j =>
+      j.bits ≥ 4 && j.state.finish.isNone && !split.contains j.path).map (·.path)
+    splits := splits ++ new
+    split := split.insertMany new
   let mut known : Std.HashMap (List Nat) (Nat × α) := {}
   let mut best := none
   let mut round := 0
@@ -188,15 +193,32 @@ def refineFrontier {m : Type → Type} [Monad m] {α : Type} [Inhabited α] (dep
     splits := splits ++ big.toList.map (·.1.path)
   return best
 
+/-- The jobs that the frontier of the chunked certificates ends with at least, so that `u2-run`
+keeps every thread busy to the end. -/
+def chunkFine : Nat := 4096
+
+/-- `splits` refined level by level, splitting every unfinished job with at least 8 text bits
+left, until there are at least `fine` jobs (as `runSplits` refines the root). -/
+def refineUniform (depth fine : Nat) (splits : List (List Nat)) : List (List Nat) := Id.run do
+  let mut splits := splits
+  for _ in [0:depth / 4] do
+    let jobs := u2Jobs splits depth
+    if jobs.length ≥ fine then break
+    let more := jobs.filter fun j => j.bits ≥ 8 && j.state.finish.isNone
+    if more.isEmpty then break
+    splits := splits ++ more.map (·.path)
+  return splits
+
 /-- The frontier of the chunked certificates of `u2-chunks-best R t td` (and of `u2-run`) for
 `share` slices: `refineFrontier` with every job's `proxyCost` `chunkShift R` bits short, measured
-in parallel. Any splits give sound bounds (`Ω_U2_bounds_jobs`). -/
+in parallel, then `refineUniform` to `chunkFine` jobs. Any splits give sound bounds
+(`Ω_U2_bounds_jobs`). -/
 def u2ChunkSplits (fuel R t td share : Nat) : List (List Nat) :=
   let cost := proxyCost fuel (u2Thresh R t) (u2Thresh R td) (chunkShift R)
   let measure (todo : Array Job) : Id (Option (Array (Nat × Unit))) :=
     some (parMap (fun j => (cost j, ())) todo.toList).toArray
   match Id.run (refineFrontier R share measure (fun _ => pure true) fun _ _ _ => pure ()) with
-  | some (splits, _, _) => splits
+  | some (splits, _, _) => refineUniform R chunkFine splits
   | none => []
 
 end Chaitin.U2

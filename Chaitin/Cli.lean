@@ -141,7 +141,7 @@ def pool {α β : Type} (workers : Nat) (items : Array α) (f : α → β) (forc
   repeat
     if ← tasks.allM fun t => (IO.hasFinished t : IO Bool) then break
     if (← IO.monoMsNow) ≥ hard then break
-    IO.sleep 50
+    IO.sleep 1
   let mut out : Array (Option (Nat × β)) := items.map fun _ => none
   for rf in refs do
     for (i, ns, x) in ← rf.get do
