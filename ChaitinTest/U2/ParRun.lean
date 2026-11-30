@@ -1,0 +1,28 @@
+import Chaitin.U2.ParRun
+
+/-!
+# Tests of `u2RunValue`
+
+`u2RunValue_eq` proves the weights of the parallel run equal to `u2JobsFrom … 0`; here the
+compiled code agrees too, at 24 bits with the splits of `omega u2-run 24`, and at 20 bits split
+by hand.
+-/
+
+namespace Chaitin.U2.ParRunTests
+
+open Chaitin.U2
+
+#guard
+  let splits := runSplits 24 4096
+  (u2RunValue 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 splits).weights ==
+    u2JobsFrom 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 splits 0
+
+#guard (u2RunValue 1000 0 0 20 [[], [12], [12, 0]]).weights ==
+  u2JobsFrom 1000 0 0 20 [[], [12], [12, 0]] 0
+
+/- And both give the bounds of the whole tally. -/
+#guard
+  let w := u2JobsFrom 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 (runSplits 24 4096) 0
+  (w.lo potD, w.hi potD) == u2Bounds 1000 24 (u2Thresh 24 24) (u2Thresh 24 0)
+
+end Chaitin.U2.ParRunTests
