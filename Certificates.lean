@@ -1,6 +1,7 @@
 import Certificates.KernelExamples
 import Certificates.Examples
 import Certificates.BestExamples
+import Certificates.Paper
 
 /-!
 # Certificates for Ω_U2

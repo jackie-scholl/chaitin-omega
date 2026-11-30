@@ -14,7 +14,7 @@ public import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 
 Copies of the definitions of `Chaitin/Computability/` that the headline statements use: words
 and their weights, machines as partial functions, prefix complexity, halting probability,
-Martin-Löf tests and the fair-coin measure. See `Challenge.lean`.
+optimal machines, Martin-Löf tests and the fair-coin measure. See `Challenge.lean`.
 -/
 
 @[expose] public section
@@ -93,6 +93,18 @@ open Classical in
 /-- The halting probability of a machine `M`: the weight of its domain. -/
 noncomputable def haltingProb {β : Type*} (M : List Bool →. β) : ℝ≥0∞ :=
   ∑' w, if (M w).Dom then weight w else 0
+
+/-- An optimal prefix-free machine: `M` is partial computable, its domain is prefix-free, and
+its prefix complexity is optimal: for every partial computable prefix-free machine `C`,
+`K M ≤ K C + c` for a constant `c`. -/
+structure IsOptimal (M : List Bool →. ℕ) : Prop where
+  /-- `M` is partial computable. -/
+  partrec : Partrec M
+  /-- The domain of `M` is prefix-free. -/
+  prefixFree : PrefixFree fun w => (M w).Dom
+  /-- The complexity on `M` is at most that on any prefix-free machine plus a constant. -/
+  invariance : ∀ C : List Bool →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
+    ∃ c : ℕ, ∀ y, K M y ≤ K C y + c
 
 end Chaitin.AIT
 

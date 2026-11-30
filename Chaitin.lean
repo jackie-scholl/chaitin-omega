@@ -20,6 +20,7 @@ public import Chaitin.U2.Bounds
 public import Chaitin.U2.HaltsAt
 public import Chaitin.U2.RelDeadSound
 public import Chaitin.U2.CountCorrect
+public import Chaitin.U2.Paper
 public import Chaitin.U2.Potential
 public import Chaitin.U2.PotentialSound
 public import Chaitin.U2.Jobs

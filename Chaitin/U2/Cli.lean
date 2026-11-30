@@ -1,6 +1,7 @@
 module
 
 public import Chaitin.U2.Count
+public import Chaitin.U2.Paper
 public import Chaitin.U2.ParRun
 public import Chaitin.U2.HeadroomCli
 public import Chaitin.U2.ChunkGen
@@ -12,7 +13,7 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
 
 * `u2-table [maxBits] [fuel]` (or `table`) prints the exact halting counts of U2
   (`Chaitin.U2.countU2`, proved by `countU2_halts` and `countU2_exactBelow`) next to Table 2 of
-  Calude & Dinneen (2007), and the binary digits of the partial sums `Ω^k_{U2}`.
+  Calude & Dinneen (2007) (`Chaitin.U2.u2Paper`), and the binary digits of the partial sums `Ω^k_{U2}`.
 * `u2-best R [t] [td] [fuel]` (or `u2-bounds`, `bounds`) prints the bounds of the combined
   explorer (`Chaitin.U2.u2Tally`, `Ω_U2_bounds`) with depth at most `R`: a text prefix
   stops when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
@@ -33,16 +34,6 @@ namespace Chaitin.U2.Cli
 open Chaitin.Cli Chaitin.U2.ChunkGen Chaitin.U2.Estimate
 
 /-! ### `u2-table` -/
-
-/-- Table 2 of Calude & Dinneen (2007), halting programs of U2 per length; exact up to 61 bits,
-lower bounds from 62 to 84. Index `k` is `k` bits. -/
-def u2Paper : Array Nat := #[0,
-  0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72, 0,
-  40, 20, 32, 0, 0, 212, 90, 609, 9, 473, 177, 249, 9, 602, 3513, 765, 5325, 1521, 4829, 1669,
-  2037, 9304, 9605, 49957, 7947, 65211, 23011, 58313, 16441, 64205, 242163, 153251, 663543,
-  263032, 832872, 441577, 819167, 805542, 1235011, 5463760, 2229745, 10462631, 6092344,
-  12432992, 4798158, 15074843, 6900489, 9773970, 12471418, 18254686, 11807337, 531661, 879692,
-  5976924]
 
 /-- Prints the halting counts of U2 per length up to `maxLen` bits next to Table 2, and the
 partial sums `Ω^k_U2` in binary. -/

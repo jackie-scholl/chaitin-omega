@@ -5,6 +5,7 @@ public import Mathlib.NumberTheory.Real.Irrational
 public import Challenge.Binary
 public import Challenge.Core
 public import Challenge.KraftChaitin
+public import Challenge.Paper
 public import Challenge.Theory
 
 /-!
@@ -13,13 +14,14 @@ public import Challenge.Theory
 This file and the modules of `Challenge/` import Mathlib and nothing of the project. They define,
 from scratch and under the project's names, everything the headline theorems state: the machine
 U2 (`Challenge/Core.lean`, copied from `Chaitin/U2/Syntax.lean` and `Chaitin/U2/Machine.lean`),
-words and their weights, binary digits, machines as partial functions, prefix complexity,
-Martin-Löf tests and the fair-coin measure (`Challenge/Theory.lean`, `Challenge/Binary.lean`,
-`Challenge/KraftChaitin.lean`), and here `Ω_U2` and U2 as a partial function. Then they state
-each headline theorem with `sorry`. The modules follow the project's where it matters: a
-definition with a numeral of `ℝ≥0∞` or `ℝ` gets an auxiliary proof named after the first such
-definition of its module, and the core imports no Mathlib, whose instances would change its
-terms.
+the data of the paper (`Challenge/Paper.lean`, copied from `Chaitin/U2/Paper.lean`), words and
+their weights, binary digits, machines as partial functions, prefix complexity, optimal
+machines, Martin-Löf tests and the fair-coin measure (`Challenge/Theory.lean`,
+`Challenge/Binary.lean`, `Challenge/KraftChaitin.lean`), and here `Ω_U2` and U2 as a partial
+function. Then they state each headline theorem with `sorry`. The modules follow the project's
+where it matters: a definition with a numeral of `ℝ≥0∞` or `ℝ` gets an auxiliary proof named
+after the first such definition of its module, and the core imports no Mathlib, whose instances
+would change its terms.
 
 `lake comparator` (configured by `comparator.json`) checks that the project proves exactly
 these statements: that each theorem of `comparator.json` has, in the project, the same statement
@@ -31,12 +33,14 @@ Three kinds of declarations here are not definitions to compare:
 * the functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,
   `u2RunValue`, `countU2`, `aDead`) are holes, `sorry` here, listed in `definition_names`: the
   comparator checks only their types. The theorems about them hold for the project's
-  definitions, whatever these are; `Ω_U2_bounds_56` and the prefixes do not mention them.
+  definitions, whatever these are; `Ω_U2_bounds_56`, the prefixes, `halts_counts_61` and
+  `paper_partial_sums` do not mention them.
 * the theorem that a definition uses (`HaltsWith.unique`, inside `Uf`) is stated with `sorry`
   and listed in `theorem_names`, so only its statement is compared.
-* the axiom that `native_decide` adds to `Ω_U2_bounds_56` is stated here and listed in
-  `permitted_axioms`, so the project's axiom must state exactly this; `#u2_recheck
-  Chaitin.U2.Ω_U2_bounds_56` (`ChaitinTest/U2/Recheck.lean`) evaluates it again.
+* the axioms that `native_decide` adds to `Ω_U2_bounds_56` and to `countU2_61` (which
+  `halts_counts_61` and `paper_partial_sums` use) are stated here and listed in
+  `permitted_axioms`, so the project's axioms must state exactly these; `#u2_recheck`
+  (`ChaitinTest/U2/Recheck.lean`) evaluates them again.
 -/
 
 @[expose] public section
@@ -105,6 +109,9 @@ theorem Ω_U2_bounds_56 :
 theorem Ω_U2_bounds_plain_20 :
     (65800 : ℝ≥0∞) / 2 ^ 20 ≤ Ω_U2 ∧ Ω_U2 ≤ 65858 / 2 ^ 20 := sorry
 
+/-- The first 20 bits of `Ω_U2`, by a certificate checked by the kernel alone. -/
+theorem Ω_U2_pre_20 : binPrefix Ω_U2 20 = numeral 20 0b00010000000100001010 := sorry
+
 /-- The first 44 bits of `Ω_U2`. -/
 theorem Ω_U2_pre_44 :
     binPrefix Ω_U2 44 = numeral 44 0b00010000000100001010011101110000111110100101 := sorry
@@ -163,6 +170,25 @@ theorem halts_table2_28 :
 /-- The counter that `omega u2-table` runs: a hole. -/
 def countU2 (maxLen fuel : Nat) : Counts := sorry
 
+/-- The statement of the axiom that `native_decide` adds to `countU2_61`, which
+`halts_counts_61` and `paper_partial_sums` use: `countU2` leaves no run undecided up to 61 bits
+and finds Table 2's counts. -/
+axiom countU2_61._native.native_decide.ax_1_1 :
+  decide ((countU2 61 10000).unknown.all (· == 0) = true ∧
+    (countU2 61 10000).halts.toList = u2Paper.toList.take 62) = true
+
+/-- The number of halting words of each length up to 61 bits is the count of Table 2. -/
+theorem halts_counts_61 {L : ℕ} (hL : L ≤ 61) :
+    {w : Word | w.length = L ∧ Halts w}.ncard = u2Paper.getD L 0 := sorry
+
+/-- Line `k` of §6, for every `k ≤ 61`, has `k` binary digits and is `Ω^k_U2`, the sum over the
+halting words `w` of at most `k` bits of `2^{-|w|}`. -/
+theorem paper_partial_sums {k : ℕ} (hk : k ≤ 61) :
+    (paperLine k).length = k ∧ (paperLine k).all (fun c => c = '0' || c = '1') ∧
+      binValue (paperLine k) =
+        ∑ L ∈ Finset.range (k + 1), ({w : Word | w.length = L ∧ Halts w}.ncard : ℚ) / 2 ^ L :=
+  sorry
+
 /-- `1` if the instruction at `c` is `=`. -/
 def eqAt (P : Program) (c : Config) : Nat :=
   match P.body[c.pc]? with
@@ -204,6 +230,47 @@ def aDead (P : Program) (budget pc : Nat) (regs : Array Nat) : Bool := sorry
 theorem aDead_sound {P : Program} {budget pc : Nat} {regs : Array Nat}
     (h : aDead P budget pc regs = true) (input : List Bool) (m : Nat) :
     run P m ⟨pc, regs, input⟩ ≠ .halt := sorry
+
+end Chaitin.U2
+
+/-! ## Optimal machines -/
+
+namespace Chaitin.AIT
+
+open Chaitin.Random
+
+/-- The halting probability of an optimal machine is below `1`. -/
+theorem IsOptimal.haltingProb_lt_one {M : List Bool →. ℕ} (hM : IsOptimal M) :
+    haltingProb M < 1 := sorry
+
+/-- Chaitin's theorem for an optimal machine `M`: the first `n` bits of its halting probability
+have prefix complexity at least `n − c`. -/
+theorem IsOptimal.exists_le_K_binPrefix_add {M : List Bool →. ℕ} (hM : IsOptimal M) :
+    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (binPrefix (haltingProb M) n)) + c :=
+  sorry
+
+/-- The Levin–Schnorr theorem for an optimal machine `M`. -/
+theorem IsOptimal.mlRandom_iff_K {M : List Bool →. ℕ} (hM : IsOptimal M) {x : ℕ → Bool} :
+    MLRandom x ↔ ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (prefixOf x n)) + c := sorry
+
+/-- The halting probability of an optimal machine is Martin-Löf random. -/
+theorem IsOptimal.haltingProb_mlRandom {M : List Bool →. ℕ} (hM : IsOptimal M) :
+    MLRandom (binBit (haltingProb M)) := sorry
+
+end Chaitin.AIT
+
+namespace Chaitin.U2
+
+open Chaitin.AIT
+
+/-- The domain of U2 is prefix-free. -/
+theorem halts_prefixFree : PrefixFree Halts := sorry
+
+/-- U2 is an optimal machine. -/
+theorem Uf_isOptimal : IsOptimal Uf := sorry
+
+/-- The words of U2 start with `1`, so `Ω_U2` is at most `1/2`. -/
+theorem Ω_U2_le_half : Ω_U2 ≤ 2⁻¹ := sorry
 
 end Chaitin.U2
 

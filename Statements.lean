@@ -1,4 +1,5 @@
 import Certificates.Examples
+import Certificates.Paper
 import Chaitin.U2.ParRun
 import Chaitin.U2.CountCorrect
 import Chaitin.U2.Universal.Iff
@@ -573,6 +574,41 @@ info: 'Chaitin.U2.halts_table2_28' depends on axioms: [propext, Classical.choice
 -/
 #guard_msgs in
 #print axioms halts_table2_28
+
+/-! ### Table 2 and the partial sums of §6, up to 61 bits
+
+`u2Paper` is Table 2 and `paperLines` the lines of §6, as printed, in `Chaitin/U2/Paper.lean`.
+Both certificates rest on one `native_decide` evaluation of `countU2 61 10000`. -/
+
+/--
+info: def Chaitin.U2.paperLine : ℕ → List Char :=
+fun k ↦ (paperLines.getD k "").toList
+-/
+#guard_msgs in
+#print paperLine
+
+example : binValue [] = 0 := rfl
+
+example (c : Char) (s : List Char) :
+    binValue (c :: s) = ((if c = '1' then 1 else 0) + binValue s) / 2 := rfl
+
+example {L : ℕ} (hL : L ≤ 61) : {w : Word | w.length = L ∧ Halts w}.ncard = u2Paper.getD L 0 :=
+  halts_counts_61 hL
+
+example {k : ℕ} (hk : k ≤ 61) :
+    (paperLine k).length = k ∧ (paperLine k).all (fun c => c = '0' || c = '1') ∧
+      binValue (paperLine k) =
+        ∑ L ∈ Finset.range (k + 1), ({w : Word | w.length = L ∧ Halts w}.ncard : ℚ) / 2 ^ L :=
+  paper_partial_sums hk
+
+/--
+info: 'Chaitin.U2.paper_partial_sums' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ countU2_61._native.native_decide.ax_1_1]
+-/
+#guard_msgs in
+#print axioms paper_partial_sums
 
 /-! ### The counts of `omega u2-table`
 

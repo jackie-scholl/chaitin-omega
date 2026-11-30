@@ -1,18 +1,31 @@
-import Chaitin.U2.CountCorrect
+module
 
 /-!
-# The partial sums `Ω^k_U2` of §6 of Calude & Dinneen (2007)
+# The data of Calude & Dinneen (2007)
 
-§6 of C. S. Calude, M. J. Dinneen, *Exact Approximations of Omega Numbers*, CDMTCS Research
-Report 293 (December 2006), pages 13–14, prints `Ω^k_U2 = Σ_{‖w‖ ≤ k, U2(w) halts} 2^{-‖w‖}` for
-`k = 0, …, 61` as `0.` followed by exactly `k` binary digits. `paperLines` holds those digits as
-printed. Since `Ω^k_U2` is a multiple of `2^{-k}` below 1, its `k` digits are exact: there is no
-truncation or rounding. `paper_partial_sums` proves that every line, read as a binary fraction,
-equals the sum of `ncard / 2^L` over the halting words of each length `L ≤ k`, by
-`countU2_halts` at 61 bits.
+C. S. Calude, M. J. Dinneen, *Exact Approximations of Omega Numbers*, CDMTCS Research Report 293
+(December 2006): `u2Paper` is Table 2, the number of halting programs of U2 of each length, and
+`paperLines` the partial sums `Ω^k_U2 = Σ_{‖w‖ ≤ k, U2(w) halts} 2^{-‖w‖}` of §6 (pages 13–14)
+for `k = 0, …, 61`, each printed as `0.` followed by exactly `k` binary digits. Since `Ω^k_U2` is
+a multiple of `2^{-k}` below 1, its `k` digits are exact: there is no truncation or rounding.
+`Certificates.Paper` proves both against `Halts` up to 61 bits. Like the computational core, this
+module imports nothing, so that the challenge's copy (`Challenge/Paper.lean`) elaborates to the
+same terms.
 -/
 
-namespace Chaitin.U2.PaperSumsTests
+@[expose] public section
+
+namespace Chaitin.U2
+
+/-- Table 2 of Calude & Dinneen (2007), halting programs of U2 per length; exact up to 61 bits,
+lower bounds from 62 to 84. Index `k` is `k` bits. -/
+def u2Paper : Array Nat := #[0,
+  0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72, 0,
+  40, 20, 32, 0, 0, 212, 90, 609, 9, 473, 177, 249, 9, 602, 3513, 765, 5325, 1521, 4829, 1669,
+  2037, 9304, 9605, 49957, 7947, 65211, 23011, 58313, 16441, 64205, 242163, 153251, 663543,
+  263032, 832872, 441577, 819167, 805542, 1235011, 5463760, 2229745, 10462631, 6092344,
+  12432992, 4798158, 15074843, 6900489, 9773970, 12471418, 18254686, 11807337, 531661, 879692,
+  5976924]
 
 /-- The digits after `0.` of `Ω^k_U2` for `k = 0, …, 61`, as printed in §6. -/
 def paperLines : List String := [
@@ -80,39 +93,11 @@ def paperLines : List String := [
   "0001000000010000101001110111000011111010001010111001010001001"]
 
 /-- Line `k` of §6 as a list of digits. -/
-def paperLine (k : ℕ) : List Char := (paperLines.getD k "").toList
+def paperLine (k : Nat) : List Char := (paperLines.getD k "").toList
 
 /-- The value of the binary fraction `0.c₁c₂…`. -/
-def binValue : List Char → ℚ
+def binValue : List Char → Rat
   | [] => 0
   | c :: s => ((if c = '1' then 1 else 0) + binValue s) / 2
 
-theorem paper_check : (countU2 61 10000).unknown.all (· == 0) = true ∧ ∀ k < 62,
-    (paperLine k).length = k ∧ (paperLine k).all (fun c => c = '0' || c = '1') ∧
-      binValue (paperLine k) =
-        ∑ L ∈ Finset.range (k + 1), ((countU2 61 10000).halts.toList.getD L 0 : ℚ) / 2 ^ L := by
-  native_decide
-
-/-- Line `k` of §6, for every `k ≤ 61`, has `k` binary digits and is `Ω^k_U2`, the sum over the
-halting words `w` of at most `k` bits of `2^{-|w|}`. -/
-theorem paper_partial_sums {k : ℕ} (hk : k ≤ 61) :
-    (paperLine k).length = k ∧ (paperLine k).all (fun c => c = '0' || c = '1') ∧
-      binValue (paperLine k) =
-        ∑ L ∈ Finset.range (k + 1), ({w : Word | w.length = L ∧ Halts w}.ncard : ℚ) / 2 ^ L := by
-  obtain ⟨hu, hc⟩ := paper_check
-  obtain ⟨h1, h2, h3⟩ := hc k (by omega)
-  refine ⟨h1, h2, h3.trans (Finset.sum_congr rfl fun L hL => ?_)⟩
-  rw [Finset.mem_range] at hL
-  rw [countU2_halts hu, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range (by omega), Option.map_some, Option.getD_some]
-
-/--
-info: 'Chaitin.U2.PaperSumsTests.paper_partial_sums' depends on axioms: [propext,
- Classical.choice,
- Quot.sound,
- paper_check._native.native_decide.ax_1_1]
--/
-#guard_msgs in
-#print axioms paper_partial_sums
-
-end Chaitin.U2.PaperSumsTests
+end Chaitin.U2
