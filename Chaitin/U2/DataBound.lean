@@ -1,6 +1,7 @@
 module
 
-public import Chaitin.U2.Dead
+public import Chaitin.U2.DeadFast
+public import Std.Data.HashMap
 public import Chaitin.U2.Tally
 
 /-!
@@ -104,19 +105,19 @@ def DGraph.ok (P : Program) (T : Nat) (G : DGraph) : Bool :=
       | _, _ => false
 
 /-- The index of `b`, adding it if it is new and there is room for it. -/
-def bIntern (budget : Nat) (b : DConf) (st : Array DConf × Std.TreeMap (List Nat) Nat) :
-    Nat × (Array DConf × Std.TreeMap (List Nat) Nat) :=
-  match st.2[b.key]? with
+def bIntern (budget : Nat) (b : DConf) (st : Array DConf × Std.HashMap DConf Nat) :
+    Nat × (Array DConf × Std.HashMap DConf Nat) :=
+  match st.2[b]? with
   | some j => (j, st)
   | none =>
     if st.1.size < budget then
-      (st.1.size, (st.1.push b, st.2.insert b.key st.1.size))
+      (st.1.size, (st.1.push b, st.2.insert b st.1.size))
     else (budget, st)
 
 /-- `bIntern` of each configuration of the list in turn, with their indices. -/
 def bInternAll (budget : Nat) :
-    List DConf → Array DConf × Std.TreeMap (List Nat) Nat →
-      List Nat × (Array DConf × Std.TreeMap (List Nat) Nat)
+    List DConf → Array DConf × Std.HashMap DConf Nat →
+      List Nat × (Array DConf × Std.HashMap DConf Nat)
   | [], st => ([], st)
   | b :: L, st =>
     let (j, st) := bIntern budget b st
@@ -125,8 +126,8 @@ def bInternAll (budget : Nat) :
 
 /-- Breadth-first: node `kinds.size` is the next one to expand. -/
 def bBuildGo (P : Program) (T budget : Nat) :
-    Nat → Array DConf → Array GKind → Std.TreeMap (List Nat) Nat →
-      DGraph × Std.TreeMap (List Nat) Nat
+    Nat → Array DConf → Array GKind → Std.HashMap DConf Nat →
+      DGraph × Std.HashMap DConf Nat
   | 0, nodes, kinds, idx => (⟨nodes, kinds⟩, idx)
   | f + 1, nodes, kinds, idx =>
     match nodes[kinds.size]? with
@@ -142,9 +143,9 @@ def bBuildGo (P : Program) (T budget : Nat) :
         let (js, st) := bInternAll budget L (nodes, idx)
         bBuildGo P T budget f st.1 (kinds.push (.choice js fl)) st.2
 
-/-- The graph of up to `budget` nodes reachable from `a0`, and the index of each node's key. -/
-def bBuild (P : Program) (T budget : Nat) (a0 : DConf) : DGraph × Std.TreeMap (List Nat) Nat :=
-  bBuildGo P T budget (budget + 1) #[a0] #[] ((∅ : Std.TreeMap (List Nat) Nat).insert a0.key 0)
+/-- The graph of up to `budget` nodes reachable from `a0`, and the index of each node. -/
+def bBuild (P : Program) (T budget : Nat) (a0 : DConf) : DGraph × Std.HashMap DConf Nat :=
+  bBuildGo P T budget (budget + 1) #[a0] #[] ((∅ : Std.HashMap DConf Nat).insert a0 0)
 
 /-! ## The lower bound -/
 
@@ -268,8 +269,8 @@ def dbDefault : DBParams := ⟨deadCap, deadBudget, 200, 200⟩
 structure BTable where
   /-- The cap on abstract values that the nodes were built with. -/
   cap : Nat
-  /-- The index of each node, by its key (untrusted: `find` checks the node). -/
-  idx : Std.TreeMap (List Nat) Nat
+  /-- The index of each node (untrusted: `find` checks the node). -/
+  idx : Std.HashMap DConf Nat
   /-- The abstract configuration of each node. -/
   nodes : Array DConf
   /-- The lower bound at each node. -/
@@ -279,7 +280,7 @@ structure BTable where
 
 /-- The bounds `(lo, hi)` at node `a`, if the table has it. -/
 def BTable.find (tb : BTable) (a : DConf) : Option (Nat × Nat) :=
-  match tb.idx[a.key]? with
+  match tb.idx[a]? with
   | some i => if tb.nodes[i]? == some a then some (tb.lo.getD i 0, tb.hi.getD i potD) else none
   | none => none
 
