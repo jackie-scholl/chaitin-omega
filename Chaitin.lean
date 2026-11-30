@@ -2,7 +2,7 @@ module
 
 public import Chaitin.U2.Syntax
 public import Chaitin.U2.Machine
-public import Chaitin.U2.Search
+public import Chaitin.U2.ClosedSearch
 public import Chaitin.U2.Count
 public import Chaitin.U2.RelDead
 public import Chaitin.U2.Dead

@@ -1,7 +1,7 @@
 module
 
 public import Chaitin.U2.Machine
-public import Chaitin.U2.Search
+public import Chaitin.U2.ClosedSearch
 
 /-!
 # A proved check that `%` is unreachable in U2
@@ -19,7 +19,7 @@ covers the concrete one for every data bit:
   `ge n` against `exact n` to `ge (n+1)`;
 * `%` might halt, so `dsucc` gives `none` there.
 
-`deadFrom` is `closedFrom` at `dsucc`: the worklist search `closedFromK` (`Chaitin.U2.Search`)
+`deadFrom` is `closedFrom` at `dsucc`: the worklist search `closedFromK` (`Chaitin.U2.ClosedSearch`)
 collects the configurations reachable from the start, in a tree map keyed by `DConf.key`, so
 that the kernel can evaluate it. The proof does not rely on the search: `closedFromK` checks that
 the set it returns contains the start and is closed under the step. The dead check
