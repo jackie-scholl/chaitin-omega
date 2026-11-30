@@ -9,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -18,6 +19,7 @@ jobs:
       - uses: leanprover/lean-action@v1.6.2
         with:
           use-mathlib-cache: true
+          use-github-cache: true
           build: false
           test: false
           lint: false
@@ -54,6 +56,22 @@ jobs:
                { for (m in all) if (index(m, $0 ".") == 1) next; print }' \
             modules.txt modules.txt \
             | xargs -P 3 -I{} sh -c 'lake env leanchecker {} > /dev/null || { echo "::error::leanchecker failed on {}"; exit 255; }'
+
+      # `lake comparator` checks `Statements` against `Challenge.lean` (`comparator.json`) inside a
+      # bubblewrap sandbox, which needs unprivileged user namespaces: Ubuntu's AppArmor restricts
+      # them by default. `lake build ComparatorTest` then runs the same check unsandboxed on exports
+      # and the cases of `ComparatorCases/` it must reject. Not `--wfail`: `Challenge` and the cases
+      # use `sorry`.
+      - name: install bubblewrap
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: comparator
+        run: |
+          lake comparator
+          lake build ComparatorTest
 
       # `lake lint`: Batteries' environment linters on the modules given by `lintDriverArgs` in
       # `lakefile.toml`.

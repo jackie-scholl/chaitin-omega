@@ -12,13 +12,14 @@ on:
 jobs:
   update_lean:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: write
       pull-requests: write
       issues: write
     steps:
       - uses: actions/checkout@v4
-      - uses: oliver-butterley/lean-update@v1-alpha
+      - uses: oliver-butterley/lean-update@a701e16535d74173326d7a162e5a1cbe2d2b235b # v1-alpha
         with:
           on_update_succeeds: pr
           on_update_fails: issue
