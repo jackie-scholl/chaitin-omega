@@ -5,8 +5,8 @@ Calude & Dinneen, *Exact Approximations of Omega Numbers* (IJBC 17(6), 2007; CDM
 see [References](#references)), who got 40 bits of it from all programs of up to 84 bits, without
 a proof of non-halting.
 
-* <!-- pending: refresh after wave 4 --> **Bounds on `Ω_U2` to precision 53.82**:
-  `296347957225654340258/2^72 ≤ Ω_U2 ≤ 296347957225654637094/2^72`, from `omega u2-run 72`,
+* **Bounds on `Ω_U2` to precision 53.96**:
+  `296347957225654340029/2^72 ≤ Ω_U2 ≤ 296347957225654609479/2^72`, from `omega u2-run 72`,
   the compiled run of a function whose output Lean proves to bound `Ω_U2`
   (`Ω_U2_bounds_jobs`; see [How results are trusted](#how-results-are-trusted)), with the
   open text bounded from below as well as from above.
@@ -393,25 +393,24 @@ kernel-checked `Ω_U2_bounds_plain_36`, giving `Ω_U2_pre_20`, `0001000000010000
 claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper bound at
 85 bits and lower bound at 84, without a proof of non-halting); `Ω_U2_pre_40` proves that
 the first 40 bits of `Ω_U2` are exactly these, and the 53 bits fixed by the interval that
-`omega u2-run 72` prints begin with them too <!-- pending: refresh after wave 4 -->. The lower bound of the plain certificate at depth 56
+`omega u2-run 72` prints begin with them too. The lower bound of the plain certificate at depth 56
 (at the tag `archive/deep-56-68`) equals the paper's `Ω^56_{U2}` digit for digit.
 
 **What the lower bound on open text is worth.** The precision columns are those of the explorer
 with the data-mode bounds but neither the text check nor the lower bound (`u2-bounds-b R … 0`,
 at the tag `archive/explorers-v1`), of `u2-best R R 0` without the lower bound (`potL = 0`, also
 at that tag) and with it (`u2Bounds`, run as `omega u2-run R`; the same table is in the README
-at that tag; the "with" column is from the code before the expansion by width, the sharing among
-siblings, the second dead-check cap and the relational dead check):
-<!-- pending: refresh after wave 4 -->
+at that tag; the "with" column is `omega u2-run R` with the current code):
 
 | `R` | precision: data-mode only → without → with | gap without, with | fixed bits |
 |---|---|---|---|
-| 60 | 44.69 → 44.85 → 48.15 | 36330, 3695 / 2^60 | 44, 45 |
-| 64 | 45.98 → 46.24 → 49.51 | 222143, 23058 / 2^64 | 46, 49 |
-| 68 | 49.17 → 49.37 → 52.60 | 405623, 43371 / 2^68 | 48, 52 |
-| 72 | 50.43 → 50.74 → 53.82 | 2519995, 296836 / 2^72 | 49, 53 |
+| 60 | 44.69 → 44.85 → 48.10 | 36330, 3828 / 2^60 | 44, 45 |
+| 64 | 45.98 → 46.24 → 49.50 | 222143, 23097 / 2^64 | 46, 49 |
+| 68 | 49.17 → 49.37 → 52.59 | 405623, 43472 / 2^68 | 48, 52 |
+| 72 | 50.43 → 50.74 → 53.96 | 2519995, 269450 / 2^72 | 49, 53 |
 
-The lower bound gains 3.1 to 3.3 of precision. Depth 72 without it was the chunked certificate
+The "without" column is from older code than the "with" column, so their difference is not the
+lower bound's effect alone. Depth 72 without it was the chunked certificate
 `omega2_bounds_B72T72D0` (at the tag `archive/explorers-v1`).
 
 ### Proved-program runs, chunked certificates and diagnostics
@@ -422,7 +421,7 @@ its bounds and the call that `Ω_U2_bounds_jobs` covers. `runSplits R target` re
 level by level until there are at least `target` jobs (default 4096). A child on which the text
 check holds gives no job (`frontier`), as the explorer drops it; `ChaitinTest/U2/Cli.lean`
 checks that at depth 40 the jobs give exactly the bounds of `u2-best 40`. At depth 72 it gives
-the headline bounds, precision 53.82.
+the headline bounds, precision 53.96.
 
 **Chunked certificates.** `omega u2-chunks-best R t td root [slices] [fuel] [module]` writes the
 certificate `<module>.B<R>T<t>D<td>` (`module` is `Certificates.Chunks` by default) as modules
