@@ -30,7 +30,7 @@ theorem jmpTo_run {P : Program} {M v q : Nat} (h : CodeAt P q (jmpTo M v)) {c : 
   refine Reach.at h (j := 1) rfl (by simp [hc]) (exec_eq_jump _ rfl (by regs; exact hv)) ?_
   have : (c.put M (Config.val c (.const v))).adv.get M = v := by regs
   rw [this]
-  exact Reach.refl _ _
+  exact .refl
 
 /-- `&M,t =r,x,M` at `q` when `r` holds `x` (after the `&`): a jump to label `t`. -/
 theorem jmpIf_yes {P : Program} {M t r q : Nat} {x : Arg}
@@ -41,7 +41,7 @@ theorem jmpIf_yes {P : Program} {M t r q : Nat} {x : Arg}
   have hMt : (c.put M (Config.val c (.const t))).adv.get M = t := by regs
   refine Reach.at h (j := 1) rfl (by simp [hc]) (exec_eq_jump _ he (by rw [hMt]; exact ht)) ?_
   rw [hMt]
-  exact Reach.refl _ _
+  exact .refl
 
 /-- `&M,t =r,x,M` at `q` when `r` does not hold `x`: on to `q + 2`. -/
 theorem jmpIf_no {P : Program} {M t r q : Nat} {x : Arg}
@@ -51,7 +51,7 @@ theorem jmpIf_no {P : Program} {M t r q : Nat} {x : Arg}
   refine Reach1.at h (j := 0) rfl (by simp [hc]) (exec_set _ _ _ _) ?_
   refine Reach.at h (j := 1) rfl (by simp [hc]) (exec_eq_next _ he) ?_
   subst hc
-  exact Reach.refl _ _
+  exact .refl
 
 /-! ## Division by 128 -/
 
@@ -157,8 +157,8 @@ theorem divmod_loop {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
         (by simp only [c2, Config.get_mk]; regs; omega)
         (by simp only [c2, c1, Config.get_mk]; regs; omega)
         (by simp only [c2, c1, Config.get_mk]; regs; omega)
-      exact ⟨c', r1.trans (r2.trans (Reach.of_reach1 (r3.trans (r4.trans
-        (Reach.of_reach1 (r5.trans (Reach.of_reach1 r6))))))), hout⟩
+      exact ⟨c', r1.trans_left (r2.trans
+        (r3.trans_left (r4.trans (r5.trans r6).to_reflTransGen)).to_reflTransGen), hout⟩
     · -- no carry: back to the loop
       have r3 := jmpIf_no (hs.slice 4 rfl) p1 (by simp only [c1]; regs; omega)
       have r4 := jmpTo_run (hs.slice 6 rfl)
@@ -172,8 +172,7 @@ theorem divmod_loop {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
         (by simp only [Config.get_mk, c1]; regs; omega)
         (by simp only [Config.get_mk, c1]; regs; omega)
         (by simp only [Config.get_mk, c1]; regs; omega)
-      exact ⟨c', r1.trans (r2.trans (Reach.of_reach1 (r3.trans (Reach.of_reach1 (r4.trans
-        (Reach.of_reach1 r6)))))), hout⟩
+      exact ⟨c', r1.trans_left (r2.trans (r3.trans (r4.trans r6)).to_reflTransGen), hout⟩
 
 theorem divmod_run {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
     (hsz : a + (divmod M a x).length < P.body.size) (hx : x < M) {c : Config} (hc : c.pc = a)
@@ -186,7 +185,7 @@ theorem divmod_run {P : Program} {M a x : Nat} (h : CodeAt P a (divmod M a x))
       unfold DivRegs at hr; simp only [c1]; regs⟩
     (by simp only [c1]; regs; omega) (by simp only [c1]; regs)
     (by simp only [c1]; regs; omega)
-  exact ⟨c', r1.trans1 r2, hout⟩
+  exact ⟨c', .trans_right r1 r2, hout⟩
 
 theorem get_execStraight_dbl {r : Nat} (k : Nat) {c : Config} (hr : r < c.regs.size) (r' : Nat) :
     (execStraight (List.replicate k (.add r (.reg r))) c).get r' =

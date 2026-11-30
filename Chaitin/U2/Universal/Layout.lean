@@ -169,7 +169,7 @@ theorem layout_start (N : Nat) (fs : List Piece) (d : List Bool) :
     induction k with
     | zero =>
       intro _
-      refine ⟨_, Reach.refl _ _, rfl, rfl, by simp [Program.start, layout], fun r => ?_⟩
+      refine ⟨_, .refl, rfl, rfl, by simp [Program.start, layout], fun r => ?_⟩
       simp only [Program.start, Config.get, Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
       split <;> rfl
     | succ k ih =>
@@ -177,7 +177,7 @@ theorem layout_start (N : Nat) (fs : List Piece) (d : List Bool) :
       obtain ⟨c, r1, p1, i1, z1, g1⟩ := ih (by omega)
       have hs : U2.step (layout N fs) c = .next (c.put k 0).adv := by
         simp [U2.step, p1, hpro k (by omega), exec]
-      refine ⟨_, r1.trans (Reach.step hs (Reach.refl _ _)), by simp [p1], by simp [i1],
+      refine ⟨_, r1.trans (.single hs), by simp [p1], by simp [i1],
         by simp [z1], fun r => ?_⟩
       by_cases e : r = k
       · subst e; rw [Config.get_adv, Config.get_put_self (by omega)]

@@ -71,7 +71,7 @@ theorem dispatch_spec {S : Spec K Γ Λ σ} (hS : S.Valid) {P : Program} {M : Na
       ∃ c', Reach P c c' ∧ CodeAt P c'.pc (F o c'.pc) ∧ Agree c c' (· = M)
   | [], p, c, h, hc, _, _, hmem => by
     cases o with
-    | none => exact ⟨c, Reach.refl P c, by rw [hc]; exact h, Agree.refl _ _⟩
+    | none => exact ⟨c, .refl, by rw [hc]; exact h, Agree.refl _ _⟩
     | some γ => simpa using hmem γ rfl
   | γ :: gs, p, c, h, hc, hsz, ho, hmem => by
     simp only [dispatch] at h
@@ -85,7 +85,7 @@ theorem dispatch_spec {S : Spec K Γ Λ σ} (hS : S.Valid) {P : Program} {M : Na
     have g : (c.put M t).get (M + 3) = c.get (M + 3) := Config.get_put_ne (by omega)
     by_cases hoγ : o = some γ
     · subst hoγ
-      exact ⟨_, Reach.of_reach1 (jmpIf_yes h2 hc (by omega) (by rw [g, ho]; rfl) ht), hFγ,
+      exact ⟨_, (jmpIf_yes h2 hc (by omega) (by rw [g, ho]; rfl) ht).to_reflTransGen, hFγ,
         agree_put (W := (· = M)) c t rfl t⟩
     · obtain ⟨c', r3, hc', k3⟩ := dispatch_spec hS hF o gs (p + 2)
         { c.put M t with pc := p + 2 } hd rfl (by simp; omega) (by rw [Config.get_mk, g, ho])
@@ -93,7 +93,7 @@ theorem dispatch_spec {S : Spec K Γ Λ σ} (hS : S.Valid) {P : Program} {M : Na
           rcases List.mem_cons.1 (hmem γ' hγ') with rfl | h'
           · exact absurd hγ' hoγ
           · exact h')
-      exact ⟨c', (Reach.of_reach1 (jmpIf_no h2 hc (by rw [g, ho]; exact topCode_ne hS hoγ))).trans
+      exact ⟨c', (jmpIf_no h2 hc (by rw [g, ho]; exact topCode_ne hS hoγ)).to_reflTransGen.trans
         r3, hc', (agree_put (W := (· = M)) c t rfl _).trans k3⟩
 
 omit [DecidableEq Λ] [DecidableEq σ] in
@@ -126,11 +126,11 @@ theorem divmod_dispatch_run [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid)
       Agree c c2 fun r => M ≤ r ∨ r = S.reg k := by
     cases pop with
     | false =>
-      exact ⟨c1, Reach.refl _ _, by simp [q, ho1.pc], hdig, by simp [ho1.get_lt hr, hT.get k], a1⟩
+      exact ⟨c1, .refl, by simp [q, ho1.pc], hdig, by simp [ho1.get_lt hr, hT.get k], a1⟩
     | true =>
       set c2 := (c1.put (S.reg k) (Config.val c1 (.reg (M + 2)))).adv
       have r2 : Reach P c1 c2 := Reach.at (codeAt_right h.left rfl) (j := 0) rfl
-        (by simp [ho1.pc]) (exec_set _ _ _ _) (Reach.refl _ _)
+        (by simp [ho1.pc]) (exec_set _ _ _ _) (.refl)
       refine ⟨c2, r2, by simp [q, c2, ho1.pc], ?_, ?_, a1.trans (agree_put c1 _ (.inr rfl) _)⟩
       · simp only [c2, Config.get_adv]
         rw [Config.get_put_ne (by omega)]
@@ -143,7 +143,7 @@ theorem divmod_dispatch_run [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid)
   obtain ⟨hT3, hF3⟩ := stk_frame_update hS hM hT hFr k (if pop then (T k).tail else T k)
     (a2.trans ⟨a3.input, a3.size, fun r hr' => a3.get r (by omega)⟩)
     (by rw [a3.get _ (by omega), g2])
-  exact ⟨c3, r1.trans (r2.trans r3), hc3, hT3, hF3⟩
+  exact ⟨c3, r1.trans_left (r2.trans r3), hc3, hT3, hF3⟩
 
 /-! ## Simulation -/
 
@@ -197,19 +197,19 @@ theorem stmt_sim [DecidableEq K] {S : Spec K Γ Λ σ} (hS : S.Valid) {M : Nat}
         simp only [not_or] at hr; simp only [c2, pushCode]; regs; simp [hd, hr.2]⟩ g2
     obtain ⟨c', r3, ho⟩ := stmt_sim hS hM hsz hA hH q v _ c2 _ (codeAt_right h rfl)
       (by simp [c2, hc]) hT2 hF2
-    exact ⟨c', r2.trans1 r3, by simpa using ho⟩
+    exact ⟨c', .trans_right r2 r3, by simpa using ho⟩
   | .peek k f q, v, T, c, p, h, hc, hT, hF => by
     simp only [compile] at h
     obtain ⟨c1, r1, hc1, hT1, hF1⟩ := divmod_dispatch_run hS hM hsz
       (fun o p => compile_ne_nil S M A q (f v o) p) k false h hc hT hF
     obtain ⟨c', r2, ho⟩ := stmt_sim hS hM hsz hA hH q (f v (T k).head?) _ c1 c1.pc hc1 rfl hT1 hF1
-    exact ⟨c', r1.trans (Reach.of_reach1 r2), by simpa using ho⟩
+    exact ⟨c', r1.trans r2, by simpa using ho⟩
   | .pop k f q, v, T, c, p, h, hc, hT, hF => by
     simp only [compile] at h
     obtain ⟨c1, r1, hc1, hT1, hF1⟩ := divmod_dispatch_run hS hM hsz
       (fun o p => compile_ne_nil S M A q (f v o) p) k true h hc hT hF
     obtain ⟨c', r2, ho⟩ := stmt_sim hS hM hsz hA hH q (f v (T k).head?) _ c1 c1.pc hc1 rfl hT1 hF1
-    exact ⟨c', r1.trans (Reach.of_reach1 r2), by simpa using ho⟩
+    exact ⟨c', r1.trans r2, by simpa using ho⟩
   | .load a q, v, T, c, p, h, hc, hT, hF => by
     simp only [compile] at h
     obtain ⟨c', h1, h2⟩ := stmt_sim hS hM hsz hA hH q (a v) T c p h hc hT hF
@@ -261,7 +261,7 @@ theorem eval_sim (hS : S.Valid) (hM : ∀ k, S.reg k < M) (hsz : M + 4 < bg.regs
     (hC : Compiled S M TM P A) (hsupp : ∀ l ∈ S.labels, TM2.SupportsStmt S.labels.toFinset (TM l))
     {a b : TM2.Cfg (fun _ : K => Γ) Λ σ} (hab : b ∈ StateTransition.eval (TM2.step TM) a)
     {c : Config} (hr : Rel S M A bg a c) : ∃ c', Reach P c c' ∧ Rel S M A bg b c' :=
-  Compile.eval_sim (Reach.refl P) (fun h1 h2 => h1.trans (Reach.of_reach1 h2))
+  Compile.eval_sim (fun _ => .refl) (fun h1 h2 => h1.trans (h2.to_reflTransGen))
     (step_sim hS hM hsz hC hsupp) hab hr
 
 /-- A run with infinitely many steps never halts. -/
@@ -273,7 +273,7 @@ theorem run_ne_halt_of_chain {g : ℕ → Config} (h : ∀ n, Reach1 P (g n) (g 
     | zero => exact ⟨0, le_rfl, rfl⟩
     | succ n ih =>
       obtain ⟨m, hm, hrun⟩ := ih
-      obtain ⟨k, hk⟩ := h n
+      obtain ⟨k, hk⟩ := reach1_iff_run.1 (h n)
       exact ⟨m + (k + 1), by omega, by rw [run_add, hrun]; exact hk⟩
   intro hn
   obtain ⟨m, hm, hrun⟩ := key n

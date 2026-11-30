@@ -1,10 +1,13 @@
+import Mathlib.Logic.Relation
 import Chaitin.U2.Machine
 
 /-!
 # Facts about runs of U2 programs
 
-Register lemmas, `Reach` (some number of steps) and `Reach1` (at least one), runs that never
-halt, and the halting configuration of a run.
+Register lemmas, `Reach` (some number of steps) and `Reach1` (at least one), Mathlib's
+`Relation.ReflTransGen` and `Relation.TransGen` of one step, with their step counts
+(`reach_iff_run`, `reach1_iff_run`), runs that never halt, and the halting configuration of a
+run.
 -/
 
 namespace Chaitin.U2
@@ -56,44 +59,41 @@ theorem run_stopped {P : Program} {c : Config} {n m : Nat} {r : Result}
   rw [run_add, h]
   cases r <;> simp_all
 
+/-- `c` steps to `c'`. -/
+def Next (P : Program) (c c' : Config) : Prop := U2.step P c = .next c'
+
 /-- `c` reaches `c'` in some number of steps. -/
-def Reach (P : Program) (c c' : Config) : Prop := ∃ n, run P n c = .next c'
+abbrev Reach (P : Program) : Config → Config → Prop := Relation.ReflTransGen (Next P)
 
 /-- `c` reaches `c'` in at least one step. -/
-def Reach1 (P : Program) (c c' : Config) : Prop := ∃ n, run P (n + 1) c = .next c'
+abbrev Reach1 (P : Program) : Config → Config → Prop := Relation.TransGen (Next P)
 
-theorem Reach.refl (P : Program) (c : Config) : Reach P c c := ⟨0, rfl⟩
+theorem reach_of_run {P : Program} : ∀ {n : Nat} {c c' : Config},
+    run P n c = .next c' → Reach P c c'
+  | 0, _, _, h => by cases h; exact .refl
+  | n + 1, c, _, h => by
+    match hs : U2.step P c with
+    | .next _ => simp only [run, hs] at h; exact .head hs (reach_of_run h)
+    | .halt | .fatal | .eof => simp [run, hs] at h
 
-theorem Reach.trans {P : Program} {a b c : Config} (h1 : Reach P a b) (h2 : Reach P b c) :
-    Reach P a c := by
-  obtain ⟨n, hn⟩ := h1
-  obtain ⟨m, hm⟩ := h2
-  exact ⟨n + m, by rw [run_add, hn]; exact hm⟩
+theorem reach_iff_run {P : Program} {c c' : Config} :
+    Reach P c c' ↔ ∃ n, run P n c = .next c' := by
+  refine ⟨fun h => ?_, fun ⟨_, h⟩ => reach_of_run h⟩
+  induction h using Relation.ReflTransGen.head_induction_on with
+  | refl => exact ⟨0, rfl⟩
+  | head hab _ ih =>
+    obtain ⟨n, hn⟩ := ih
+    exact ⟨n + 1, by simp [run, show U2.step P _ = _ from hab, hn]⟩
 
-theorem Reach.step {P : Program} {a b c : Config} (h1 : U2.step P a = .next b)
-    (h2 : Reach P b c) : Reach P a c := by
-  obtain ⟨m, hm⟩ := h2
-  exact ⟨m + 1, by simp [run, h1, hm]⟩
-
-theorem Reach1.step {P : Program} {a b c : Config} (h1 : U2.step P a = .next b)
-    (h2 : Reach P b c) : Reach1 P a c := by
-  obtain ⟨m, hm⟩ := h2
-  exact ⟨m, by simp [run, h1, hm]⟩
-
-theorem Reach.of_reach1 {P : Program} {a b : Config} (h : Reach1 P a b) : Reach P a b := by
-  obtain ⟨n, hn⟩ := h; exact ⟨n + 1, hn⟩
-
-theorem Reach1.trans {P : Program} {a b c : Config} (h1 : Reach1 P a b) (h2 : Reach P b c) :
-    Reach1 P a c := by
-  obtain ⟨n, hn⟩ := h1
-  obtain ⟨m, hm⟩ := h2
-  exact ⟨n + m, by rw [Nat.add_right_comm, run_add, hn]; exact hm⟩
-
-theorem Reach.trans1 {P : Program} {a b c : Config} (h1 : Reach P a b) (h2 : Reach1 P b c) :
-    Reach1 P a c := by
-  obtain ⟨n, hn⟩ := h1
-  obtain ⟨m, hm⟩ := h2
-  exact ⟨n + m, by rw [Nat.add_assoc, run_add, hn]; exact hm⟩
+theorem reach1_iff_run {P : Program} {c c' : Config} :
+    Reach1 P c c' ↔ ∃ n, run P (n + 1) c = .next c' := by
+  refine ⟨fun h => ?_, fun ⟨n, h⟩ => ?_⟩
+  · obtain ⟨b, hb, h⟩ := Relation.TransGen.head'_iff.1 h
+    obtain ⟨n, hn⟩ := reach_iff_run.1 h
+    exact ⟨n, by simp [run, show U2.step P c = _ from hb, hn]⟩
+  · match hs : U2.step P c with
+    | .next _ => simp only [run, hs] at h; exact .head' hs (reach_of_run h)
+    | .halt | .fatal | .eof => simp [run, hs] at h
 
 theorem run_succ_halt {P : Program} {c0 c : Config} {n : Nat} (h : run P n c0 = .next c)
     (hs : U2.step P c = .halt) : run P (n + 1) c0 = .halt := by
@@ -197,8 +197,8 @@ with the side conditions discharged by `regs_disch`. -/
 macro "regs" : tactic => `(tactic| simp (disch := regs_disch) only [Config.get_put_self,
   Config.get_put_ne, Config.get_adv, Config.get_mk, Config.size_put, Config.regs_adv,
   Config.input_put, Config.input_adv, Config.pc_put, Config.pc_adv, Config.val_reg,
-  Config.val_const, execStraight_nil, execStraight_cons, execStraight_append, stepStraight_set, stepStraight_add,
-  size_execStraight, input_execStraight, pc_execStraight])
+  Config.val_const, execStraight_nil, execStraight_cons, execStraight_append, stepStraight_set,
+  stepStraight_add, size_execStraight, input_execStraight, pc_execStraight])
 
 theorem exec_set (P : Program) (r : Nat) (x : Arg) (c : Config) :
     exec P (.set r x) c = .next (c.put r (c.val x)).adv := rfl

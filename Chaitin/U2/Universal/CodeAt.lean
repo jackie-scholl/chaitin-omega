@@ -68,12 +68,12 @@ theorem step_at {P : Program} {p : Nat} {is : List Instr} (h : CodeAt P p is) {j
 theorem Reach.at {P : Program} {p : Nat} {is : List Instr} (h : CodeAt P p is) {j : Nat}
     {i : Instr} (hj : is[j]? = some i) {c c' d : Config} (hc : c.pc = p + j)
     (he : exec P i c = .next c') (hd : Reach P c' d) : Reach P c d :=
-  Reach.step (by rw [step_at h hj hc]; exact he) hd
+  Relation.ReflTransGen.head (by rw [Next, step_at h hj hc]; exact he) hd
 
 theorem Reach1.at {P : Program} {p : Nat} {is : List Instr} (h : CodeAt P p is) {j : Nat}
     {i : Instr} (hj : is[j]? = some i) {c c' d : Config} (hc : c.pc = p + j)
     (he : exec P i c = .next c') (hd : Reach P c' d) : Reach1 P c d :=
-  Reach1.step (by rw [step_at h hj hc]; exact he) hd
+  Relation.TransGen.head' (by rw [Next, step_at h hj hc]; exact he) hd
 
 
 /-! ## Agreement -/
@@ -110,7 +110,7 @@ theorem exec_straight (P : Program) (hi : i.straight = true) (c : Config) :
 theorem straight_run {P : Program} {p : Nat} (h : CodeAt P p is)
     (hs : is.all Instr.straight = true) (hc : c.pc = p) : Reach P c (execStraight is c) := by
   induction is generalizing p c with
-  | nil => exact Reach.refl _ _
+  | nil => exact .refl
   | cons i is ih =>
     simp only [List.all_cons, Bool.and_eq_true] at hs
     exact Reach.at h (j := 0) rfl (by simp [hc]) (exec_straight P hs.1 c)
