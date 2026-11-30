@@ -3,6 +3,7 @@ module
 public import Chaitin.U2.RelDead
 public import Chaitin.U2.DeadSound
 public import Chaitin.U2.HaltsAt
+public import Chaitin.Computability.ListFacts
 
 /-!
 # Soundness of `aDead`
@@ -36,15 +37,6 @@ theorem idx_lt {n i j : Nat} (hi : i < n) (hj : j < n) : i * n + j < n * n := by
     rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi
   omega
 
-theorem getD_setIfInBounds_some {rel : Array (Option Int)} {k k' : Nat} {e : Option Int}
-    {z : Int} (h : (rel.setIfInBounds k e).getD k' none = some z) :
-    (k = k' ∧ e = some z) ∨ (k ≠ k' ∧ rel.getD k' none = some z) := by
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds] at h ⊢
-  split_ifs at h with h1 h2
-  · exact .inl ⟨h1, by simpa using h⟩
-  · cases h
-  · exact .inr ⟨h1, h⟩
-
 theorem capDiff_some {T : Nat} {e : Option Int} {z : Int} (h : capDiff T e = some z) :
     e = some z := by
   unfold capDiff at h
@@ -53,18 +45,6 @@ theorem capDiff_some {T : Nat} {e : Option Int} {z : Int} (h : capDiff T e = som
     · exact h
     · cases h
   · cases h
-
-theorem foldl_range'_inv {β : Type} {n : Nat} (Q : Nat → β → Prop) (f : β → Nat → β) {b0 : β}
-    (h0 : Q 0 b0) (hf : ∀ m b, m < n → Q m b → Q (m + 1) (f b m)) :
-    Q n ((List.range' 0 n).foldl f b0) := by
-  suffices ∀ k, k ≤ n → Q k ((List.range' 0 k).foldl f b0) from this n le_rfl
-  intro k
-  induction k with
-  | zero => intro _; exact h0
-  | succ k ih =>
-    intro hk
-    rw [List.range'_concat, List.foldl_append]
-    simpa using hf k _ (by omega) (ih (by omega))
 
 /-! ## The relation -/
 
@@ -331,16 +311,6 @@ theorem AConf.Rel.unify {a : AConf} {c : Config} (h : a.Rel c) {r s : Nat}
   exact hin s _ (.inr rfl) (hin r _ (.inl rfl) hv)
 
 /-! ## The abstract step -/
-
-theorem exists_mem_append_left {α : Type} {X Y : List α} {R : α → Prop} (h : ∃ a ∈ X, R a) :
-    ∃ a ∈ X ++ Y, R a := by
-  obtain ⟨a, ha, hr⟩ := h
-  exact ⟨a, List.mem_append_left _ ha, hr⟩
-
-theorem exists_mem_append_right {α : Type} {X Y : List α} {R : α → Prop} (h : ∃ a ∈ Y, R a) :
-    ∃ a ∈ X ++ Y, R a := by
-  obtain ⟨a, ha, hr⟩ := h
-  exact ⟨a, List.mem_append_right _ ha, hr⟩
 
 theorem Arg.regBelow_reg {n s : Nat} (h : (Arg.reg s).regBelow n = true) : s < n := by
   simpa [Arg.regBelow] using h

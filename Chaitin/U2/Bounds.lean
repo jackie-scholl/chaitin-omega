@@ -4,6 +4,7 @@ public import Chaitin.U2.Omega
 public import Chaitin.U2.Explore
 public import Chaitin.U2.DeadSound
 public import Chaitin.Computability.Brackets
+public import Chaitin.Computability.ListFacts
 
 /-!
 # Soundness of the plain U2 explorer
@@ -314,13 +315,6 @@ theorem Tally.loS_sum (D : Nat) (l : List Tally) : l.sum.loS D = (l.map (Tally.l
 
 theorem Tally.hiS_sum (D : Nat) (l : List Tally) : l.sum.hiS D = (l.map (Tally.hiS D)).sum :=
   map_list_sum (Tally.hiSHom D) l
-
-/-- The sums of the explorers, a `foldr` in the code, are list sums. -/
-theorem foldr_add_eq_sum {α M : Type} [AddMonoid M] (l : List α) (f : α → M) (z : M) :
-    l.foldr (fun c acc => f c + acc) z = (l.map f).sum + z := by
-  induction l with
-  | nil => simp
-  | cons c l ih => simp [ih, add_assoc]
 
 theorem cast_foldr {α : Type} (l : List α) (f : α → Nat) :
     (((l.foldr (init := 0) fun c acc => f c + acc) : Nat) : ℝ≥0∞) =

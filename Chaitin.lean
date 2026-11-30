@@ -30,6 +30,7 @@ public import Chaitin.U2.HaltMass
 public import Chaitin.U2.StraightLine
 public import Chaitin.Computability.Kraft
 public import Chaitin.Computability.Brackets
+public import Chaitin.Computability.ListFacts
 public import Chaitin.Computability.Words
 public import Chaitin.Computability.Complexity
 public import Chaitin.Computability.Evaln

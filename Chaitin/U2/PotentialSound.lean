@@ -74,12 +74,6 @@ theorem PState.key_mem {s : PState} {i : Nat} (h : s.kidx = some i) : s.key ∈ 
 
 /-! ## One symbol of the potential -/
 
-private theorem foldr_mono (l : List Code) {f g : Code → Nat} (h : ∀ c, f c ≤ g c) :
-    (l.foldr (init := 0) fun c acc => f c + acc) ≤ l.foldr (init := 0) fun c acc => g c + acc := by
-  induction l with
-  | nil => simp
-  | cons c l ih => simp only [List.foldr_cons]; exact Nat.add_le_add (h c) ih
-
 /-- The bound after a symbol accepted at `s`, or `0`. -/
 def PotTable.after (tb : PotTable) (s : PState) (c : Code) : Nat :=
   match feed s c with
