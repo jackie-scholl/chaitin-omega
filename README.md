@@ -58,12 +58,14 @@ Both trust the Lean compiler and runtime. In U2's computational core (`ChaitinCo
 `implemented_by` or `extern`, and that every core module calling the dead check imports the
 proved `@[csimp]` lemmas that replace it with faster code.
 
-A run computes `u2RunValue` (`Chaitin/U2/ParRun.lean`, in the library): the jobs of `u2JobsFrom`, heaviest first
-by their upper charge (`runOrder`), evaluated in parallel by `parMap` and summed with `List.sum`;
-the order changes no sum (`Tally.sum_perm`), and `u2RunValue_eq` proves its weights equal to
-`u2JobsFrom … 0`. Each task values its own copy of its job (`freshJob`, equal to the
+A run computes, for each slice of jobs, `u2SliceValue` (`Chaitin/U2/ParRun.lean`, in the
+library): its jobs heaviest first by their upper charge (`runOrder`), evaluated in parallel by
+`parMap` and summed with `List.sum`; the order changes no sum (`Tally.sum_perm`), and
+`u2SliceValue_eq` proves its weights equal to the slice's `u2ChunkSum`. The slices cut the jobs in
+order (`Tiles`), so their sum is `u2JobsFrom … 0` (`u2JobsFrom_tiles`); `u2RunValue_eq` proves the
+same of all the jobs at once. Each task values its own copy of its job (`freshJob`, equal to the
 job by `freshJob_of_mem`), so that no value is shared between threads. The call a run prints
-names `u2Thresh` and `runSplits` of `Chaitin.U2.Best`, so it elaborates as printed
+names `u2Thresh` and `u2ChunkSplits` of `Chaitin.U2`, so it elaborates as printed
 (`ChaitinTest/U2/Cli.lean` proves the one of `u2-run 40`), and the output gives the Lean
 version. `Statements.lean` restates `u2RunValue_eq`.
 
@@ -426,13 +428,23 @@ lower bound's effect alone. Depth 72 without it was the chunked certificate
 
 ### Proved-program runs, chunked certificates and diagnostics
 
-**Proved-program runs.** `omega u2-run R [t] [td] [fuel] [target]` evaluates
+**Proved-program runs.** `omega u2-run R [t] [td] [fuel] [slices] [--cache DIR]` evaluates
 `u2JobsFrom fuel E Ed R splits 0` in the compiled binary, with the jobs in parallel, and prints
-its bounds and the call that `Ω_U2_bounds_jobs` covers. `runSplits R target` refines the text
-level by level until there are at least `target` jobs (default 4096). A child on which the text
-check holds gives no job (`frontier`), as the explorer drops it; `ChaitinTest/U2/Cli.lean`
-checks that at depth 40 the jobs give exactly the bounds of `u2-best 40`. At depth 72 it gives
-the headline bounds, precision 53.96.
+its bounds and the call that `Ω_U2_bounds_jobs` covers. It uses the frontier and the slices of
+`u2-chunks-best R t td` with `slices` (`u2ChunkSplits`, `Chaitin/U2/Run.lean`). Any frontier
+gives the same bounds: a child on which the text check holds gives no job (`frontier`), as the
+explorer drops it; `ChaitinTest/U2/Cli.lean` checks that at depth 40 the jobs give exactly the
+bounds of `u2-best 40`. At depth 72 it gives the headline bounds, precision 53.96.
+
+The run keeps each finished slice's tally in a cache, `DIR` (default `.lake/omega-cache`;
+`--cache none` turns it off), one file per slice under a key line with the fuel, the thresholds,
+the depth, a hash of the frontier and the slice's range, in a subdirectory per build of `omega`
+(the Lean version and a hash of the executable, which links in all the code, so a code change
+starts an empty cache). An interrupted run resumes: a rerun computes only the missing slices. A
+value read from the cache is untrusted, so a run that used one says how many, and that its bounds
+are those of the theorem only if the cached values are right; a run that computed every slice
+prints the theorem's call as above. `ChaitinTest/U2/Cli.lean` checks that runs with a full and
+with a partial cache give the same tally.
 
 **Chunked certificates.** `omega u2-chunks-best R t td root [slices] [fuel] [module]` writes the
 certificate `<module>.B<R>T<t>D<td>` (`module` is `Certificates.Chunks` by default) as modules
@@ -448,7 +460,14 @@ build computes only the missing slices, and running the generator again with the
 rewrites no unchanged file. `ChaitinTest.Chunks.B32T32D0` (written by
 `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks` from the repository root) is built by
 `lake test`, and `ChaitinTest/U2/Cli.lean` checks that its files are what `ChunkGen`'s templates write and that its bounds are those
-of `omega u2-run 32`.
+of `omega u2-run 32`. With `slices = 0`, `u2-chunks-best` and `u2-run` keep the slice count they
+pick in the cache, so both cut the jobs the same way; when the cache holds every slice of the
+certificate, `u2-chunks-best` prints the bounds that its build will give (untrusted).
+
+The two give the same numbers by different routes: a chunked certificate is a theorem in the Lean
+environment, which other proofs can import and build on (a prefix theorem, say); a run is the
+compiled binary evaluating the same proved function, a result that names its theorem but adds
+nothing to the environment.
 
 **Diagnostic commands.** These are untrusted: they sample or instrument the explorer, prove
 nothing, and their output is not a result.

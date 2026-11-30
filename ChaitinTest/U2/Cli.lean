@@ -7,7 +7,7 @@ Tests of `omega`'s argument parser and of the certificate text of `u2-chunks-bes
 read back what the templates write, and the test certificate `ChaitinTest.Chunks.B32T32D0`
 (written by `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks`, built by
 `ChaitinTest`) is what `ChunkGen`'s templates write, with the bounds of `omega u2-run 32`. Also the
-call that `omega u2-run 40` prints, as a theorem.
+call that `omega u2-run 40` prints, as a theorem, and runs of `u2-run` with its cache.
 -/
 
 open scoped ENNReal
@@ -19,19 +19,24 @@ open Chaitin.Cli Chaitin.U2.ChunkGen Chaitin.U2.Cli
 /-! ### Arguments -/
 
 def cmd (name : String) : Command :=
-  (commands.find? (·.names.contains name)).getD ⟨[], [], "", fun _ => pure 1⟩
+  (commands.find? (·.names.contains name)).getD
+    { names := [], params := [], help := "", run := fun _ => pure 1 }
 
 def parsed (name : String) (args : List String) : Option (List String) :=
   (parseArgs (cmd name) args).toOption.map (·.vals.toList)
 
-#guard parsed "u2-run" ["76"] == some ["76", "76", "0", "1000", "4096"]
-#guard parsed "u2-run" ["76", "70", "4"] == some ["76", "70", "4", "1000", "4096"]
+#guard parsed "u2-run" ["76"] == some ["76", "76", "0", "1000", "0", ".lake/omega-cache"]
+#guard parsed "u2-run" ["76", "70", "4"] == some ["76", "70", "4", "1000", "0", ".lake/omega-cache"]
+#guard parsed "u2-run" ["76", "--cache", "d"] == some ["76", "76", "0", "1000", "0", "d"]
+#guard parsed "u2-run" ["--cache=d=e", "76", "70"] == some ["76", "70", "0", "1000", "0", "d=e"]
+#guard parsed "u2-run" ["76", "--cache"] == none
+#guard parsed "u2-run" ["76", "--threads", "4"] == none
 #guard parsed "u2-run" ["76x"] == none
 #guard parsed "u2-run" [] == none
 #guard parsed "u2-run" ["1", "2", "3", "4", "5", "6"] == none
 #guard parsed "bounds" ["48"] == some ["48", "48", "0", "1000"]
 #guard parsed "u2-chunks-best" ["32", "32", "0", "."] ==
-  some ["32", "32", "0", ".", "0", "1000", "Certificates.Chunks"]
+  some ["32", "32", "0", ".", "0", "1000", "Certificates.Chunks", ".lake/omega-cache"]
 #guard parsed "u2-chunks-best" ["32", "32", "0"] == none
 #guard parsed "table" [] == some ["50", "10000"]
 
@@ -66,6 +71,9 @@ run_cmd do
     unless (← rd p) == s do
       throwError "{p} differs from what \
         `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks` writes"
+
+-- Its frontier is `u2ChunkSplits` for the share 3.
+#guard ChaitinTest.Chunks.B32T32D0.splits == u2ChunkSplits 1000 32 32 0 3
 
 -- Its bounds are those that `omega u2-best 32` and `omega u2-run 32` print.
 example : (269526895 : ℝ≥0∞) / 2 ^ 32 ≤ Ω_U2 ∧ Ω_U2 ≤ 269526898 / 2 ^ 32 :=
@@ -114,7 +122,7 @@ end Compare
 theorem Ω_U2_bounds_run_40 :
     (68998885614 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
   Ω_U2_bounds_jobs
-    (t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (runSplits 40 4096) 0) rfl
+    (t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (u2ChunkSplits 1000 40 40 0 32) 0) rfl
     (by native_decide) (by native_decide)
 
 /--
@@ -126,6 +134,40 @@ info: 'Chaitin.U2.CliTests.Ω_U2_bounds_run_40' depends on axioms: [propext,
 -/
 #guard_msgs in
 #print axioms Ω_U2_bounds_run_40
+
+/- With a cache, `u2-run 32 32 0 1000 3` has the plan of the test certificate, and a rerun with
+every slice in the cache, or with one missing (an interrupted run), gives the same tally, whose
+weights are `u2JobsFrom … 0` and whose bounds are the certificate's. With `slices = 0`, the
+second run reads the plan from the cache. -/
+open Lean Elab Command in
+run_cmd do
+  let root ← repoRoot (← getFileName)
+  let some (splits, cuts) := parseJobs mode (← IO.FS.readFile (root / mode.dir / "Jobs.lean"))
+    | throwError "cannot read the frontier of {mode.full}"
+  let dir ← IO.FS.createTempDir
+  try
+    let c ← openCache dir.toString "test"
+    let m : ChunkCert := { mode with pkg := "" }
+    let (some p, false) ← obtainPlan m c false | throwError "no plan"
+    unless p.splits == splits && p.cuts == cuts && p.share == 3 do
+      throwError "the plan of u2-run differs from the frontier and cuts of {mode.full}"
+    let (x, 0) ← runSlices m c p false | throwError "a slice came from an empty cache"
+    unless x.weights == u2JobsFrom 1000 (u2Thresh 32 32) (u2Thresh 32 0) 32 splits 0 &&
+        (x.lo potD, x.hi potD) == (269526895, 269526898) do
+      throwError "u2-run 32 gives {repr x}"
+    let (y, 3) ← runSlices m c p false | throwError "not every slice came from the cache"
+    let some c := c | throwError "no cache"
+    let njobs := (u2Jobs splits 32).length
+    IO.FS.removeFile (slicePath c 32 (sliceKey m splits njobs cuts[1]!.1 cuts[1]!.2))
+    let (z, 2) ← runSlices m c p false | throwError "not two slices from the cache"
+    unless y == x && z == x do throwError "the cached runs give {repr y} and {repr z}"
+    let m0 := { m with slices := 0 }
+    let (some p0, false) ← obtainPlan m0 c false | throwError "no plan"
+    let (some p1, true) ← obtainPlan m0 c false | throwError "the plan is not in the cache"
+    unless p0.splits == p1.splits && p0.cuts == p1.cuts && p0.share == p1.share do
+      throwError "the plan from the cache differs"
+  finally
+    IO.FS.removeDirAll dir
 
 /-- Any splits give the bounds of the unsplit explorer: the frontier drops the children on which
 the text check holds, as the explorer does. -/

@@ -117,9 +117,10 @@ second clock read. Not inlined, so that `x ()` cannot become a closed term compu
 time `deadline` (ms) and waiting for the ones still going until `hard`. For each item: its
 nanoseconds and value, or `none` if it was not run or did not finish. Also the items still going
 at `hard`, with their start times (ns). The threads of those keep running: the caller exits the
-process to stop them. -/
+process to stop them. A worker calls `onDone i ns v` after item `i` finishes. -/
 def pool {α β : Type} (workers : Nat) (items : Array α) (f : α → β) (force : β → Bool)
-    (deadline hard : Nat) : IO (Array (Option (Nat × β)) × Array (Nat × Nat)) := do
+    (deadline hard : Nat) (onDone : Nat → Nat → β → IO Unit := fun _ _ _ => pure ()) :
+    IO (Array (Option (Nat × β)) × Array (Nat × Nat)) := do
   let refs ← (Array.range workers).mapM fun _ => IO.mkRef (#[] : Array (Nat × Nat × β))
   let curs ← (Array.range workers).mapM fun _ => IO.mkRef (none : Option (Nat × Nat))
   let next ← IO.mkRef 0
@@ -135,6 +136,7 @@ def pool {α β : Type} (workers : Nat) (items : Array α) (f : α → β) (forc
         let t1 ← IO.monoNanosNow
         rf.modify (·.push (i, t1 - t0, x))
         cur.set none
+        onDone i (t1 - t0) x
       else break
   repeat
     if ← tasks.allM fun t => (IO.hasFinished t : IO Bool) then break
@@ -169,7 +171,7 @@ structure Param where
 
 /-- The arguments of a command, with the defaults filled in. -/
 structure Args where
-  /-- The values, in the order of the command's parameters. -/
+  /-- The values, in the order of the command's parameters, then of its options. -/
   vals : Array String
 
 /-- Argument `i` as a natural number (0 if absent or not a number). -/
@@ -184,6 +186,8 @@ structure Command where
   names : List String
   /-- The positional arguments. -/
   params : List Param
+  /-- The options `--name value` (or `--name=value`), each with a default value. -/
+  flags : List Param := []
   /-- The one-line description in the usage text. -/
   help : String
   /-- Runs the command on its parsed arguments, returning the exit code. -/
@@ -195,9 +199,12 @@ def Param.show (a : Param) : String :=
   | none => a.name
   | some d => s!"[{a.name}={d}]"
 
+/-- The option in the usage text: `[--name=default]`. -/
+def Param.showFlag (a : Param) : String := s!"[--{a.name}={a.dflt.getD ""}]"
+
 /-- The command's name followed by its arguments, as in the usage text. -/
 def Command.synopsis (c : Command) : String :=
-  " ".intercalate (c.names.headD "" :: c.params.map Param.show)
+  " ".intercalate (c.names.headD "" :: c.params.map Param.show ++ c.flags.map Param.showFlag)
 
 /-- The usage text from the command table. -/
 def usage (prog : String) (cmds : List Command) : String :=
@@ -211,6 +218,29 @@ def usage (prog : String) (cmds : List Command) : String :=
 /-- The arguments of `c` from `argv`, or an error. -/
 def parseArgs (c : Command) (argv : List String) : Except String Args := do
   let name := c.names.headD ""
+  let mut flagVals : Array String := c.flags.toArray.map (·.dflt.getD "")
+  let mut rest := argv
+  let mut pos : List String := []
+  repeat
+    match rest with
+    | [] => break
+    | a :: more =>
+      rest := more
+      match a.dropPrefix? "--" with
+      | none => pos := pos ++ [a]
+      | some opt =>
+        let (key, inline) := match opt.toString.splitOn "=" with
+          | [k] => (k, none)
+          | k :: v => (k, some ("=".intercalate v))
+          | [] => ("", none)
+        let some i := c.flags.findIdx? (·.name == key)
+          | throw s!"{name}: unknown option --{key} (usage: {c.synopsis})"
+        let v ← match inline, rest with
+          | some v, _ => pure v
+          | none, v :: more => do rest := more; pure v
+          | none, [] => throw s!"{name}: option --{key} needs a value (usage: {c.synopsis})"
+        flagVals := flagVals.set! i v
+  let argv := pos
   if argv.length > c.params.length then
     throw s!"{name}: too many arguments (usage: {c.synopsis})"
   let mut vals : Array String := #[]
@@ -228,7 +258,7 @@ def parseArgs (c : Command) (argv : List String) : Except String Args := do
         throw s!"{name}: {a.name} must be a natural number, not \"{v}\""
     vals := vals.push v
     i := i + 1
-  return ⟨vals⟩
+  return ⟨vals ++ flagVals⟩
 
 /-- Runs the command of the table named by the first argument. -/
 def dispatch (prog : String) (cmds : List Command) (args : List String) : IO UInt32 := do

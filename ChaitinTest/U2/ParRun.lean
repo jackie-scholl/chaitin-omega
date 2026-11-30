@@ -1,7 +1,7 @@
 import Chaitin.U2.ParRun
 
 /-!
-# Tests of `u2RunValue`
+# Tests of `u2RunValue` and `u2SliceValue`
 
 `u2RunValue_eq` proves the weights of the parallel run equal to `u2JobsFrom … 0`; here the
 compiled code agrees too, at 24 bits with the splits of `omega u2-run 24`, and at 20 bits split
@@ -19,6 +19,14 @@ open Chaitin.U2
 
 #guard (u2RunValue 1000 0 0 20 [[], [12], [12, 0]]).weights ==
   u2JobsFrom 1000 0 0 20 [[], [12], [12, 0]] 0
+
+/- A slice values its jobs as `u2ChunkSum` does, and a cut adds up to `u2JobsFrom`. -/
+#guard
+  let splits := runSplits 24 4096
+  (u2SliceValue 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 splits 5 20).weights ==
+    u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 splits 5 20
+
+#guard Tiles [(0, 2), (2, 3)] 0 5 && !Tiles [(0, 2), (3, 2)] 0 5 && !Tiles [(0, 2)] 0 5
 
 /- And both give the bounds of the whole tally. -/
 #guard
