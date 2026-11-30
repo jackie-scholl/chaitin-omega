@@ -25,10 +25,10 @@ noncomputable def Ω2bit (n : ℕ) : Bool := binBit Ω_U2 n
 noncomputable def Ω2pre (n : ℕ) : Word := binPre Ω_U2 n
 
 theorem bitsVal_Ω2pre_le (n : ℕ) : (bitsVal (Ω2pre n) : ℝ≥0∞) ≤ Ω_U2 * 2 ^ n :=
-  bitsVal_binPre omega2_lt_one n ▸ binFloor_le (ne_top_of_lt omega2_lt_one) n
+  bitsVal_binPre Ω_U2_lt_one n ▸ binFloor_le (ne_top_of_lt Ω_U2_lt_one) n
 
 theorem lt_bitsVal_Ω2pre (n : ℕ) : Ω_U2 * 2 ^ n < bitsVal (Ω2pre n) + 1 :=
-  bitsVal_binPre omega2_lt_one n ▸ lt_binFloor (ne_top_of_lt omega2_lt_one) n
+  bitsVal_binPre Ω_U2_lt_one n ▸ lt_binFloor (ne_top_of_lt Ω_U2_lt_one) n
 
 theorem bitsVal_Ω2pre_of_bounds {r k lo hi N : ℕ} (hk : k ≤ r)
     (h : (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ hi / 2 ^ r)

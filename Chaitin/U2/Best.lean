@@ -27,7 +27,7 @@ lower charges of the data leaves. The potential `pot` is `u2Pot` by default, and
 potential `potL` is `potLo` of `Chaitin.U2.LowPot`, whose `qOf` depends only on the finished code
 `s.done`: `exploreTextQ` keeps it down the tree. Both are `exploreTextWith`, the walk of the
 text (`walkText`) with a state carried down.
-Soundness: `Chaitin.U2.omega2_bounds_with`, `Chaitin.U2.omega2_bounds`.
+Soundness: `Chaitin.U2.Ω_U2_bounds_with`, `Chaitin.U2.Ω_U2_bounds`.
 
 The explorers take their parts bundled (`Parts`: dead check, text check, charger, the two
 potentials and the expansion rule; `Chaitin.U2.Kit` adds the soundness of the first five). The
@@ -254,7 +254,7 @@ def u2Parts : Parts BTable where
 def u2Tally (fuel R E Ed : Nat) : Tally :=
   exploreTextS u2Parts fuel slTable dbDefault E Ed R ([], qOf dbDefault []) PState.init
 
-/-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.omega2_bounds`). -/
+/-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.Ω_U2_bounds`). -/
 def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
   let t := u2Tally fuel R E Ed
   (t.lo potD, t.hi potD)
@@ -321,7 +321,7 @@ def runOrder (jobs : List Job) : List Job := jobs.mergeSort fun a b => b.weight 
 
 /-- The splits of `omega u2-run`: refine every unfinished job with at least 8 text bits left,
 level by level, until there are at least `target` jobs. Any splits give sound bounds
-(`omega2_bounds_jobs`). -/
+(`Ω_U2_bounds_jobs`). -/
 def runSplits (R target : Nat) : List (List Nat) := Id.run do
   let mut splits : List (List Nat) := []
   for _ in [0:R / 4] do

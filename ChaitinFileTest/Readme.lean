@@ -71,11 +71,11 @@ def preBits (thm : Name) : MetaM String := do
   | _ => throwError "{thm}: not an equation"
 
 def certificates : List Name :=
-  [``omega2_bounds_plain_20, ``omega2_bounds_plain_28, ``omega2_bounds_plain_36,
-   ``omega2_bounds_plain_28_dead, ``omega2_bounds_28, ``omega2_bounds_36, ``omega2_bounds_44,
-   ``omega2_bounds_48, ``omega2_bounds_52, ``omega2_bounds_56]
+  [``Ω_U2_bounds_plain_20, ``Ω_U2_bounds_plain_28, ``Ω_U2_bounds_plain_36,
+   ``Ω_U2_bounds_plain_28_dead, ``Ω_U2_bounds_28, ``Ω_U2_bounds_36, ``Ω_U2_bounds_44,
+   ``Ω_U2_bounds_48, ``Ω_U2_bounds_52, ``Ω_U2_bounds_56]
 
-def prefixes : List Name := [``omega2_pre_20, ``omega2_pre_40, ``omega2_pre_44]
+def prefixes : List Name := [``Ω_U2_pre_20, ``Ω_U2_pre_40, ``Ω_U2_pre_44]
 
 /-- Fails unless `README.md` contains every expected string. -/
 def check : MetaM Unit := do
@@ -92,7 +92,7 @@ def check : MetaM Unit := do
 
 /-- info: "| `4521910968407822/2^56` | `4521910968410092/2^56` | 2270 | 44.85 | 44 |" -/
 #guard_msgs in
-#eval row ``omega2_bounds_56
+#eval row ``Ω_U2_bounds_56
 
 #eval check
 

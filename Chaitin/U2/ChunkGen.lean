@@ -10,7 +10,7 @@ A certificate `<pkg>.<base>` has a jobs module `<pkg>.<base>.Jobs` (the frontier
 the thresholds), one module per slice `<pkg>.<base>.C<i>`, which states and computes the value of
 a range of jobs with `u2_slice%` (`Chaitin.U2.SliceCmd`) while it is built, and a root module
 `<pkg>.<base>.Total` whose `u2_total%` (`Chaitin.U2.TotalCmd`) adds them up with
-`u2JobsFrom_step` and `u2JobsFrom_of_length` into a bound on `Ω_U2` by `omega2_bounds_jobs`. The
+`u2JobsFrom_step` and `u2JobsFrom_of_length` into a bound on `Ω_U2` by `Ω_U2_bounds_jobs`. The
 generator computes no slice value.
 -/
 
@@ -161,16 +161,16 @@ def topFile (m : ChunkCert) (names : Array String) (njobs : Nat) : String :=
   let full := m.full
   let pkg := m.pkg
   let imports := String.join (names.toList.map fun c => s!"import {full}.{c}\n")
-  let thm := s!"{pkg}.omega2_bounds_{base}"
+  let thm := s!"{pkg}.Ω_U2_bounds_{base}"
   s!"import Chaitin.U2.TotalCmd\n{imports}\n" ++
   doc (s!"The certificate for Ω_U2 from the combined explorer with depth at most {R}, " ++
     s!"{stopsText t td}, from {names.size} slices of the {njobs} jobs of `{base}.splits`, " ++
     s!"written by `omega u2-chunks-best {R} {t} {td}`. Build it with `lake build {full}.Total`: " ++
     "`u2_total%` adds up the values of the slices and states the bounds " ++
-    s!"`omega2_bounds_{base}`, which it prints.") ++
+    s!"`Ω_U2_bounds_{base}`, which it prints.") ++
   s!"\n\nnamespace {pkg}\n\nopen Chaitin.U2\n\n" ++
   s!"theorem {base}.length : (u2Jobs {base}.splits {R}).length = {njobs} := by native_decide\n\n" ++
-  wrap "u2_total% " "  " ([s!"{base}.total,", s!"omega2_bounds_{base}", "from",
+  wrap "u2_total% " "  " ([s!"{base}.total,", s!"Ω_U2_bounds_{base}", "from",
     s!"{base}.length"] ++ names.toList.map fun c => s!"{base}.{c}.chunk") ++
   s!"\n\nend {pkg}\n\n" ++
   axiomCheck thm (s!"{full}.length._native.native_decide.ax_1_1" ::

@@ -11,7 +11,7 @@ bounds on `Ω_U2`.
 contiguous from 0 to `N` with the same arguments, adds the values up (as `Nat`s, while
 elaborating) and adds `total : u2JobsFrom fuel E Ed R splits 0 = Σ vᵢ`, proved by
 `u2JobsFrom_step` from the slices and `u2JobsFrom_of_length`, and `bounds`, the statement of
-`omega2_bounds_jobs` on `total` with the literals `lo` and `hi`, proved by `rfl`, and prints the
+`Ω_U2_bounds_jobs` on `total` with the literals `lo` and `hi`, proved by `rfl`, and prints the
 latter. The kernel checks both proofs; `u2_total%` adds no axiom.
 -/
 
@@ -76,7 +76,7 @@ syntax (name := u2Total) "u2_total% " ident ", " ident " from " ident (ppSpace i
     addDeclarationRangesFromSyntax totName stx tot
     let lo := mkNatLit (val.lo potD)
     let hi := mkNatLit (val.hi potD)
-    let bprf := mkAppN (mkConst ``omega2_bounds_jobs) (args ++
+    let bprf := mkAppN (mkConst ``Ω_U2_bounds_jobs) (args ++
       #[toExpr val, lo, hi, mkConst totName, ← mkEqRefl lo, ← mkEqRefl hi])
     let bty ← instantiateMVars (← inferType bprf)
     addDecl <| Declaration.thmDecl

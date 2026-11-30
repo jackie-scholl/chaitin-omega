@@ -11,7 +11,7 @@ open text that is the potential bound (`u2Pot_sound`) and the lower potential; f
 reads past its data it is a bound on the halting mass `hmass` (`Chaitin.U2.HaltMass`).
 `Tally.Bounds` (`Chaitin.U2.Bounds`) says what a tally bounds below a prefix, with the lemmas
 that build it from the leaves (`bounds_leaf`, `bounds_dead`) and the splits (`bounds_codes`,
-`Tally.Bounds.add`); `omega2_bounds_of_tally` turns it into bounds on `Ω_U2`.
+`Tally.Bounds.add`); `Ω_U2_bounds_of_tally` turns it into bounds on `Ω_U2`.
 
 A `Charger` is sound (`Charger.Sound`) when some invariant on its states holds for every state it
 builds, is kept by every charge, and makes every bound it gives on the halting mass `hmass`
@@ -21,12 +21,12 @@ The text walk's soundness is `walkText_bounds` (`Chaitin.U2.Bounds`), here with 
 and the open text leaves (`exploreTextWith_sound`), and, for the jobs, with the job values
 (`frontier_bounds`).
 
-* `omega2_bounds_with`: bounds on `Ω_U2` for any `Kit`: a sound dead check and text check, a
+* `Ω_U2_bounds_with`: bounds on `Ω_U2` for any `Kit`: a sound dead check and text check, a
   sound charger, a potential that bounds open text from above (`Pot.UpperSound`) and a lower
   potential that bounds it from below (`Pot.LowerSound`), all in units of `1 / potD`;
-* `omega2_bounds` for `u2Bounds` (with `u2Kit`, whose `potLo` is sound by `tailOf_ge_potLo`, and
+* `Ω_U2_bounds` for `u2Bounds` (with `u2Kit`, whose `potLo` is sound by `tailOf_ge_potLo`, and
   `qOf` cached: `exploreTextQ_sound`, and shared among siblings: `exploreTextS_eq`), and
-  `omega2_bounds_jobs` for its jobs.
+  `Ω_U2_bounds_jobs` for its jobs.
 -/
 
 open scoped ENNReal
@@ -42,9 +42,6 @@ def Pot.UpperSound (pot : PState → Nat) : Prop :=
 /-- `potL` bounds the mass below open text from below, in units of `1 / potD` of its weight. -/
 def Pot.LowerSound (potL : PState → Nat) : Prop :=
   ∀ p s, OpenText p s → weight p * potL s ≤ tailOf Halts p * potD
-
-@[deprecated (since := "2026-11-29")] alias PotUpper := Pot.UpperSound
-@[deprecated (since := "2026-11-29")] alias PotLower := Pot.LowerSound
 
 theorem u2Pot_sound : Pot.UpperSound u2Pot :=
   fun _ _ ho => tailOf_le_pot (mkPotTable potRounds) ho
@@ -430,22 +427,22 @@ theorem exploreTextS_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = charge
 /-- **Bounds on `Ω_U2` from the combined explorer**, for any kit: a sound dead check, a sound
 text check, a sound charger, a potential that bounds the mass below open text from above and a
 lower potential that bounds it from below. -/
-theorem omega2_bounds_with {α : Type} (K : Kit α) (fuel R E Ed : Nat) :
+theorem Ω_U2_bounds_with {α : Type} (K : Kit α) (fuel R E Ed : Nat) :
     let t := u2TallyWith K.toParts fuel R E Ed
     (t.lo potD : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi potD : ℝ≥0∞) / 2 ^ R :=
-  omega2_bounds_of_root (by simp [potD]) (exploreText_sound K fuel E Ed R PState.init []
+  Ω_U2_bounds_of_root (by simp [potD]) (exploreText_sound K fuel E Ed R PState.init []
     OpenText.init)
 
 /-- **Bounds on `Ω_U2` from the combined explorer** (`u2Kit`: `deadFrom`, `textCheck`,
 `dataBound` with one table per program, `u2Pot`, `potLo`): `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` for any
 thresholds. -/
-theorem omega2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo, hi)) :
+theorem Ω_U2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
   simp only [u2Bounds, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   have hs := exploreTextQ_sound u2Kit u2Kit_potL fuel E Ed R _ PState.init [] rfl OpenText.init
   rw [u2Kit_parts, ← exploreTextS_eq rfl textCheck_keyed fuel slTable E Ed R _ _ rfl] at hs
-  exact omega2_bounds_of_root (by simp [potD]) hs
+  exact Ω_U2_bounds_of_root (by simp [potD]) hs
 
 /-! ## Jobs -/
 
@@ -498,8 +495,8 @@ theorem frontier_bounds {D : Nat} {chk : TextCheck} (hchk : chk.Sound) {f : Job 
     exact hf _ b s' p hp
 
 /-- **Bounds on `Ω_U2` from the combined values of the jobs** of any frontier, as in
-`omega2_bounds`. -/
-theorem omega2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : Weights}
+`Ω_U2_bounds`. -/
+theorem Ω_U2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : Weights}
     {lo hi : Nat} (h : u2JobsFrom fuel E Ed R splits 0 = t) (hlo : t.lo potD = lo)
     (hhi : t.hi potD = hi) :
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
@@ -509,6 +506,6 @@ theorem omega2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : W
   have hs := frontier_bounds textCheck_sound hj splits R [] PState.init [] OpenText.init
   rw [u2JobsFrom, List.drop_zero] at h
   subst h hlo hhi
-  exact omega2_bounds_of_root (by simp [potD]) hs
+  exact Ω_U2_bounds_of_root (by simp [potD]) hs
 
 end Chaitin.U2

@@ -7,7 +7,7 @@ wrong value or another statement.
 -/
 
 /--
-info: ChaitinTest.Chunks.omega2_bounds_B32T32D0: rechecked 3 axioms of `u2_slice%`: [ChaitinTest.Chunks.B32T32D0.C000.chunk._native.u2_slice.ax_1,
+info: ChaitinTest.Chunks.Ω_U2_bounds_B32T32D0: rechecked 3 axioms of `u2_slice%`: [ChaitinTest.Chunks.B32T32D0.C000.chunk._native.u2_slice.ax_1,
  ChaitinTest.Chunks.B32T32D0.C001.chunk._native.u2_slice.ax_1,
  ChaitinTest.Chunks.B32T32D0.C002.chunk._native.u2_slice.ax_1]
 other axioms, not rechecked: [propext,
@@ -16,7 +16,7 @@ other axioms, not rechecked: [propext,
  ChaitinTest.Chunks.B32T32D0.length._native.native_decide.ax_1_1]
 -/
 #guard_msgs in
-#u2_recheck ChaitinTest.Chunks.omega2_bounds_B32T32D0
+#u2_recheck ChaitinTest.Chunks.Ω_U2_bounds_B32T32D0
 
 namespace Chaitin.U2.RecheckTests
 

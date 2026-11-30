@@ -6,7 +6,7 @@ import Chaitin.U2.Best
 `omega u2-run` computes `u2RunValue`: the jobs of `u2JobsFrom`, heaviest first (`runOrder`), each
 valued in a task of its own (`parMap`) on a fresh copy of its job (`freshJob`), and summed; the
 order changes no sum (`Tally.sum_perm`).
-`u2RunValue_eq` proves its weights equal to `u2JobsFrom … 0`, so `omega2_bounds_jobs` turns what
+`u2RunValue_eq` proves its weights equal to `u2JobsFrom … 0`, so `Ω_U2_bounds_jobs` turns what
 the run prints into bounds on `Ω_U2`.
 -/
 

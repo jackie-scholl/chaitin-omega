@@ -78,7 +78,7 @@ u2_total% tot, bnd from len s0 s1
 example : (1052839 : ℝ≥0∞) / 2 ^ 24 ≤ Ω_U2 ∧ Ω_U2 ≤ 1052840 / 2 ^ 24 := bnd
 
 example : (1052839 : ℝ≥0∞) / 2 ^ 24 ≤ Ω_U2 ∧ Ω_U2 ≤ 1052840 / 2 ^ 24 :=
-  omega2_bounds_jobs (t := u2JobsFrom 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 sp 0) rfl
+  Ω_U2_bounds_jobs (t := u2JobsFrom 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 sp 0) rfl
     (by native_decide) (by native_decide)
 
 /-- error: Chaitin.U2.SliceCmdTests.s1 starts at job 2, not 0 -/

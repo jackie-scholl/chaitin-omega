@@ -660,11 +660,11 @@ bound on `Ω_U2`. -/
 example {fuel E Ed R : ℕ} {splits : List (List ℕ)} {t : Weights} {lo hi : ℕ}
     (h : u2JobsFrom fuel E Ed R splits 0 = t) (hlo : t.lo potD = lo) (hhi : t.hi potD = hi) :
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R :=
-  omega2_bounds_jobs h hlo hhi
+  Ω_U2_bounds_jobs h hlo hhi
 
-/-- info: 'Chaitin.U2.omega2_bounds_jobs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Ω_U2_bounds_jobs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms omega2_bounds_jobs
+#print axioms Ω_U2_bounds_jobs
 
 /-- What `omega u2-run` computes, `u2RunValue` (`Chaitin.U2.ParRun`: the jobs valued in parallel
 tasks), has the weights of `u2JobsFrom … 0`, so the bounds it prints are those above. -/
@@ -679,13 +679,13 @@ example (fuel E Ed R : ℕ) (splits : List (List ℕ)) :
 /-- A certificate checked by the kernel alone (`decide +kernel`): no axiom beyond the standard
 three. -/
 example : (65800 : ℝ≥0∞) / 2 ^ 20 ≤ Ω_U2 ∧ Ω_U2 ≤ 65858 / 2 ^ 20 :=
-  omega2_bounds_plain_20
+  Ω_U2_bounds_plain_20
 
 /--
-info: 'Chaitin.U2.omega2_bounds_plain_20' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Ω_U2_bounds_plain_20' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms omega2_bounds_plain_20
+#print axioms Ω_U2_bounds_plain_20
 
 open Classical in
 /-- The deepest certificate of the default build. -/
@@ -694,16 +694,16 @@ example :
         ∑' w : List Bool, (if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0) ∧
       ∑' w : List Bool, (if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0) ≤
         (4521910968410092 : ℝ≥0∞) / 2 ^ 56 :=
-  omega2_bounds_56
+  Ω_U2_bounds_56
 
 /--
-info: 'Chaitin.U2.omega2_bounds_56' depends on axioms: [propext,
+info: 'Chaitin.U2.Ω_U2_bounds_56' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- omega2_bounds_56._native.native_decide.ax_1_1]
+ Ω_U2_bounds_56._native.native_decide.ax_1_1]
 -/
 #guard_msgs in
-#print axioms omega2_bounds_56
+#print axioms Ω_U2_bounds_56
 
 /--
 info: def Chaitin.binBit : ℝ≥0∞ → ℕ → Bool :=
@@ -725,16 +725,16 @@ example : (List.range 44).map (fun n => decide (⌊Ω_U2.toReal * 2 ^ (n + 1)⌋
       false, false, false, true, false, true, false, false, true, true, true, false, true, true,
       true, false, false, false, false, true, true, true, true, true, false, true, false, false,
       true, false, true] :=
-  omega2_pre_44.trans (by decide)
+  Ω_U2_pre_44.trans (by decide)
 
 /--
-info: 'Chaitin.U2.omega2_pre_44' depends on axioms: [propext,
+info: 'Chaitin.U2.Ω_U2_pre_44' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- omega2_bounds_56._native.native_decide.ax_1_1]
+ Ω_U2_bounds_56._native.native_decide.ax_1_1]
 -/
 #guard_msgs in
-#print axioms omega2_pre_44
+#print axioms Ω_U2_pre_44
 
 /-! ## Universality -/
 
@@ -919,19 +919,19 @@ info: 'Chaitin.U2.mlRandom_iff_K' depends on axioms: [propext, Classical.choice,
 
 /-- `Ω_U2` is positive, its bits are not computable, and it is irrational, so in particular not
 dyadic: its binary expansion is unique. -/
-example : 0 < Ω_U2 := omega2_pos
+example : 0 < Ω_U2 := Ω_U2_pos
 
 example : ¬ Computable (binBit Ω_U2) := Ω2bit_not_computable
 
-example : Irrational Ω_U2.toReal := omega2_irrational
+example : Irrational Ω_U2.toReal := Ω_U2_irrational
 
-example (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k := omega2_ne_dyadic m k
+example (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k := Ω_U2_ne_dyadic m k
 
 /--
-info: 'Chaitin.U2.omega2_irrational' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Ω_U2_irrational' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms omega2_irrational
+#print axioms Ω_U2_irrational
 
 /-- `binBit Ω_U2` is the only bit sequence whose binary value is `Ω_U2`. -/
 example {b : ℕ → Bool} (h : (∑' n, if b n then (2⁻¹ : ℝ≥0∞) ^ (n + 1) else 0) = Ω_U2) :

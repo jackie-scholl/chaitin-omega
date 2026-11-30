@@ -6,8 +6,8 @@ import Chaitin.U2.Brackets
 /-!
 # Soundness of the plain U2 explorer
 
-`omega2_bounds_plain fuel r lo hi h` turns `u2BoundsPlain fuel r = (lo, hi)`
-(`Chaitin.U2.Explore`) into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and `omega2_bounds_plain_dead_with`
+`Ω_U2_bounds_plain fuel r lo hi h` turns `u2BoundsPlain fuel r = (lo, hi)`
+(`Chaitin.U2.Explore`) into `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`, and `Ω_U2_bounds_plain_dead_with`
 does the same with `deadFrom`. The steps:
 * `brentS_holds`: each outcome of `brentS` is what the run does (`Outcome.Holds`);
 * `tailOf_eq_codes`: at a symbol boundary in program text, the mass below a prefix is the sum
@@ -15,7 +15,7 @@ does the same with `deadFrom`. The steps:
   of a symbol parse as `feed` reads it (`foldlM_toBits`, `Chaitin.U2.ParseFacts`);
 * `Tally.Bounds`: what a tally (`Chaitin.U2.Tally`, in units of `2^{-n} / D`) bounds below a
   prefix (`Chaitin.U2.Brackets`), built from the leaves (`bounds_leaf`, `bounds_open`,
-  `bounds_dead`) and the splits (`bounds_codes`, `Tally.Bounds.add`); `omega2_bounds_of_tally`
+  `bounds_dead`) and the splits (`bounds_codes`, `Tally.Bounds.add`); `Ω_U2_bounds_of_tally`
   turns it into bounds on `Ω_U2`.
   The plain explorer uses `D = 1`, the combined one (`Chaitin.U2.BestSound`) `D = potD`;
 * `exploreD_sound` and `exploreT_sound`, by induction on the bits left; an open prefix counts
@@ -467,7 +467,7 @@ theorem walkText_bounds {β M : Type} {zero : M} {add : M → M → M} {node : M
     simp only [walkText]
     exact hleaf _ x s p hx ho
 
-theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
+theorem Ω_U2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
     (hs : t.Bounds D [] n) :
     (t.lo D : ℝ≥0∞) / 2 ^ n ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi D : ℝ≥0∞) / 2 ^ n := by
   have hD0 : (D : ℝ≥0∞) ≠ 0 := by exact_mod_cast hD.ne'
@@ -496,12 +496,12 @@ theorem omega2_bounds_of_tally {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
       _ ≤ ((D * t.hi D : Nat) : ℝ≥0∞) := by exact_mod_cast hhi
       _ = _ := by push_cast; rfl
 
-/-- `omega2_bounds_of_tally` for bounds below the root as the explorers state them. -/
-theorem omega2_bounds_of_root {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
+/-- `Ω_U2_bounds_of_tally` for bounds below the root as the explorers state them. -/
+theorem Ω_U2_bounds_of_root {D : Nat} (hD : 0 < D) {t : Tally} {n : Nat}
     (hs : t.Bounds D [] (([] : Word).length + n)) :
     (t.lo D : ℝ≥0∞) / 2 ^ n ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi D : ℝ≥0∞) / 2 ^ n := by
   rw [List.length_nil, Nat.zero_add] at hs
-  exact omega2_bounds_of_tally hD hs
+  exact Ω_U2_bounds_of_tally hD hs
 
 /-! ## The plain explorer -/
 
@@ -541,18 +541,18 @@ theorem exploreT_sound {dead : DeadCheck} (hdead : dead.Sound) (fuel : Nat) (b :
     (fun b _ _ p _ _ => bounds_open p b rfl (by simp))
     (fun b _ _ _ P d _ _ _ hd => exploreD_sound hdead P fuel b d _ hd) b () s p trivial ho
 
-theorem omega2_bounds_plain_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) :
+theorem Ω_U2_bounds_plain_of {dead : DeadCheck} (hdead : dead.Sound) (fuel r : Nat) :
     ((exploreT dead fuel r PState.init).lo 1 : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧
       Ω_U2 ≤ ((exploreT dead fuel r PState.init).hi 1 : ℝ≥0∞) / 2 ^ r :=
-  omega2_bounds_of_root Nat.one_pos
+  Ω_U2_bounds_of_root Nat.one_pos
     (exploreT_sound hdead fuel r PState.init [] OpenText.init)
 
 /-- Plain bounds on `Ω_U2` from the explorer: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
-theorem omega2_bounds_plain (fuel r lo hi : Nat) (h : u2BoundsPlain fuel r = (lo, hi)) :
+theorem Ω_U2_bounds_plain (fuel r lo hi : Nat) (h : u2BoundsPlain fuel r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ r := by
   simp only [u2BoundsPlain, u2TallyPlain, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_plain_of DeadCheck.sound_false fuel r
+  exact Ω_U2_bounds_plain_of DeadCheck.sound_false fuel r
 
 theorem deadFrom_check_sound {T budget : Nat} : DeadCheck.Sound fun P pc regs =>
     deadFrom P T budget pc regs :=
@@ -560,17 +560,17 @@ theorem deadFrom_check_sound {T budget : Nat} : DeadCheck.Sound fun P pc regs =>
 
 /-- Bounds on `Ω_U2` from the explorer with the check for unreachable `%` (`deadFrom`), capped
 at `T` and searching for at most `budget` steps: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
-theorem omega2_bounds_plain_dead_with (T budget fuel r lo hi : Nat)
+theorem Ω_U2_bounds_plain_dead_with (T budget fuel r lo hi : Nat)
     (h : u2BoundsPlainDeadWith T budget fuel r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ r := by
   simp only [u2BoundsPlainDeadWith, u2TallyPlainDeadWith, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  exact omega2_bounds_plain_of deadFrom_check_sound fuel r
+  exact Ω_U2_bounds_plain_of deadFrom_check_sound fuel r
 
 /-- Bounds on `Ω_U2` from the explorer with the check for unreachable `%` (`deadFrom`):
 `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r`. -/
-theorem omega2_bounds_plain_dead (fuel r lo hi : Nat) (h : u2BoundsPlainDead fuel r = (lo, hi)) :
+theorem Ω_U2_bounds_plain_dead (fuel r lo hi : Nat) (h : u2BoundsPlainDead fuel r = (lo, hi)) :
     (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ r :=
-  omega2_bounds_plain_dead_with deadCap deadBudget fuel r lo hi h
+  Ω_U2_bounds_plain_dead_with deadCap deadBudget fuel r lo hi h
 
 end Chaitin.U2

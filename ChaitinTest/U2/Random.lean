@@ -37,13 +37,13 @@ example : decode [false, true, false, true] = none := by decide
 #guard_msgs in
 #print axioms halts_re
 
-/-- info: 'Chaitin.U2.omega2_le_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Ω_U2_le_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms omega2_le_half
+#print axioms Ω_U2_le_half
 
-/-- info: 'Chaitin.U2.omega2_lt_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Ω_U2_lt_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms omega2_lt_one
+#print axioms Ω_U2_lt_one
 
 /-- info: 'Chaitin.U2.Uf_isOptimal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -70,9 +70,9 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms omega_mlRandom_cantor
 
-/-- info: 'Chaitin.U2.omega2_pos' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.Ω_U2_pos' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms omega2_pos
+#print axioms Ω_U2_pos
 
 /-- info: 'Chaitin.U2.mlRandom_iff_K' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -83,15 +83,15 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Ω2bit_not_computable
 
-/-- info: 'Chaitin.U2.omega2_irrational'
+/-- info: 'Chaitin.U2.Ω_U2_irrational'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms omega2_irrational
+#print axioms Ω_U2_irrational
 
-/-- info: 'Chaitin.U2.omega2_ne_dyadic'
+/-- info: 'Chaitin.U2.Ω_U2_ne_dyadic'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms omega2_ne_dyadic
+#print axioms Ω_U2_ne_dyadic
 
 /-- info: 'Chaitin.U2.bitsVal_Ω2pre_lt'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/

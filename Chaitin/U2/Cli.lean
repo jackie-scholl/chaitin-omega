@@ -12,10 +12,10 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
   (`Chaitin.U2.countU2`, proved by `countU2_halts` and `countU2_exactBelow`) next to Table 2 of
   Calude & Dinneen (2007), and the binary digits of the partial sums `Ω^k_{U2}`.
 * `u2-best R [t] [td] [fuel]` (or `u2-bounds`, `bounds`) prints the bounds of the combined
-  explorer (`Chaitin.U2.u2Tally`, `omega2_bounds`) with depth at most `R`: a text prefix
+  explorer (`Chaitin.U2.u2Tally`, `Ω_U2_bounds`) with depth at most `R`: a text prefix
   stops when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
 * `u2-run R [t] [td] [fuel] [target]` runs the proved bounds function `u2JobsFrom` with its
-  jobs evaluated in parallel (`omega2_bounds_jobs`, `u2RunValue_eq` in `Chaitin.U2.ParRun`).
+  jobs evaluated in parallel (`Ω_U2_bounds_jobs`, `u2RunValue_eq` in `Chaitin.U2.ParRun`).
 * `u2-chunks-best R t td root [slices] [fuel] [module]` writes a chunked certificate for the job
   value `u2JobVal` (`Chaitin.U2.ChunkGen`) without computing it, for `lake build` to compute
   once (`Chaitin.U2.SliceCmd`), and `u2-estimate-best R [t] [td] [samples]
@@ -76,7 +76,7 @@ def u2BestCmd (R t td fuel : Nat) : IO Unit := do
   printTally R fuel x ms
 
 /-- The proved program, run: `u2JobsFrom fuel E Ed R splits 0` (the weights of `u2RunValue`, by
-`u2RunValue_eq`) with the jobs evaluated in parallel. `omega2_bounds_jobs` proves that its `lo` and `hi` bound
+`u2RunValue_eq`) with the jobs evaluated in parallel. `Ω_U2_bounds_jobs` proves that its `lo` and `hi` bound
 `Ω_U2`. -/
 def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
   let splits := runSplits R target
@@ -85,7 +85,7 @@ def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
   let (x, ms) ← timed (·.halt == 0) fun _ =>
     u2RunValue fuel (u2Thresh R t) (u2Thresh R td) R splits
   printTally R fuel x ms
-  IO.println s!"  by omega2_bounds_jobs (in Chaitin.U2) on u2JobsFrom {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (runSplits {R} {target}) 0, with Lean {Lean.versionString}"
+  IO.println s!"  by Ω_U2_bounds_jobs (in Chaitin.U2) on u2JobsFrom {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (runSplits {R} {target}) 0, with Lean {Lean.versionString}"
 
 /-! ### The frontier of `u2-chunks-best` and `u2-estimate-best` -/
 

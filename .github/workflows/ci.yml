@@ -43,7 +43,7 @@ jobs:
           fi
 
       # The compiled `omega` binary runs the proved bounds function and prints the bounds that
-      # `Chaitin.U2.CliTests.omega2_bounds_run_40` (in `ChaitinTest/U2/Cli.lean`) proves.
+      # `Chaitin.U2.CliTests.Ω_U2_bounds_run_40` (in `ChaitinTest/U2/Cli.lean`) proves.
       - name: omega u2-run 40
         run: |
           set -o pipefail

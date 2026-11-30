@@ -21,7 +21,7 @@ At a read past `d` and at a run still going, a check `dead` may show that the ru
 
 An open prefix of `k` bits adds its full weight `2^{r-k}` to the upper bound: text prefixes
 with fewer than 4 bits left (`Tally.text`), and data prefixes of `r` bits whose run still
-wants to read (`Tally.dhi`). The soundness proof is `Chaitin.U2.omega2_bounds_plain`.
+wants to read (`Tally.dhi`). The soundness proof is `Chaitin.U2.Ω_U2_bounds_plain`.
 
 The kernel evaluates `exploreT` for the certificates checked by `decide +kernel`.
 -/
@@ -137,17 +137,17 @@ def u2TallyPlainDeadWith (T budget fuel r : Nat) : Tally :=
 /-- `u2TallyPlainDeadWith` with the default cap and budget of `deadFrom`. -/
 def u2TallyPlainDead (fuel r : Nat) : Tally := u2TallyPlainDeadWith deadCap deadBudget fuel r
 
-/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_plain_dead_with`). -/
+/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.Ω_U2_bounds_plain_dead_with`). -/
 def u2BoundsPlainDeadWith (T budget fuel r : Nat) : Nat × Nat :=
   let t := u2TallyPlainDeadWith T budget fuel r
   (t.lo 1, t.hi 1)
 
-/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_plain`). -/
+/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.Ω_U2_bounds_plain`). -/
 def u2BoundsPlain (fuel r : Nat) : Nat × Nat :=
   let t := u2TallyPlain fuel r
   (t.lo 1, t.hi 1)
 
-/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.omega2_bounds_plain_dead`). -/
+/-- `(lo, hi)`: `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` (`Chaitin.U2.Ω_U2_bounds_plain_dead`). -/
 def u2BoundsPlainDead (fuel r : Nat) : Nat × Nat := u2BoundsPlainDeadWith deadCap deadBudget fuel r
 
 end Chaitin.U2

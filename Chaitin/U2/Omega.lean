@@ -9,7 +9,7 @@ import Chaitin.U2.RunFacts
 bits is a word of `4k + m` bits. The domain of U2 is prefix-free (`halts_prefixFree`), so the
 generic facts about `tailOf` in `Chaitin.Computability.Kraft` apply: the mass below a prefix is at
 most its weight. No word starting with the bit `0` is a program, so `Ω_U2 ≤ 1/2`
-(`omega2_le_half`).
+(`Ω_U2_le_half`).
 -/
 
 open scoped ENNReal
@@ -151,12 +151,12 @@ theorem not_halts_false_append (u : Word) : ¬ Halts ([false] ++ u) :=
   not_halts_of_parse_none parse_false u
 
 /-- The words of U2 start with `1`, so `Ω_U2` is at most the weight of `[true]`. -/
-theorem omega2_le_half : Ω_U2 ≤ 2⁻¹ := by
+theorem Ω_U2_le_half : Ω_U2 ≤ 2⁻¹ := by
   rw [Ω_U2, tailOf_eq, ite_eq_right not_halts_nil, List.nil_append, List.nil_append,
     tailOf_of_dead not_halts_false_append, zero_add, zero_add]
   simpa [weight] using tailOf_le_weight halts_prefixFree [true]
 
-theorem omega2_lt_one : Ω_U2 < 1 :=
-  omega2_le_half.trans_lt (ENNReal.inv_lt_one.2 ENNReal.one_lt_two)
+theorem Ω_U2_lt_one : Ω_U2 < 1 :=
+  Ω_U2_le_half.trans_lt (ENNReal.inv_lt_one.2 ENNReal.one_lt_two)
 
 end Chaitin.U2
