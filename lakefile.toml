@@ -97,6 +97,26 @@ name = "ChaitinReadme"
 roots = ["ChaitinFileTest.Readme"]
 needs = ["readme"]
 
+# The challenge of `lake comparator`: the headline statements and every definition they use,
+# restated from scratch over Mathlib alone, with `sorry` for each proof. Not built by default.
+[[lean_lib]]
+name = "Challenge"
+
+# The tests of the comparator: `lake build ComparatorTest` runs `lake comparator` on the challenge
+# and the project, and on the wrong challenges and solutions in `ComparatorCases/`.
+[[lean_lib]]
+name = "ComparatorCases"
+globs = ["ComparatorCases.+"]
+
+[[input_file]]
+name = "comparatorConfig"
+path = "comparator.json"
+text = true
+
+[[lean_lib]]
+name = "ComparatorTest"
+needs = ["Challenge", "ComparatorCases", "Statements", "comparatorConfig"]
+
 # U2 certificates too slow for the default build: `lake build ChaitinDeep`. One module per
 # certificate, so that Lake checks them in parallel. Listed after `Certificates`, so it owns them.
 [[lean_lib]]

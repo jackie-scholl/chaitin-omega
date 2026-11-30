@@ -36,16 +36,17 @@ instance : ToExpr Weights where
     toExpr t.dlo, toExpr t.dhi]
   toTypeExpr := mkConst ``Weights
 
-/-- The value of a closed `e : Weights`, compiled and evaluated once, as `nativeEqTrue` does for a
-`Bool`. Copied from `Lean.Meta.nativeEqTrue` (`src/lean/Lean/Meta/Native.lean`) of Lean 4.36.0:
-the build fails on another version until it is compared again (`evalWeightsCheckedOn`). -/
-unsafe def evalWeights (e : Expr) : MetaM Weights := do
+/-- The value of a closed `e : ty`, compiled and evaluated once, as `nativeEqTrue` does for a
+`Bool` (`tac` names the auxiliary definition, `cmd` the command in errors). Copied from
+`Lean.Meta.nativeEqTrue` (`src/lean/Lean/Meta/Native.lean`) of Lean 4.36.0: the build fails on
+another version until it is compared again (`evalWeightsCheckedOn`). -/
+unsafe def evalNative (α : Type) (tac : Name) (cmd : String) (ty e : Expr) : MetaM α := do
   withoutModifyingEnv do
-    let auxDeclName ← mkAuxDeclName <| `_native ++ `u2_slice ++ `decl
+    let auxDeclName ← mkAuxDeclName <| `_native ++ tac ++ `decl
     let decl := Declaration.defnDecl {
       name := auxDeclName
       levelParams := []
-      type := mkConst ``Weights
+      type := ty
       value := e
       hints := .abbrev
       safety := .safe
@@ -57,11 +58,15 @@ unsafe def evalWeights (e : Expr) : MetaM Weights := do
       withOptions (Compiler.compiler.relaxedMetaCheck.set · true) do
         addAndCompile decl
     catch ex =>
-      throwError m!"`u2_slice%` failed. Error: {ex.toMessageData}"
+      throwError m!"`{cmd}` failed. Error: {ex.toMessageData}"
     try
-      evalConst Weights auxDeclName
+      evalConst α auxDeclName
     catch ex =>
-      throwError m!"`u2_slice%` failed: could not evaluate the term. Error: {ex.toMessageData}"
+      throwError m!"`{cmd}` failed: could not evaluate the term. Error: {ex.toMessageData}"
+
+/-- The value of a closed `e : Weights`, compiled and evaluated once (`evalNative`). -/
+unsafe def evalWeights (e : Expr) : MetaM Weights :=
+  evalNative Weights `u2_slice "u2_slice%" (mkConst ``Weights) e
 
 /-- The Lean version whose `Lean.Meta.nativeEqTrue` `evalWeights` was last compared with. -/
 def evalWeightsCheckedOn : String := "4.36.0"
@@ -143,10 +148,36 @@ unsafe def recheckSlice (ax : Name) : MetaM Unit := do
     throwError m!"{ax} states the wrong value:{indentExpr ty}\nThe slice evaluates to\
       {indentExpr (toExpr v)}"
 
+/-- Whether `n` has the form of the names of `native_decide`'s axioms,
+`…._native.native_decide.ax_<k>`. -/
+def isNativeAxiomName : Name → Bool
+  | .str (.str (.str _ "_native") "native_decide") s => s.startsWith "ax_"
+  | _ => false
+
+/-- Fails unless the axiom `ax` states what `native_decide` states of a term that evaluates to
+`true`: an axiom with no universe parameters whose statement is `e = true`
+(`Lean.Meta.nativeEqTrue`) for a closed `e : Bool` that evaluates to `true` when compiled again
+(`evalNative`). -/
+unsafe def recheckNative (ax : Name) : MetaM Unit := do
+  let .axiomInfo info ← getConstInfo ax | throwError m!"{ax} is not an axiom"
+  let ty := info.type
+  let bad {α : Type} : MetaM α :=
+    throwError m!"{ax} does not state `e = true` of a closed `e` as `native_decide` does:\
+      {indentExpr ty}"
+  unless info.levelParams.isEmpty && !info.isUnsafe do bad
+  unless ty.isAppOfArity ``Eq 3 && ty.getAppFn == mkConst ``Eq [1] &&
+    ty.appFn!.appFn!.appArg! == mkConst ``Bool && ty.appArg! == mkConst ``Bool.true do bad
+  let e := ty.appFn!.appArg!
+  if e.hasFVar || e.hasMVar || e.hasLevelParam || e.hasSorry || e.hasLooseBVars then bad
+  unless ← evalNative Bool `native_decide "native_decide" (mkConst ``Bool) e do
+    throwError m!"{ax} states `e = true`, but `e` evaluates to `false`:{indentExpr e}"
+
 /-- `#u2_recheck thm` evaluates again the slice of every axiom of `u2_slice%` (named as
 `isSliceAxiomName` says) that `thm` depends on, and fails unless each states exactly what
-`u2_slice%` would state for it (`recheckSlice`). It lists the other axioms, which it does not
-check. -/
+`u2_slice%` would state for it (`recheckSlice`); and it evaluates again the term of every axiom
+of `native_decide` (named as `isNativeAxiomName` says), and fails unless each states `e = true`
+of a closed `e` that evaluates to `true` (`recheckNative`). It lists the other axioms, which it
+does not check. -/
 syntax (name := u2Recheck) "#u2_recheck " ident : command
 
 /-- The elaborator of `#u2_recheck`. -/
@@ -156,9 +187,13 @@ syntax (name := u2Recheck) "#u2_recheck " ident : command
     let c ← realizeGlobalConstNoOverloadWithInfo id
     let axs := (← collectAxioms c).qsort Name.lt
     let (slices, others) := axs.partition isSliceAxiomName
+    let (natives, others) := others.partition isNativeAxiomName
     for ax in slices do
       withDeclNameForAuxNaming ax (recheckSlice ax)
+    for ax in natives do
+      withDeclNameForAuxNaming ax (recheckNative ax)
     logInfo m!"{c}: rechecked {slices.size} axioms of `u2_slice%`: {slices.toList}\n\
+      rechecked {natives.size} axioms of `native_decide`: {natives.toList}\n\
       other axioms, not rechecked: {others.toList}"
 
 end Chaitin.U2.SliceCmd

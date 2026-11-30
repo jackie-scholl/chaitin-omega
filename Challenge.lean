@@ -1,0 +1,272 @@
+module
+
+public import Mathlib.Data.Set.Card
+public import Mathlib.NumberTheory.Real.Irrational
+public import Challenge.Binary
+public import Challenge.Core
+public import Challenge.KraftChaitin
+public import Challenge.Theory
+
+/-!
+# The challenge: the headline statements over Mathlib alone
+
+This file and the modules of `Challenge/` import Mathlib and nothing of the project. They define,
+from scratch and under the project's names, everything the headline theorems state: the machine
+U2 (`Challenge/Core.lean`, copied from `Chaitin/U2/Syntax.lean` and `Chaitin/U2/Machine.lean`),
+words and their weights, binary digits, machines as partial functions, prefix complexity,
+Martin-Löf tests and the fair-coin measure (`Challenge/Theory.lean`, `Challenge/Binary.lean`,
+`Challenge/KraftChaitin.lean`), and here `Ω_U2` and U2 as a partial function. Then they state
+each headline theorem with `sorry`. The modules follow the project's where it matters: a
+definition with a numeral of `ℝ≥0∞` or `ℝ` gets an auxiliary proof named after the first such
+definition of its module, and the core imports no Mathlib, whose instances would change its
+terms.
+
+`lake comparator` (configured by `comparator.json`) checks that the project proves exactly
+these statements: that each theorem of `comparator.json` has, in the project, the same statement
+as here, that every definition that statement uses is the same declaration here and in the
+project (the same name, type and body, recursively down to Mathlib and Lean's core), and that its
+proof uses no axiom outside the list there. See "How results are trusted" in the README.
+
+Three kinds of declarations here are not definitions to compare:
+* the functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,
+  `u2RunValue`, `countU2`, `aDead`) are holes, `sorry` here, listed in `definition_names`: the
+  comparator checks only their types. The theorems about them hold for the project's
+  definitions, whatever these are; `Ω_U2_bounds_56` and the prefixes do not mention them.
+* the theorem that a definition uses (`HaltsWith.unique`, inside `Uf`) is stated with `sorry`
+  and listed in `theorem_names`, so only its statement is compared.
+* the axiom that `native_decide` adds to `Ω_U2_bounds_56` is stated here and listed in
+  `permitted_axioms`, so the project's axiom must state exactly this; `#u2_recheck
+  Chaitin.U2.Ω_U2_bounds_56` (`ChaitinTest/U2/Recheck.lean`) evaluates it again.
+-/
+
+@[expose] public section
+
+open scoped ENNReal
+
+namespace Chaitin
+
+/-- The number `∑ bₙ 2^{-(n+1)}` with binary digits `b`. -/
+noncomputable def bitsValue (b : ℕ → Bool) : ℝ≥0∞ := ∑' n, if b n then 2⁻¹ ^ (n + 1) else 0
+
+end Chaitin
+
+namespace Chaitin.U2
+
+/-! ## `Ω_U2` and U2 as a partial function -/
+
+/-- Chaitin's halting probability of U2. -/
+noncomputable def Ω_U2 : ℝ≥0∞ := tailOf Halts []
+
+/-- `w` halts on U2, and at the `%` that halts it, register `a` holds `y`. -/
+def HaltsWith (w : Word) (y : ℕ) : Prop :=
+  ∃ P d, decode w = some (P, d) ∧
+    ∃ n c, run P n (P.start d) = .next c ∧ U2.step P c = .halt ∧ c.get 0 = y
+
+theorem HaltsWith.unique {w : Word} {y y' : ℕ} (h : HaltsWith w y) (h' : HaltsWith w y') :
+    y = y' := sorry
+
+/-- U2's halting behaviour. -/
+def haltSpec : HaltSpec := ⟨HaltsWith, HaltsWith.unique⟩
+
+/-- U2 as a partial function: defined exactly when `w` halts, with value register `a` at the
+halt. -/
+noncomputable def Uf : Word →. ℕ := haltSpec.fn
+
+/-- The function a U2 text `t` computes: U2 on `t` followed by the data `encIn n`. -/
+noncomputable def evalNat (t : Text) : ℕ →. ℕ := fun n => Uf (t.toBits ++ encIn n)
+
+theorem dom_Uf {w : Word} : (Uf w).Dom ↔ Halts w := sorry
+
+theorem mem_Uf {w : Word} {m : ℕ} : m ∈ Uf w ↔ HaltsWith w m := sorry
+
+open Chaitin.AIT in
+theorem haltingProb_Uf : haltingProb Uf = Ω_U2 := sorry
+
+/-! ## Bounds on `Ω_U2` -/
+
+/-- The bounds of the combined explorer, in units of `2^{-R}`: a hole. -/
+def u2Bounds (fuel R E Ed : Nat) : Nat × Nat := sorry
+
+/-- Whatever `u2Bounds` returns bounds `Ω_U2`. -/
+theorem Ω_U2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo, hi)) :
+    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := sorry
+
+/-- The statement of the axiom that `native_decide` adds to `Ω_U2_bounds_56`: the value of
+`u2Bounds 1000 56 0 0`, with the raw literals that the elaboration of `Ω_U2_bounds 1000 56 0 0 _ _`
+leaves in the pair. -/
+axiom Ω_U2_bounds_56._native.native_decide.ax_1_1 :
+  decide (u2Bounds 1000 56 0 0 = (nat_lit 4521910968407822, nat_lit 4521910968410092)) = true
+
+/-- Every word of at most 56 bits: the deepest certificate of the default build. -/
+theorem Ω_U2_bounds_56 :
+    (4521910968407822 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410092 / 2 ^ 56 := sorry
+
+/-- A certificate checked by the kernel alone. -/
+theorem Ω_U2_bounds_plain_20 :
+    (65800 : ℝ≥0∞) / 2 ^ 20 ≤ Ω_U2 ∧ Ω_U2 ≤ 65858 / 2 ^ 20 := sorry
+
+/-- The first 44 bits of `Ω_U2`. -/
+theorem Ω_U2_pre_44 :
+    binPrefix Ω_U2 44 = numeral 44 0b00010000000100001010011101110000111110100101 := sorry
+
+/-- The first 40 bits of `Ω_U2` are the 40 that Calude & Dinneen (2007, §6) claim. -/
+theorem Ω_U2_pre_40 : binPrefix Ω_U2 40 = numeral 40 0b0001000000010000101001110111000011111010 :=
+  sorry
+
+/-- The weights of the jobs from `a` on: a hole. -/
+def u2JobsFrom (fuel E Ed R : Nat) (splits : List (List Nat)) (a : Nat) : Weights := sorry
+
+/-- What `omega u2-run` computes: a hole. -/
+def u2RunValue (fuel E Ed R : Nat) (splits : List (List Nat)) : Tally := sorry
+
+/-- Whatever `u2JobsFrom` returns bounds `Ω_U2`. -/
+theorem Ω_U2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : Weights}
+    {lo hi : Nat} (h : u2JobsFrom fuel E Ed R splits 0 = t) (hlo : t.lo potD = lo)
+    (hhi : t.hi potD = hi) :
+    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := sorry
+
+/-- `omega u2-run` computes the weights of `u2JobsFrom … 0`. -/
+theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
+    (u2RunValue fuel E Ed R splits).weights = u2JobsFrom fuel E Ed R splits 0 := sorry
+
+/-! ## Halting counts -/
+
+/-- The number of halting words of each length from 0 to 32 bits, as Table 2 gives them. -/
+theorem halts_table2_counts :
+    (List.range 33).map (fun L => {w : Word | w.length = L ∧ Halts w}.ncard) =
+      [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10,
+        72, 0, 40, 20] := sorry
+
+/-- The 8 halting words of 20 bits. -/
+theorem halts_table2_20 :
+    let L := [Text.toBits (Text.ofString "+a,a%"), Text.toBits (Text.ofString "+a,b%"),
+      Text.toBits (Text.ofString "+a,0%"), Text.toBits (Text.ofString "+a,1%"),
+      Text.toBits (Text.ofString "&a,a%"), Text.toBits (Text.ofString "&a,b%"),
+      Text.toBits (Text.ofString "&a,0%"), Text.toBits (Text.ofString "&a,1%")]
+    L.Nodup ∧ ∀ w, w.length = 20 ∧ Halts w ↔ w ∈ L := sorry
+
+/-- The 4 halting words of 24 bits. -/
+theorem halts_table2_24 :
+    let L := [Text.toBits (Text.ofString "+a,10%"), Text.toBits (Text.ofString "+a,11%"),
+      Text.toBits (Text.ofString "&a,10%"), Text.toBits (Text.ofString "&a,11%")]
+    L.Nodup ∧ ∀ w, w.length = 24 ∧ Halts w ↔ w ∈ L := sorry
+
+/-- The 10 halting words of 28 bits. -/
+theorem halts_table2_28 :
+    let L := [Text.toBits (Text.ofString "+a,100%"), Text.toBits (Text.ofString "+a,101%"),
+      Text.toBits (Text.ofString "+a,110%"), Text.toBits (Text.ofString "+a,111%"),
+      Text.toBits (Text.ofString "=a,1,a%"), Text.toBits (Text.ofString "=a,1,b%"),
+      Text.toBits (Text.ofString "&a,100%"), Text.toBits (Text.ofString "&a,101%"),
+      Text.toBits (Text.ofString "&a,110%"), Text.toBits (Text.ofString "&a,111%")]
+    L.Nodup ∧ ∀ w, w.length = 28 ∧ Halts w ↔ w ∈ L := sorry
+
+/-- The counter that `omega u2-table` runs: a hole. -/
+def countU2 (maxLen fuel : Nat) : Counts := sorry
+
+/-- `1` if the instruction at `c` is `=`. -/
+def eqAt (P : Program) (c : Config) : Nat :=
+  match P.body[c.pc]? with
+  | some (.eq _ _ _) => 1
+  | _ => 0
+
+/-- The executions of `=` among the first `n` steps of the run from `c`. -/
+def eqsRun (P : Program) : Nat → Config → Nat
+  | 0, _ => 0
+  | n + 1, c =>
+    match step P c with
+    | .next c' => eqAt P c + eqsRun P n c'
+    | _ => 0
+
+/-- `w` halts, and its run executes `=` exactly `e` times. -/
+def HaltEqs (w : Word) (e : Nat) : Prop :=
+  ∃ P d n, decode w = some (P, d) ∧ run P n (P.start d) = .halt ∧ eqsRun P n (P.start d) = e
+
+/-- With no undecided run, the counts of `countU2` are the numbers of halting words. -/
+theorem countU2_halts {R fuel : Nat} (h : (countU2 R fuel).unknown.all (· == 0) = true) :
+    (countU2 R fuel).halts.toList =
+      (List.range (R + 1)).map fun L => {w : Word | w.length = L ∧ Halts w}.ncard := sorry
+
+/-- Every count below `exactBelow` is exact. -/
+theorem countU2_exactBelow {R fuel L : Nat} (hL : L ≤ R) (h : L < (countU2 R fuel).exactBelow) :
+    (countU2 R fuel).halts.getD L 0 = {w : Word | w.length = L ∧ Halts w}.ncard := sorry
+
+/-- `maxEqs` is the most executions of `=` in a halting run of up to `L` bits. -/
+theorem countU2_maxEqs {R fuel L : Nat} (hL : L ≤ R)
+    (hu : ∀ k ≤ L, (countU2 R fuel).unknown.getD k 0 = 0) :
+    (∀ w e, w.length ≤ L → HaltEqs w e → e ≤ (countU2 R fuel).maxEqs) ∧
+      ((countU2 R fuel).maxEqs = 0 ∨
+        ∃ w, w.length ≤ R ∧ HaltEqs w (countU2 R fuel).maxEqs) := sorry
+
+/-- The dead check of the counter: a hole. -/
+def aDead (P : Program) (budget pc : Nat) (regs : Array Nat) : Bool := sorry
+
+/-- The dead check is sound. -/
+theorem aDead_sound {P : Program} {budget pc : Nat} {regs : Array Nat}
+    (h : aDead P budget pc regs = true) (input : List Bool) (m : Nat) :
+    run P m ⟨pc, regs, input⟩ ≠ .halt := sorry
+
+end Chaitin.U2
+
+/-! ## Universality -/
+
+namespace Chaitin.U2.Universal
+
+open Chaitin.U2
+
+/-- U2 is a universal Turing machine: the functions computed by U2 texts are exactly the
+partial computable functions. -/
+theorem turing_universal_iff (g : ℕ →. ℕ) : Partrec g ↔ ∃ t : Text, evalNat t = g := sorry
+
+/-- U2 is a universal prefix-free machine. -/
+theorem ait_universal_iff (C : Word →. ℕ) :
+    (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔ ∃ σ : Text, ∀ x, Uf (σ.toBits ++ x) = C x :=
+  sorry
+
+/-- U2's texts are an acceptable numbering. -/
+theorem acceptable :
+    (∃ comp : Nat.Partrec.Code → Text, Primrec comp ∧ ∀ c, evalNat (comp c) = c.eval) ∧
+      ∃ dec : Text → Nat.Partrec.Code, Primrec dec ∧ ∀ t, (dec t).eval = evalNat t := sorry
+
+open Chaitin.AIT in
+/-- The invariance theorem. -/
+theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
+    ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 4 * σ.length := sorry
+
+end Chaitin.U2.Universal
+
+/-! ## Randomness -/
+
+namespace Chaitin.U2
+
+open Chaitin.AIT Chaitin.Random
+
+/-- Chaitin's theorem: the first `n` bits of `Ω_U2` have prefix complexity at least `n - c`. -/
+theorem exists_le_K_binPrefix_Ω_U2_add :
+    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (binPrefix Ω_U2 n)) + c := sorry
+
+/-- `Ω_U2` is Martin-Löf random. -/
+theorem omega_mlRandom : MLRandom (binBit Ω_U2) := sorry
+
+/-- `Ω_U2` is Martin-Löf random, against the fair-coin measure. -/
+theorem omega_mlRandom_cantor (V : ℕ → List Bool → Prop)
+    (re : REPred fun p : ℕ × List Bool => V p.1 p.2)
+    (small : ∀ k, cantor {x | ∃ n, V k (prefixOf x n)} ≤ 2⁻¹ ^ k) :
+    binBit Ω_U2 ∉ ⋂ k, {x | ∃ n, V k (prefixOf x n)} := sorry
+
+/-- The Levin–Schnorr theorem for U2. -/
+theorem mlRandom_iff_K {x : ℕ → Bool} :
+    MLRandom x ↔ ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (prefixOf x n)) + c := sorry
+
+theorem Ω_U2_pos : 0 < Ω_U2 := sorry
+
+theorem binBit_Ω_U2_not_computable : ¬ Computable (binBit Ω_U2) := sorry
+
+theorem Ω_U2_irrational : Irrational Ω_U2.toReal := sorry
+
+theorem Ω_U2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k := sorry
+
+/-- `binBit Ω_U2` is the only bit sequence whose binary value is `Ω_U2`. -/
+theorem eq_binBit_Ω_U2_of_bitsValue {b : ℕ → Bool} (h : bitsValue b = Ω_U2) : b = binBit Ω_U2 :=
+  sorry
+
+end Chaitin.U2

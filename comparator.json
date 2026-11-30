@@ -1,0 +1,53 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Statements",
+  "theorem_names": [
+    "Chaitin.U2.HaltsWith.unique",
+    "Chaitin.U2.dom_Uf",
+    "Chaitin.U2.mem_Uf",
+    "Chaitin.U2.haltingProb_Uf",
+    "Chaitin.U2.Ω_U2_bounds",
+    "Chaitin.U2.Ω_U2_bounds_56",
+    "Chaitin.U2.Ω_U2_bounds_plain_20",
+    "Chaitin.U2.Ω_U2_pre_44",
+    "Chaitin.U2.Ω_U2_pre_40",
+    "Chaitin.U2.Ω_U2_bounds_jobs",
+    "Chaitin.U2.u2RunValue_eq",
+    "Chaitin.U2.halts_table2_counts",
+    "Chaitin.U2.halts_table2_20",
+    "Chaitin.U2.halts_table2_24",
+    "Chaitin.U2.halts_table2_28",
+    "Chaitin.U2.countU2_halts",
+    "Chaitin.U2.countU2_exactBelow",
+    "Chaitin.U2.countU2_maxEqs",
+    "Chaitin.U2.aDead_sound",
+    "Chaitin.U2.Universal.turing_universal_iff",
+    "Chaitin.U2.Universal.ait_universal_iff",
+    "Chaitin.U2.Universal.acceptable",
+    "Chaitin.U2.Universal.K_invariance",
+    "Chaitin.U2.exists_le_K_binPrefix_Ω_U2_add",
+    "Chaitin.U2.omega_mlRandom",
+    "Chaitin.U2.omega_mlRandom_cantor",
+    "Chaitin.U2.mlRandom_iff_K",
+    "Chaitin.U2.Ω_U2_pos",
+    "Chaitin.U2.binBit_Ω_U2_not_computable",
+    "Chaitin.U2.Ω_U2_irrational",
+    "Chaitin.U2.Ω_U2_ne_dyadic",
+    "Chaitin.U2.eq_binBit_Ω_U2_of_bitsValue",
+    "Chaitin.Random.coverMeasure_eq",
+    "Chaitin.AIT.exists_kraftChaitin_machine"
+  ],
+  "definition_names": [
+    "Chaitin.U2.u2Bounds",
+    "Chaitin.U2.u2JobsFrom",
+    "Chaitin.U2.u2RunValue",
+    "Chaitin.U2.countU2",
+    "Chaitin.U2.aDead"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice",
+    "Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1"
+  ]
+}

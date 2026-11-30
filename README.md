@@ -28,8 +28,12 @@ a proof of non-halting.
   Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_binPrefix_Ω_U2_add`; Chaitin 1975) on the way, and so
   irrational (`Ω_U2_irrational`).
 
-To audit the statements, read `Statements.lean`: it restates each headline theorem with
-the definitions unfolded, prints the definitions it uses and pins the axioms of each theorem.
+To audit the statements, read `Challenge.lean` and the modules in `Challenge/`, which import
+Mathlib and nothing of the project: they define what the statements use from scratch and state
+each headline theorem with `sorry`, and `lake comparator` checks that the project proves exactly
+these statements (see [How results are trusted](#how-results-are-trusted)). `Statements.lean`
+restates them inside the project, with the definitions unfolded, the definitions printed and the
+axioms of each theorem pinned.
 
 The approach follows the BB(5)/BB(6) proofs: executable deciders with soundness proofs, run by
 `decide`/`native_decide` or as proved programs, with hand proofs for programs the deciders can't
@@ -77,8 +81,55 @@ depends on, Mathlib included, and `nanoda_bin c.json` checks it, where `c.json` 
 `u2_slice%` axioms, which it accepts without evaluating them. An axiom named like a `u2_slice%`
 one could be written by hand, so `#u2_recheck <theorem>` (in `ChaitinCert`) evaluates again the
 slice of each `…._native.u2_slice.ax_<k>` axiom the theorem depends on and fails unless the
-axiom states exactly what `u2_slice%` would state; it lists the other axioms, which it does not
-check (`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0`).
+axiom states exactly what `u2_slice%` would state. It also compiles and evaluates again the term
+`e` of each `…._native.native_decide.ax_<k>` axiom, and fails unless the axiom states `e = true`
+of a closed `e` that evaluates to `true`; it lists the other axioms, which it does not check
+(`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0` and `Ω_U2_bounds_56`).
+
+**The statements, checked from outside the project.** `Statements.lean` elaborates inside the
+project, so a notation, macro, elaborator or instance of the project could change what it
+states. `Challenge.lean` does not: it and `Challenge/` import Mathlib and nothing of the project
+(`Challenge/Core.lean`, the machine, imports nothing at all, as `ChaitinCore` imports no
+Mathlib). They copy the definitions the headline statements use, under the project's names: the
+machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halts`, `Ω_U2`,
+`binBit`, `binPrefix`, `numeral`, `Uf`, `K`, `haltingProb`, `MLTest`, `coverMeasure`, `cantor`,
+`encIn`, `Text.toBits`, …; then they state the headline theorems with `sorry`: the bounds
+(`Ω_U2_bounds_56`, `Ω_U2_bounds_plain_20`, the soundness theorems `Ω_U2_bounds` and
+`Ω_U2_bounds_jobs`, `u2RunValue_eq`), the prefixes `Ω_U2_pre_44` and `Ω_U2_pre_40`, Table 2 and
+the counts of `countU2`, universality (`turing_universal_iff`, `ait_universal_iff`,
+`acceptable`, `K_invariance`), randomness (`exists_le_K_binPrefix_Ω_U2_add`, `omega_mlRandom`,
+`omega_mlRandom_cantor`, `mlRandom_iff_K`), irrationality and Kraft–Chaitin; `comparator.json`
+lists them. Lean's comparator then checks the project against them:
+
+```
+lake comparator                           # on Linux, sandboxed by bubblewrap
+lake comparator --inadvisably-no-sandbox  # elsewhere, trusting the project's build
+lake build ComparatorTest                 # the same check, then the cases it must reject
+```
+
+It exports the two environments with `leanexport` and checks, without loading the project's
+`.olean`s into its own process, that each theorem of `comparator.json` has in `Statements` the
+statement it has in `Challenge`, as a term; that every constant the statements use, recursively,
+is the same declaration (name, universe parameters, type and value) in both, down to Mathlib and
+Lean's core; that the proofs use only the axioms `propext`, `Classical.choice`, `Quot.sound` and
+the `native_decide` axiom of `Ω_U2_bounds_56`, whose statement `Challenge.lean` gives,
+`decide (u2Bounds 1000 56 0 0 = (…, …)) = true`; and that the kernel accepts the project's
+export. A forged axiom, of that name but another statement or of another name, is rejected;
+`#u2_recheck Ω_U2_bounds_56` evaluates the permitted one again. `lake build ComparatorTest`
+(`ComparatorTest.lean`) runs the comparator on exports of `Challenge` and `Statements`, then on
+the cases of `ComparatorCases/`: a bound off by one, an `Ω_U2` summed over other words, a forged
+axiom and an axiom not permitted, each of which it must reject.
+
+What this does not check: that the challenge's definitions mean what they should (they are
+the project's, and must be read: the machine against Calude and Dinneen's description, the rest
+against the textbook notions); the functions that the bounds and counts are computed with
+(`u2Bounds`, `u2JobsFrom`, `u2RunValue`, `countU2`, `aDead`), which are holes of the challenge,
+checked by type only, so that the theorems about them hold whatever they compute, while
+`Ω_U2_bounds_56` and the prefixes do not mention them; the theorem that `Uf` uses,
+`HaltsWith.unique`, checked by statement only; the evaluation behind the `native_decide` axiom,
+which only `#u2_recheck` redoes; Mathlib and Lean themselves; and, without the sandbox, that
+building the project did not tamper with the exports. Theorems outside `comparator.json`, such as
+the chunked certificates and `paper_partial_sums` in the tests, are not covered.
 
 **Terms.** *Depth `r`*: every program text of up to `r` bits is explored. *Precision*:
 `-log2(hi - lo)` of the bounds. *Fixed bits*: the leading bits that `lo` and `hi` share;
@@ -107,6 +158,11 @@ The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the
 * `ChaitinCoreTests`: `ChaitinFileTest/Core.lean`, the checks of the core, rerun whenever
   `lakefile.toml` changes.
 * `ChaitinReadme`: `ChaitinFileTest/Readme.lean`, rerun whenever `README.md` changes.
+* `Challenge`: `Challenge.lean` and `Challenge/`, the headline statements over Mathlib alone, for
+  `lake comparator`; not in the default build, as its proofs are `sorry`.
+* `ComparatorTest`: `ComparatorTest.lean`, which runs the comparator on the challenge and on the
+  cases of the library `ComparatorCases` (`ComparatorCases/`), which it must reject; not in the
+  default build: `lake build ComparatorTest`.
 * `ChaitinDeep`: the slow kernel-checked certificates at depth 44 in `Certificates/Deep/`, not
   in the default build.
 * `ChaitinChunks`: chunked certificates written by `omega u2-chunks-best` in
@@ -123,6 +179,7 @@ lake exe cache get                  # Mathlib's compiled files, once
 lake build                          # the libraries, the certificates and omega
 lake test                           # the tests
 lake lint                           # Batteries' linters
+lake build ComparatorTest           # the statements against Challenge.lean, by lake comparator
 lake exe omega u2-table 40          # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-best 40           # the combined explorer: every bound at once, depth ≤ 40
 lake exe omega u2-run 40            # the proved bounds function at depth 40, jobs in parallel
@@ -160,6 +217,9 @@ lake build ChaitinDeep                  # the kernel-checked certificates at dep
   `Certificates/Deep/` those of `ChaitinDeep`, and in `Certificates/Chunks/` the chunked ones that
   `omega u2-chunks-best` writes (`ChaitinChunks`).
 * `Statements.lean`: the headline statements, for an auditor.
+* `Challenge.lean`, `Challenge/`, `comparator.json`: the headline statements over Mathlib alone,
+  and the configuration of `lake comparator`; `ComparatorTest.lean` and `ComparatorCases/`: its
+  tests.
 * `ChaitinTest/`: the tests, with their helpers in `ChaitinTest/Helpers.lean` and the small
   chunked certificate in `ChaitinTest/Chunks/`.
 * `ChaitinFileTest/`: the tests that read `lakefile.toml` and `README.md`, each a library of its
