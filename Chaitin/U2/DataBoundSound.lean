@@ -3,7 +3,7 @@ module
 public import Chaitin.U2.DataBound
 public import Chaitin.U2.DeadSound
 public import Chaitin.U2.HaltMass
-public import Chaitin.U2.Brackets
+public import Chaitin.Computability.Brackets
 
 /-!
 # Soundness of the data-mode bounds

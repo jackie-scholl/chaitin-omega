@@ -3,7 +3,7 @@ module
 public import Chaitin.U2.Omega
 public import Chaitin.U2.Explore
 public import Chaitin.U2.DeadSound
-public import Chaitin.U2.Brackets
+public import Chaitin.Computability.Brackets
 
 /-!
 # Soundness of the plain U2 explorer
@@ -16,7 +16,7 @@ does the same with `deadFrom`. The steps:
   over the 16 symbols, since no word ends inside a symbol (`not_halts_partial`), and the 4 bits
   of a symbol parse as `feed` reads it (`foldlM_toBits`, `Chaitin.U2.ParseFacts`);
 * `Tally.Bounds`: what a tally (`Chaitin.U2.Tally`, in units of `2^{-n} / D`) bounds below a
-  prefix (`Chaitin.U2.Brackets`), built from the leaves (`bounds_leaf`, `bounds_open`,
+  prefix (`Chaitin.Brackets`), built from the leaves (`bounds_leaf`, `bounds_open`,
   `bounds_dead`) and the splits (`bounds_codes`, `Tally.Bounds.add`); `Ω_U2_bounds_of_tally`
   turns it into bounds on `Ω_U2`.
   The plain explorer uses `D = 1`, the combined one (`Chaitin.U2.BestSound`) `D = potD`;
