@@ -8,9 +8,10 @@ public import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 
 Facts about bit strings that hold for any machine:
 
-* `weight w = 2^{-|w|}`, and `PrefixFree S`: no word of `S` is a proper prefix of another.
-* `kraft`: a prefix-free set of bit strings has mass at most `1`. `PrefixFree S` is Mathlib's
-  `InformationTheory.IsPrefixFree` (`prefixFree_iff`), and the proof is Mathlib's Kraft
+* `weight w = 2^{-|w|}`. Prefix-free sets are Mathlib's `InformationTheory.IsPrefixFree`, here
+  of the set `{w | S w}` of the words satisfying a predicate; `isPrefixFree_iff` states it with
+  `++`: no word of `S` is a proper prefix of another.
+* `kraft`: a prefix-free set of bit strings has mass at most `1`, from Mathlib's Kraft
   inequality.
 * `tailOf S p`: the mass of the words of `S` that extend `p`, bounded by `weight p` when `S` is
   prefix-free (`tailOf_le_weight`) and split over the next bit by `tailOf_eq`.
@@ -22,31 +23,31 @@ open scoped ENNReal
 
 namespace Chaitin
 
+open InformationTheory (IsPrefixFree)
+
 noncomputable section
 
 /-- The weight `2^{-|w|}` of a word: the measure of the sequences that start with `w`. -/
 def weight (w : List Bool) : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ w.length
 
-/-- No word of `S` is a proper prefix of another. -/
-def PrefixFree {α : Type*} (S : List α → Prop) : Prop := ∀ u v, S u → S (u ++ v) → v = []
-
-theorem prefixFree_iff {α : Type*} {S : List α → Prop} :
-    PrefixFree S ↔ InformationTheory.IsPrefixFree {w | S w} := by
+/-- A set of words is prefix-free when no word of it is a proper prefix of another. -/
+theorem isPrefixFree_iff {α : Type*} {S : List α → Prop} :
+    IsPrefixFree {w | S w} ↔ ∀ u v, S u → S (u ++ v) → v = [] := by
   constructor
-  · rintro h x hx _ hy ⟨v, rfl⟩
-    rw [h x v hx hy, List.append_nil]
   · intro h u v hu huv
     simpa using h u hu (u ++ v) huv (List.prefix_append u v)
+  · rintro h x hx _ hy ⟨v, rfl⟩
+    rw [h x v hx hy, List.append_nil]
 
 open Classical in
 /-- **Kraft's inequality** for bit strings, from Mathlib's
 `InformationTheory.IsPrefixFree.finsetSum_one_div_card_pow_length_le_one`. -/
-theorem kraft (S : List Bool → Prop) (hS : PrefixFree S) :
+theorem kraft (S : List Bool → Prop) (hS : IsPrefixFree {w | S w}) :
     ∑' w, (if S w then weight w else 0) ≤ 1 := by
   rw [tsum_eq_iSup_sum]
   refine iSup_le fun F => ?_
-  have hF : InformationTheory.IsPrefixFree ((F.filter S : Finset (List Bool)) : Set (List Bool)) :=
-    (prefixFree_iff.1 hS).anti fun w hw => (Finset.mem_filter.1 hw).2
+  have hF : IsPrefixFree ((F.filter S : Finset (List Bool)) : Set (List Bool)) :=
+    hS.anti fun w hw => (Finset.mem_filter.1 hw).2
   have h := hF.finsetSum_one_div_card_pow_length_le_one
   rw [← Finset.sum_filter, ← ENNReal.ofReal_one]
   refine le_trans (le_of_eq ?_) (ENNReal.ofReal_le_ofReal h)
@@ -91,9 +92,9 @@ theorem tsum_word (f : List Bool → ℝ≥0∞) :
 
 /-! ## Powers of two in `ℝ≥0∞`
 
-These live in the root `ENNReal` namespace: a `Chaitin.ENNReal` would shadow it wherever
-`Chaitin` is open. Mathlib's `pow_le_pow_iff_right_of_lt_one₀` does not apply to `ℝ≥0∞`
-(it needs `PosMulStrictMono`). -/
+Mathlib has none of these. They live in the root `ENNReal` namespace: a `Chaitin.ENNReal` would
+shadow it wherever `Chaitin` is open. Mathlib's `pow_le_pow_iff_right_of_lt_one₀` does not apply
+to `ℝ≥0∞` (it needs `PosMulStrictMono`). -/
 
 theorem _root_.ENNReal.two_pow_mul_inv_two_pow (r : ℕ) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
   rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
@@ -134,14 +135,13 @@ theorem tailOf_eq_weight_mul (S : List Bool → Prop) (p : List Bool) :
   refine tsum_congr fun u => ?_
   split <;> simp
 
-theorem tailOf_le_weight {S : List Bool → Prop} (hS : PrefixFree S) (p : List Bool) :
+theorem tailOf_le_weight {S : List Bool → Prop} (hS : IsPrefixFree {w | S w}) (p : List Bool) :
     tailOf S p ≤ weight p := by
   rw [tailOf_eq_weight_mul]
   calc weight p * _ ≤ weight p * 1 := by
         gcongr
-        refine kraft (fun u => S (p ++ u)) ?_
-        intro u v hu huv
-        exact hS (p ++ u) v hu (by simpa using huv)
+        refine kraft (fun u => S (p ++ u)) (isPrefixFree_iff.2 fun u v hu huv => ?_)
+        exact isPrefixFree_iff.1 hS (p ++ u) v hu (by simpa using huv)
     _ = weight p := mul_one _
 
 open Classical in
@@ -152,14 +152,15 @@ theorem tailOf_eq (S : List Bool → Prop) (p : List Bool) :
   rw [tailOf, tsum_word]
   simp [tailOf]
 
-theorem tailOf_of_mem {S : List Bool → Prop} (hS : PrefixFree S) {p : List Bool} (h : S p) :
+theorem tailOf_of_mem {S : List Bool → Prop} (hS : IsPrefixFree {w | S w}) {p : List Bool}
+    (h : S p) :
     tailOf S p = weight p := by
   classical
   rw [tailOf]
   rw [tsum_eq_single []]
   · simp [h]
   · intro u hu
-    have : ¬ S (p ++ u) := fun h' => hu (hS p u h h')
+    have : ¬ S (p ++ u) := fun h' => hu (isPrefixFree_iff.1 hS p u h h')
     simp [this]
 
 theorem tailOf_of_dead {S : List Bool → Prop} {p : List Bool} (h : ∀ u, ¬ S (p ++ u)) :

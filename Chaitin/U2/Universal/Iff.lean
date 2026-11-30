@@ -19,6 +19,8 @@ prefix-free domain (`halts_prefixFree`).
 
 namespace Chaitin.U2.Universal
 
+open InformationTheory (IsPrefixFree)
+
 open Chaitin.U2
 
 theorem partrec_run (σ : Text) : Partrec fun x : Word => Uf (σ.toBits ++ x) :=
@@ -27,13 +29,13 @@ theorem partrec_run (σ : Text) : Partrec fun x : Word => Uf (σ.toBits ++ x) :=
 /-- **U2 is universal for prefix-free machines**, as a characterization: `C` is partial
 computable with a prefix-free domain exactly when some U2 text `σ` runs it. -/
 theorem ait_universal_iff (C : Word →. ℕ) :
-    (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔ ∃ σ : Text, ∀ x, Uf (σ.toBits ++ x) = C x := by
+    (Partrec C ∧ IsPrefixFree {x | (C x).Dom}) ↔ ∃ σ : Text, ∀ x, Uf (σ.toBits ++ x) = C x := by
   refine ⟨fun ⟨hC, hpf⟩ => ait_universal C hC hpf, fun ⟨σ, hσ⟩ => ?_⟩
   have hC : C = fun x => Uf (σ.toBits ++ x) := funext fun x => (hσ x).symm
   subst hC
-  refine ⟨partrec_run σ, fun u v hu huv => ?_⟩
+  refine ⟨partrec_run σ, isPrefixFree_iff.2 fun u v hu huv => ?_⟩
   simp only [dom_Uf] at hu huv
-  exact halts_prefixFree _ v hu (by rwa [List.append_assoc])
+  exact isPrefixFree_iff.1 halts_prefixFree _ v hu (by rwa [List.append_assoc])
 
 /-- **U2 is Turing universal**, as a characterization: the functions computed by U2 texts are
 exactly the partial computable ones. -/

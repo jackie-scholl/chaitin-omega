@@ -396,7 +396,7 @@ theorem cnt_prefix_halt {p : Word} (hp : Halts p) (L : Nat) :
     cnt (p <+: ·) L = if p.length = L then 1 else 0 := by
   have hw : ∀ w, p <+: w → Halts w → w = p := by
     rintro w ⟨u, rfl⟩ hw
-    rw [halts_prefixFree p u hp hw, List.append_nil]
+    rw [isPrefixFree_iff.1 halts_prefixFree p u hp hw, List.append_nil]
   split
   · next hl =>
     unfold cnt
@@ -418,7 +418,7 @@ theorem Spec.halt {maxLen : Nat} {p : Word} {e : Nat} (hp : HaltEqs p e) (hl : p
     Spec maxLen (p <+: ·) acc out := by
   have hw : ∀ w, p <+: w → Halts w → w = p := by
     rintro w ⟨u, rfl⟩ hw
-    rw [halts_prefixFree p u hp.halts hw, List.append_nil]
+    rw [isPrefixFree_iff.1 halts_prefixFree p u hp.halts hw, List.append_nil]
   refine ⟨by rw [h1, Array.size_modify], by rw [h2], fun k => by rw [h2], fun L _ _ => ?_,
     ?_, ?_, fun L _ _ w e' hw' _ he' => ?_⟩
   · rw [h1, getD_modify_succ, cnt_prefix_halt hp.halts]

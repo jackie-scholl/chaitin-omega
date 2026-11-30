@@ -36,8 +36,8 @@ parallel with `parMap` and sums them with `List.sum`.
 
 The call that a run prints names `u2Thresh` and `u2ChunkSplits` of `Chaitin.U2`, so it
 elaborates as printed (`ChaitinTest/U2/Cli.lean` proves the one of `u2-run 40`). The output also
-gives the Lean version. `lake comparator` checks the statement of `u2RunValue_eq`, but not those
-of `u2SliceValue_eq` and `u2JobsFrom_tiles`, which the sliced run relies on.
+gives the Lean version. `lake comparator` checks the statements of `u2RunValue_eq`,
+`u2SliceValue_eq` and `u2JobsFrom_tiles`.
 
 ## The run cache
 
@@ -90,7 +90,7 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
 `encIn`, `Text.toBits`, …. Then they state the headline theorems with `sorry`:
 
 * the bounds: `Ω_U2_bounds_56`, `Ω_U2_bounds_plain_20`, the soundness theorems `Ω_U2_bounds` and
-  `Ω_U2_bounds_jobs`, and `u2RunValue_eq`;
+  `Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq` and `u2JobsFrom_tiles`;
 * the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_20`;
 * Table 2 and the counts of `countU2`, and Table 2 and the partial sums of §6 up to 61 bits
   (`halts_counts_61`, `paper_partial_sums`), against the paper's data copied from
@@ -140,9 +140,9 @@ pins the output.
   read: the machine against Calude and Dinneen's description, the rest against the textbook
   notions.
 * The functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,
-  `u2RunValue`, `countU2`, `aDead`). They are holes of the challenge, checked by type only, so
-  the theorems about them hold whatever they compute. `Ω_U2_bounds_56` and the prefixes do not
-  mention them.
+  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `countU2`, `aDead`). They are holes of
+  the challenge, checked by type only, so the theorems about them hold whatever they compute.
+  `Ω_U2_bounds_56` and the prefixes do not mention them.
 * The theorem that `Uf` uses, `HaltsWith.unique`, which is checked by statement only.
 * The evaluations behind the `native_decide` axioms, which only `#u2_recheck` redoes.
 * Mathlib and Lean themselves.

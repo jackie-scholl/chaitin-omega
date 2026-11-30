@@ -23,6 +23,8 @@ public import Chaitin.Computability.Words
 
 open scoped ENNReal
 
+open InformationTheory (IsPrefixFree)
+
 namespace Chaitin.Random
 
 open Chaitin
@@ -83,15 +85,15 @@ its prefix complexity is optimal: for every partial computable prefix-free machi
 Its halting probability is below `1` (`IsOptimal.haltingProb_lt_one`). -/
 structure IsOptimal (M : List Bool →. ℕ) : Prop where
   partrec : Partrec M
-  prefixFree : PrefixFree fun w => (M w).Dom
-  invariance : ∀ C : List Bool →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
+  prefixFree : IsPrefixFree {w | (M w).Dom}
+  invariance : ∀ C : List Bool →. ℕ, Partrec C → IsPrefixFree {x | (C x).Dom} →
     ∃ c : ℕ, ∀ y, K M y ≤ K C y + c
 
 /-- A universal machine is optimal: a partial computable prefix-free machine that runs every
 partial computable prefix-free machine after a fixed prefix. -/
 theorem IsOptimal.of_simulation {M : List Bool →. ℕ} (hM : Partrec M)
-    (hpf : PrefixFree fun w => (M w).Dom)
-    (hsim : ∀ C : List Bool →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
+    (hpf : IsPrefixFree {w | (M w).Dom})
+    (hsim : ∀ C : List Bool →. ℕ, Partrec C → IsPrefixFree {x | (C x).Dom} →
       ∃ σ, ∀ x, M (σ ++ x) = C x) : IsOptimal M :=
   ⟨hM, hpf, fun C hC hpfC => K_le_of_computes (hsim C hC hpfC)⟩
 

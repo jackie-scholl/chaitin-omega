@@ -27,6 +27,8 @@ open scoped ENNReal
 
 namespace Chaitin.AIT
 
+open InformationTheory (IsPrefixFree)
+
 /-- The word coded by `y` (or `[]`). -/
 private def wordOf (y : ℕ) : List Bool := (Encodable.decode (α := List Bool) y).getD []
 
@@ -44,7 +46,8 @@ private theorem isUnary_primrec : Primrec isUnary := by
 private theorem isUnary_replicate (m : ℕ) : isUnary (List.replicate m true ++ [false]) = true := by
   simp [isUnary, List.map_const']
 
-private theorem isUnary_prefixFree : PrefixFree fun x => isUnary x = true := by
+private theorem isUnary_prefixFree : IsPrefixFree {x | isUnary x = true} := by
+  rw [isPrefixFree_iff]
   intro u v hu huv
   simp only [isUnary, decide_eq_true_eq] at hu huv
   rcases List.eq_nil_or_concat v with rfl | ⟨L, b, rfl⟩
@@ -150,9 +153,10 @@ private noncomputable def chaitinG (y : ℕ) : Part ℕ :=
 /-- Run `M`, then `chaitinG`. -/
 private noncomputable def chaitinM (x : List Bool) : Part ℕ := (M x).bind hM.chaitinG
 
-private theorem chaitinM_prefixFree : PrefixFree fun x => (hM.chaitinM x).Dom := by
+private theorem chaitinM_prefixFree : IsPrefixFree {x | (hM.chaitinM x).Dom} := by
+  rw [isPrefixFree_iff]
   intro u v hu huv
-  exact hM.prefixFree u v (Part.Dom.of_bind hu) (Part.Dom.of_bind huv)
+  exact isPrefixFree_iff.1 hM.prefixFree u v (Part.Dom.of_bind hu) (Part.Dom.of_bind huv)
 
 @[fun_prop]
 private theorem found_primrec : Primrec hM.found := by
@@ -296,13 +300,14 @@ private theorem unaryM_partrec : Partrec hM.unaryM :=
     (by primrec : Primrec fun x : List Bool => (2 ^ x.length, 2 ^ 2 ^ x.length)).to_comp)
     Partrec.none
 
-private theorem unaryM_prefixFree : PrefixFree fun x => (hM.unaryM x).Dom := by
+private theorem unaryM_prefixFree : IsPrefixFree {x | (hM.unaryM x).Dom} := by
+  rw [isPrefixFree_iff]
   have hd : ∀ {x}, (hM.unaryM x).Dom → isUnary x = true := by
     intro x h
     by_contra hx
     simp [unaryM, hx] at h
   intro u v hu huv
-  exact isUnary_prefixFree u v (hd hu) (hd huv)
+  exact isPrefixFree_iff.1 isUnary_prefixFree u v (hd hu) (hd huv)
 
 /-- If `Ω = 1`, then on `1ᵐ0`, `unaryM` outputs a number with no `M`-program shorter than
 `2^{m+1}`. -/

@@ -26,9 +26,9 @@ example : encIn 2 = [true, true, true, false, false] := by decide
 
 /-! ## Axioms -/
 
-/-- info: 'Chaitin.prefixFree_iff' depends on axioms: [propext] -/
+/-- info: 'Chaitin.isPrefixFree_iff' depends on axioms: [propext] -/
 #guard_msgs in
-#print axioms prefixFree_iff
+#print axioms isPrefixFree_iff
 
 /-- info: 'Chaitin.kraft' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

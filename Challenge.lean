@@ -33,10 +33,10 @@ proof uses no axiom outside the list there. See `docs/TRUST.md`.
 
 Three kinds of declarations here are not definitions to compare:
 * the functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,
-  `u2RunValue`, `countU2`, `aDead`) are holes, `sorry` here, listed in `definition_names`: the
-  comparator checks only their types. The theorems about them hold for the project's
-  definitions, whatever these are; `Ω_U2_bounds_56`, the prefixes, `halts_counts_61` and
-  `paper_partial_sums` do not mention them.
+  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `countU2`, `aDead`) are holes, `sorry`
+  here, listed in `definition_names`: the comparator checks only their types. The theorems
+  about them hold for the project's definitions, whatever these are; `Ω_U2_bounds_56`, the
+  prefixes, `halts_counts_61` and `paper_partial_sums` do not mention them.
 * the theorem that a definition uses (`HaltsWith.unique`, inside `Uf`) is stated with `sorry`
   and listed in `theorem_names`, so only its statement is compared.
 * the axioms that `native_decide` adds to `Ω_U2_bounds_56` and to `countU2_61` (which
@@ -48,6 +48,8 @@ Three kinds of declarations here are not definitions to compare:
 @[expose] public section
 
 open scoped ENNReal
+
+open InformationTheory (IsPrefixFree)
 
 namespace Chaitin
 
@@ -137,6 +139,26 @@ theorem Ω_U2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : We
 /-- The parallel value has the weights of `u2JobsFrom … 0`. -/
 theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
     (u2RunValue fuel E Ed R splits).weights = u2JobsFrom fuel E Ed R splits 0 := sorry
+
+/-- The jobs of the text tree, split at `splits`, to `r` bits: a hole. -/
+def u2Jobs (splits : List (List Nat)) (r : Nat) : List Job := sorry
+
+/-- The weights of the jobs `a` to `a + n - 1`: a hole. -/
+def u2ChunkSum (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : Weights := sorry
+
+/-- The jobs `a` to `a + n - 1` valued in parallel and summed, as the sliced `omega u2-run`
+values each slice: a hole. -/
+def u2SliceValue (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : Tally := sorry
+
+/-- A slice's parallel value has the weights of its `u2ChunkSum`. -/
+theorem u2SliceValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) :
+    (u2SliceValue fuel E Ed R splits a n).weights = u2ChunkSum fuel E Ed R splits a n := sorry
+
+/-- Slices that cut the jobs from `a` on add up to `u2JobsFrom … a`. -/
+theorem u2JobsFrom_tiles {fuel E Ed R : Nat} {splits : List (List Nat)} :
+    ∀ {cuts : List (Nat × Nat)} {a : Nat}, Tiles cuts a (u2Jobs splits R).length →
+      u2JobsFrom fuel E Ed R splits a =
+        (cuts.map fun c => u2ChunkSum fuel E Ed R splits c.1 c.2).sum := sorry
 
 /-! ## Halting counts -/
 
@@ -266,7 +288,7 @@ namespace Chaitin.U2
 open Chaitin.AIT
 
 /-- The domain of U2 is prefix-free. -/
-theorem halts_prefixFree : PrefixFree Halts := sorry
+theorem halts_prefixFree : IsPrefixFree {w | Halts w} := sorry
 
 /-- U2 is an optimal machine. -/
 theorem Uf_isOptimal : IsOptimal Uf := sorry
@@ -288,7 +310,7 @@ theorem turing_universal_iff (g : ℕ →. ℕ) : Partrec g ↔ ∃ t : Text, ev
 
 /-- U2 is a universal prefix-free machine. -/
 theorem ait_universal_iff (C : Word →. ℕ) :
-    (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔ ∃ σ : Text, ∀ x, Uf (σ.toBits ++ x) = C x :=
+    (Partrec C ∧ IsPrefixFree {x | (C x).Dom}) ↔ ∃ σ : Text, ∀ x, Uf (σ.toBits ++ x) = C x :=
   sorry
 
 /-- U2's texts are an acceptable numbering. -/
@@ -298,7 +320,7 @@ theorem acceptable :
 
 open Chaitin.AIT in
 /-- The invariance theorem. -/
-theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
+theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : IsPrefixFree {x | (C x).Dom}) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 4 * σ.length := sorry
 
 end Chaitin.U2.Universal
@@ -375,9 +397,9 @@ example (g : ℕ →. ℕ) :
   rw [Universal.turing_universal_iff]
   exact ⟨fun ⟨t, h⟩ => ⟨t, congrFun h⟩, fun ⟨t, h⟩ => ⟨t, funext h⟩⟩
 
-/-- `Universal.ait_universal_iff`, with `PrefixFree` unfolded. -/
+/-- `Universal.ait_universal_iff`, with Mathlib's `IsPrefixFree` unfolded. -/
 example (C : List Bool →. ℕ) :
-    (Partrec C ∧ ∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) ↔
+    (Partrec C ∧ ∀ u, (C u).Dom → ∀ v, (C v).Dom → u <+: v → u = v) ↔
       ∃ σ : Text, ∀ x : List Bool, Uf (σ.toBits ++ x) = C x :=
   Universal.ait_universal_iff C
 

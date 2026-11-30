@@ -4,8 +4,8 @@ module
 # The machine U2, for the challenge
 
 A copy of the definitions of `Chaitin/U2/Syntax.lean` and `Chaitin/U2/Machine.lean` (the macro
-`u2!` and the executable checks left out), and of the types of the results that the bounds and
-the counts are computed as. Like the project's computational core, it imports nothing, not even
+`u2!` and the executable checks left out), of the types of the results that the bounds and
+the counts are computed as, and of the jobs of `u2-run` and how its slices cut them (`Tiles`). Like the project's computational core, it imports nothing, not even
 Mathlib, whose instances (for `^` on `Nat`, say) would change the terms. See `Challenge.lean`.
 -/
 
@@ -352,6 +352,11 @@ structure Weights where
   dhi : Nat
   deriving DecidableEq, Repr, Inhabited
 
+instance : Add Weights := ⟨fun a b => ⟨a.halt + b.halt, a.undec + b.undec, a.text + b.text,
+  a.dlo + b.dlo, a.dhi + b.dhi⟩⟩
+
+instance : Zero Weights := ⟨⟨0, 0, 0, 0, 0⟩⟩
+
 /-- The weights of a tally, dropping the node counts. -/
 def Tally.weights (t : Tally) : Weights := ⟨t.halt, t.undec, t.text, t.dlo, t.dhi⟩
 
@@ -381,5 +386,21 @@ structure Counts where
 exact. -/
 def Counts.exactBelow (r : Counts) : Nat :=
   (r.unknown.toList.findIdx? (· ≠ 0)).getD r.unknown.size
+
+/-! ## The jobs of `u2-run` (`Jobs.lean`, `ParRun.lean`) -/
+
+/-- A job: a text prefix just after a symbol. -/
+structure Job where
+  /-- The path of symbols from the empty text. -/
+  path : List Nat
+  /-- The text bits left. -/
+  bits : Nat
+  /-- The parser state after the path. -/
+  state : PState
+
+/-- Whether the slices `(start, count)` cut the jobs `a` to `len - 1` in order. -/
+def Tiles : List (Nat × Nat) → Nat → Nat → Bool
+  | [], a, len => len ≤ a
+  | (b, n) :: cs, a, len => b == a && Tiles cs (a + n) len
 
 end Chaitin.U2

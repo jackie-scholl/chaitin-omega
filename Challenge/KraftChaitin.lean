@@ -15,6 +15,8 @@ and `reqWeight` cannot share a module. See `Challenge.lean`.
 
 open scoped ENNReal
 
+open InformationTheory (IsPrefixFree)
+
 namespace Chaitin.AIT
 
 /-- The weight `2^{-d}` of a request `some (d, y)`; `none` weighs `0`. -/
@@ -24,20 +26,20 @@ noncomputable def reqWeight (r : Option (ℕ × ℕ)) : ℝ≥0∞ := r.elim 0 f
 `1` is met by a partial computable prefix-free machine, up to one bit. -/
 theorem exists_kraftChaitin_machine {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)}
     (hreq : Primrec req) (hW : ∑' i, reqWeight (req i) ≤ 1) :
-    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+    ∃ C : List Bool →. ℕ, Partrec C ∧ IsPrefixFree {x | (C x).Dom} ∧
       ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := sorry
 
 open Classical in
 /-- **Kraft–Chaitin for a c.e. set of requests.** -/
 theorem exists_kraftChaitin_machine_re {W : ℕ × ℕ → Prop} (hW : REPred W)
     (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
-    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+    ∃ C : List Bool →. ℕ, Partrec C ∧ IsPrefixFree {x | (C x).Dom} ∧
       ∀ d y, W (d, y) → K C y ≤ (d + 1 : ℕ) := sorry
 
 /-- **Kraft–Chaitin for computable requests.** -/
 theorem exists_kraftChaitin_machine_computable {ι : Type*} [Primcodable ι]
     {req : ι → Option (ℕ × ℕ)} (hreq : Computable req) (hW : ∑' i, reqWeight (req i) ≤ 1) :
-    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+    ∃ C : List Bool →. ℕ, Partrec C ∧ IsPrefixFree {x | (C x).Dom} ∧
       ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := sorry
 
 end Chaitin.AIT

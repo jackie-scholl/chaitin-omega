@@ -309,7 +309,7 @@ not a result.
 * With the converses (U2 is partial computable and its domain is prefix-free), both are
   characterizations, like Mathlib's `Nat.Partrec.Code.exists_code`:
   `turing_universal_iff : Partrec g ↔ ∃ t, evalNat t = g` and
-  `ait_universal_iff : (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔
+  `ait_universal_iff : (Partrec C ∧ IsPrefixFree {x | (C x).Dom}) ↔
   ∃ σ, ∀ x, Uf (σ.toBits ++ x) = C x`.
 * `acceptable`: U2 texts are an acceptable numbering (Rogers), with primitive recursive
   translations both ways to Mathlib's `Nat.Partrec.Code`. The compiler is

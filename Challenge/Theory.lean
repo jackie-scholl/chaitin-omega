@@ -14,12 +14,15 @@ public import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 
 Copies of the definitions of `Chaitin/Computability/` that the headline statements use: words
 and their weights, machines as partial functions, prefix complexity, halting probability,
-optimal machines, Martin-Löf tests and the fair-coin measure. See `Challenge.lean`.
+optimal machines, Martin-Löf tests and the fair-coin measure. Prefix-free sets are Mathlib's
+`InformationTheory.IsPrefixFree`, as in the project. See `Challenge.lean`.
 -/
 
 @[expose] public section
 
 open scoped ENNReal
+
+open InformationTheory (IsPrefixFree)
 
 /-! ## Words and weights (`Chaitin/Computability/`) -/
 
@@ -29,9 +32,6 @@ noncomputable section
 
 /-- The weight `2^{-|w|}` of a word: the measure of the sequences that start with `w`. -/
 def weight (w : List Bool) : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ w.length
-
-/-- No word of `S` is a proper prefix of another. -/
-def PrefixFree {α : Type*} (S : List α → Prop) : Prop := ∀ u v, S u → S (u ++ v) → v = []
 
 open Classical in
 /-- The mass of the words of `S` that extend `p`. -/
@@ -101,9 +101,9 @@ structure IsOptimal (M : List Bool →. ℕ) : Prop where
   /-- `M` is partial computable. -/
   partrec : Partrec M
   /-- The domain of `M` is prefix-free. -/
-  prefixFree : PrefixFree fun w => (M w).Dom
+  prefixFree : IsPrefixFree {w | (M w).Dom}
   /-- The complexity on `M` is at most that on any prefix-free machine plus a constant. -/
-  invariance : ∀ C : List Bool →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
+  invariance : ∀ C : List Bool →. ℕ, Partrec C → IsPrefixFree {x | (C x).Dom} →
     ∃ c : ℕ, ∀ y, K M y ≤ K C y + c
 
 end Chaitin.AIT

@@ -26,6 +26,8 @@ open scoped ENNReal
 
 namespace Chaitin.U2
 
+open InformationTheory (IsPrefixFree)
+
 /-! ## Indices of keys -/
 
 theorem Tok.idx_key (tok : Tok) : tok.key.idx = tok.idx := by cases tok <;> rfl
@@ -182,8 +184,8 @@ theorem PotTable.next_le (tb : PotTable) (hok : tb.ok = true) {s : PState} (hs :
 /-- The halting words of at most `m` bits. -/
 def HaltsWithin (m : Nat) (w : Word) : Prop := Halts w ∧ w.length ≤ m
 
-theorem haltsWithin_prefixFree (m : Nat) : PrefixFree (HaltsWithin m) :=
-  fun u v hu hv => halts_prefixFree u v hu.1 hv.1
+theorem haltsWithin_prefixFree (m : Nat) : IsPrefixFree {w | HaltsWithin m w} :=
+  isPrefixFree_iff.2 fun u v hu hv => isPrefixFree_iff.1 halts_prefixFree u v hu.1 hv.1
 
 theorem tailOf_within_le_potT (tb : PotTable) (hok : tb.ok = true) :
     ∀ k p s m, OpenText p s → m < p.length + 4 * k →

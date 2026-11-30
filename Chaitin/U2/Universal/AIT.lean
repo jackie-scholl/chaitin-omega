@@ -47,6 +47,8 @@ fail.
 
 namespace Chaitin.U2.Universal
 
+open InformationTheory (IsPrefixFree)
+
 open Turing PartrecToTM2 Chaitin.U2 Chaitin.Compile Chaitin.Compile.TM2C
   Chaitin.U2.Universal.TM2ToU2
 
@@ -569,7 +571,7 @@ theorem loop_step (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
 /-- From the loop, having read `p` with `rest` to come: if `C (p ++ rest)` is defined, U2
 reads exactly `rest` and halts with its value in `a`; if not, U2 never halts. -/
 theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
-    (h₂ : ∀ n, c₂.eval [n] = pure <$> C (prefixOfNum n)) (hpf : PrefixFree fun x => (C x).Dom)
+    (h₂ : ∀ n, c₂.eval [n] = pure <$> C (prefixOfNum n)) (hpf : IsPrefixFree {x | (C x).Dom})
     (hs : DomSearch C s) :
     ∀ rest p u, AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u p rest →
       (∀ v ∈ C (p ++ rest), ∃ u', Reach (aitProg c₁ c₂) u u' ∧
@@ -588,7 +590,7 @@ theorem from_loop (h₁ : ∀ n, c₁.eval [n] = pure <$> s n)
     intro p u hu
     obtain ⟨hfin, hnh, hmore⟩ := loop_step h₁ h₂ hs hu
     have hpd : (C (p ++ b :: rest)).Dom → ¬ (C p).Dom := fun h hp =>
-      List.cons_ne_nil b rest (hpf p _ hp h)
+      List.cons_ne_nil b rest (isPrefixFree_iff.1 hpf p _ hp h)
     have ih' : ∀ u', AtLoop (addrs aitRegs (aitPieces c₁ c₂)) u' (p ++ [b]) rest → _ :=
       fun u' h => by simpa using ih (p ++ [b]) u' h
     refine ⟨fun v hv => ?_, fun hnd => ?_⟩
@@ -611,7 +613,7 @@ end Run
 /-- The program for search code `c₁` and output code `c₂`, on data `x`. -/
 theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word →. ℕ}
     (h₁ : ∀ n, c₁.eval [n] = pure <$> s n) (h₂ : ∀ n, c₂.eval [n] = pure <$> C (prefixOfNum n))
-    (hpf : PrefixFree fun x => (C x).Dom) (hs : DomSearch C s) (x : Word) :
+    (hpf : IsPrefixFree {x | (C x).Dom}) (hs : DomSearch C s) (x : Word) :
     (Halts ((aitProg c₁ c₂).render.toBits ++ x) ↔ (C x).Dom) ∧
       ∀ v ∈ C x, HaltsWith ((aitProg c₁ c₂).render.toBits ++ x) v := by
   have hdec := decode_render _ (aitProg_WF c₁ c₂) x
@@ -639,7 +641,7 @@ theorem aitProg_spec {c₁ c₂ : ToPartrec.Code} {s : ℕ →. ℕ} {C : Word �
 U2 halts on `σ` followed by `x` exactly when `C x` is defined, and then register `a` holds
 `C x`. -/
 theorem ait_haltsWith (C : Word →. ℕ) (hC : Partrec C)
-    (hpf : PrefixFree fun x => (C x).Dom) :
+    (hpf : IsPrefixFree {x | (C x).Dom}) :
     ∃ σ : Text, ∀ x : Word,
       (Halts (σ.toBits ++ x) ↔ (C x).Dom) ∧ ∀ m ∈ C x, HaltsWith (σ.toBits ++ x) m := by
   obtain ⟨s, hsp, hs⟩ := exists_domSearch hC hpf
@@ -652,7 +654,7 @@ theorem ait_haltsWith (C : Word →. ℕ) (hC : Partrec C)
 /-- **U2 is universal for prefix-free machines.** For every partial computable `C` with a
 prefix-free domain there is a U2 text `σ` with `Uf (σ.toBits ++ x) = C x` for every `x`. -/
 theorem ait_universal (C : Word →. ℕ) (hC : Partrec C)
-    (hpf : PrefixFree fun x => (C x).Dom) : ∃ σ : Text, ∀ x : Word, Uf (σ.toBits ++ x) = C x := by
+    (hpf : IsPrefixFree {x | (C x).Dom}) : ∃ σ : Text, ∀ x : Word, Uf (σ.toBits ++ x) = C x := by
   obtain ⟨σ, hσ⟩ := ait_haltsWith C hC hpf
   exact ⟨σ, fun x => Uf_eq_of (hσ x).1 (hσ x).2⟩
 
@@ -661,7 +663,7 @@ theorem ait_universal (C : Word →. ℕ) (hC : Partrec C)
 open Chaitin.AIT in
 /-- **Invariance.** For every partial computable `C` with a prefix-free domain, there is a U2
 text `σ` with `K_{U2}(y) ≤ K_C(y) + 4·|σ|` for every `y`. -/
-theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : PrefixFree fun x => (C x).Dom) :
+theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : IsPrefixFree {x | (C x).Dom}) :
     ∃ σ : Text, ∀ y, K Uf y ≤ K C y + 4 * σ.length := by
   obtain ⟨σ, hσ⟩ := ait_universal C hC hpf
   exact ⟨σ, fun y => by simpa [U2.length_toBits] using K_le_of_prefix _ hσ y⟩

@@ -20,6 +20,8 @@ open scoped ENNReal
 
 namespace Chaitin.U2
 
+open InformationTheory (IsPrefixFree)
+
 /-! ## Appending data -/
 
 /-- The configuration with the bits `u` appended to its unread input. -/
@@ -130,7 +132,8 @@ theorem halts_append_iff {w : Word} {P : Program} {d : List Bool} (h : decode w 
 
 /-! ## The domain of U2 is prefix-free -/
 
-theorem halts_prefixFree : PrefixFree Halts := by
+theorem halts_prefixFree : IsPrefixFree {w | Halts w} := by
+  rw [isPrefixFree_iff]
   intro w v ⟨P, d, hd, n, hn⟩ hv
   rw [halts_append_iff hd] at hv
   obtain ⟨m, hm⟩ := hv
