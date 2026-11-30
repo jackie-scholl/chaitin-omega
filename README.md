@@ -84,7 +84,8 @@ slice of each `…._native.u2_slice.ax_<k>` axiom the theorem depends on and fai
 axiom states exactly what `u2_slice%` would state. It also compiles and evaluates again the term
 `e` of each `…._native.native_decide.ax_<k>` axiom, and fails unless the axiom states `e = true`
 of a closed `e` that evaluates to `true`; it lists the other axioms, which it does not check
-(`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0` and `Ω_U2_bounds_56`).
+(`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0`, `Ω_U2_bounds_56` and
+`paper_partial_sums`).
 
 **The statements, checked from outside the project.** `Statements.lean` elaborates inside the
 project, so a notation, macro, elaborator or instance of the project could change what it
@@ -95,11 +96,16 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
 `binBit`, `binPrefix`, `numeral`, `Uf`, `K`, `haltingProb`, `MLTest`, `coverMeasure`, `cantor`,
 `encIn`, `Text.toBits`, …; then they state the headline theorems with `sorry`: the bounds
 (`Ω_U2_bounds_56`, `Ω_U2_bounds_plain_20`, the soundness theorems `Ω_U2_bounds` and
-`Ω_U2_bounds_jobs`, `u2RunValue_eq`), the prefixes `Ω_U2_pre_44` and `Ω_U2_pre_40`, Table 2 and
-the counts of `countU2`, universality (`turing_universal_iff`, `ait_universal_iff`,
-`acceptable`, `K_invariance`), randomness (`exists_le_K_binPrefix_Ω_U2_add`, `mlRandom_binBit_Ω_U2`,
-`mlRandom_binBit_Ω_U2_cantor`, `mlRandom_iff_K`), irrationality and Kraft–Chaitin; `comparator.json`
-lists them. Lean's comparator then checks the project against them:
+`Ω_U2_bounds_jobs`, `u2RunValue_eq`), the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and
+`Ω_U2_pre_20`, Table 2 and the counts of `countU2`, Table 2 and the partial sums of §6 up to 61
+bits (`halts_counts_61`, `paper_partial_sums`, against the paper's data copied from
+`Chaitin/U2/Paper.lean`), `halts_prefixFree` and `Ω_U2_le_half`, universality
+(`turing_universal_iff`, `ait_universal_iff`, `acceptable`, `K_invariance`, `Uf_isOptimal`),
+randomness (`exists_le_K_binPrefix_Ω_U2_add`, `mlRandom_binBit_Ω_U2`,
+`mlRandom_binBit_Ω_U2_cantor`, `mlRandom_iff_K`), irrationality, the machine-independent theorems
+for any optimal machine (`IsOptimal.haltingProb_lt_one`, `IsOptimal.exists_le_K_binPrefix_add`,
+`IsOptimal.mlRandom_iff_K`, `IsOptimal.haltingProb_mlRandom`) and Kraft–Chaitin
+(`exists_kraftChaitin_machine`, `_re`, `_computable`); `comparator.json` lists them. Lean's comparator then checks the project against them:
 
 ```
 lake comparator                           # on Linux, sandboxed by bubblewrap
@@ -112,10 +118,11 @@ It exports the two environments with `leanexport` and checks, without loading th
 statement it has in `Challenge`, as a term; that every constant the statements use, recursively,
 is the same declaration (name, universe parameters, type and value) in both, down to Mathlib and
 Lean's core; that the proofs use only the axioms `propext`, `Classical.choice`, `Quot.sound` and
-the `native_decide` axiom of `Ω_U2_bounds_56`, whose statement `Challenge.lean` gives,
-`decide (u2Bounds 1000 56 0 0 = (…, …)) = true`; and that the kernel accepts the project's
+the `native_decide` axioms of `Ω_U2_bounds_56` and `countU2_61`, whose statements `Challenge.lean`
+gives, `decide (u2Bounds 1000 56 0 0 = (…, …)) = true` and `decide (… countU2 61 10000 …) = true`;
+and that the kernel accepts the project's
 export. A forged axiom, of that name but another statement or of another name, is rejected;
-`#u2_recheck Ω_U2_bounds_56` evaluates the permitted one again. `lake build ComparatorTest`
+`#u2_recheck` evaluates the permitted ones again. `lake build ComparatorTest`
 (`ComparatorTest.lean`) runs the comparator on exports of `Challenge` and `Statements`, then on
 the cases of `ComparatorCases/`: a bound off by one, an `Ω_U2` summed over other words, a forged
 axiom and an axiom not permitted, each of which it must reject.
@@ -126,10 +133,10 @@ against the textbook notions); the functions that the bounds and counts are comp
 (`u2Bounds`, `u2JobsFrom`, `u2RunValue`, `countU2`, `aDead`), which are holes of the challenge,
 checked by type only, so that the theorems about them hold whatever they compute, while
 `Ω_U2_bounds_56` and the prefixes do not mention them; the theorem that `Uf` uses,
-`HaltsWith.unique`, checked by statement only; the evaluation behind the `native_decide` axiom,
+`HaltsWith.unique`, checked by statement only; the evaluations behind the `native_decide` axioms,
 which only `#u2_recheck` redoes; Mathlib and Lean themselves; and, without the sandbox, that
 building the project did not tamper with the exports. Theorems outside `comparator.json`, such as
-the chunked certificates and `paper_partial_sums` in the tests, are not covered.
+the chunked certificates, are not covered.
 
 **Terms.** *Depth `r`*: every program text of up to `r` bits is explored. *Precision*:
 `-log2(hi - lo)` of the bounds. *Fixed bits*: the leading bits that `lo` and `hi` share;
@@ -249,19 +256,21 @@ still going after the fuel must be proved dead by the abstract check `aDead` (ex
 register values plus exact differences between registers; `aDead_sound`, in
 `Chaitin/U2/CountSound.lean`), or it is reported as undecided. `bruteU2`, which runs every
 parsed word with `run` (extending the data only where the run reaches its end), gives the same
-counts up to 44 bits (in the tests). The counts are also theorems about `Halts`: up to 40 bits
-by `countU2_halts` (`halts_counts_40` in `ChaitinTest/U2/Count.lean`), and up to 32 bits also by
+counts up to 44 bits (in the tests). The counts are also theorems about `Halts`: up to 61 bits
+by `countU2_halts` (`halts_counts_61` in `Certificates/Paper.lean`), and up to 32 bits also by
 `haltsAt fuel L` (`Chaitin/U2/HaltsAt.lean`), which lists the halting words of exactly `L` bits
 and is proved exact (`haltsAt_iff`), so the kernel checks that the number of halting words of
 each length up to 32 is Table 2's (`halts_table2_counts` in `Examples`), and that the halting
 words of 20, 24 and 28 bits are exactly the ones listed (`halts_table2_20`, `_24`, `_28`).
 
 * **Every count from 1 to 61 bits equals Table 2**, and every length is exact (no undecided
-  run): `omega u2-table 61`, by `countU2_halts`.
+  run): `omega u2-table 61`, by `countU2_halts`, and as a theorem about `Halts`
+  (`halts_counts_61` in `Certificates/Paper.lean`, against Table 2 as `u2Paper` in
+  `Chaitin/U2/Paper.lean`).
 * **The partial sums `Ω^k_{U2}` agree with every line printed in §6** (`k` = 0 to 61): each
   line, read as a binary fraction of `k` digits, equals the sum of `2^{-|w|}` over the halting
-  words of at most `k` bits (`paper_partial_sums` in `ChaitinTest/U2/PaperSums.lean`, by
-  `countU2_halts`).
+  words of at most `k` bits (`paper_partial_sums` in `Certificates/Paper.lean`, by
+  `countU2_halts`, on the same `native_decide` evaluation of `countU2 61 10000`).
 * **No halting word of up to 75 bits executes `=` more than 39 times**, so the paper's cutoff
   of 1000 branches lost nothing in this range: `omega u2-table 75`, by `countU2_maxEqs`, which
   proves that `maxEqs` is the most executions of `=` (`eqsRun`) in a halting run (`HaltEqs`).

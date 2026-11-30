@@ -68,7 +68,9 @@ ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the 
   passing. Most of them unfold the original definition and run `primrec`; `run` and
   `BState.feedProg` go through hand copies in `Chaitin/U2/Random/Copies.lean` (an iteration,
   and `decode₂` in place of a dependent `if`), which the build checks against the originals
-  with `*_eq` lemmas there. Update those copies to match, and fix whatever of these breaks. If the
+  with `*_eq` lemmas there. Update those copies to match, and the challenge's hand copy of both
+  files, `Challenge/Core.lean` (`lake build ComparatorTest` fails until it matches), and fix
+  whatever of these breaks. If the
   change alters an expected test value, derive the new value by hand; never just copy what the
   code now gives.
 - Mathlib has deprecated the `ENNReal.`-prefixed tsum lemmas. Use the generic names

@@ -1,11 +1,12 @@
 import Certificates.Examples
+import Certificates.Paper
 import ChaitinTest.Chunks.B32T32D0.Total
 
 /-!
 Tests of `#u2_recheck` (`Chaitin.U2.SliceCmd`): it evaluates again the slices of the small
-chunked certificate and the term of the `native_decide` axiom of `Ω_U2_bounds_56` (the one that
-`comparator.json` permits), and rejects hand-written axioms named like those of `u2_slice%` or
-`native_decide` that state a wrong value or another statement.
+chunked certificate and the terms of the `native_decide` axioms of `Ω_U2_bounds_56` and
+`countU2_61` (the ones that `comparator.json` permits), and rejects hand-written axioms named
+like those of `u2_slice%` or `native_decide` that state a wrong value or another statement.
 -/
 
 /--
@@ -26,6 +27,15 @@ other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #u2_recheck Chaitin.U2.Ω_U2_bounds_56
+
+-- The axiom behind Table 2 and the partial sums of §6, which `comparator.json` permits.
+/--
+info: Chaitin.U2.paper_partial_sums: rechecked 0 axioms of `u2_slice%`: []
+rechecked 1 axioms of `native_decide`: [Chaitin.U2.countU2_61._native.native_decide.ax_1_1]
+other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#u2_recheck Chaitin.U2.paper_partial_sums
 
 namespace Chaitin.U2.RecheckTests
 
