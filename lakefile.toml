@@ -58,9 +58,16 @@ roots = ["Chaitin.U2.SliceCmd", "Chaitin.U2.TotalCmd", "Chaitin.U2.ChunkGen"]
 [[lean_lib]]
 name = "Certificates"
 
-# The headline statements, for an auditor.
+# The solution of `lake comparator`: the project's proofs of the theorems of `comparator.json`,
+# with their axioms pinned. It reads `comparator.json`, so a change to that file rebuilds it.
+[[input_file]]
+name = "comparatorConfig"
+path = "comparator.json"
+text = true
+
 [[lean_lib]]
 name = "Statements"
+needs = ["comparatorConfig"]
 
 [[lean_exe]]
 name = "omega"
@@ -107,11 +114,6 @@ name = "Challenge"
 [[lean_lib]]
 name = "ComparatorCases"
 globs = ["ComparatorCases.+"]
-
-[[input_file]]
-name = "comparatorConfig"
-path = "comparator.json"
-text = true
 
 [[lean_lib]]
 name = "ComparatorTest"

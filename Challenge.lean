@@ -18,10 +18,12 @@ the data of the paper (`Challenge/Paper.lean`, copied from `Chaitin/U2/Paper.lea
 their weights, binary digits, machines as partial functions, prefix complexity, optimal
 machines, Martin-Löf tests and the fair-coin measure (`Challenge/Theory.lean`,
 `Challenge/Binary.lean`, `Challenge/KraftChaitin.lean`), and here `Ω_U2` and U2 as a partial
-function. Then they state each headline theorem with `sorry`. The modules follow the project's
-where it matters: a definition with a numeral of `ℝ≥0∞` or `ℝ` gets an auxiliary proof named
-after the first such definition of its module, and the core imports no Mathlib, whose instances
-would change its terms.
+function. Then they state each headline theorem with `sorry`, and the last section of this file
+restates some of them with their definitions unfolded (`Ω_U2` as a sum over the halting words,
+the bits of `Ω_U2` as floors), which Lean checks against the definitions here. The modules
+follow the project's where it matters: a definition with a numeral of `ℝ≥0∞` or `ℝ` gets an
+auxiliary proof named after the first such definition of its module, and the core imports no
+Mathlib, whose instances would change its terms.
 
 `lake comparator` (configured by `comparator.json`) checks that the project proves exactly
 these statements: that each theorem of `comparator.json` has, in the project, the same statement
@@ -335,5 +337,52 @@ theorem Ω_U2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k := sorr
 /-- `binBit Ω_U2` is the only bit sequence whose binary value is `Ω_U2`. -/
 theorem eq_binBit_Ω_U2_of_bitsValue {b : ℕ → Bool} (h : bitsValue b = Ω_U2) : b = binBit Ω_U2 :=
   sorry
+
+end Chaitin.U2
+
+/-! ## Some statements unfolded
+
+Headline statements with the definitions they use unfolded, each checked against the
+definitions above: by `rfl`, or derived from the statement above. -/
+
+namespace Chaitin.U2
+
+open Classical in
+/-- `Ω_U2` is the sum of `2^{-|w|}` over the words `w` on which U2 halts. -/
+example : Ω_U2 = ∑' w : List Bool, if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0 := rfl
+
+open Classical in
+/-- `Ω_U2_bounds_56`. -/
+example :
+    (4521910968407822 : ℝ≥0∞) / 2 ^ 56 ≤
+        ∑' w : List Bool, (if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0) ∧
+      ∑' w : List Bool, (if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0) ≤
+        (4521910968410092 : ℝ≥0∞) / 2 ^ 56 :=
+  Ω_U2_bounds_56
+
+/-- `Ω_U2_pre_44`: the first 44 bits of `Ω_U2`, bit `n` being `⌊2^{n+1} Ω_U2⌋ mod 2`. -/
+example : (List.range 44).map (fun n => decide (⌊Ω_U2.toReal * 2 ^ (n + 1)⌋₊ % 2 = 1)) =
+    [false, false, false, true, false, false, false, false, false, false, false, true, false,
+      false, false, false, true, false, true, false, false, true, true, true, false, true, true,
+      true, false, false, false, false, true, true, true, true, true, false, true, false, false,
+      true, false, true] :=
+  Ω_U2_pre_44.trans (by decide)
+
+/-- `Universal.turing_universal_iff`: the functions computed by U2 texts, with the argument
+encoded by `encIn` as data, are exactly the partial computable functions. -/
+example (g : ℕ →. ℕ) :
+    Partrec g ↔ ∃ t : Text, ∀ n : ℕ, Uf (t.toBits ++ encIn n) = g n := by
+  rw [Universal.turing_universal_iff]
+  exact ⟨fun ⟨t, h⟩ => ⟨t, congrFun h⟩, fun ⟨t, h⟩ => ⟨t, funext h⟩⟩
+
+/-- `Universal.ait_universal_iff`, with `PrefixFree` unfolded. -/
+example (C : List Bool →. ℕ) :
+    (Partrec C ∧ ∀ u v, (C u).Dom → (C (u ++ v)).Dom → v = []) ↔
+      ∃ σ : Text, ∀ x : List Bool, Uf (σ.toBits ++ x) = C x :=
+  Universal.ait_universal_iff C
+
+/-- `mlRandom_binBit_Ω_U2`: the bits of `Ω_U2` pass every Martin-Löf test. -/
+example : ∀ T : Random.MLTest, ∃ k, ∀ n, ¬ T.V k ((List.range n).map (binBit Ω_U2)) :=
+  mlRandom_binBit_Ω_U2
 
 end Chaitin.U2
