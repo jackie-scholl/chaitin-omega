@@ -30,7 +30,8 @@ theorem mlRandom_iff_K {x : ℕ → Bool} :
   Uf_isOptimal.mlRandom_iff_K
 
 /-- **The bits of `Ω_U2` are not computable.** -/
-theorem binBit_Ω_U2_not_computable : ¬ Computable (binBit Ω_U2) := omega_mlRandom.not_computable
+theorem binBit_Ω_U2_not_computable : ¬ Computable (binBit Ω_U2) :=
+  mlRandom_binBit_Ω_U2.not_computable
 
 /-- **`Ω_U2` is irrational.** -/
 theorem Ω_U2_irrational : Irrational Ω_U2.toReal :=

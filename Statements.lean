@@ -884,26 +884,26 @@ example (S : List Bool → Prop) :
 
 /-- `Ω_U2` is Martin-Löf random: its bits pass every Martin-Löf test. -/
 example : ∀ T : MLTest, ∃ k, ∀ n, ¬ T.V k ((List.range n).map (binBit Ω_U2)) :=
-  omega_mlRandom
+  mlRandom_binBit_Ω_U2
 
 /--
-info: 'Chaitin.U2.omega_mlRandom' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.mlRandom_binBit_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms omega_mlRandom
+#print axioms mlRandom_binBit_Ω_U2
 
 /-- The same in the textbook form, against the fair-coin measure: for every uniformly c.e.
 family of open sets `Vₖ` of measure at most `2^{-k}`, the bits of `Ω_U2` are outside some `Vₖ`. -/
 example (V : ℕ → List Bool → Prop) (re : REPred fun p : ℕ × List Bool => V p.1 p.2)
     (small : ∀ k, cantor {x | ∃ n, V k ((List.range n).map x)} ≤ 2⁻¹ ^ k) :
     (fun n => binBit Ω_U2 n) ∉ ⋂ k, {x | ∃ n, V k ((List.range n).map x)} :=
-  omega_mlRandom_cantor V re small
+  mlRandom_binBit_Ω_U2_cantor V re small
 
 /--
-info: 'Chaitin.U2.omega_mlRandom_cantor' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.mlRandom_binBit_Ω_U2_cantor' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms omega_mlRandom_cantor
+#print axioms mlRandom_binBit_Ω_U2_cantor
 
 /-- The Levin–Schnorr theorem for U2: a sequence is Martin-Löf random exactly when the prefix
 complexity of its first `n` bits is at least `n - c`. -/

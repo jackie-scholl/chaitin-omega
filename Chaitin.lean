@@ -78,7 +78,7 @@ public import Chaitin.U2.ParRun
 The library `Chaitin`: the machine U2 of Calude & Dinneen (2007) (`Chaitin/U2/`), its halting
 probability `Ω_U2`, the explorers that bound it with their soundness proofs, its universality
 (`Chaitin.U2.Universal.turing_universal`, `Chaitin.U2.Universal.ait_universal`) and randomness
-(`Chaitin.U2.omega_mlRandom`); the theory that does not depend on the machine
+(`Chaitin.U2.mlRandom_binBit_Ω_U2`); the theory that does not depend on the machine
 (`Chaitin/Computability/`); and the pieces of the compilers from Mathlib's machines
 (`Chaitin/Compile/`). Outside it (see `lakefile.toml` and the README): the commands of the
 chunked certificates (`ChaitinCert`, with their `unsafe` elaborator) and the `omega` commands

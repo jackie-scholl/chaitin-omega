@@ -245,10 +245,10 @@ theorem exists_le_K_binPrefix_Ω_U2_add :
     ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (binPrefix Ω_U2 n)) + c := sorry
 
 /-- `Ω_U2` is Martin-Löf random. -/
-theorem omega_mlRandom : MLRandom (binBit Ω_U2) := sorry
+theorem mlRandom_binBit_Ω_U2 : MLRandom (binBit Ω_U2) := sorry
 
 /-- `Ω_U2` is Martin-Löf random, against the fair-coin measure. -/
-theorem omega_mlRandom_cantor (V : ℕ → List Bool → Prop)
+theorem mlRandom_binBit_Ω_U2_cantor (V : ℕ → List Bool → Prop)
     (re : REPred fun p : ℕ × List Bool => V p.1 p.2)
     (small : ∀ k, cantor {x | ∃ n, V k (prefixOf x n)} ≤ 2⁻¹ ^ k) :
     binBit Ω_U2 ∉ ⋂ k, {x | ∃ n, V k (prefixOf x n)} := sorry

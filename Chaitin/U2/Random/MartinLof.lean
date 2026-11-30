@@ -15,8 +15,8 @@ computable prefix-free machine after a fixed program (`ait_universal`). The
 general theorems of `Chaitin.AIT` and `Chaitin.Random` apply: Chaitin's bound
 (`exists_le_K_binPrefix_Ω_U2_add`), Kraft–Chaitin (`kraft_chaitin`), Schnorr's direction of
 Levin–Schnorr (`mlRandom_of_K`), and the Martin-Löf randomness of the binary expansion
-`binBit Ω_U2` of `Ω_U2` (`omega_mlRandom`, and against the fair-coin measure on Cantor space,
-`omega_mlRandom_cantor`).
+`binBit Ω_U2` of `Ω_U2` (`mlRandom_binBit_Ω_U2`, and against the fair-coin measure on Cantor space,
+`mlRandom_binBit_Ω_U2_cantor`).
 -/
 
 @[expose] public section
@@ -60,15 +60,16 @@ theorem mlRandom_of_K {x : ℕ → Bool}
   Uf_isOptimal.mlRandom_of_K hx
 
 /-- **`Ω_U2` is Martin-Löf random.** -/
-theorem omega_mlRandom : MLRandom (binBit Ω_U2) := mlRandom_of_K exists_le_K_binPrefix_Ω_U2_add
+theorem mlRandom_binBit_Ω_U2 : MLRandom (binBit Ω_U2) :=
+  mlRandom_of_K exists_le_K_binPrefix_Ω_U2_add
 
 /-- **`Ω_U2` is Martin-Löf random**, in the textbook form: for every uniformly c.e. family of open
 sets `Vₖ` of fair-coin measure at most `2^{-k}`, the binary expansion of `Ω_U2` is outside some
 `Vₖ`. -/
-theorem omega_mlRandom_cantor (V : ℕ → List Bool → Prop)
+theorem mlRandom_binBit_Ω_U2_cantor (V : ℕ → List Bool → Prop)
     (re : REPred fun p : ℕ × List Bool => V p.1 p.2)
     (small : ∀ k, cantor {x | ∃ n, V k (prefixOf x n)} ≤ 2⁻¹ ^ k) :
     binBit Ω_U2 ∉ ⋂ k, {x | ∃ n, V k (prefixOf x n)} :=
-  (mlRandom_iff_forall_not_mem _).1 omega_mlRandom (MLTest.ofCantor V re small)
+  (mlRandom_iff_forall_not_mem _).1 mlRandom_binBit_Ω_U2 (MLTest.ofCantor V re small)
 
 end Chaitin.U2

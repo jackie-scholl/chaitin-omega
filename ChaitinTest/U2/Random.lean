@@ -62,13 +62,13 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms mlRandom_of_K
 
-/-- info: 'Chaitin.U2.omega_mlRandom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.mlRandom_binBit_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms omega_mlRandom
+#print axioms mlRandom_binBit_Ω_U2
 
-/-- info: 'Chaitin.U2.omega_mlRandom_cantor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.mlRandom_binBit_Ω_U2_cantor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms omega_mlRandom_cantor
+#print axioms mlRandom_binBit_Ω_U2_cantor
 
 /-- info: 'Chaitin.U2.Ω_U2_pos' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

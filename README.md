@@ -24,7 +24,7 @@ a proof of non-halting.
 * **U2 is universal**, both as a Turing machine (`Universal.turing_universal`) and as a
   prefix-free machine (`Universal.ait_universal`, with `Universal.K_invariance`), so `Ω_U2` is a
   Chaitin Ω.
-* **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
+* **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.mlRandom_binBit_Ω_U2`; Martin-Löf 1966), with
   Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_binPrefix_Ω_U2_add`; Chaitin 1975) on the way, and so
   irrational (`Ω_U2_irrational`).
 
@@ -97,8 +97,8 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
 (`Ω_U2_bounds_56`, `Ω_U2_bounds_plain_20`, the soundness theorems `Ω_U2_bounds` and
 `Ω_U2_bounds_jobs`, `u2RunValue_eq`), the prefixes `Ω_U2_pre_44` and `Ω_U2_pre_40`, Table 2 and
 the counts of `countU2`, universality (`turing_universal_iff`, `ait_universal_iff`,
-`acceptable`, `K_invariance`), randomness (`exists_le_K_binPrefix_Ω_U2_add`, `omega_mlRandom`,
-`omega_mlRandom_cantor`, `mlRandom_iff_K`), irrationality and Kraft–Chaitin; `comparator.json`
+`acceptable`, `K_invariance`), randomness (`exists_le_K_binPrefix_Ω_U2_add`, `mlRandom_binBit_Ω_U2`,
+`mlRandom_binBit_Ω_U2_cantor`, `mlRandom_iff_K`), irrationality and Kraft–Chaitin; `comparator.json`
 lists them. Lean's comparator then checks the project against them:
 
 ```
@@ -494,7 +494,7 @@ that the parser reads the printed program back.
 
 ### Ω_U2 is Martin-Löf random
 
-`Chaitin.U2.omega_mlRandom : MLRandom (binBit Ω_U2)`, where `binBit Ω_U2` is the binary expansion of `Ω_U2`
+`Chaitin.U2.mlRandom_binBit_Ω_U2 : MLRandom (binBit Ω_U2)`, where `binBit Ω_U2` is the binary expansion of `Ω_U2`
 read with floors. The machine-independent theory of prefix complexity is in `Chaitin.AIT`:
 `K V y` is notation for `prefixComplexity V y` (scoped to `Chaitin.AIT`), `haltingProb M` is the
 halting probability of `M`, and `IsOptimal M` says that `M` is an optimal prefix-free machine;
