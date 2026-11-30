@@ -149,13 +149,6 @@ theorem OpenText.code {p : Word} {s s' : PState} (h : OpenText p s) {c : Code}
     (hf : feed s c = some s') (hfin : s'.finish = none) : OpenText (p ++ c.toBits) s' :=
   ⟨by rw [h.parse_code c, hf]; rfl, PState.finish_eq_none_iff.mp hfin⟩
 
-/-- Every bit string of length `k`, in lexicographic order. -/
-def bitStrings : Nat → List Word
-  | 0 => [[]]
-  | k + 1 => (bitStrings k).map (false :: ·) ++ (bitStrings k).map (true :: ·)
-
-theorem bitStrings_four : bitStrings 4 = (List.finRange 16).map Code.toBits := by decide
-
 theorem foldlM_text (t : Text) : ∀ ps ps' : PState, feedText ps t = some ps' →
     t.toBits.foldlM BState.feedBit ⟨ps, 0, 0⟩ = some ⟨ps', 0, 0⟩ := by
   induction t with

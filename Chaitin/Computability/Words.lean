@@ -14,6 +14,7 @@ public import Chaitin.Computability.Primrec
 * `prefixNum p = 2^|p| + bitsVal p`: the binary digits `1`, then `p`, so that appending a bit
   `b` is `N ↦ 2N + b`. `prefixOfNum` reads `p` back (`prefixOfNum_prefixNum`).
 * `numeral l t`: the `l`-bit numeral of `t` (`bitsVal_numeral`).
+* `bitStrings k`: every word of length `k`, in lexicographic order (`mem_bitStrings`).
 * `prefixOf x n`: the first `n` bits of a sequence.
 -/
 
@@ -177,6 +178,18 @@ theorem numeral_primrec : Primrec₂ numeral := by
 theorem numeral_primrec' {α : Type*} [Primcodable α] {l t : α → ℕ} (hl : Primrec l)
     (ht : Primrec t) : Primrec fun a => numeral (l a) (t a) :=
   numeral_primrec.comp hl ht
+
+/-! ## All words of a length -/
+
+/-- Every bit string of length `k`, in lexicographic order. -/
+def bitStrings : ℕ → List (List Bool)
+  | 0 => [[]]
+  | k + 1 => (bitStrings k).map (false :: ·) ++ (bitStrings k).map (true :: ·)
+
+theorem mem_bitStrings : ∀ {k : ℕ} {v : List Bool}, v ∈ bitStrings k ↔ v.length = k
+  | 0, v => by simp [bitStrings]
+  | k + 1, [] => by simp [bitStrings]
+  | k + 1, x :: v => by cases x <;> simp [bitStrings, mem_bitStrings]
 
 /-! ## Prefixes of a sequence -/
 

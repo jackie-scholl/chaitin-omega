@@ -5,6 +5,7 @@ public import Chaitin.U2.Explore
 public import Chaitin.U2.DeadSound
 public import Chaitin.Computability.Brackets
 public import Chaitin.Computability.ListFacts
+public import Chaitin.Computability.Words
 
 /-!
 # Soundness of the plain U2 explorer
@@ -219,6 +220,8 @@ theorem not_halts_partial {p : Word} {s : PState} (ho : OpenText p s) (q : Word)
     exact PState.finish_eq_none_iff.mpr ho.mode_ne
 
 /-! ## Splitting the mass over the next symbol -/
+
+theorem bitStrings_four : bitStrings 4 = (List.finRange 16).map Code.toBits := by decide
 
 theorem tailOf_eq_bitStrings (S : Word → Prop) : ∀ k p, (∀ v : Word, v.length < k → ¬ S (p ++ v)) →
     tailOf S p = ((bitStrings k).map fun v => tailOf S (p ++ v)).sum := by

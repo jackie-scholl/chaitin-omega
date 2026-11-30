@@ -117,11 +117,6 @@ theorem catSome_eq_some {α : Type} (f : α → Option (List Word)) :
           · rw [hx] at hfy; cases hfy; exact .inl hw
           · exact .inr ⟨y, hy, ly, hfy, hw⟩
 
-theorem mem_bitStrings : ∀ {k : Nat} {v : Word}, v ∈ bitStrings k ↔ v.length = k
-  | 0, v => by simp [bitStrings]
-  | k + 1, [] => by simp [bitStrings]
-  | k + 1, x :: v => by cases x <;> simp [bitStrings, mem_bitStrings]
-
 theorem exists_code_of_length {u : Word} (h : u.length = 4) : ∃ c : Code, c.toBits = u := by
   have := mem_bitStrings.mpr h
   rw [bitStrings_four] at this
