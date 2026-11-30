@@ -1,6 +1,8 @@
-import Chaitin.U2.Omega
-import Chaitin.Computability.KraftChaitin
-import Chaitin.Computability.Binary
+module
+
+public import Chaitin.U2.Omega
+public import Chaitin.Computability.KraftChaitin
+public import Chaitin.Computability.Binary
 
 /-!
 # Fixed bits of Ω_U2
@@ -11,6 +13,8 @@ of `lo` and of `hi` agree (`lo / 2^(r-k) = hi / 2^(r-k) = N`), then the first `k
 are the `k`-bit numeral of `N`. The upper endpoint is safe: `hi / 2^(r-k) = N` gives
 `hi < (N + 1) · 2^(r-k)`, so `2^k Ω_U2 < N + 1` even when `Ω_U2 = hi / 2^r`.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

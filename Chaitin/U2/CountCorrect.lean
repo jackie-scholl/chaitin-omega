@@ -1,6 +1,8 @@
-import Chaitin.U2.CountSound
-import Chaitin.U2.FeedFacts
-import Mathlib.Data.Set.Finite.List
+module
+
+public import Chaitin.U2.CountSound
+public import Chaitin.U2.FeedFacts
+public import Mathlib.Data.Set.Finite.List
 
 /-!
 # `countU2` counts the halting words
@@ -18,6 +20,8 @@ The steps:
 * `countData_spec` and `countText_spec`, by induction on the bits and symbols left, with
   `aDead_sound` for the pruned and dead runs.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

@@ -1,7 +1,9 @@
-import Mathlib.Data.Nat.Bitwise
-import Chaitin.Computability.Evaln
-import Chaitin.Computability.Kraft
-import Chaitin.Computability.Words
+module
+
+public import Mathlib.Data.Nat.Bitwise
+public import Chaitin.Computability.Evaln
+public import Chaitin.Computability.Kraft
+public import Chaitin.Computability.Words
 
 /-!
 # Self-delimiting numbers
@@ -11,6 +13,8 @@ The data for input `n` is `encIn n`: each binary digit of `n`, most significant 
 partial computable `g : ℕ →. ℕ` read from the data `encIn n` (`onEncIn g`) is a partial
 computable function with a prefix-free domain (`onEncIn_partrec`, `onEncIn_prefixFree`).
 -/
+
+@[expose] public section
 
 namespace Chaitin
 

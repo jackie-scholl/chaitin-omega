@@ -1,6 +1,8 @@
-import Chaitin.U2.Omega
-import Chaitin.U2.Random.Computable
-import Chaitin.U2.Universal.Turing
+module
+
+public import Chaitin.U2.Omega
+public import Chaitin.U2.Random.Computable
+public import Chaitin.U2.Universal.Turing
 
 /-!
 # Universality as characterizations
@@ -12,6 +14,8 @@ prefix-free domain (`ait_universal_iff`), in the style of Mathlib's
 `Chaitin.U2.Universal.Turing`), the other that U2 is effective (`Uf_partrec`) and has a
 prefix-free domain (`halts_prefixFree`).
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Universal
 

@@ -1,8 +1,10 @@
-import Chaitin.Computability.MartinLof
-import Chaitin.Computability.Measure
-import Chaitin.U2.Random.Computable
-import Chaitin.U2.Universal.AIT
-import Chaitin.U2.Digits
+module
+
+public import Chaitin.Computability.MartinLof
+public import Chaitin.Computability.Measure
+public import Chaitin.U2.Random.Computable
+public import Chaitin.U2.Universal.AIT
+public import Chaitin.U2.Digits
 
 /-!
 # Ω_U2 is Martin-Löf random
@@ -16,6 +18,8 @@ Levin–Schnorr (`mlRandom_of_K`), and the Martin-Löf randomness of the binary 
 `binBit Ω_U2` of `Ω_U2` (`omega_mlRandom`, and against the fair-coin measure on Cantor space,
 `omega_mlRandom_cantor`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

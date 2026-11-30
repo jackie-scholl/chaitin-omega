@@ -1,6 +1,9 @@
-import Lean.Elab.Command
-import Lean.Compiler.Options
-import Chaitin.U2.Best
+module
+
+public meta import Lean.Elab.Command
+public meta import Lean.Compiler.Options
+public import Chaitin.U2.Best
+public meta import Chaitin.U2.Best
 
 /-!
 The command of the slices of the chunked certificates (`omega u2-chunks-best`), which computes
@@ -21,6 +24,8 @@ interpreter and the native code of `ChaitinCore`, through `evalConst`), and the 
 evaluated `Weights` to an `Expr` (the `ToExpr Weights` instance below, `Weights.mk` applied to
 `toExpr` of each `Nat` field, Lean's `mkNatLit`).
 -/
+
+public meta section
 
 namespace Chaitin.U2.SliceCmd
 

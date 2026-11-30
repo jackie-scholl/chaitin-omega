@@ -1,5 +1,8 @@
-import Mathlib.NumberTheory.Real.Irrational
-import Chaitin.Computability.LevinSchnorr
+module
+
+public import Mathlib.NumberTheory.Real.Irrational
+public import Chaitin.Computability.LevinSchnorr
+import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
 # Facts about random sequences and halting probabilities
@@ -17,6 +20,8 @@ import Chaitin.Computability.LevinSchnorr
   (`eq_binBit_of_bitsValue`), as for the halting probability of an optimal machine
   (`IsOptimal.eq_binBit_of_bitsValue`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

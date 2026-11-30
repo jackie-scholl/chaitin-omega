@@ -1,4 +1,6 @@
-import Chaitin.U2.Random.Primcodable
+module
+
+public import Chaitin.U2.Random.Primcodable
 
 /-!
 # Copies of U2's semantics
@@ -8,6 +10,8 @@ need a copy: `run`, as an iteration in place of recursion (`runS`), and `BState.
 `decode₂` in place of a dependent `if` (`feedProgS`). Each `*_eq` lemma states that the copy is
 the original function, so a change to the semantics in `Syntax.lean` or `Machine.lean` breaks it.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Copies
 

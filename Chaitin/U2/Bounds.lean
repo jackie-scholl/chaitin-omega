@@ -1,7 +1,9 @@
-import Chaitin.U2.Omega
-import Chaitin.U2.Explore
-import Chaitin.U2.DeadSound
-import Chaitin.U2.Brackets
+module
+
+public import Chaitin.U2.Omega
+public import Chaitin.U2.Explore
+public import Chaitin.U2.DeadSound
+public import Chaitin.U2.Brackets
 
 /-!
 # Soundness of the plain U2 explorer
@@ -21,6 +23,8 @@ does the same with `deadFrom`. The steps:
 * `exploreD_sound` and `exploreT_sound`, by induction on the bits left; an open prefix counts
   its full weight (`tailOf_le_weight`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

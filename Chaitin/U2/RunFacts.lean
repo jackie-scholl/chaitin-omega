@@ -1,5 +1,7 @@
-import Mathlib.Logic.Relation
-import Chaitin.U2.Machine
+module
+
+public import Mathlib.Logic.Relation
+public import Chaitin.U2.Machine
 
 /-!
 # Facts about runs of U2 programs
@@ -9,6 +11,8 @@ Register lemmas, `Reach` (some number of steps) and `Reach1` (at least one), Mat
 (`reach_iff_run`, `reach1_iff_run`), runs that never halt, and the halting configuration of a
 run.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

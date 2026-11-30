@@ -1,5 +1,7 @@
-import Chaitin.U2.Bounds
-import Chaitin.U2.FeedFacts
+module
+
+public import Chaitin.U2.Bounds
+public import Chaitin.U2.FeedFacts
 
 /-!
 # Soundness of the potential bound on unfinished U2 text
@@ -14,6 +16,8 @@ that `PotTable.ok` checks on the keys to the parser's actual states.
 
 The combined explorer uses it as `Chaitin.U2.u2Pot_sound`.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

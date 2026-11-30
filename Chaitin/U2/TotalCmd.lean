@@ -1,5 +1,8 @@
-import Chaitin.U2.SliceCmd
-import Chaitin.U2.BestSound
+module
+
+public import Chaitin.U2.SliceCmd
+public import Chaitin.U2.BestSound
+public meta import Chaitin.U2.Best
 
 /-!
 The command that adds up the slices of a chunked certificate (`omega u2-chunks-best`) into
@@ -14,6 +17,8 @@ elaborating) and adds `total : u2JobsFrom fuel E Ed R splits 0 = Σ vᵢ`, prove
 `Ω_U2_bounds_jobs` on `total` with the literals `lo` and `hi`, proved by `rfl`, and prints the
 latter. The kernel checks both proofs; `u2_total%` adds no axiom.
 -/
+
+public meta section
 
 namespace Chaitin.U2.SliceCmd
 

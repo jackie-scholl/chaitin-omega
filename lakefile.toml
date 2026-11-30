@@ -37,7 +37,9 @@ name = "Chaitin"
 # modules importing it runs the explorer natively instead of in the interpreter. It is listed
 # after `Chaitin`, so it owns these modules. `ChaitinFileTest/Core.lean` imports these roots, fails
 # if any of them imports a module outside `Init`, `Std`, `Lean` and `Chaitin`, and reads this list
-# to check that it imports exactly these roots: a new root goes in both lists.
+# to check that it imports exactly these roots: a new root goes in both lists. Like every module
+# of the libraries, a new root starts with `module`, then `public import`s and
+# `@[expose] public section` (a module can only import modules).
 [[lean_lib]]
 name = "ChaitinCore"
 roots = ["Chaitin.U2.Syntax", "Chaitin.U2.Machine", "Chaitin.U2.Search", "Chaitin.U2.Count",

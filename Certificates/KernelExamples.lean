@@ -1,4 +1,6 @@
-import Chaitin.U2.Bounds
+module
+
+public import Chaitin.U2.Bounds
 
 /-!
 # Kernel-checked bounds on Ω_U2
@@ -9,6 +11,8 @@ each open prefix in the upper bound, checked by the kernel (`decide +kernel`); s
 `Chaitin.U2.Bounds`, so they build alongside the combined explorer's soundness proofs. Ω_U2
 starts with 3 zeros (`%` alone has 4 bits), so the significant bits are the fixed bits after them.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

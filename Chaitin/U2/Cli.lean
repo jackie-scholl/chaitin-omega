@@ -1,8 +1,10 @@
-import Chaitin.U2.Count
-import Chaitin.U2.ParRun
-import Chaitin.U2.HeadroomCli
-import Chaitin.U2.ChunkGen
-import Chaitin.U2.Estimate
+module
+
+public import Chaitin.U2.Count
+public import Chaitin.U2.ParRun
+public import Chaitin.U2.HeadroomCli
+public import Chaitin.U2.ChunkGen
+public import Chaitin.U2.Estimate
 
 /-!
 The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists them, from the table
@@ -23,6 +25,8 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
 * `u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`, untrusted) measure
   how much of the open text charge is real halting mass.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Cli
 

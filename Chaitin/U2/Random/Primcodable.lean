@@ -1,5 +1,7 @@
-import Chaitin.Computability.Primrec
-import Chaitin.U2.Machine
+module
+
+public import Chaitin.Computability.Primrec
+public import Chaitin.U2.Machine
 
 /-!
 # `Primcodable` structure on the types of U2
@@ -11,6 +13,8 @@ constructors and fields (`config_regs_primrec`, `pstate_mk_primrec`, …). All o
 `fun_prop` rules, in the compositional form of `Chaitin.Computability.Primrec`, so the `primrec`
 tactic can use them.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

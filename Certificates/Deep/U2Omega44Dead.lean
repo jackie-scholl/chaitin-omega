@@ -1,4 +1,6 @@
-import Chaitin.U2.Bounds
+module
+
+public import Chaitin.U2.Bounds
 
 /-!
 # The 44-bit certificate for Ω_U2 with the check for unreachable `%`, checked by the kernel
@@ -7,6 +9,8 @@ In the non-default target `ChaitinDeep`. The kernel evaluates `deadFrom`; the po
 table it does not evaluate in reasonable time, is not used. One bit more than
 `Ω_U2_bounds_plain_44`, and this certificate adds no axiom.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

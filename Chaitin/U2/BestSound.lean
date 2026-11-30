@@ -1,7 +1,9 @@
-import Chaitin.U2.Best
-import Chaitin.U2.CountSound
-import Chaitin.U2.TextDeadSound
-import Chaitin.U2.LowPotSound
+module
+
+public import Chaitin.U2.Best
+public import Chaitin.U2.CountSound
+public import Chaitin.U2.TextDeadSound
+public import Chaitin.U2.LowPotSound
 
 /-!
 # Soundness of the combined explorer
@@ -28,6 +30,8 @@ and the open text leaves (`exploreTextWith_sound`), and, for the jobs, with the 
   `qOf` cached: `exploreTextQ_sound`, and shared among siblings: `exploreTextS_eq`), and
   `Ω_U2_bounds_jobs` for its jobs.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

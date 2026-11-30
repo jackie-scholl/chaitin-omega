@@ -1,4 +1,6 @@
-import Chaitin.Computability.MartinLof
+module
+
+public import Chaitin.Computability.MartinLof
 
 /-!
 # The Levin–Schnorr theorem
@@ -11,6 +13,8 @@ For an optimal machine `M`, a sequence `x` is Martin-Löf random exactly when
 weight of its program, different words have different programs, so the level has weight at most
 `2^{-k} Ω_M ≤ 2^{-k}`, and its measure is at most its weight (`coverMeasure_le`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

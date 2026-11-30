@@ -1,5 +1,7 @@
-import Chaitin.Cli
-import Chaitin.U2.Best
+module
+
+public import Chaitin.Cli
+public import Chaitin.U2.Best
 
 /-!
 The text of the chunked certificates that `omega u2-chunks-best` writes, and the parser that
@@ -13,6 +15,8 @@ a range of jobs with `u2_slice%` (`Chaitin.U2.SliceCmd`) while it is built, and 
 `u2JobsFrom_step` and `u2JobsFrom_of_length` into a bound on `Ω_U2` by `Ω_U2_bounds_jobs`. The
 generator computes no slice value.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.ChunkGen
 

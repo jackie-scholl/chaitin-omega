@@ -1,6 +1,8 @@
-import Mathlib.Algebra.Order.BigOperators.Group.List
-import Mathlib.Algebra.Order.Group.Nat
-import Chaitin.U2.Universal.CodeAt
+module
+
+public import Mathlib.Algebra.Order.BigOperators.Group.List
+public import Mathlib.Algebra.Order.Group.Nat
+public import Chaitin.U2.Universal.CodeAt
 
 /-!
 # Laying out U2 programs
@@ -12,6 +14,8 @@ depends on neither (`LenOK`). `layout N fs` is the program with `N` registers: t
 `fs.length`. `codeAt_layout` (the layout lemma) says where each piece ends up, and
 `layout_WF` that the program is well formed when every piece is.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Universal
 

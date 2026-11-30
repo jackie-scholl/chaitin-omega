@@ -1,6 +1,8 @@
-import Chaitin.Computability.Random
-import Chaitin.Computability.Binary
-import Chaitin.Computability.Evaln
+module
+
+public import Chaitin.Computability.Random
+public import Chaitin.Computability.Binary
+public import Chaitin.Computability.Evaln
 
 /-!
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`
@@ -18,6 +20,8 @@ machine then outputs a number bigger than every output of those words, which the
 no `M`-program shorter than `n`. Its domain is inside the domain of `M`, so it is prefix-free,
 and invariance gives `n ≤ K_M(Ω↾n) + c`.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

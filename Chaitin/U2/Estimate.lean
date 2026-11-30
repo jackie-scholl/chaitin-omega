@@ -1,8 +1,12 @@
+module
+
 /-!
 The sampling estimators of `omega u2-estimate-best` (`Chaitin.U2.Cli`) and `omega u2-compare`
 (`Chaitin.U2.Compare`): stratified totals with their variances and a seeded shuffle. Untrusted:
 nothing here is a proof.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Estimate
 

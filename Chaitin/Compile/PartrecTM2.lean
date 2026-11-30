@@ -1,6 +1,8 @@
-import Mathlib.Computability.TuringMachine.ToPartrec
-import Chaitin.Compile.TM2
-import Chaitin.Computability.Words
+module
+
+public import Mathlib.Computability.TuringMachine.ToPartrec
+public import Chaitin.Compile.TM2
+public import Chaitin.Computability.Words
 
 /-!
 # The `PartrecToTM2` machine as compiler input
@@ -16,6 +18,8 @@ Universal programs run Mathlib's `PartrecToTM2` machine for a `ToPartrec.Code`, 
 * **Prefixes.** Appending a bit to the prefix `p` (as `prefixNum p`, `Chaitin.Computability.Words`)
   is a push on the stack `trList [prefixNum p]` (`enc_prefixNum`).
 -/
+
+@[expose] public section
 
 namespace Chaitin.Compile
 

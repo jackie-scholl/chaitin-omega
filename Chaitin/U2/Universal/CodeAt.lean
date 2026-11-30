@@ -1,5 +1,7 @@
-import Chaitin.U2.RunFacts
-import Chaitin.U2.Render
+module
+
+public import Chaitin.U2.RunFacts
+public import Chaitin.U2.Render
 
 /-!
 # Code at a label
@@ -9,6 +11,8 @@ it (`step_at`, `Reach.at`), and straight-line code runs to `execStraight` (`stra
 `Agree c c' W` says that `c'` keeps the input and the registers of `c` outside `W`. The macros
 and the TM2 compiler are proved correct with these and the run facts of `Chaitin.U2.RunFacts`.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Universal
 

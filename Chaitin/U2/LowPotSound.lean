@@ -1,6 +1,8 @@
-import Chaitin.U2.DataBoundSound
-import Chaitin.U2.PotentialSound
-import Chaitin.U2.StraightLine
+module
+
+public import Chaitin.U2.DataBoundSound
+public import Chaitin.U2.PotentialSound
+public import Chaitin.U2.StraightLine
 
 /-!
 # Soundness of the lower bound on unfinished U2 text
@@ -14,6 +16,8 @@ import Chaitin.U2.StraightLine
 * `qOf_sound`, `slSound_iter`, `tailOf_ge_potLo`: the lower bound, used by the combined
   explorer (`Chaitin.U2.Ω_U2_bounds`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

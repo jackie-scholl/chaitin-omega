@@ -1,4 +1,6 @@
-import Mathlib.Computability.RE
+module
+
+public import Mathlib.Computability.RE
 
 /-!
 # A machine as a partial function
@@ -9,6 +11,8 @@ with the output register as its value (`HaltSpec.fn_eq_of`). When the output reg
 `s` is computable in `(s, w)`, the function is partial computable (`HaltSpec.fn_partrec`) and the
 halting words are c.e. (`HaltSpec.halts_re`).
 -/
+
+@[expose] public section
 
 namespace Chaitin
 

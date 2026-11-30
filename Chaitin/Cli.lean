@@ -1,8 +1,12 @@
+module
+
 /-!
 Helpers for the commands of `omega` (`Chaitin/U2/Cli.lean`): number formatting, the argument
 parser driven by a command table, timing, and a worker pool with a deadline. Untrusted: the
 parallel run of the proved bounds function is in `Chaitin.U2.ParRun`.
 -/
+
+@[expose] public section
 
 namespace Chaitin.Cli
 

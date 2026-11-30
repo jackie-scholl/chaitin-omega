@@ -1,5 +1,7 @@
-import Mathlib.Computability.RE
-import Chaitin.Computability.Primrec
+module
+
+public import Mathlib.Computability.RE
+public import Chaitin.Computability.Primrec
 
 /-!
 # Running a partial computable function for a bounded time
@@ -12,6 +14,8 @@ that this enumeration lists `a` within `s` steps.
 `rfindB b a` is the first `n` with `b a n = true`, partial computable when `b` is computable
 (`rfindB_partrec`), so `∃ x, b a x = true` is c.e. (`REPred.of_exists_computable`).
 -/
+
+@[expose] public section
 
 namespace Chaitin
 

@@ -1,7 +1,9 @@
-import Chaitin.U2.DeadSound
-import Chaitin.U2.FeedFacts
-import Chaitin.U2.Omega
-import Chaitin.U2.TextDead
+module
+
+public import Chaitin.U2.DeadSound
+public import Chaitin.U2.FeedFacts
+public import Chaitin.U2.Omega
+public import Chaitin.U2.TextDead
 
 /-!
 # Soundness of the dead check on unfinished text
@@ -15,6 +17,8 @@ import Chaitin.U2.TextDead
   halts, and `tailOf_textDead`: the mass below it is 0.
 * `textCheck_sound`: the check of the combined explorer is sound (`TextCheck.Sound`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

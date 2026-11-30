@@ -1,4 +1,6 @@
-import Chaitin.U2.Cli
+module
+
+public import Chaitin.U2.Cli
 
 /-!
 # `omega u2-compare`: two job values on one random sample
@@ -21,6 +23,8 @@ A configuration is a comma-separated list of names from `variants` and `key=valu
 `nolow`, `dbbudget=500` or `notext,tcap=4`. To test a new optimization, add its variant to
 `variants`, in one line.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Compare
 

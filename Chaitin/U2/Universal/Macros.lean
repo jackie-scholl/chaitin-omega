@@ -1,4 +1,6 @@
-import Chaitin.U2.Universal.CodeAt
+module
+
+public import Chaitin.U2.Universal.CodeAt
 
 /-!
 # U2 macros
@@ -13,6 +15,8 @@ some `M`:
   `D = M + 3` and a counter `S = M + 4`. It counts `S` up from 0 to `x`, keeping
   `S = 128 Q + D` with `D < 128`, so it uses only equality tests.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Universal
 

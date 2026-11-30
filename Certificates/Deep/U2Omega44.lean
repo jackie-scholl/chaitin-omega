@@ -1,4 +1,6 @@
-import Chaitin.U2.Bounds
+module
+
+public import Chaitin.U2.Bounds
 
 /-!
 # The 44-bit certificate for Ω_U2, checked by the kernel
@@ -6,6 +8,8 @@ import Chaitin.U2.Bounds
 In the non-default target `ChaitinDeep`. The plain bounds (`Ω_U2_bounds_plain`), without the check
 for unreachable `%`, which the kernel does not evaluate; this certificate adds no axiom.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

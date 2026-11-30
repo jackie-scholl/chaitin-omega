@@ -1,4 +1,6 @@
-import Chaitin.U2.Best
+module
+
+public import Chaitin.U2.Best
 
 /-!
 # The parallel run of the proved bounds function
@@ -9,6 +11,8 @@ order changes no sum (`Tally.sum_perm`).
 `u2RunValue_eq` proves its weights equal to `u2JobsFrom … 0`, so `Ω_U2_bounds_jobs` turns what
 the run prints into bounds on `Ω_U2`.
 -/
+
+@[expose] public section
 
 namespace Chaitin
 

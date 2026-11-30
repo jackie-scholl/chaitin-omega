@@ -1,5 +1,7 @@
-import Chaitin.Compile.PartrecTM2
-import Chaitin.U2.Universal.TM2
+module
+
+public import Chaitin.Compile.PartrecTM2
+public import Chaitin.U2.Universal.TM2
 
 /-!
 # Compiled `ToPartrec.Code` machines on U2
@@ -10,6 +12,8 @@ started with the input `enc symΓ (trList [n])` in `a`, never halts when the cod
 undefined at `n`, and otherwise stops at its `onHalt` piece with `outVal m` in `a`. Registers
 `a b c d` hold the machine's stacks.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Universal
 

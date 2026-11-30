@@ -1,5 +1,7 @@
-import Chaitin.U2.Dead
-import Chaitin.U2.RunFacts
+module
+
+public import Chaitin.U2.Dead
+public import Chaitin.U2.RunFacts
 
 /-!
 # Soundness of `deadFrom`
@@ -11,6 +13,8 @@ abstract configuration that describes the concrete one, `DConf.Rel`), and the se
 also used for the dead check on unfinished text). `never_halts_of_stepClosed` and
 `closedFromH_never_halts` state the last step for any type of abstract configurations.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

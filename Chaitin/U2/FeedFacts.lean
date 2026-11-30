@@ -1,4 +1,6 @@
-import Chaitin.U2.Potential
+module
+
+public import Chaitin.U2.Potential
 
 /-!
 # Facts about `feed` for the explorers' soundness
@@ -16,6 +18,8 @@ lemmas, so that only these follow its branches:
 From them: `feed_ext` (the parser only appends finished instructions, used for
 `Chaitin.U2.done_prefix_body`), `feed_wf`, and `feed_key`.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

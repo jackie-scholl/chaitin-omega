@@ -1,5 +1,7 @@
-import Mathlib.Probability.ProductMeasure
-import Chaitin.Computability.Random
+module
+
+public import Mathlib.Probability.ProductMeasure
+public import Chaitin.Computability.Random
 
 /-!
 # `coverMeasure` is the fair-coin measure
@@ -12,6 +14,8 @@ a word `w` (`cyl w`, a `PiNat.cylinder` by `cyl_eq_cylinder`) have measure `weig
 sequences with a prefix in `S` (`coverMeasure_eq`). So `MLTest` and `MLRandom` are the textbook
 notions, and `MLTest.ofCantor` builds a test from a bound on the product measure.
 -/
+
+@[expose] public section
 
 open MeasureTheory
 open scoped ENNReal

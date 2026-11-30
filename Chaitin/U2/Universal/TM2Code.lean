@@ -1,6 +1,8 @@
-import Chaitin.Compile.TM2
-import Chaitin.U2.Universal.Macros
-import Chaitin.U2.Universal.Layout
+module
+
+public import Chaitin.Compile.TM2
+public import Chaitin.U2.Universal.Macros
+public import Chaitin.U2.Universal.Layout
 
 /-!
 # Compiling TM2 machines to U2
@@ -22,6 +24,8 @@ the code for `s`. Code is placed at an absolute label `p` and its length does no
 the labels it jumps to (`length_compile`), so a program can be laid out before the labels are
 known. `Chaitin.U2.Universal.TM2` proves the code correct.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Universal.TM2ToU2
 

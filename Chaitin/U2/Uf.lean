@@ -1,5 +1,7 @@
-import Chaitin.Computability.Machine
-import Chaitin.U2.RunFacts
+module
+
+public import Chaitin.Computability.Machine
+public import Chaitin.U2.RunFacts
 
 /-!
 # U2 as a partial function
@@ -7,6 +9,8 @@ import Chaitin.U2.RunFacts
 `HaltsWith w y`: `w` halts on U2 with `y` in register `a`. `Uf w` is that `y`, and undefined
 when `w` does not halt (`mem_Uf`, `Uf_eq_of`).
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

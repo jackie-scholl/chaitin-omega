@@ -1,4 +1,7 @@
-import Mathlib.InformationTheory.Coding.Kraft
+module
+
+public import Mathlib.InformationTheory.Coding.Kraft
+public import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 
 /-!
 # Prefix-free sets of words and Kraft's inequality
@@ -12,6 +15,8 @@ Facts about bit strings that hold for any machine:
 * `tailOf S p`: the mass of the words of `S` that extend `p`, bounded by `weight p` when `S` is
   prefix-free (`tailOf_le_weight`) and split over the next bit by `tailOf_eq`.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

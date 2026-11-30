@@ -1,5 +1,7 @@
-import Chaitin.U2.HaltMass
-import Chaitin.U2.LowPot
+module
+
+public import Chaitin.U2.HaltMass
+public import Chaitin.U2.LowPot
 
 /-!
 # Straight-line code halts
@@ -9,6 +11,8 @@ final `%`, every run halts (mass `1`); `hmass_straight`: the program `B R %`, `R
 halts with at least the mass of `B %`. The lower bound on open text (`Chaitin.U2.LowPotSound`)
 rests on them.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

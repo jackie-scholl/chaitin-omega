@@ -1,6 +1,8 @@
-import Chaitin.Computability.Kraft
-import Chaitin.U2.ParseFacts
-import Chaitin.U2.RunFacts
+module
+
+public import Chaitin.Computability.Kraft
+public import Chaitin.U2.ParseFacts
+public import Chaitin.U2.RunFacts
 
 /-!
 # Ω of U2
@@ -11,6 +13,8 @@ generic facts about `tailOf` in `Chaitin.Computability.Kraft` apply: the mass be
 most its weight. No word starting with the bit `0` is a program, so `Ω_U2 ≤ 1/2`
 (`Ω_U2_le_half`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

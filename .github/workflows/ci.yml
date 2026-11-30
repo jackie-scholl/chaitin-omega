@@ -24,23 +24,12 @@ jobs:
 
       # `lake build`: the default targets (`Chaitin`, `ChaitinCert`, `Certificates`, `Statements`
       # and `omega`), then `lake test`: the library `ChaitinTest` with the tests, which needs
-      # `ChaitinCoreTests` and `ChaitinReadme`. `sorry` and the linters only warn, so the step
-      # fails on any warning. `lake build --wfail` cannot be used: Lake warns on every import of
-      # Mathlib from a module without a `module` header, and Mathlib's `requiresModuleSystem`
-      # cannot be turned off downstream, so those warnings are the only ones allowed.
+      # `ChaitinCoreTests` and `ChaitinReadme`. `sorry` and the linters only warn, so `--wfail`
+      # makes the step fail on any warning.
       - name: build and test
         run: |
-          set -o pipefail
-          lake build 2>&1 | tee build.log
-          lake test 2>&1 | tee -a build.log
-          if grep -n "declaration uses 'sorry'" build.log; then
-            echo "::error::a declaration uses sorry"
-            exit 1
-          fi
-          if grep -n "warning" build.log | grep -v "which is designed for use with the module system"; then
-            echo "::error::the build has warnings"
-            exit 1
-          fi
+          lake build --wfail
+          lake test --wfail
 
       # The compiled `omega` binary runs the proved bounds function and prints the bounds that
       # `Chaitin.U2.CliTests.Ω_U2_bounds_run_40` (in `ChaitinTest/U2/Cli.lean`) proves.

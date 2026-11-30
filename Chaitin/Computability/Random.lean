@@ -1,7 +1,9 @@
-import Mathlib.Computability.RE
-import Chaitin.Computability.Kraft
-import Chaitin.Computability.Complexity
-import Chaitin.Computability.Words
+module
+
+public import Mathlib.Computability.RE
+public import Chaitin.Computability.Kraft
+public import Chaitin.Computability.Complexity
+public import Chaitin.Computability.Words
 
 /-!
 # Randomness: the statements
@@ -16,6 +18,8 @@ import Chaitin.Computability.Words
   A machine that simulates every partial computable prefix-free machine after a fixed prefix
   is one (`IsOptimal.of_simulation`). Its halting probability is `haltingProb M`.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

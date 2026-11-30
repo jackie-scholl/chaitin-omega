@@ -1,5 +1,7 @@
-import Chaitin.U2.Bounds
-import Mathlib.Data.Set.Card
+module
+
+public import Chaitin.U2.Bounds
+public import Mathlib.Data.Set.Card
 
 /-!
 # The halting words of one length
@@ -11,6 +13,8 @@ bit as the plain explorer does (`Chaitin.U2.Explore`), keeping only the words of
 `haltsAtCounts_eq` turns the lengths of such lists into the number of halting words of each
 length.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

@@ -1,4 +1,6 @@
-import Chaitin.U2.Random.Copies
+module
+
+public import Chaitin.U2.Random.Copies
 
 /-!
 # U2's `step` and `run` are primitive recursive
@@ -6,6 +8,8 @@ import Chaitin.U2.Random.Copies
 `exec` and `step` are primitive recursive as written; `run` is, through its copy `runS` in
 `Chaitin.U2.Random.Copies`, an iteration of one step on `Result`.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

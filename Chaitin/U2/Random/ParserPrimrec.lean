@@ -1,4 +1,6 @@
-import Chaitin.U2.Random.MachinePrimrec
+module
+
+public import Chaitin.U2.Random.MachinePrimrec
 
 /-!
 # U2's `decode` is primitive recursive
@@ -6,6 +8,8 @@ import Chaitin.U2.Random.MachinePrimrec
 Each parser function is primitive recursive as written, except `BState.feedProg`, which is
 through its copy `feedProgS` in `Chaitin.U2.Random.Copies`.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

@@ -1,7 +1,9 @@
-import Chaitin.U2.DataBound
-import Chaitin.U2.DeadSound
-import Chaitin.U2.HaltMass
-import Chaitin.U2.Brackets
+module
+
+public import Chaitin.U2.DataBound
+public import Chaitin.U2.DeadSound
+public import Chaitin.U2.HaltMass
+public import Chaitin.U2.Brackets
 
 /-!
 # Soundness of the data-mode bounds
@@ -15,6 +17,8 @@ is that of the concrete successor, which `dsucc` covers (`bstep_choice`).
   induction on `n`, and so `potD · hmass` (`mul_hmass_le`);
 * `dataBound_sound` and `mkTable_sound`.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

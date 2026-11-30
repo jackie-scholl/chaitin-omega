@@ -1,5 +1,7 @@
-import Chaitin.U2.Random.ParserPrimrec
-import Chaitin.U2.Uf
+module
+
+public import Chaitin.U2.Random.ParserPrimrec
+public import Chaitin.U2.Uf
 
 /-!
 # U2 is effective
@@ -8,6 +10,8 @@ import Chaitin.U2.Uf
 primitive recursive (from `decode_primrec` and `run_primrec`), so U2 is a partial computable
 function (`Uf_partrec`) and its domain is c.e. (`halts_re`).
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

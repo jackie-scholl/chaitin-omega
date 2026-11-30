@@ -1,6 +1,8 @@
-import Mathlib.Algebra.Order.Floor.Semifield
-import Mathlib.Basic.ENNReal.Real
-import Chaitin.Computability.Words
+module
+
+public import Mathlib.Algebra.Order.Floor.Semifield
+public import Mathlib.Basic.ENNReal.Real
+public import Chaitin.Computability.Words
 
 /-!
 # Binary expansions
@@ -11,6 +13,8 @@ the expansion that ends in zeros when `x` is dyadic, so no case split on dyadic 
 needed: `bitsVal (binPrefix x n) ≤ 2ⁿ x < bitsVal (binPrefix x n) + 1` holds for every `n`
 (`bitsVal_binPrefix`, `binFloor_le`, `lt_binFloor`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

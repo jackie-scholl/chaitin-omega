@@ -1,4 +1,6 @@
-import Mathlib.Computability.StateTransition
+module
+
+public import Mathlib.Computability.StateTransition
 
 /-!
 # Simulations
@@ -9,6 +11,8 @@ least one step of the system to a related pair. Then runs that stop are simulate
 (`reaches_sim`, `eval_sim`), and a run that never stops gives an infinite chain of steps
 (`diverges_sim`).
 -/
+
+@[expose] public section
 
 namespace Chaitin.Compile
 

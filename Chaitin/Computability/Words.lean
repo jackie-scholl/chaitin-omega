@@ -1,7 +1,9 @@
-import Mathlib.Computability.Partrec
-import Mathlib.Data.Nat.Digits.Defs
-import Mathlib.Tactic.Ring
-import Chaitin.Computability.Primrec
+module
+
+public import Mathlib.Computability.Partrec
+public import Mathlib.Data.Nat.Digits.Defs
+public import Mathlib.Tactic.Ring
+public import Chaitin.Computability.Primrec
 
 /-!
 # Words and numbers
@@ -14,6 +16,8 @@ import Chaitin.Computability.Primrec
 * `numeral l t`: the `l`-bit numeral of `t` (`bitsVal_numeral`).
 * `prefixOf x n`: the first `n` bits of a sequence.
 -/
+
+@[expose] public section
 
 namespace Chaitin
 

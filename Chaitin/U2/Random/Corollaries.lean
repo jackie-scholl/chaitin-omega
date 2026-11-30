@@ -1,5 +1,7 @@
-import Chaitin.Computability.RandomFacts
-import Chaitin.U2.Random.MartinLof
+module
+
+public import Chaitin.Computability.RandomFacts
+public import Chaitin.U2.Random.MartinLof
 
 /-!
 # Corollaries of the randomness of Ω_U2
@@ -11,6 +13,8 @@ theorem (`mlRandom_iff_K`), the bits of `Ω_U2` are not computable (`binBit_Ω_U
 floor bounds of `binPrefix Ω_U2` are strict (`bitsVal_binPrefix_Ω_U2_lt`), and `binBit Ω_U2` is
 the only binary expansion of `Ω_U2` (`bitsValue_binBit_Ω_U2`, `eq_binBit_Ω_U2_of_bitsValue`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

@@ -1,6 +1,8 @@
-import Chaitin.Cli
-import Chaitin.U2.Best
-import Std.Data.HashMap
+module
+
+public import Chaitin.Cli
+public import Chaitin.U2.Best
+public import Std.Data.HashMap
 
 /-!
 `omega u2-headroom r extra [top]`: how much of the open text charge of the full walk to depth `r`
@@ -18,6 +20,8 @@ the lower potential `potLo` of the combined explorer (`flo`).
 texts and the interval on the halting mass below them (data walked `extra` bits by
 `exploreDataS`, with the data-mode bounds).
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Headroom
 

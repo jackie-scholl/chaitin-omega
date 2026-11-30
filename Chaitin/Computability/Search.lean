@@ -1,6 +1,8 @@
-import Chaitin.Computability.Evaln
-import Chaitin.Computability.Kraft
-import Chaitin.Computability.Words
+module
+
+public import Chaitin.Computability.Evaln
+public import Chaitin.Computability.Kraft
+public import Chaitin.Computability.Words
 
 /-!
 # Searching the domain of a partial computable machine
@@ -14,6 +16,8 @@ When the domain of `C` is prefix-free, the search on `p` returns `0` exactly whe
 `p` itself (`exists_domSearch`). This is the test that lets a universal machine read its input
 one bit at a time and stop exactly at the end of a word in the domain of `C`.
 -/
+
+@[expose] public section
 
 namespace Chaitin
 

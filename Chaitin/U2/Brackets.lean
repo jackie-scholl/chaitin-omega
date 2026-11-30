@@ -1,4 +1,6 @@
-import Chaitin.Computability.Kraft
+module
+
+public import Chaitin.Computability.Kraft
 
 /-!
 # Brackets
@@ -8,6 +10,8 @@ import Chaitin.Computability.Kraft
 halting mass (`Chaitin.U2.Charger.Sound`, `Chaitin.U2.BTable.Sound`), and a tally's on the mass
 below a prefix, scaled by `2^n` (`Chaitin.U2.Tally.Bounds`).
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

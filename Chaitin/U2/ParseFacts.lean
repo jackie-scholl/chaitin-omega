@@ -1,4 +1,6 @@
-import Chaitin.U2.Syntax
+module
+
+public import Chaitin.U2.Syntax
 
 /-!
 # Facts about U2's parser
@@ -8,6 +10,8 @@ import Chaitin.U2.Syntax
 fewer bits stay inside the symbol, `foldlM_text` that a text's bits read as the text, and
 `foldlM_data` that after `%` every bit is appended to the data.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

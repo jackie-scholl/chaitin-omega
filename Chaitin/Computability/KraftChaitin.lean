@@ -1,6 +1,8 @@
-import Mathlib.Algebra.Order.Floor.Div
-import Chaitin.Computability.Random
-import Chaitin.Computability.Evaln
+module
+
+public import Mathlib.Algebra.Order.Floor.Div
+public import Chaitin.Computability.Random
+public import Chaitin.Computability.Evaln
 
 /-!
 # Kraft–Chaitin
@@ -21,6 +23,8 @@ real number). Its dyadic interval lies inside `[Sᵢ, Sᵢ₊₁)`, and these in
 disjoint, so no codeword is a prefix of another (`codeword_prefix`). The machine `kcMachine`
 searches for the request whose codeword is its input.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

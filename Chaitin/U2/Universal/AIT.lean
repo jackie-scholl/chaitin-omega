@@ -1,7 +1,9 @@
-import Chaitin.Computability.Complexity
-import Chaitin.Computability.Search
-import Chaitin.U2.Uf
-import Chaitin.U2.Universal.Partrec
+module
+
+public import Chaitin.Computability.Complexity
+public import Chaitin.Computability.Search
+public import Chaitin.U2.Uf
+public import Chaitin.U2.Universal.Partrec
 
 /-!
 # U2 is universal for prefix-free machines
@@ -40,6 +42,8 @@ code start at `M = g`. Prefix-freeness is used twice: the search on a proper pre
 the domain never answers `0`, and when it answers `0` on `p`, unread data makes the final `%`
 fail.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Universal
 

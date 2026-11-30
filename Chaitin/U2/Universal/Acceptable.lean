@@ -1,4 +1,6 @@
-import Chaitin.U2.Universal.Iff
+module
+
+public import Chaitin.U2.Universal.Iff
 
 /-!
 # U2 is an acceptable numbering
@@ -15,6 +17,8 @@ are primitive recursive translations both ways between them and Mathlib's codes
 * `exists_primrec_decompiler`: `(t, n) ↦ evalNat t n` is partial computable (`Uf_partrec`), so
   Mathlib's `curry` of a code for it is the translation back.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Universal
 

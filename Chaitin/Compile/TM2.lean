@@ -1,6 +1,8 @@
-import Mathlib.Tactic.Ring
-import Mathlib.Data.Nat.Digits.Defs
-import Mathlib.Computability.TuringMachine.StackTuringMachine
+module
+
+public import Mathlib.Tactic.Ring
+public import Mathlib.Data.Nat.Digits.Defs
+public import Mathlib.Computability.TuringMachine.StackTuringMachine
 
 /-!
 # Compiling TM2 machines: the machine-independent part
@@ -15,6 +17,8 @@ numbered by `Spec.blk`, and `Spec.blocksOf` lists the blocks in that order. The 
 stacks, symbols and states is a `Stacks`; a `Spec` adds the layout of the blocks. A compiler for a
 particular machine (`Chaitin.U2.Universal.TM2ToU2` for U2) supplies the code of a block.
 -/
+
+@[expose] public section
 
 namespace Chaitin.Compile.TM2C
 

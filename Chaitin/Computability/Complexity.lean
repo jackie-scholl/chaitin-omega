@@ -1,5 +1,7 @@
-import Mathlib.Data.ENat.Lattice
-import Mathlib.Data.PFun
+module
+
+public import Mathlib.Data.ENat.Lattice
+public import Mathlib.Data.PFun
 
 /-!
 # Prefix complexity
@@ -9,6 +11,8 @@ complexity of `y` for a machine `V : List Bool →. β`. A machine `M` that runs
 prefix `σ` has `K M y ≤ K C y + |σ|` (`K_le_of_prefix`), so `K M` is at most `K C` up to a
 constant (`K_le_of_computes`).
 -/
+
+@[expose] public section
 
 namespace Chaitin.AIT
 

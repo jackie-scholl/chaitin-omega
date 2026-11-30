@@ -1,5 +1,8 @@
-import Chaitin.Computability.ChaitinBound
-import Chaitin.Computability.KraftChaitin
+module
+
+public import Chaitin.Computability.ChaitinBound
+public import Chaitin.Computability.KraftChaitin
+import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
 # The halting probability of an optimal machine is Martin-Löf random
@@ -19,6 +22,8 @@ then `x` is Martin-Löf random. With `IsOptimal.exists_le_K_binPrefix_add` this 
   `∑_{k ≥ 1} 2^k 2^{-2k} = 1`, so Kraft–Chaitin gives `K(τ) ≤ |τ| − k + c'`. For `k` large and
   `τ` a prefix of `x`, that contradicts the bound on `K(x↾n)`.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 

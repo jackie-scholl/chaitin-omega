@@ -1,4 +1,6 @@
-import Chaitin.U2.ParseFacts
+module
+
+public import Chaitin.U2.ParseFacts
 
 /-!
 # Printing U2 programs
@@ -11,6 +13,8 @@ text back: `decode (P.render.toBits ++ d) = some (P, d)`.
 A register `r` is named by the bijective base-8 numeral of `r + 1` over `a`–`h`, and a
 constant is written in binary without leading zeros.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

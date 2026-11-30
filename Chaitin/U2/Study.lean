@@ -1,4 +1,6 @@
-import Chaitin.U2.Compare
+module
+
+public import Chaitin.U2.Compare
 
 /-!
 # `omega u2-study`: where the gap and the time of `u2-run` go
@@ -23,6 +25,8 @@ Only the jobs whose index is `seed` modulo `every` run (all with `every = 1`), s
 can be sampled; the totals are then scaled by `every`. `u2-study-time R [target]` times the jobs
 of `u2JobVal` itself. Untrusted: nothing here is a proof.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Study
 

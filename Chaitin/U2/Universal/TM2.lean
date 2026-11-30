@@ -1,5 +1,7 @@
-import Chaitin.Compile.Sim
-import Chaitin.U2.Universal.TM2Code
+module
+
+public import Chaitin.Compile.Sim
+public import Chaitin.U2.Universal.TM2Code
 
 /-!
 # Running compiled TM2 code
@@ -10,6 +12,8 @@ by `Chaitin.U2.Universal.TM2Code` simulates `TM2.stepAux`, for any placement of 
 only assumes `CodeAt` facts. `eval_sim` and `diverges_sim` lift it to whole runs with the
 generic lemmas of `Chaitin.Compile.Sim`, and `compiled_layout` places the blocks with `layout`.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2.Universal.TM2ToU2
 

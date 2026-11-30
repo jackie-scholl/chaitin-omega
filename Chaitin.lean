@@ -1,74 +1,76 @@
-import Chaitin.U2.Syntax
-import Chaitin.U2.Machine
-import Chaitin.U2.Search
-import Chaitin.U2.Count
-import Chaitin.U2.Dead
-import Chaitin.U2.DeadFast
-import Chaitin.U2.Tally
-import Chaitin.U2.Explore
-import Chaitin.U2.DeadSound
-import Chaitin.U2.RunFacts
-import Chaitin.U2.ParseFacts
-import Chaitin.U2.Render
-import Chaitin.U2.Omega
-import Chaitin.U2.Uf
-import Chaitin.U2.Brackets
-import Chaitin.U2.Bounds
-import Chaitin.U2.HaltsAt
-import Chaitin.U2.CountSound
-import Chaitin.U2.CountCorrect
-import Chaitin.U2.Potential
-import Chaitin.U2.PotentialSound
-import Chaitin.U2.Jobs
-import Chaitin.U2.TextDead
-import Chaitin.U2.TextDeadSound
-import Chaitin.U2.FeedFacts
-import Chaitin.U2.HaltMass
-import Chaitin.U2.StraightLine
-import Chaitin.Computability.Kraft
-import Chaitin.Computability.Words
-import Chaitin.Computability.Complexity
-import Chaitin.Computability.Evaln
-import Chaitin.Compile.TM2
-import Chaitin.Compile.Sim
-import Chaitin.Computability.Search
-import Chaitin.Compile.PartrecTM2
-import Chaitin.Computability.EncIn
-import Chaitin.Computability.Machine
-import Chaitin.U2.Universal.CodeAt
-import Chaitin.U2.Universal.Macros
-import Chaitin.U2.Universal.Layout
-import Chaitin.U2.Universal.TM2Code
-import Chaitin.U2.Universal.TM2
-import Chaitin.U2.Universal.Partrec
-import Chaitin.U2.Universal.AIT
-import Chaitin.U2.Universal.Turing
-import Chaitin.U2.Universal.Iff
-import Chaitin.U2.Universal.Acceptable
-import Chaitin.Computability.Random
-import Chaitin.Computability.Binary
-import Chaitin.Computability.Measure
-import Chaitin.Computability.Primrec
-import Chaitin.Computability.ChaitinBound
-import Chaitin.Computability.KraftChaitin
-import Chaitin.Computability.MartinLof
-import Chaitin.Computability.LevinSchnorr
-import Chaitin.Computability.RandomFacts
-import Chaitin.U2.Random.Primcodable
-import Chaitin.U2.Random.Copies
-import Chaitin.U2.Random.MachinePrimrec
-import Chaitin.U2.Random.ParserPrimrec
-import Chaitin.U2.Random.Computable
-import Chaitin.U2.Random.MartinLof
-import Chaitin.U2.Random.Corollaries
-import Chaitin.U2.Digits
-import Chaitin.U2.DataBound
-import Chaitin.U2.DataBoundSound
-import Chaitin.U2.LowPot
-import Chaitin.U2.LowPotSound
-import Chaitin.U2.Best
-import Chaitin.U2.BestSound
-import Chaitin.U2.ParRun
+module
+
+public import Chaitin.U2.Syntax
+public import Chaitin.U2.Machine
+public import Chaitin.U2.Search
+public import Chaitin.U2.Count
+public import Chaitin.U2.Dead
+public import Chaitin.U2.DeadFast
+public import Chaitin.U2.Tally
+public import Chaitin.U2.Explore
+public import Chaitin.U2.DeadSound
+public import Chaitin.U2.RunFacts
+public import Chaitin.U2.ParseFacts
+public import Chaitin.U2.Render
+public import Chaitin.U2.Omega
+public import Chaitin.U2.Uf
+public import Chaitin.U2.Brackets
+public import Chaitin.U2.Bounds
+public import Chaitin.U2.HaltsAt
+public import Chaitin.U2.CountSound
+public import Chaitin.U2.CountCorrect
+public import Chaitin.U2.Potential
+public import Chaitin.U2.PotentialSound
+public import Chaitin.U2.Jobs
+public import Chaitin.U2.TextDead
+public import Chaitin.U2.TextDeadSound
+public import Chaitin.U2.FeedFacts
+public import Chaitin.U2.HaltMass
+public import Chaitin.U2.StraightLine
+public import Chaitin.Computability.Kraft
+public import Chaitin.Computability.Words
+public import Chaitin.Computability.Complexity
+public import Chaitin.Computability.Evaln
+public import Chaitin.Compile.TM2
+public import Chaitin.Compile.Sim
+public import Chaitin.Computability.Search
+public import Chaitin.Compile.PartrecTM2
+public import Chaitin.Computability.EncIn
+public import Chaitin.Computability.Machine
+public import Chaitin.U2.Universal.CodeAt
+public import Chaitin.U2.Universal.Macros
+public import Chaitin.U2.Universal.Layout
+public import Chaitin.U2.Universal.TM2Code
+public import Chaitin.U2.Universal.TM2
+public import Chaitin.U2.Universal.Partrec
+public import Chaitin.U2.Universal.AIT
+public import Chaitin.U2.Universal.Turing
+public import Chaitin.U2.Universal.Iff
+public import Chaitin.U2.Universal.Acceptable
+public import Chaitin.Computability.Random
+public import Chaitin.Computability.Binary
+public import Chaitin.Computability.Measure
+public import Chaitin.Computability.Primrec
+public import Chaitin.Computability.ChaitinBound
+public import Chaitin.Computability.KraftChaitin
+public import Chaitin.Computability.MartinLof
+public import Chaitin.Computability.LevinSchnorr
+public import Chaitin.Computability.RandomFacts
+public import Chaitin.U2.Random.Primcodable
+public import Chaitin.U2.Random.Copies
+public import Chaitin.U2.Random.MachinePrimrec
+public import Chaitin.U2.Random.ParserPrimrec
+public import Chaitin.U2.Random.Computable
+public import Chaitin.U2.Random.MartinLof
+public import Chaitin.U2.Random.Corollaries
+public import Chaitin.U2.Digits
+public import Chaitin.U2.DataBound
+public import Chaitin.U2.DataBoundSound
+public import Chaitin.U2.LowPot
+public import Chaitin.U2.LowPotSound
+public import Chaitin.U2.Best
+public import Chaitin.U2.BestSound
+public import Chaitin.U2.ParRun
 
 /-!
 # Chaitin's Ω in Lean
@@ -84,3 +86,5 @@ chunked certificates (`ChaitinCert`, with their `unsafe` elaborator) and the `om
 (`Certificates/`); the auditor's statements (`Statements.lean`); and the tests (`ChaitinTest/`
 and `ChaitinFileTest/`, run by `lake test`).
 -/
+
+@[expose] public section

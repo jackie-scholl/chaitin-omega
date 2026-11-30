@@ -1,6 +1,8 @@
-import Chaitin.U2.Count
-import Chaitin.U2.DeadSound
-import Chaitin.U2.HaltsAt
+module
+
+public import Chaitin.U2.Count
+public import Chaitin.U2.DeadSound
+public import Chaitin.U2.HaltsAt
 
 /-!
 # Soundness of `aDead`
@@ -11,6 +13,8 @@ in `DConf.Rel`, and every known difference `x_j - x_i` between two registers hol
 proves that `asucc` covers `step` on programs whose registers are all in the configuration, and
 `closedFromH_never_halts` (`Chaitin.U2.DeadSound`) does the rest.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

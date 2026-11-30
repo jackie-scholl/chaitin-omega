@@ -1,5 +1,7 @@
-import Mathlib.Computability.Primrec.List
-import Mathlib.Logic.Equiv.Array
+module
+
+public import Mathlib.Computability.Primrec.List
+public import Mathlib.Logic.Equiv.Array
 
 /-!
 # Primitive recursion helpers
@@ -12,6 +14,8 @@ Machine-independent facts used to show that a machine is effective: `Primcodable
 -/
 
 /-! Upstream candidates for Mathlib, at the root on purpose: drop them if Mathlib adds them. -/
+@[expose] public section
+
 section Upstream
 
 variable {β : Type*} [Primcodable β]
@@ -221,7 +225,7 @@ namespace Chaitin.CasesMatchers
 open Lean Meta
 
 /-- The free variable that a stuck `casesOn` application waits on. -/
-partial def stuckFVar? (t : Expr) : MetaM (Option Expr) := do
+meta partial def stuckFVar? (t : Expr) : MetaM (Option Expr) := do
   let t ← whnf t
   if t.isFVar then return some t
   let .const n _ := t.getAppFn | return none
@@ -231,7 +235,7 @@ partial def stuckFVar? (t : Expr) : MetaM (Option Expr) := do
 
 /-- What to split the `match` application `e` on: its first discriminant that is not a
 constructor application, or else the variable of a nested pattern it is stuck on. -/
-def splitTarget? (e : Expr) (info : Match.MatcherInfo) : MetaM (Option Expr) := do
+meta def splitTarget? (e : Expr) (info : Match.MatcherInfo) : MetaM (Option Expr) := do
   let args := e.getAppArgs
   for i in [0:info.numDiscrs] do
     let d := args[info.numParams + 1 + i]!
@@ -241,7 +245,7 @@ def splitTarget? (e : Expr) (info : Match.MatcherInfo) : MetaM (Option Expr) := 
   | _ => return none
 
 /-- Split one `match` with a constant motive, reducing it in each case. -/
-def matchToCasesOn : Simp.Simproc := fun e => do
+meta def matchToCasesOn : Simp.Simproc := fun e => do
   let .const declName _ := e.getAppFn | return .continue
   let some info ← getMatcherInfo? declName | return .continue
   let args := e.getAppArgs

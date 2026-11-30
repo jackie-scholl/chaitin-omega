@@ -1,4 +1,6 @@
-import Chaitin.U2.Omega
+module
+
+public import Chaitin.U2.Omega
 
 /-!
 # The halting mass of a configuration
@@ -9,6 +11,8 @@ next bit, and otherwise that of the successor (`hmassOf_halt`, `hmassOf_read`, `
 `tailOf_eq_hmass` is the bridge to the explorers: below a data prefix whose run is at `c` with all
 its data read, `tail p = 2^{-|p|} · hmass P c`.
 -/
+
+@[expose] public section
 
 open scoped ENNReal
 
