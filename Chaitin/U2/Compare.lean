@@ -48,6 +48,8 @@ structure Variant where
   dretry : Bool := true
   /-- Whether the relational dead check `aDead` runs where the others fail. -/
   rel : Bool := true
+  /-- The relational dead check's cap on abstract values and differences. -/
+  rcap : Nat := Chaitin.U2.deadCap
   /-- `aDead`'s node budget. -/
   rbudget : Nat := Chaitin.U2.deadBudget
   /-- Whether the text check runs. -/
@@ -92,6 +94,7 @@ def knobs : List (String × String × (Variant → Nat → Variant)) := [
   ("fuel", "steps before a run counts as undecided", fun c v => { c with fuel := v }),
   ("dcap", "dead check: cap on abstract values", fun c v => { c with dcap := v }),
   ("dbudget", "dead check: node budget", fun c v => { c with dbudget := v }),
+  ("rcap", "aDead: cap on abstract values and differences", fun c v => { c with rcap := v }),
   ("rbudget", "aDead: node budget", fun c v => { c with rbudget := v }),
   ("tcap", "text check: cap on abstract values", fun c v => { c with tcap := v }),
   ("tbudget", "text check: node budget", fun c v => { c with tbudget := v }),
@@ -119,14 +122,11 @@ def parseVariant (s : String) : Except String Variant := do
 /-- The settings of `c`, in one line. -/
 def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap}{if c.dretry then s!" then {deadRetryCap}" else ""} budget {c.dbudget}{if c.rel then s!", then aDead budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, expansion by {match c.expand with | .pot => "pot" | .width => "width"}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap}{if c.dretry then s!" then {deadRetryCap}" else ""} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, expansion by {match c.expand with | .pot => "pot" | .width => "width"}"
 
-/-- The dead check of `c`: `deadFrom` at the cap `dcap`, where it fails at `deadRetryCap`, and
-where that fails `aDead`. -/
+/-- The dead check of `c`: `deadWith` with its knobs. -/
 def Variant.deadCheck (c : Variant) : DeadCheck :=
-  if c.dead then fun P pc regs =>
-    deadFrom P c.dcap c.dbudget pc regs || (c.dretry && deadFrom P deadRetryCap c.dbudget pc regs) ||
-      (c.rel && aDead P c.rbudget pc regs)
+  if c.dead then deadWith c.dcap c.dbudget c.dretry c.rel c.rcap c.rbudget
   else fun _ _ _ => false
 
 /-- The text check of `c`. -/

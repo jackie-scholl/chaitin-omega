@@ -1,6 +1,7 @@
 module
 
-public import Chaitin.U2.CountSound
+public import Chaitin.U2.Count
+public import Chaitin.U2.RelDeadSound
 public import Chaitin.U2.FeedFacts
 public import Mathlib.Data.Set.Finite.List
 

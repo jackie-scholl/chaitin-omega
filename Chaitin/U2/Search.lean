@@ -6,7 +6,7 @@ public import Std.Data.HashSet.Lemmas
 /-!
 # A closed set by worklist search
 
-The dead checks (`Chaitin.U2.Dead`, `Chaitin.U2.TextDead`, `Chaitin.U2.Count`) look for a set of
+The dead checks (`Chaitin.U2.Dead`, `Chaitin.U2.TextDead`, `Chaitin.U2.RelDead`) look for a set of
 abstract configurations that contains a start `a0` and is *closed* under an abstract step
 `succ : α → Option (List α)`: every configuration in it has successors (`succ` is not `none`),
 all in it. A worklist collects the configurations reachable from `a0`, for at most `budget`

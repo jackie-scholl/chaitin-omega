@@ -57,7 +57,7 @@ ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the 
 - No `sorry` in committed code. Run `#print axioms` on new headline theorems. `native_decide` is
   fine for certificates; prefer `decide` for small facts.
 - Keep the computational core free of Mathlib: U2's `Syntax`, `Machine`, `Search`, `Count`,
-  `Dead`, `DeadFast`, `Tally`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `LowPot`
+  `RelDead`, `Dead`, `DeadFast`, `Tally`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `LowPot`
   and `Best` (library `ChaitinCore`). `ChaitinFileTest/Core.lean` checks this: a new core module
   starts with `module` and goes in the `ChaitinCore` roots in `lakefile.toml` and in the imports
   of that test.

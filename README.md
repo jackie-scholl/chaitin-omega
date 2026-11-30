@@ -247,7 +247,7 @@ never calls a run non-halting because of a step cutoff: between reads a run ends
 illegal branch, a read, or an exact repeat (Brent's cycle detection, `runSeg_ok`), and a run
 still going after the fuel must be proved dead by the abstract check `aDead` (exact-or-lower-bound
 register values plus exact differences between registers; `aDead_sound`, in
-`Chaitin/U2/CountSound.lean`), or it is reported as undecided. `bruteU2`, which runs every
+`Chaitin/U2/RelDeadSound.lean`), or it is reported as undecided. `bruteU2`, which runs every
 parsed word with `run` (extending the data only where the run reaches its end), gives the same
 counts up to 44 bits (in the tests). The counts are also theorems about `Halts`: up to 40 bits
 by `countU2_halts` (`halts_counts_40` in `ChaitinTest/U2/Count.lean`), and up to 32 bits also by
