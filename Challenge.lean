@@ -29,7 +29,7 @@ Mathlib, whose instances would change its terms.
 these statements: that each theorem of `comparator.json` has, in the project, the same statement
 as here, that every definition that statement uses is the same declaration here and in the
 project (the same name, type and body, recursively down to Mathlib and Lean's core), and that its
-proof uses no axiom outside the list there. See "How results are trusted" in the README.
+proof uses no axiom outside the list there. See `docs/TRUST.md`.
 
 Three kinds of declarations here are not definitions to compare:
 * the functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,

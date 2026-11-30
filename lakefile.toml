@@ -92,17 +92,23 @@ name = "ChaitinCoreTests"
 roots = ["ChaitinFileTest.Core"]
 needs = ["lakefile"]
 
-# The check that the README states the certificates in the tree. A library of its own, so that a
-# change to `README.md` reruns it without rebuilding the other tests.
+# The check that `README.md` and `docs/` state the certificates in the tree and the recorded runs
+# in `docs/runs/`. A library of its own, so that a change to one of these files reruns it without
+# rebuilding the other tests.
 [[input_file]]
 name = "readme"
 path = "README.md"
 text = true
 
+[[input_dir]]
+name = "docs"
+path = "docs"
+text = true
+
 [[lean_lib]]
 name = "ChaitinReadme"
 roots = ["ChaitinFileTest.Readme"]
-needs = ["readme"]
+needs = ["readme", "docs"]
 
 # The challenge of `lake comparator`: the headline statements and every definition they use,
 # restated from scratch over Mathlib alone, with `sorry` for each proof. Not built by default.
