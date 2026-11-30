@@ -1,7 +1,7 @@
 module
 
 public import Chaitin.U2.Best
-public import Chaitin.U2.CountSound
+public import Chaitin.U2.RelDeadSound
 public import Chaitin.U2.TextDeadSound
 public import Chaitin.U2.LowPotSound
 
@@ -61,8 +61,16 @@ theorem DeadCheck.Sound.or {d₁ d₂ : DeadCheck} (h₁ : d₁.Sound) (h₂ : d
   · exact h₁ P pc regs h
   · exact h₂ P pc regs h
 
-theorem u2Dead_sound : u2Dead.Sound :=
-  (deadFrom_check_sound.or deadFrom_check_sound).or aDead_check_sound
+theorem deadWith_sound {cap budget rcap rbudget : Nat} {retry rel : Bool} :
+    (deadWith cap budget retry rel rcap rbudget).Sound := by
+  intro P pc regs h
+  simp only [deadWith, Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with (h | ⟨_, h⟩) | ⟨_, h⟩
+  · exact deadFrom_check_sound P pc regs h
+  · exact deadFrom_check_sound P pc regs h
+  · exact aDeadWith_check_sound P pc regs h
+
+theorem u2Dead_sound : u2Dead.Sound := deadWith_sound
 
 /-! ## Chargers -/
 

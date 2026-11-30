@@ -218,4 +218,26 @@ theorem exec_eq_next (P : Program) {r t : Nat} {x : Arg} {c : Config} (h : c.get
     exec P (.eq r x t) c = .next c.adv := by
   simp [exec, h]
 
+theorem step_regs_size {P : Program} {c d : Config} (h : step P c = .next d) :
+    d.regs.size = c.regs.size := by
+  unfold step at h
+  split at h
+  · cases h
+  · next i _ =>
+    cases i with
+    | eq r x t =>
+      simp only [exec] at h
+      split at h
+      · split at h
+        · cases h; rfl
+        · cases h
+      · cases h; rfl
+    | read r =>
+      simp only [exec] at h
+      split at h
+      · cases h
+      · cases h; simp [Config.put, Config.adv]
+    | halt => simp only [exec] at h; split at h <;> cases h
+    | set r x | add r x => simp only [exec] at h; cases h; simp [Config.put, Config.adv]
+
 end Chaitin.U2

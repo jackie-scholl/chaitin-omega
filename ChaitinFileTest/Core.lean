@@ -3,6 +3,7 @@ import Chaitin.U2.Syntax
 import Chaitin.U2.Machine
 import Chaitin.U2.Search
 import Chaitin.U2.Count
+import Chaitin.U2.RelDead
 import Chaitin.U2.Dead
 import Chaitin.U2.DeadFast
 import Chaitin.U2.Tally

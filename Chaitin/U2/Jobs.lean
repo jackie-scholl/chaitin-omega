@@ -1,6 +1,6 @@
 module
 
-public import Chaitin.U2.Count
+public import Chaitin.U2.RelDead
 public import Chaitin.U2.Explore
 public import Chaitin.U2.Potential
 public import Chaitin.U2.TextDead
@@ -40,13 +40,18 @@ def Job.dropBits (j : Job) (n : Nat) : Job := { j with bits := j.bits - n }
 budget at `deadCap` can close at it: reading loops that count a register up, for one. -/
 def deadRetryCap : Nat := 8
 
-/-- The dead check of the combined explorer, cheapest first: `deadFrom` with its default cap and
-budget; where that fails, at `deadRetryCap`; and where that fails too, the relational check
-`aDead`, which keeps exact differences between registers and so closes loops that move two
-registers in step. -/
-def u2Dead : DeadCheck := fun P pc regs =>
-  deadFrom P deadCap deadBudget pc regs || deadFrom P deadRetryCap deadBudget pc regs ||
-    aDead P deadBudget pc regs
+/-- A dead check, cheapest first: `deadFrom` at the cap `cap` with the budget `budget`; where that
+fails and `retry` holds, at `deadRetryCap`; and where that fails too and `rel` holds, the
+relational check `aDeadWith` at the cap `rcap` with the budget `rbudget`. -/
+def deadWith (cap budget : Nat) (retry rel : Bool) (rcap rbudget : Nat) : DeadCheck :=
+  fun P pc regs =>
+    deadFrom P cap budget pc regs || (retry && deadFrom P deadRetryCap budget pc regs) ||
+      (rel && aDeadWith P rcap rbudget pc regs)
+
+/-- The dead check of the combined explorer: `deadWith` with the default caps and budgets, the
+retry and the relational check `aDead`, which keeps exact differences between registers and so
+closes loops that move two registers in step. -/
+def u2Dead : DeadCheck := deadWith deadCap deadBudget true true deadCap deadBudget
 
 /-- The frontier below the text prefix at `path` with parser state `s` and `b` bits left, with
 the text check `chk`: the walk of the text that splits the prefixes in `splits`

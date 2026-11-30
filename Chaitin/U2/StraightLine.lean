@@ -131,24 +131,6 @@ theorem step_pad {Q P : Program} {N : Nat} {ins : Instr} {c c' d : Config}
       · cases hd
         exact ⟨_, rfl, ⟨by simp [Config.adv, hpad.1], hpad.2⟩⟩
 
-theorem step_regs_size {P : Program} {c d : Config} (h : step P c = .next d) :
-    d.regs.size = c.regs.size := by
-  unfold step at h
-  split at h
-  · cases h
-  · next i _ =>
-    cases i with
-    | eq r x t =>
-      simp only [exec] at h
-      split_ifs at h <;> cases h <;> rfl
-    | read r =>
-      simp only [exec] at h
-      split at h
-      · cases h
-      · cases h; simp [Config.put, Config.adv]
-    | halt => simp only [exec] at h; split_ifs at h
-    | set r x | add r x => simp only [exec] at h; cases h; simp [Config.put, Config.adv]
-
 /-- The induction of `hmass_straight`: the runs of `Bl %` that halt within `k` steps, from a
 configuration with `n` registers, weigh at most the halting mass of `P` from its padding. -/
 theorem hmassN_le_straight {Bl Rl : List Instr} {n : Nat} {P : Program}

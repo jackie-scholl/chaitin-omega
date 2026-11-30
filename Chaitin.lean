@@ -4,6 +4,7 @@ public import Chaitin.U2.Syntax
 public import Chaitin.U2.Machine
 public import Chaitin.U2.Search
 public import Chaitin.U2.Count
+public import Chaitin.U2.RelDead
 public import Chaitin.U2.Dead
 public import Chaitin.U2.DeadFast
 public import Chaitin.U2.Tally
@@ -17,7 +18,7 @@ public import Chaitin.U2.Uf
 public import Chaitin.U2.Brackets
 public import Chaitin.U2.Bounds
 public import Chaitin.U2.HaltsAt
-public import Chaitin.U2.CountSound
+public import Chaitin.U2.RelDeadSound
 public import Chaitin.U2.CountCorrect
 public import Chaitin.U2.Potential
 public import Chaitin.U2.PotentialSound
