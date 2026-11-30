@@ -47,8 +47,9 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 `u2JobsFrom`, …) return a lower and an upper bound on `Ω_U2`. A result is either:
 
 * a **certificate**, a Lean theorem `lo/2^r ≤ Ω_U2 ≤ hi/2^r` whose computation `native_decide`
-  checks (or the kernel, for the plain certificates), or, for a chunked certificate
-  (`lake build Certificates.Chunks.<name>.Total`), the `u2_slice%` command computes, or
+  checks (or the kernel, for the plain certificates), or, for a chunked certificate (generated
+  on demand by `omega u2-chunks-best`; the one in the tree is `ChaitinTest.Chunks.B32T32D0`),
+  the `u2_slice%` command computes, or
 * a **proved-program run**, the compiled `omega` binary evaluating the same proved function and
   printing its result (`omega u2-run R`), with the theorem it relies on named in the output.
 
@@ -165,8 +166,9 @@ The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the
   default build: `lake build ComparatorTest`.
 * `ChaitinDeep`: the slow kernel-checked certificates at depth 44 in `Certificates/Deep/`, not
   in the default build.
-* `ChaitinChunks`: chunked certificates written by `omega u2-chunks-best` in
-  `Certificates/Chunks/` (none at present), not in the default build:
+* `ChaitinChunks`: the chunked certificates that `omega u2-chunks-best` generates on demand in
+  `Certificates/Chunks/` (ignored by git; the one in the tree is the test
+  `ChaitinTest.Chunks.B32T32D0`), not in the default build:
   `lake build Certificates.Chunks.B<R>T<t>D<td>.Total`.
 
 `lake lint` runs Batteries' environment linters (`runLinter`) on the library and the `omega`
@@ -436,7 +438,7 @@ builds the slices in parallel and keeps each finished one in its `.olean`, so an
 build computes only the missing slices, and running the generator again with the same arguments
 rewrites no unchanged file. `ChaitinTest.Chunks.B32T32D0` (written by
 `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks` from the repository root) is built by
-`lake test`, and `ChaitinTest/U2/Cli.lean` checks that its files are what the templates write now and that its bounds are those
+`lake test`, and `ChaitinTest/U2/Cli.lean` checks that its files are what `ChunkGen`'s templates write and that its bounds are those
 of `omega u2-run 32`.
 
 **Diagnostic commands.** These are untrusted: they sample or instrument the explorer, prove
@@ -451,6 +453,11 @@ nothing, and their output is not a result.
   on open text, and of the mass of complete texts, is real halting mass.
 * `omega u2-study R …` values the jobs of `u2-run R` with an instrumented job value and splits
   the gap and the work by kind (`Chaitin/U2/Study.lean`).
+* `omega u2-study-time R [cfg] [every] [seed] [target]` times the jobs of `u2-run R` under
+  `u2JobVal` (`cfg = jobval`, the default) or a `u2-compare` configuration, and their schedules
+  on 16 threads.
+* `omega u2-study-data R [top] [target]` lists the complete programs of `u2-run R` by the width
+  of their data charges, with the totals by text length.
 
 ### U2 is universal
 

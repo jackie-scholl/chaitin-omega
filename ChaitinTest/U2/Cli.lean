@@ -6,7 +6,7 @@ import ChaitinTest.Chunks.B32T32D0.Total
 Tests of `omega`'s argument parser and of the certificate text of `u2-chunks-best`: the parsers
 read back what the templates write, and the test certificate `ChaitinTest.Chunks.B32T32D0`
 (written by `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks`, built by
-`ChaitinTest`) is what the templates write now, with the bounds of `omega u2-run 32`. Also the
+`ChaitinTest`) is what `ChunkGen`'s templates write, with the bounds of `omega u2-run 32`. Also the
 call that `omega u2-run 40` prints, as a theorem.
 -/
 
