@@ -2,7 +2,7 @@ module
 
 public import Chaitin.U2.Count
 public import Chaitin.U2.Paper
-public import Chaitin.U2.ParRun
+public import Chaitin.U2.Run
 public import Chaitin.U2.HeadroomCli
 public import Chaitin.U2.ChunkGen
 public import Chaitin.U2.Estimate
@@ -17,8 +17,10 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
 * `u2-best R [t] [td] [fuel]` (or `u2-bounds`, `bounds`) prints the bounds of the combined
   explorer (`Chaitin.U2.u2Tally`, `Ω_U2_bounds`) with depth at most `R`: a text prefix
   stops when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
-* `u2-run R [t] [td] [fuel] [target]` runs the proved bounds function `u2JobsFrom` with its
-  jobs evaluated in parallel (`Ω_U2_bounds_jobs`, `u2RunValue_eq` in `Chaitin.U2.ParRun`).
+* `u2-run R [t] [td] [fuel] [slices] [--cache DIR]` runs the proved bounds function `u2JobsFrom`
+  on the frontier and slices of `u2-chunks-best`, with its jobs evaluated in parallel
+  (`Ω_U2_bounds_jobs`, `u2SliceValue_eq` and `u2JobsFrom_tiles` in `Chaitin.U2.ParRun`), keeping
+  each finished slice in a cache (`Chaitin.U2.Run`).
 * `u2-chunks-best R t td root [slices] [fuel] [module]` writes a chunked certificate for the job
   value `u2JobVal` (`Chaitin.U2.ChunkGen`) without computing it, for `lake build` to compute
   once (`Chaitin.U2.SliceCmd`), and `u2-estimate-best R [t] [td] [samples]
@@ -70,106 +72,46 @@ def u2BestCmd (R t td fuel : Nat) : IO Unit := do
   let (x, ms) ← timed (·.halt == 0) fun _ => u2Tally fuel R (u2Thresh R t) (u2Thresh R td)
   printTally R fuel x ms
 
-/-- The proved program, run: `u2JobsFrom fuel E Ed R splits 0` (the weights of `u2RunValue`, by
-`u2RunValue_eq`) with the jobs evaluated in parallel. `Ω_U2_bounds_jobs` proves that its `lo` and `hi` bound
-`Ω_U2`. -/
-def u2RunCmd (R t td fuel target : Nat) : IO Unit := do
-  let splits := runSplits R target
-  IO.println s!"{(u2Jobs splits R).length} jobs"
+/-- The proved program, run: `u2JobsFrom fuel E Ed R (u2ChunkSplits fuel R t td share) 0`, the
+frontier and the cut into slices of `u2-chunks-best R t td` with `slices` (`obtainPlan`), each
+slice valued by `u2SliceValue` with its jobs in parallel (`runSlices`). With the cache `cache` (a
+directory, or `none`) it stores each finished slice and reads the ones stored before, so that an
+interrupted run resumes. `Ω_U2_bounds_jobs` proves that its `lo` and `hi` bound `Ω_U2` when every
+slice is computed here (`u2SliceValue_eq`, `u2JobsFrom_tiles`); a slice from the cache is
+untrusted, and the output says how many there were. -/
+def u2RunCmd (R t td fuel slices : Nat) (cache : String) : IO UInt32 := do
+  let m : ChunkCert := ⟨"", fuel, R, t, td, slices⟩
+  let t0 ← IO.monoMsNow
+  let c ← openCache cache
+  let (some p, _) ← obtainPlan m c false | throw (IO.userError "no frontier")
+  IO.println s!"{p.costs.size} jobs in {p.cuts.size} slices"
   (← IO.getStdout).flush
-  let (x, ms) ← timed (·.halt == 0) fun _ =>
-    u2RunValue fuel (u2Thresh R t) (u2Thresh R td) R splits
-  printTally R fuel x ms
-  IO.println s!"  by Ω_U2_bounds_jobs (in Chaitin.U2) on u2JobsFrom {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (runSplits {R} {target}) 0, with Lean {Lean.versionString}"
-
-/-! ### The frontier of `u2-chunks-best` and `u2-estimate-best` -/
-
-/-- The frontier at depth `depth`: split uniformly until there are at least 256 jobs, then
-measure every new job (`measure` gives a cost and a payload per job, or `none` when it was cut
-short) and split the jobs that cost more than `1 / (4 · share)` of the total, while `more round`
-holds. A round that is cut short is dropped, so the result is `none` only when the first one is.
--/
-def refineFrontier {α : Type} [Inhabited α] (depth share : Nat)
-    (measure : Array Job → IO (Option (Array (Nat × α)))) (more : Nat → IO Bool)
-    (report : Nat → Nat → Nat → IO Unit) :
-    IO (Option (List (List Nat) × Array Job × Array (Nat × α))) := do
-  let mut splits : List (List Nat) := []
-  for _ in [0:12] do
-    if (u2Jobs splits depth).length ≥ 256 then break
-    splits := splits ++ ((u2Jobs splits depth).filter fun j =>
-      j.bits ≥ 4 && j.state.finish.isNone && !splits.contains j.path).map (·.path)
-  let mut known : Std.HashMap (List Nat) (Nat × α) := {}
-  let mut best := none
-  let mut round := 0
-  repeat
-    let jobs := (u2Jobs splits depth).toArray
-    let todo := jobs.filter fun j => !known.contains j.path
-    let some c ← measure todo | break
-    for j in todo, x in c do
-      known := known.insert j.path x
-    let px := jobs.map fun j => known.getD j.path default
-    best := some (splits, jobs, px)
-    let total := px.foldl (· + ·.1) 0
-    let big := (jobs.zip px).filter fun (j, (x, _)) =>
-      4 * share * x > total && j.bits ≥ 4 && j.state.finish.isNone
-    report jobs.size total big.size
-    round := round + 1
-    if big.isEmpty || !(← more round) then break
-    splits := splits ++ big.toList.map (·.1.path)
-  return best
+  let (x, cached) ← runSlices m c p true
+  printTally R fuel x ((← IO.monoMsNow) - t0)
+  let call := s!"u2JobsFrom {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (u2ChunkSplits {fuel} {R} {t} {td} {p.share}) 0"
+  if cached == 0 then
+    IO.println s!"  by Ω_U2_bounds_jobs (in Chaitin.U2) on {call}, with Lean {Lean.versionString}"
+  else
+    let dir := (c.map (·.dir.toString)).getD ""
+    IO.println s!"  {cached} of {p.cuts.size} slices from the cache {dir} (untrusted: values read from disk){if cached < p.cuts.size then ", the rest computed here" else ""}"
+    IO.println s!"  these are the bounds of Ω_U2_bounds_jobs (in Chaitin.U2) on {call}, with Lean {Lean.versionString}, if the cached values are right"
+  return 0
 
 /-! ### `u2-chunks-best` -/
 
-/-- The seconds of one core that `u2-chunks-best` aims at per slice, by its prediction. -/
-def sliceSecs : Float := 60
-
-/-- The frontier of `u2-chunks-best`, each job's cost and nanoseconds with `shift = 8` fewer text
-bits, and the number of slices: `m.slices`, or with `m.slices = 0` enough that each slice's predicted
-time on one core is about `sliceSecs`. The prediction (untrusted) is the time of the jobs with
-`shift` fewer bits times the growth of their cost from `2 * shift` to `shift` fewer bits. -/
-def planSlices (m : ChunkCert) :
-    IO (Option (List (List Nat) × Array (Nat × Nat) × Nat)) := do
-  let hw := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
-  let shift := min 8 m.R
-  let far := (← IO.monoMsNow) + 1000000000000
-  let measure (todo : Array Job) : IO (Option (Array (Nat × Nat))) := do
-    let (out, _) ← pool hw (todo.map (·.dropBits shift)) (fun j => ChunkCert.cost (m.val (freshJob j)))
-      (· == 0) far far
-    return out.mapM fun o => o.map fun (ns, c) => (c, ns)
-  let report (n total big : Nat) : IO Unit := do
-    IO.println s!"{n} jobs, cost {total} at {m.R - shift} bits; splitting {big}"
-    (← IO.getStdout).flush
-  let run (share : Nat) := refineFrontier m.R share measure (fun _ => pure true) report
-  let predict (jobs : Array Job) (px : Array (Nat × Nat)) : IO Nat := do
-    let c1 := px.foldl (· + ·.1) 0
-    let c2 := (parMap (fun j => ChunkCert.cost (m.val (freshJob (j.dropBits (2 * shift))))) jobs.toList).foldl
-      (· + ·) 0
-    let g := c1.toFloat / (max 1 c2).toFloat
-    let ns := px.map (·.2)
-    let cpu := (ns.foldl (· + ·) 0).toFloat * g / 1e9
-    let k := max 1 (cpu / sliceSecs).ceil.toUInt64.toNat
-    let big := (ns.foldl max 0).toFloat * g / 1e9
-    IO.println s!"predicted CPU time {fmtF cpu 1} s (the jobs at {m.R - shift} bits times their growth {fmtF g 2} from {m.R - 2 * shift} bits; untrusted, `u2-estimate-best` measures it): {k} slices of about {fmtF (cpu / k.toFloat) 1} s; the largest job about {fmtF big 1} s"
-    return k
-  if m.slices != 0 then
-    return (← run m.slices).map fun (sp, _, px) => (sp, px, m.slices)
-  let some (sp, jobs, px) ← run 32 | return none
-  let k ← predict jobs px
-  if k ≤ 32 then return some (sp, px, k)
-  let some (sp, jobs, px) ← run k | return none
-  return some (sp, px, ← predict jobs px)
-
-/-- Write the chunked certificate `m.full` (root module `m.rootModule`) under `root`: refine the
-frontier where a job's cost (`ChunkCert.cost` of its value with 8 fewer text bits) is more than a
-quarter of a slice's share, and cut the jobs into slices of similar cost (`planSlices`). It computes no slice value: building the
-certificate computes each slice once (`u2_slice%`), Lake builds the slices in parallel and keeps
-the finished ones in their `.olean`s. Running it again with the same arguments keeps the frontier
-and the cuts and rewrites no unchanged file, so the next build computes only the slices that are
-missing. -/
-def chunksWith (m : ChunkCert) (root : System.FilePath) : IO UInt32 := do
+/-- Write the chunked certificate `m.full` (root module `m.rootModule`) under `root`: the frontier
+and its cut into slices of similar cost of `obtainPlan` (`planSlices`, or the plan kept in the
+cache `cache`, a directory or `none`). It computes no slice value: building the certificate
+computes each slice once (`u2_slice%`), Lake builds the slices in parallel and keeps the finished
+ones in their `.olean`s. Running it again with the same arguments keeps the frontier and the cuts
+and rewrites no unchanged file, so the next build computes only the slices that are missing. When
+the cache holds every slice (from `u2-run` with the same settings), it prints the bounds that the
+build will give (untrusted). -/
+def chunksWith (m : ChunkCert) (root : System.FilePath) (cache : String) : IO UInt32 := do
   let dir := root / m.dir
   let jobsPath := dir / "Jobs.lean"
   IO.FS.createDirAll dir
+  let c ← openCache cache
   let plan ← if ← jobsPath.pathExists then pure (parseJobs m (← IO.FS.readFile jobsPath))
     else pure none
   let (splits, cuts) ← match plan with
@@ -177,20 +119,24 @@ def chunksWith (m : ChunkCert) (root : System.FilePath) : IO UInt32 := do
       IO.println s!"keeping the frontier of {m.full}: {p.1.length} split prefixes, {p.2.size} slices"
       pure p
     | none => do
-      let some (splits, px, k) ← planSlices m | throw (IO.userError "no frontier")
-      let costs := px.map (·.1)
-      let cut := cutSlices costs k
-      let total := costs.foldl (· + ·) 0
-      let sliceCost (s : Nat × Nat) := (costs.extract s.1 (s.1 + s.2)).foldl (· + ·) 0
-      let mx := cut.foldl (fun m s => max m (sliceCost s)) 0
-      IO.println s!"{cut.size} slices; the largest has {mx * 1000 / max total 1 / 10}% of the cost"
+      let (some p, _) ← obtainPlan m c | throw (IO.userError "no frontier")
+      let total := p.costs.foldl (· + ·) 0
+      let sliceCost (s : Nat × Nat) := (p.costs.extract s.1 (s.1 + s.2)).foldl (· + ·) 0
+      let mx := p.cuts.foldl (fun m s => max m (sliceCost s)) 0
+      IO.println s!"{p.cuts.size} slices; the largest has {mx * 1000 / max total 1 / 10}% of the cost"
       for e in ← dir.readDir do
         if e.fileName.startsWith "C" && e.fileName.endsWith ".lean" then IO.FS.removeFile e.path
-      pure (splits, cut)
+      pure (p.splits, p.cuts)
   for (p, s) in certFiles m splits cuts do
     writeIfChanged (root / p) s
   IO.println s!"wrote {dir}/: {cuts.size} slices of {(u2Jobs splits m.R).length} jobs and the root {m.topPath.fileName.getD ""}"
   IO.println s!"build with `lake build {m.rootModule}`: it computes each slice once, keeps the finished ones, and prints the bounds"
+  if let some c := c then
+    let vals ← cachedSlices m c splits (u2Jobs splits m.R).length cuts
+    if vals.all (·.isSome) then
+      let x := vals.foldl (fun s v => s + v.getD 0) 0
+      IO.println s!"the cache {c.dir} holds every slice (from `u2-run`; untrusted), so the build will give"
+      IO.println s!"  {x.lo potD} / 2^{m.R} ≤ Ω_U2 ≤ {x.hi potD} / 2^{m.R}"
   return 0
 
 /-! ### `u2-estimate-best` -/
@@ -198,10 +144,10 @@ def chunksWith (m : ChunkCert) (root : System.FilePath) : IO UInt32 := do
 /-- Whether a proxy or sampled run of `u2-estimate-best` may be stopped: it found nothing yet. -/
 def estimateForce (x : Tally) : Bool := x.halt + x.text == 0
 
-/-- The proxy of `u2-estimate-best`: the frontier at depth `r` as `u2-chunks-best` builds it (a
-finer one, so that the sample has more jobs), with every job's time and tally with `shift` fewer
-text bits, refined for at most 40 s from `tStart`. `none` when the first round did not finish
-within 60 s; a round cut short sets `stragglers`. -/
+/-- The proxy of `u2-estimate-best`: a frontier at depth `r` built as `u2-chunks-best` builds its
+own (`refineFrontier`, for the share 64 and without `refineUniform`), with every job's time and
+tally with `shift` fewer text bits, refined for at most 40 s from `tStart`. `none` when the first
+round did not finish within 60 s; a round cut short sets `stragglers`. -/
 def estimateFrontier (jv : Job → Tally) (r shift workers tStart : Nat)
     (stragglers : IO.Ref Bool) : IO (Option (List (List Nat) × Array Job × Array (Nat × Tally))) :=
   let measure (todo : Array Job) : IO (Option (Array (Nat × Tally))) := do
@@ -349,9 +295,9 @@ minutes: it exits with 1 when a run was still going at the end. Untrusted: nothi
 proof. -/
 def u2EstimateWith (label : String) (jv : Job → Tally) (r n samples threads fuel : Nat) :
     IO UInt32 := do
-  let hw := max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
+  let hw ← hwThreads
   let threads := if threads == 0 then hw else threads
-  let shift := if r ≤ 76 then min 8 r else r - 68
+  let shift := max (min 8 r) (r - 68)
   let tStart ← IO.monoMsNow
   let workers := hw
   IO.println s!"{label}: an untrusted estimate from sampled runs, not a proof"
@@ -403,15 +349,17 @@ def commands : List Command := [
     help := "bounds of the combined explorer, depth ≤ R, text stopping below 2^-t, data below 2^-td"
     run := fun a => ok (u2BestCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3)) },
   { names := ["u2-run"]
-    params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000", opt "target" "4096"]
-    help := "the proved bounds function u2JobsFrom, at least `target` jobs in parallel"
-    run := fun a => ok (u2RunCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4)) },
+    params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000", opt "slices" "0"]
+    flags := [opt "cache" defaultCache .str]
+    help := "the proved bounds function u2JobsFrom on the slices of u2-chunks-best, in parallel; finished slices go to the cache (`none`: no cache), and a rerun computes only the missing ones"
+    run := fun a => u2RunCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.str 5) },
   { names := ["u2-chunks-best"]
     params := [req "R", req "t", req "td", req "root" .str, opt "slices" "0", opt "fuel" "1000",
       opt "module" "Certificates.Chunks" .str]
+    flags := [opt "cache" defaultCache .str]
     help := "write the chunked certificate <module>.B<R>T<t>D<td> under `root`, slices of about a minute when slices = 0; lake build <module>.B<R>T<t>D<td>.Total computes it"
     run := fun a =>
-      chunksWith ⟨a.str 6, a.nat 5, a.nat 0, a.nat 1, a.nat 2, a.nat 4⟩ (a.str 3) },
+      chunksWith ⟨a.str 6, a.nat 5, a.nat 0, a.nat 1, a.nat 2, a.nat 4⟩ (a.str 3) (a.str 7) },
   { names := ["u2-estimate-best"]
     params := [req "R", opt "t" "R", opt "td" "0", opt "samples" "256", opt "threads" "0",
       opt "fuel" "1000"]
