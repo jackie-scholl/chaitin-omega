@@ -23,7 +23,9 @@ The project's machine is U2 (`Chaitin/U2/`), with the machine-independent theory
 `Chaitin/Computability/` and the machine-independent compiler pieces (TM2 stacks, the
 `PartrecToTM2` layout) in `Chaitin/Compile/`. The certificates are in `Certificates/` (the slow
 ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the tests in
-`ChaitinTest/` and `ChaitinFileTest/`, and the auditor's restatements in `Statements.lean`. The
+`ChaitinTest/` and `ChaitinFileTest/`, the headline statements over Mathlib alone in
+`Challenge.lean` and `Challenge/`, and the solution that `lake comparator` checks against them,
+with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean`. The
 `omega` executable is `Main.lean`, which runs U2's commands from the table in
 `Chaitin/U2/Cli.lean`, with helpers in `Chaitin/Cli.lean` and the certificate text of
 `u2-chunks-best` in `Chaitin/U2/ChunkGen.lean`. After changing that text, rerun
@@ -46,7 +48,8 @@ ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the 
 - `lake comparator --inadvisably-no-sandbox` (no sandbox on macOS) checks the project's headline
   theorems against `Challenge.lean`, which imports only Mathlib (`comparator.json` lists them).
   When a headline statement or a definition it uses changes, update `Challenge/` to match and
-  rerun it.
+  rerun it. A theorem added to `comparator.json` needs its axioms pinned in `Statements.lean`,
+  which `lake build` checks.
 - Commit after every tested change: once `lake build` and `lake test` (the tests in
   `ChaitinTest/` and `ChaitinFileTest/`) succeed, and `lake lint` if declarations changed, commit
   right away with a short message. Never commit an untested or failing tree. Subagents follow the same rule unless their brief says otherwise.
