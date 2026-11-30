@@ -123,9 +123,10 @@ needs = ["Challenge", "ComparatorCases", "Statements", "comparatorConfig"]
 name = "ChaitinDeep"
 globs = ["Certificates.Deep.+"]
 
-# U2's chunked certificates written by `omega u2-chunks-best` (see `Chaitin/U2/Jobs.lean`), one
-# directory per depth and thresholds in `Certificates/Chunks/`. Not built by default:
-# `lake build Certificates.Chunks.B<R>T<t>D<td>.Total`. Listed after `Certificates`, so it owns them.
+# U2's chunked certificates (see `Chaitin/U2/Jobs.lean`): empty until `omega u2-chunks-best` writes
+# one into `Certificates/Chunks/`, one directory per depth and thresholds (ignored by git). Not built
+# by default: `lake build Certificates.Chunks.B<R>T<t>D<td>.Total`. Listed after `Certificates`, so
+# it owns them.
 [[lean_lib]]
 name = "ChaitinChunks"
 globs = ["Certificates.Chunks.+"]
