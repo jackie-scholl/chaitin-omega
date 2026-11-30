@@ -1,7 +1,10 @@
-import Chaitin.U2.DataBound
-import Chaitin.U2.Explore
-import Chaitin.U2.Potential
-import Chaitin.U2.TextDead
+module
+
+public import Chaitin.U2.DataBound
+public import Chaitin.U2.Explore
+public import Chaitin.U2.Potential
+public import Chaitin.U2.TextDead
+meta import Chaitin.U2.Potential
 
 /-!
 # A lower bound on the halting mass below unfinished U2 text
@@ -32,6 +35,8 @@ The combined explorer (`Chaitin.U2.exploreTextQ`) adds `potLo` to the lower boun
 text leaves, keeping `qOf` of the nearest ancestor's finished code (`qCache`), since the finished
 code changes only at the end of an instruction.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

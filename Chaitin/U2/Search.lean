@@ -1,5 +1,7 @@
-import Std.Data.TreeMap.Lemmas
-import Std.Data.HashSet.Lemmas
+module
+
+public import Std.Data.TreeMap.Lemmas
+public import Std.Data.HashSet.Lemmas
 
 /-!
 # A closed set by worklist search
@@ -20,6 +22,8 @@ Two versions run the same search, in the same order:
 `closedFromK_eq_H` proves the two equal when `key` is injective; an instance proves it once for
 its configuration type and makes it a `@[csimp]` lemma (`Chaitin.U2.closedFrom_eq_fast`).
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

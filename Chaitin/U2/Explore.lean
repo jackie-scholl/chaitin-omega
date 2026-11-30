@@ -1,5 +1,7 @@
-import Chaitin.U2.DeadFast
-import Chaitin.U2.Tally
+module
+
+public import Chaitin.U2.DeadFast
+public import Chaitin.U2.Tally
 
 /-!
 # Plain bounds on Ω_U2
@@ -25,6 +27,8 @@ wants to read (`Tally.dhi`). The soundness proof is `Chaitin.U2.Ω_U2_bounds_pla
 
 The kernel evaluates `exploreT` for the certificates checked by `decide +kernel`.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

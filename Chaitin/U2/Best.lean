@@ -1,5 +1,7 @@
-import Chaitin.U2.Jobs
-import Chaitin.U2.LowPot
+module
+
+public import Chaitin.U2.Jobs
+public import Chaitin.U2.LowPot
 
 /-!
 # One explorer with every bound
@@ -36,6 +38,8 @@ default parts are `u2Parts` (`deadFrom`, `textCheck`, `dataBound` with `dbDefaul
 `u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of `Chaitin.U2.Jobs` with them, for chunked
 certificates.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

@@ -1,4 +1,6 @@
-import Chaitin.U2.Syntax
+module
+
+public import Chaitin.U2.Syntax
 
 /-!
 # Semantics of U2
@@ -7,6 +9,8 @@ A run halts only by executing `%` with every data bit read. `eof` (reading past 
 kept apart from the other failures (`fatal`: unread data at `%`, an illegal branch), because
 appending data can rescue an `eof` but never a `fatal`.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

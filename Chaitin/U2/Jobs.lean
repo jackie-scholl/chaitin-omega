@@ -1,7 +1,9 @@
-import Chaitin.U2.Count
-import Chaitin.U2.Explore
-import Chaitin.U2.Potential
-import Chaitin.U2.TextDead
+module
+
+public import Chaitin.U2.Count
+public import Chaitin.U2.Explore
+public import Chaitin.U2.Potential
+public import Chaitin.U2.TextDead
 
 /-!
 # The U2 text tree split into jobs
@@ -16,6 +18,8 @@ prove one slice of them per module by `u2_slice%` (`Chaitin.U2.SliceCmd`).
 
 Also here: the dead check `u2Dead` of the certificates.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

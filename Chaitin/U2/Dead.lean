@@ -1,5 +1,7 @@
-import Chaitin.U2.Machine
-import Chaitin.U2.Search
+module
+
+public import Chaitin.U2.Machine
+public import Chaitin.U2.Search
 
 /-!
 # A proved check that `%` is unreachable in U2
@@ -24,6 +26,8 @@ the set it returns contains the start and is closed under the step. The dead che
 on unfinished text (`Chaitin.U2.TextDead`) is `closedFrom` at another step: the same
 instruction step `DConf.istep`, with a jump that fails where `dsucc` lists every label.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

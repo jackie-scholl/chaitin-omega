@@ -1,4 +1,6 @@
-import Chaitin.U2.DeadFast
+module
+
+public import Chaitin.U2.DeadFast
 
 /-!
 # A dead check on unfinished U2 text
@@ -26,6 +28,8 @@ checking only there (`textCheck`).
 The combined explorer (`Chaitin.U2.exploreText`) takes a text check: a child whose check holds
 adds nothing, and its subtree is not walked.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

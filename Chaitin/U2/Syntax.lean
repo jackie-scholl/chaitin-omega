@@ -1,3 +1,5 @@
+module
+
 /-!
 # Syntax of the machine U2 of Calude & Dinneen (2007)
 
@@ -51,6 +53,8 @@ name, and a partial symbol as soon as no symbol with those leading bits is accep
 extension of this prefix parses" follows from the parser failing on the prefix.
 -/
 
+@[expose] public section
+
 namespace Chaitin.U2
 
 /-- A 4-bit symbol. -/
@@ -86,10 +90,15 @@ def Code.toBits (c : Code) : Word := (List.range 4).reverse.map fun i => c.val.t
 /-- The bits of a text: 4 per symbol. -/
 def Text.toBits (t : Text) : Word := t.flatMap Code.toBits
 
+/-- `symbols` for the macro `u2!`, which runs at compile time and so can only call `meta` code. -/
+private meta def metaSymbols : List Char := "abcdefgh+,=&!%01".toList
+
+example : metaSymbols = symbols := rfl
+
 /-- `u2!"…"` is the bit string of the U2 text spelled by a string. Append data bits with `++`.
 A character outside the alphabet is an error, not code 0 as in `Code.ofChar`. -/
 macro:max "u2!" s:str : term => do
-  match s.getString.toList.find? (· ∉ symbols) with
+  match s.getString.toList.find? (· ∉ metaSymbols) with
   | some c => Lean.Macro.throwErrorAt s s!"u2!: '{c}' is not a U2 symbol"
   | none => `(Text.toBits (Text.ofString $s))
 

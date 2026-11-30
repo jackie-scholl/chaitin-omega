@@ -1,3 +1,5 @@
+module
+
 /-!
 # Tallies
 
@@ -7,6 +9,8 @@ runs still going, and of the open leaves, with the lower and upper bounds on `Ω
 visited. The certificates state only the weights (`Weights`, `Tally.weights`), so that a change
 in how the explorers count their nodes leaves them valid.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

@@ -1,5 +1,7 @@
-import Chaitin.U2.Syntax
-import Chaitin.U2.Tally
+module
+
+public import Chaitin.U2.Syntax
+public import Chaitin.U2.Tally
 
 /-!
 # A potential bound on unfinished U2 text
@@ -28,6 +30,8 @@ state without an index, and `0` for a rejected symbol. `Chaitin.U2.tailOf_le_pot
 The combined explorer (`Chaitin.U2.Best`) charges open text prefixes with `u2Pot`
 (`Chaitin.U2.Jobs`), which is `tb.potIf tb.ok` for this table.
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

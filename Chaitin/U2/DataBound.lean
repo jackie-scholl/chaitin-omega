@@ -1,5 +1,7 @@
-import Chaitin.U2.Dead
-import Chaitin.U2.Tally
+module
+
+public import Chaitin.U2.Dead
+public import Chaitin.U2.Tally
 
 /-!
 # Bounds on the halting mass in data mode
@@ -34,6 +36,8 @@ so the proof does not rely on the search.
 The combined explorer (`Chaitin.U2.Best`) charges its data leaves with these bounds, building
 one `BTable` per program (`Chaitin.U2.chargerTable`).
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 

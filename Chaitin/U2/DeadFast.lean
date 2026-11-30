@@ -1,4 +1,6 @@
-import Chaitin.U2.Dead
+module
+
+public import Chaitin.U2.Dead
 
 /-!
 # A faster `closedFrom` for compiled code
@@ -10,12 +12,17 @@ hash-set search `closedFromH`, in the same order and without the second check
 (`deadFrom_eq_fast`) and the dead check on unfinished text run it.
 -/
 
+@[expose] public section
+
 namespace Chaitin.U2
 
 deriving instance Hashable for DConf
 
-/-- `closedFrom` over a hash set, without the second check. -/
-def closedFromFast (succ : DConf → Option (List DConf)) (budget : Nat) (a0 : DConf) : Bool :=
+/-- `closedFrom` over a hash set, without the second check. Inlined, so that a module that calls
+it specializes `closedFromH` at its own `succ`: under the module system a module exports the
+compiled body only of a definition marked `@[inline]` or `@[specialize]`, or of a small one. -/
+@[inline] def closedFromFast (succ : DConf → Option (List DConf)) (budget : Nat) (a0 : DConf) :
+    Bool :=
   closedFromH succ budget a0
 
 theorem DVal.code_inj {a b : DVal} (h : a.code = b.code) : a = b := by

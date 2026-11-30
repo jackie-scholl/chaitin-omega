@@ -1,4 +1,6 @@
-import Chaitin.U2.TextDead
+module
+
+public import Chaitin.U2.TextDead
 
 /-!
 # Exact halting counts for U2
@@ -36,6 +38,8 @@ values), refining `ge n ≠ exact n` to `ge (n+1)`; the jump goes to every label
 within the budget and none is at `%`, no run from the start ever halts, whatever the data
 (`Chaitin.U2.aDead_sound`, in `Chaitin.U2.CountSound`).
 -/
+
+@[expose] public section
 
 namespace Chaitin.U2
 
