@@ -6,6 +6,7 @@ public import Chaitin.U2.Run
 public import Chaitin.U2.HeadroomCli
 public import Chaitin.U2.ChunkGen
 public import Chaitin.U2.Estimate
+public import Chaitin.U2.Gap
 
 /-!
 The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists them, from the table
@@ -27,6 +28,8 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
   [threads] [fuel]` estimates its cost and result from sampled runs (untrusted).
 * `u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`, untrusted) measure
   how much of the open text charge is real halting mass.
+* `u2-gap R [t] [td] [top] [file]` (`Chaitin.U2.Gap`, untrusted) lists the leaves of `u2-run R`
+  that make up its gap.
 -/
 
 @[expose] public section
@@ -353,6 +356,7 @@ def commands : List Command := [
     flags := [opt "cache" defaultCache .str]
     help := "the proved bounds function u2JobsFrom on the slices of u2-chunks-best, in parallel; finished slices go to the cache (`none`: no cache), and a rerun computes only the missing ones"
     run := fun a => u2RunCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.str 5) },
+  Gap.command,
   { names := ["u2-chunks-best"]
     params := [req "R", req "t", req "td", req "root" .str, opt "slices" "0", opt "fuel" "1000",
       opt "module" "Certificates.Chunks" .str]

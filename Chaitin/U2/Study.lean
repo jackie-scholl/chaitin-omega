@@ -6,9 +6,9 @@ public import Chaitin.U2.Compare
 # `omega u2-study`: where the gap and the time of `u2-run` go
 
 `u2-study R [every] [seed] [extra] [msample] [target]` values the jobs of `u2-run R` (the splits
-`runSplits R target`) with an instrumented copy of the job value `u2JobVal` and prints (the copy
-computes the text check and `qOf` per child, as `jobValQ` does, with the same values as
-`u2JobVal` by `Chaitin.U2.u2JobVal_eq`):
+`runSplits R target`) with the walk of the job value `u2JobVal` itself, counting every event it
+hands to its observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
+`Chaitin.U2.u2JobO_tally`), and prints:
 
 * the gap split into open text (upper charge `2^b · pot`, lower charge `2^b · potL`), data leaves
   and undecided runs, which `Tally` cannot do since it merges the lower charges of open text into
@@ -17,7 +17,7 @@ computes the text check and `qOf` per child, as `jobValQ` does, with the same va
   lower charge is `0`;
 * with `extra > 0`, every `msample`-th open text leaf explored `extra` more bits with the combined
   explorer, which brackets the true mass below it: how much of the open text is real mass;
-* how often each check runs and fires;
+* how often the dead check and the text check fire, and how the data leaves end;
 * the time of the jobs and the makespan of their schedules on 16 threads (for a sample, each
   sampled job standing for `every` jobs).
 
@@ -38,7 +38,7 @@ abbrev Stats := Array Nat
 /-- The number of slots of `Stats`. -/
 def nStats : Nat := 1300
 
-/-- The instrumented walks run in this monad. -/
+/-- The counts of an event run in this monad. -/
 abbrev SM := StateM Stats
 
 /-- Add `v` to slot `i`. -/
@@ -50,18 +50,11 @@ abbrev SM := StateM Stats
 def counters : List (String × Nat) := [
   ("text nodes", 0), ("data nodes", 1), ("halt", 2), ("undec", 3), ("text hi", 4),
   ("text lo", 5), ("data lo", 6), ("data hi", 7),
-  ("textCheck calls (at a boundary)", 8), ("  ruled out by textEscapes", 9),
-  ("  textDead fired (subtree dropped)", 10), ("  parents with a boundary child", 11),
-  ("qOf computed (cache misses)", 12), ("  regs check failed", 13), ("  Q halts on []", 14),
-  ("  eof, no = after: potD", 15), ("  eof, dataLo", 16), ("  dataLo = 0", 17),
-  ("  fails/loops/undecided: 0", 18), ("  parents with a qOf child", 19),
-  ("complete programs", 20), ("brentS runs", 21), ("dead checks", 22), ("  dead fired", 23),
-  ("mkTable at first read", 24), ("  graph nodes", 25), ("mkTable rebuilt on a miss", 26),
-  ("  still a miss (full weight)", 27), ("table hits", 28), ("eof nodes", 29),
+  ("text checks that fired (subtree dropped)", 10),
+  ("complete programs", 20), ("brentS runs", 21), ("dead checks that fired", 23),
   ("data leaves at 0 bits", 30), ("data leaves cut (narrow)", 31), ("undecided, charged", 32),
   ("text leaves", 33), ("expanded text nodes", 34), ("mass samples", 35),
-  ("text leaves stopped by the threshold (b ≥ 4)", 36), ("hiOk failed (hi = potD)", 37),
-  ("dataLo graph nodes", 38), ("data width at 0 bits (1/potD)", 40),
+  ("text leaves stopped by the threshold (b ≥ 4)", 36), ("data width at 0 bits (1/potD)", 40),
   ("data width at cut leaves (1/potD)", 41), ("data width at undecided (1/potD)", 42),
   ("data leaves at least potD/2 wide", 43), ("  their width (1/potD)", 44),
   ("data leaves at most 1 wide", 45)]
@@ -134,7 +127,7 @@ def addDim (d : Dim) (i hi lo qt : Nat) : SM Unit := do
   bump (k + 2) lo
   bump (k + 3) qt
 
-/-! ### The instrumented explorer -/
+/-! ### The counts of the explorer's events -/
 
 /-- The settings of a study. -/
 structure Env where
@@ -149,126 +142,27 @@ structure Env where
   /-- One leaf in `msample` is sampled. -/
   msample : Nat
 
-/-- `chargerTable dbDefault`, counting. -/
-def charge (P : Program) (x : Option BTable) (c : Config) : SM (BTable × Option (Nat × Nat)) := do
-  let tb ← match x with
-    | some t => pure t
-    | none =>
-      let t := mkTable P dbDefault c.pc c.regs
-      bump 24
-      bump 25 t.nodes.size
-      if t.hi.isEmpty then bump 37
-      pure t
-  match tb.findC c.pc c.regs with
-  | some q =>
-    bump 28
-    pure (tb, some q)
-  | none =>
-    bump 26
-    let tb' := mkTable P dbDefault c.pc c.regs
-    let q := tb'.findC c.pc c.regs
-    if q.isNone then bump 27
-    pure (tb', q)
-
-/-- A data leaf of weight `w` charged `q`, whose width goes to slot `k`; leaves whose interval is
-at least half of `potD` wide also go to slots 43 and 44, and those at most one unit wide to 45. -/
-def dataLeaf (k w : Nat) (q : Nat × Nat) : SM Unit := do
-  bump 6 (w * q.1)
-  bump 7 (w * q.2)
-  bump k (w * (q.2 - q.1))
-  if 2 * (q.2 - q.1) ≥ potD then
+/-- A data leaf of weight `w` charged `lo` and `hi` (`w` times its charges), whose width goes to
+slot `k`; leaves whose interval is at least half of `potD` wide also go to slots 43 and 44, and
+those at most one unit wide to 45. -/
+def dataLeaf (k w lo hi : Nat) : SM Unit := do
+  bump 6 lo
+  bump 7 hi
+  bump k (hi - lo)
+  if 2 * (hi - lo) ≥ potD * w then
     bump 43
-    bump 44 (w * (q.2 - q.1))
-  if q.2 ≤ q.1 + 1 then bump 45
+    bump 44 (hi - lo)
+  if hi ≤ lo + w then bump 45
 
-/-- `exploreData` with `u2Dead` and `chargerTable dbDefault`, counting. -/
-partial def sData (env : Env) (P : Program) :
-    Option BTable → Nat → Nat → Config → Config → Nat → Nat → SM Unit
-  | x, b, n, sp, c, pow, lam => do
-    bump 1
-    bump 21
-    match brentS P n sp c pow lam with
-    | .halt => bump 2 (2 ^ b)
-    | .fatal | .loops => pure ()
-    | .undecided c =>
-      bump 22
-      if u2Dead P c.pc c.regs then bump 23
-      else if c.input.isEmpty then
-        let (_, q) ← charge P x c
-        match q with
-        | some q =>
-          bump 32
-          dataLeaf 42 (2 ^ b) q
-        | none => bump 3 (2 ^ b)
-      else bump 3 (2 ^ b)
-    | .eof m sp c pow lam =>
-      bump 29
-      bump 22
-      if u2Dead P c.pc c.regs then bump 23
-      else
-        let (tb, q0) ← charge P x c
-        let q := q0.getD (0, potD)
-        match b with
-        | 0 =>
-          bump 30
-          dataLeaf 40 1 q
-        | b + 1 =>
-          if q.1 + 1 < q.2 ∧ env.Ed ≤ 2 ^ (b + 1) * (q.2 - q.1) then
-            sData env P (some tb) b m (sp.push false) (c.push false) pow lam
-            sData env P (some tb) b m (sp.push true) (c.push true) pow lam
-          else
-            bump 31
-            dataLeaf 41 (2 ^ (b + 1)) q
-
-/-- The kind of `qOf B`: 0 regs check failed, 1 halts, 2 no `=` after the first read, 3
-`dataLo`, 4 fails, loops or still going. -/
-def qKind (B : List Instr) : Nat :=
-  let Q := progQ B
-  if B.all fun i => i.regsBelow Q.nregs && i != .halt then
-    match outcome Q qFuel [] with
-    | .halt => 1
-    | .eof c => if (Q.body.toList.drop c.pc).all (!·.isEq) then 2 else 3
-    | _ => 4
-  else 0
-
-/-- `qOf dbDefault B`, counting. -/
-def sQ (B : List Instr) : SM Nat := do
-  bump 12
-  let k := qKind B
-  bump (13 + k)
-  let q := qOf dbDefault B
-  if k == 3 then
-    if q == 0 then bump 17
-    let Q := progQ B
-    if let .eof c := outcome Q qFuel [] then
-      bump 38 (bBuild Q dbDefault.cap dbDefault.budget (DConf.ofConcrete dbDefault.cap c.pc c.regs)).1.nodes.size
-  pure q
-
-/-- `textCheck`, counting. -/
-def sCheck (s : PState) : SM Bool := do
-  if s.atBoundary then
-    bump 8
-    let B := s.done.reverse.toArray
-    if textEscapes B s.nregs then
-      bump 9
-      pure false
-    else if textDeadBody B s.nregs textCap textBudget then
-      bump 10
-      pure true
-    else pure false
-  else pure false
-
-/-- An open text leaf with `n` bits left. -/
-def sLeaf (env : Env) (n : Nat) (qc : List Instr × Nat) (s : PState) : SM Unit := do
+/-- An open text leaf with `n` bits left, `qOf` value `q` and the charges `lo` and `hi`. -/
+def sLeaf (env : Env) (n q : Nat) (s : PState) (lo hi : Nat) : SM Unit := do
   bump 0
   bump 33
   if n ≥ 4 then bump 36
   let pot := u2Pot s
-  let hi := 2 ^ n * pot
-  let lo := 2 ^ n * potLoQ slTable s qc.2
   bump 4 hi
   bump 5 lo
-  let qt := 2 ^ n * (qc.2 * pot / potD)
+  let qt := 2 ^ n * (q * pot / potD)
   let why : Nat :=
     match s.mode with
     | .ops .eq _ _ => 1
@@ -276,7 +170,7 @@ def sLeaf (env : Env) (n : Nat) (qc : List Instr × Nat) (s : PState) : SM Unit 
       if s.kidx.isNone then 2
       else if slAt slTable s == 0 then 3
       else if regsNeeded s.done > s.nregs then 4
-      else if qc.2 == 0 then 5
+      else if q == 0 then 5
       else 0
   addDim dBits n hi lo qt
   addDim dMode (modeIdx s.mode) hi lo qt
@@ -289,7 +183,7 @@ def sLeaf (env : Env) (n : Nat) (qc : List Instr × Nat) (s : PState) : SM Unit 
     if seq % env.msample == 0 then
       bump 35
       let t := exploreTextQ u2Parts env.fuel slTable dbDefault 0 0
-        (n + env.extra) qc s
+        (n + env.extra) (s.done, q) s
       let mlo := potD * t.halt + t.dlo
       let mhi := potD * (t.halt + t.undec) + t.text + t.dhi
       for base in [mModeBase + 5 * modeIdx s.mode, mWhyBase + 5 * why] do
@@ -299,65 +193,41 @@ def sLeaf (env : Env) (n : Nat) (qc : List Instr × Nat) (s : PState) : SM Unit 
         bump (base + 3) mlo
         bump (base + 4) mhi
 
-/-- `exploreTextQ` with the default instance, counting. -/
-partial def sText (env : Env) : Nat → List Instr × Nat → PState → SM Unit
-  | b + 4, qc, s => do
-    if u2Parts.expand.test env.E (b + 4) (u2Pot s) (potLoQ slTable s qc.2) then
-      bump 0
-      bump 34
-      let mut anyB := false
-      let mut anyQ := false
-      for c in List.finRange 16 do
-        match feed s c with
-        | none => pure ()
-        | some s' =>
-          match s'.finish with
-          | some (P, d) =>
-            bump 20
-            sData env P none b env.fuel (P.start d) (P.start d) 1 0
-          | none =>
-            if s'.atBoundary then anyB := true
-            if ← sCheck s' then pure ()
-            else
-              let qc' ← if qc.1 = s'.done then pure qc else do
-                anyQ := true
-                pure (s'.done, ← sQ s'.done)
-              sText env b qc' s'
-      if anyB then bump 11
-      if anyQ then bump 19
-    else sLeaf env (b + 4) qc s
-  | b, qc, s => sLeaf env b qc s
+/-- Count an event of the explorer. -/
+def sEv (env : Env) : Ev → SM Unit
+  | .tnode .. => do
+    bump 0
+    bump 34
+  | .text c s q lo hi => sLeaf env c.bits q s lo hi
+  | .textDead .. => bump 10
+  | .prog .. => bump 20
+  | .dnode .. => do
+    bump 1
+    bump 21
+  | .halt _ _ w => bump 2 w
+  | .dead .. => bump 23
+  | .data c _ k lo hi =>
+    match k with
+    | .zero => do
+      bump 30
+      dataLeaf 40 1 lo hi
+    | .cut => do
+      bump 31
+      dataLeaf 41 (2 ^ c.bits) lo hi
+    | .run => do
+      bump 32
+      dataLeaf 42 (2 ^ c.bits) lo hi
+  | .undec _ _ w => bump 3 w
 
-/-- `jobValQ` with the default instance, counting. -/
-def sJob (env : Env) (j : Job) : SM Unit :=
-  match j.state.finish with
-  | some (P, d) => do
-    bump 20
-    sData env P none j.bits env.fuel (P.start d) (P.start d) 1 0
-  | none => do
-    if ← sCheck j.state then pure ()
-    else sText env j.bits (j.state.done, ← sQ j.state.done) j.state
+/-- The counts of the job `j` added to `st`: the walk of `u2JobVal` itself (`u2JobO`,
+`Chaitin.U2.u2JobO_tally`) with every event counted by `sEv`. -/
+def sJob (env : Env) (j : Job) (st : Stats) : Stats :=
+  u2JobO (fun st e => ((sEv env e).run st).2) env.fuel env.E env.Ed j st
 
-/-- The complete programs below a text node, by the path of their text, with the width of their
-data charges (and `potD` per undecided unit), where it is positive. -/
-partial def progWidths (env : Env) (path : List Nat) :
-    Nat → List Instr × Nat → PState → Array (Nat × List Nat)
-  | b + 4, qc, s =>
-    if u2Parts.expand.test env.E (b + 4) (u2Pot s) (potLoQ slTable s qc.2) then
-      (List.finRange 16).foldl (init := #[]) fun acc c =>
-        match feed s c with
-        | none => acc
-        | some s' =>
-          match s'.finish with
-          | some (P, d) =>
-            let t := exploreDataS u2Dead potD u2Charger env.Ed P env.fuel b d
-            let w := t.dhi - t.dlo + potD * t.undec
-            if w > 0 then acc.push (w, path ++ [c.val]) else acc
-          | none =>
-            if textCheck s' then acc
-            else acc ++ progWidths env (path ++ [c.val]) b (qCache dbDefault qc s'.done) s'
-    else #[]
-  | _, _, _ => #[]
+/-- The complete programs of the job `j` of `u2-run R`, by the path of their text, with the width
+of their data charges (and `potD` per undecided unit), where it is positive. -/
+def progWidths (R : Nat) (j : Job) : Array (Nat × List Nat) :=
+  ((Gap.jobAcc R R 0 1000 j).progs.filter (·.2.1 > 0)).map fun (rp, w, _) => (w, rp.reverse)
 
 /-- The text of a path of symbols. -/
 def pathText (p : List Nat) : String := Text.toString (p.map fun c => ⟨c % 16, Nat.mod_lt _ (by decide)⟩)
@@ -444,7 +314,7 @@ def study (R every seed extra msample target : Nat) : IO UInt32 := do
   -- job is not always sampled.
   let start (j : Job) : Stats :=
     (Array.replicate nStats 0).set! cLeafSeq ((hash j.path).toNat % env.msample)
-  let (out, going) ← pool 16 jobs (fun j => ((sJob env (freshJob j)).run (start j)).2)
+  let (out, going) ← pool 16 jobs (fun j => sJob env (freshJob j) (start j))
     (fun st => st[0]! == 0) (t0 + 165000) (t0 + 170000)
   unless going.isEmpty do
     IO.println s!"cut short at 170 s with {going.size} jobs still going"
@@ -482,13 +352,7 @@ def study (R every seed extra msample target : Nat) : IO UInt32 := do
   for i in byW.extract 0 8 do
     IO.println s!"  job {i}: {fmtF (u dw[i]!) 0} ({Headroom.pct dw[i]!.toFloat totW.toFloat}), path {pathText jobs[i]!.path}"
   for i in byW.extract 0 3 do
-    let j := freshJob jobs[i]!
-    let ps := match j.state.finish with
-      | some (P, d) =>
-        let t := exploreDataS u2Dead potD u2Charger env.Ed P env.fuel j.bits d
-        #[(t.dhi - t.dlo + potD * t.undec, j.path)]
-      | none => progWidths env j.path j.bits (j.state.done, qOf dbDefault j.state.done) j.state
-    let ps := ps.qsort fun a b => a.1 > b.1
+    let ps := (progWidths R (freshJob jobs[i]!)).qsort fun a b => a.1 > b.1
     IO.println s!"  programs of job {i} by data width: {ps.size} with a positive width"
     for (w, p) in ps.extract 0 6 do
       IO.println s!"    {fmtF (u w) 0} ({Headroom.pct w.toFloat dw[i]!.toFloat}) {pathText p}"
@@ -521,17 +385,8 @@ def studyTime (R : Nat) (cfg : String) (every seed target : Nat) : IO UInt32 := 
 the totals by text length. -/
 def studyData (R top target : Nat) : IO UInt32 := do
   let jobs := pick R target 1 0
-  let env : Env := { fuel := 1000, E := u2Thresh R R, Ed := u2Thresh R 0, extra := 0, msample := 1 }
   let t0 ← IO.monoMsNow
-  let val (j : Job) : Array (Nat × List Nat) :=
-    let j := freshJob j
-    match j.state.finish with
-    | some (P, d) =>
-      let t := exploreDataS u2Dead potD u2Charger env.Ed P env.fuel j.bits d
-      if t.dhi - t.dlo + potD * t.undec > 0 then #[(t.dhi - t.dlo + potD * t.undec, j.path)] else #[]
-    | none =>
-      if textCheck j.state then #[]
-      else progWidths env j.path j.bits (j.state.done, qOf dbDefault j.state.done) j.state
+  let val (j : Job) : Array (Nat × List Nat) := progWidths R (freshJob j)
   let (out, going) ← pool 16 jobs val (fun _ => false) (t0 + 165000) (t0 + 170000)
   unless going.isEmpty do
     IO.println s!"cut short at 170 s with {going.size} jobs still going"
