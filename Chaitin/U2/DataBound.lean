@@ -1,6 +1,7 @@
 module
 
-public import Chaitin.U2.Dead
+public import Chaitin.U2.DeadFast
+public import Std.Data.HashMap
 public import Chaitin.U2.Tally
 
 /-!
@@ -28,7 +29,8 @@ so the proof does not rely on the search.
 
 * **lo** (`loIter`): starting from `0`, update nodes in place by the Bellman operator rounding
   down, taking the minimum at a choice (`0` if it may fail). Every update keeps
-  `lo ≤ potD · h`, since `h` satisfies the same equations; no fixed point is needed.
+  `lo ≤ potD · h`, since `h` satisfies the same equations; no fixed point is needed. Compiled
+  code runs `loIterF`, the same sweeps without copying the array (`DGraph.loIter_eq_fast`).
 * **hi** (`hiIter`): `0` at the nodes that cannot reach `%` or an unknown node, `potD`
   elsewhere, then updates rounding up, taking the maximum at a choice. `hiOk` checks that the
   result is a *super-solution*; then `hi ≥ potD · h`, by induction on the number of steps.
@@ -104,19 +106,19 @@ def DGraph.ok (P : Program) (T : Nat) (G : DGraph) : Bool :=
       | _, _ => false
 
 /-- The index of `b`, adding it if it is new and there is room for it. -/
-def bIntern (budget : Nat) (b : DConf) (st : Array DConf × Std.TreeMap (List Nat) Nat) :
-    Nat × (Array DConf × Std.TreeMap (List Nat) Nat) :=
-  match st.2[b.key]? with
+def bIntern (budget : Nat) (b : DConf) (st : Array DConf × Std.HashMap DConf Nat) :
+    Nat × (Array DConf × Std.HashMap DConf Nat) :=
+  match st.2[b]? with
   | some j => (j, st)
   | none =>
     if st.1.size < budget then
-      (st.1.size, (st.1.push b, st.2.insert b.key st.1.size))
+      (st.1.size, (st.1.push b, st.2.insert b st.1.size))
     else (budget, st)
 
 /-- `bIntern` of each configuration of the list in turn, with their indices. -/
 def bInternAll (budget : Nat) :
-    List DConf → Array DConf × Std.TreeMap (List Nat) Nat →
-      List Nat × (Array DConf × Std.TreeMap (List Nat) Nat)
+    List DConf → Array DConf × Std.HashMap DConf Nat →
+      List Nat × (Array DConf × Std.HashMap DConf Nat)
   | [], st => ([], st)
   | b :: L, st =>
     let (j, st) := bIntern budget b st
@@ -125,8 +127,8 @@ def bInternAll (budget : Nat) :
 
 /-- Breadth-first: node `kinds.size` is the next one to expand. -/
 def bBuildGo (P : Program) (T budget : Nat) :
-    Nat → Array DConf → Array GKind → Std.TreeMap (List Nat) Nat →
-      DGraph × Std.TreeMap (List Nat) Nat
+    Nat → Array DConf → Array GKind → Std.HashMap DConf Nat →
+      DGraph × Std.HashMap DConf Nat
   | 0, nodes, kinds, idx => (⟨nodes, kinds⟩, idx)
   | f + 1, nodes, kinds, idx =>
     match nodes[kinds.size]? with
@@ -142,9 +144,9 @@ def bBuildGo (P : Program) (T budget : Nat) :
         let (js, st) := bInternAll budget L (nodes, idx)
         bBuildGo P T budget f st.1 (kinds.push (.choice js fl)) st.2
 
-/-- The graph of up to `budget` nodes reachable from `a0`, and the index of each node's key. -/
-def bBuild (P : Program) (T budget : Nat) (a0 : DConf) : DGraph × Std.TreeMap (List Nat) Nat :=
-  bBuildGo P T budget (budget + 1) #[a0] #[] ((∅ : Std.TreeMap (List Nat) Nat).insert a0.key 0)
+/-- The graph of up to `budget` nodes reachable from `a0`, and the index of each node. -/
+def bBuild (P : Program) (T budget : Nat) (a0 : DConf) : DGraph × Std.HashMap DConf Nat :=
+  bBuildGo P T budget (budget + 1) #[a0] #[] ((∅ : Std.HashMap DConf Nat).insert a0 0)
 
 /-! ## The lower bound -/
 
@@ -178,6 +180,96 @@ def DGraph.loIter (G : DGraph) : Nat → Array Nat → Array Nat
   | n + 1, v =>
     let v' := G.loSweep G.nodes.size v
     if v' == v then v else G.loIter n v'
+
+/-- `minL` of the values `v.getD j 0` at the indices `js`, without building their list. -/
+def DGraph.minAt (v : Array Nat) : List Nat → Nat
+  | [] => 0
+  | [j] => v.getD j 0
+  | j :: k :: js => min (v.getD j 0) (minAt v (k :: js))
+
+/-- `loAt` with `minAt`. -/
+def DGraph.loAtF (G : DGraph) (v : Array Nat) (i : Nat) : Nat :=
+  match G.kinds[i]? with
+  | some .halt => potD
+  | some (.read j0 j1) => (v.getD j0 0 + v.getD j1 0) / 2
+  | some (.choice js f) => if f then 0 else minAt v js
+  | none => 0
+
+/-- `loSweep` by `loAtF`, also telling whether it changed an entry (or `ch` held). -/
+def DGraph.loSweepF (G : DGraph) : Nat → Array Nat → Bool → Array Nat × Bool
+  | 0, v, ch => (v, ch)
+  | i + 1, v, ch =>
+    let x := G.loAtF v i
+    let ch := ch || match v[i]? with
+      | some y => y != x
+      | none => false
+    G.loSweepF i (v.setIfInBounds i x) ch
+
+/-- `loIter` by `loSweepF`, which updates the array in place (`DGraph.loIter_eq_fast`). -/
+def DGraph.loIterF (G : DGraph) : Nat → Array Nat → Array Nat
+  | 0, v => v
+  | n + 1, v =>
+    match G.loSweepF G.nodes.size v false with
+    | (v', true) => G.loIterF n v'
+    | (_, false) => v
+
+theorem DGraph.minAt_eq (v : Array Nat) : ∀ js, minAt v js = minL (js.map (v.getD · 0))
+  | [] => rfl
+  | [_] => rfl
+  | j :: k :: js => by
+    rw [minAt, minAt_eq v (k :: js)]
+    rfl
+
+theorem DGraph.loAtF_eq (G : DGraph) (v : Array Nat) (i : Nat) : G.loAtF v i = G.loAt v i := by
+  unfold loAtF loAt
+  split <;> simp only [minAt_eq]
+
+theorem DGraph.loSweep_getElem?_of_le (G : DGraph) :
+    ∀ (i : Nat) (w : Array Nat) (j : Nat), i ≤ j → (G.loSweep i w)[j]? = w[j]?
+  | 0, _, _, _ => rfl
+  | i + 1, w, j, h => by
+    rw [loSweep, loSweep_getElem?_of_le G i _ j (by omega),
+      Array.getElem?_setIfInBounds_ne (by omega)]
+
+theorem DGraph.loSweepF_eq (G : DGraph) :
+    ∀ (i : Nat) (v : Array Nat) (ch : Bool),
+      G.loSweepF i v ch = (G.loSweep i v, ch || !(G.loSweep i v == v))
+  | 0, v, ch => by simp [loSweepF, loSweep]
+  | i + 1, v, ch => by
+    rw [loSweepF, loSweepF_eq G i, loSweep, loAtF_eq]
+    simp only [Prod.mk.injEq, true_and]
+    cases hv : v[i]? with
+    | none =>
+      have hs : v.size ≤ i := by simpa using hv
+      rw [Array.setIfInBounds_eq_of_size_le hs]
+      simp
+    | some y =>
+      obtain ⟨hi, hy⟩ := Array.getElem?_eq_some_iff.mp hv
+      by_cases hx : y = G.loAt v i
+      · have hw : v.setIfInBounds i (G.loAt v i) = v := by
+          rw [← hx, ← hy, Array.setIfInBounds_def, dite_eq_left hi, Array.set_getElem_self]
+        rw [hw, hx]
+        simp only [bne_self_eq_false, Bool.or_false]
+      · have hne : G.loSweep i (v.setIfInBounds i (G.loAt v i)) ≠ v := by
+          intro h
+          have := congrArg (·[i]?) h
+          rw [loSweep_getElem?_of_le G i _ i (Nat.le_refl i),
+            Array.getElem?_setIfInBounds_self_of_lt hi, hv] at this
+          exact hx (Option.some.inj this).symm
+        have hb : (y != G.loAt v i) = true := bne_iff_ne.mpr hx
+        simp only [hb, beq_eq_false_iff_ne.mpr hne, Bool.or_true, Bool.true_or, Bool.not_false]
+
+theorem DGraph.loIter_eq_loIterF (G : DGraph) : ∀ n v, G.loIter n v = G.loIterF n v
+  | 0, _ => rfl
+  | n + 1, v => by
+    rw [loIter, loIterF, loSweepF_eq]
+    by_cases h : G.loSweep G.nodes.size v == v
+    · simp [h]
+    · simp [h, loIter_eq_loIterF G n]
+
+@[csimp] theorem DGraph.loIter_eq_fast : @DGraph.loIter = @DGraph.loIterF := by
+  funext G n v
+  exact G.loIter_eq_loIterF n v
 
 /-! ## The upper bound -/
 
@@ -268,8 +360,8 @@ def dbDefault : DBParams := ⟨deadCap, deadBudget, 200, 200⟩
 structure BTable where
   /-- The cap on abstract values that the nodes were built with. -/
   cap : Nat
-  /-- The index of each node, by its key (untrusted: `find` checks the node). -/
-  idx : Std.TreeMap (List Nat) Nat
+  /-- The index of each node (untrusted: `find` checks the node). -/
+  idx : Std.HashMap DConf Nat
   /-- The abstract configuration of each node. -/
   nodes : Array DConf
   /-- The lower bound at each node. -/
@@ -279,7 +371,7 @@ structure BTable where
 
 /-- The bounds `(lo, hi)` at node `a`, if the table has it. -/
 def BTable.find (tb : BTable) (a : DConf) : Option (Nat × Nat) :=
-  match tb.idx[a.key]? with
+  match tb.idx[a]? with
   | some i => if tb.nodes[i]? == some a then some (tb.lo.getD i 0, tb.hi.getD i potD) else none
   | none => none
 
