@@ -49,10 +49,10 @@ example : decode [false, true, false, true] = none := by decide
 #guard_msgs in
 #print axioms Uf_isOptimal
 
-/-- info: 'Chaitin.U2.exists_le_K_Ω2pre_add'
+/-- info: 'Chaitin.U2.exists_le_K_binPrefix_Ω_U2_add'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms exists_le_K_Ω2pre_add
+#print axioms exists_le_K_binPrefix_Ω_U2_add
 
 /-- info: 'Chaitin.U2.kraft_chaitin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -78,10 +78,10 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms mlRandom_iff_K
 
-/-- info: 'Chaitin.U2.Ω2bit_not_computable'
+/-- info: 'Chaitin.U2.binBit_Ω_U2_not_computable'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Ω2bit_not_computable
+#print axioms binBit_Ω_U2_not_computable
 
 /-- info: 'Chaitin.U2.Ω_U2_irrational'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -93,18 +93,18 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Ω_U2_ne_dyadic
 
-/-- info: 'Chaitin.U2.bitsVal_Ω2pre_lt'
+/-- info: 'Chaitin.U2.bitsVal_binPrefix_Ω_U2_lt'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms bitsVal_Ω2pre_lt
+#print axioms bitsVal_binPrefix_Ω_U2_lt
 
-/-- info: 'Chaitin.U2.bitsValue_Ω2bit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Chaitin.U2.bitsValue_binBit_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms bitsValue_Ω2bit
+#print axioms bitsValue_binBit_Ω_U2
 
-/-- info: 'Chaitin.U2.eq_Ω2bit_of_bitsValue'
+/-- info: 'Chaitin.U2.eq_binBit_Ω_U2_of_bitsValue'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms eq_Ω2bit_of_bitsValue
+#print axioms eq_binBit_Ω_U2_of_bitsValue
 
 end Chaitin.U2.Tests

@@ -6,7 +6,7 @@ import Chaitin.Computability.KraftChaitin
 
 Schnorr's direction of the Levin–Schnorr theorem, for every sequence and every
 `IsOptimal M` (`IsOptimal.mlRandom_of_K`): if `n ≤ K_M(x↾n) + c` for all `n`,
-then `x` is Martin-Löf random. With `IsOptimal.exists_le_K_binPre_add` this gives
+then `x` is Martin-Löf random. With `IsOptimal.exists_le_K_binPrefix_add` this gives
 `IsOptimal.haltingProb_mlRandom`. Suppose a test `T` covers `x`.
 
 * `firstCovered T j τ`: some prefix of `τ` is enumerated into `T.V j` within `|τ|` steps, and
@@ -234,6 +234,6 @@ theorem IsOptimal.mlRandom_of_K {M : List Bool →. ℕ} (hM : IsOptimal M) {x :
 /-- **The halting probability of an optimal machine is Martin-Löf random.** -/
 theorem IsOptimal.haltingProb_mlRandom {M : List Bool →. ℕ} (hM : IsOptimal M) :
     MLRandom (binBit (haltingProb M)) :=
-  hM.mlRandom_of_K hM.exists_le_K_binPre_add
+  hM.mlRandom_of_K hM.exists_le_K_binPrefix_add
 
 end Chaitin.AIT

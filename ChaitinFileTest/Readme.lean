@@ -7,7 +7,7 @@ import Chaitin.Cli
 Reads `README.md` (at the repository root, `Chaitin.Cli.repoRoot`) while this module is built
 and checks that it states each certificate below as it is: the cells
 `| lo/2^r | hi/2^r | gap | precision | fixed bits |` of its table row, every number derived from
-the theorem's statement (read from its type, not recomputed), and the bits of the `Ω2pre`
+the theorem's statement (read from its type, not recomputed), and the bits of the `binPrefix Ω_U2`
 theorems. A changed certificate without a README update fails `lake test`, and so does a README
 edit that breaks a row (the library `ChaitinReadme` depends on `README.md`). The certificates of
 `ChaitinDeep` and the headline `u2-run 72` bounds are not checked: the first are outside the
@@ -56,7 +56,7 @@ def row (thm : Name) : MetaM String := do
   return s!"| `{lo}/2^{r}` | `{hi}/2^{r}` | {hi - lo} | {Cli.precision r lo hi} | \
     {Cli.sharedBits r lo hi} |"
 
-/-- The bits of a theorem `Ω2pre k = numeral k N`, as the README writes them. -/
+/-- The bits of a theorem `binPrefix Ω_U2 k = numeral k N`, as the README writes them. -/
 def preBits (thm : Name) : MetaM String := do
   let t := (← getConstInfo thm).type
   match t.getAppFnArgs with

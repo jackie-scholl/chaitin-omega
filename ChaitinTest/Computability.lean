@@ -124,10 +124,10 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms IsOptimal.eq_binBit_of_bitsValue
 
-/-- info: 'Chaitin.AIT.IsOptimal.exists_le_K_binPre_add'
+/-- info: 'Chaitin.AIT.IsOptimal.exists_le_K_binPrefix_add'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms IsOptimal.exists_le_K_binPre_add
+#print axioms IsOptimal.exists_le_K_binPrefix_add
 
 /-- info: 'Chaitin.AIT.IsOptimal.haltingProb_mlRandom'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/

@@ -5,10 +5,10 @@ import Chaitin.Computability.Evaln
 /-!
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`
 
-The bound holds for every `IsOptimal M` (`IsOptimal.exists_le_K_binPre_add`). The same search also
-shows `haltingProb M < 1` (`IsOptimal.haltingProb_lt_one`), which the bound needs. A code for `M`
-run for a bounded number of steps enumerates its domain. The machines and lemmas of the proof are
-private.
+The bound holds for every `IsOptimal M` (`IsOptimal.exists_le_K_binPrefix_add`). The same search
+also shows `haltingProb M < 1` (`IsOptimal.haltingProb_lt_one`), which the bound needs. A code
+for `M` run for a bounded number of steps enumerates its domain. The machines and lemmas of the
+proof are private.
 
 The machine `chaitinM` reads a program `x` for `M` and runs it. When `M x = encode p`, with
 `n = |p|` and `A = bitsVal p`, it enumerates the halting words until their mass reaches
@@ -325,17 +325,17 @@ theorem haltingProb_lt_one : haltingProb M < 1 := by
 
 /-- On the code of `Ω↾n`, `chaitinG` outputs a number with no `M`-program shorter than `n`. -/
 private theorem exists_mem_chaitinG_le_K (n : ℕ) :
-    ∃ z, z ∈ hM.chaitinG (Encodable.encode (binPre (haltingProb M) n)) ∧ (n : ℕ∞) ≤ K M z := by
-  have hword : wordOf (Encodable.encode (binPre (haltingProb M) n)) =
-      binPre (haltingProb M) n := by
+    ∃ z, z ∈ hM.chaitinG (Encodable.encode (binPrefix (haltingProb M) n)) ∧ (n : ℕ∞) ≤ K M z := by
+  have hword : wordOf (Encodable.encode (binPrefix (haltingProb M) n)) =
+      binPrefix (haltingProb M) n := by
     simp [wordOf, Encodable.encodek]
-  rw [chaitinG, hword, length_binPre]
-  exact hM.exists_mem_searchOut_le_K (bitsVal_binPre hM.haltingProb_lt_one n)
+  rw [chaitinG, hword, length_binPrefix]
+  exact hM.exists_mem_searchOut_le_K (bitsVal_binPrefix hM.haltingProb_lt_one n)
 
 /-- **Chaitin's theorem** for an optimal machine `M`: the first `n` bits of its halting
 probability have prefix complexity at least `n − c`. -/
-theorem exists_le_K_binPre_add :
-    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (binPre (haltingProb M) n)) + c := by
+theorem exists_le_K_binPrefix_add :
+    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K M (Encodable.encode (binPrefix (haltingProb M) n)) + c := by
   obtain ⟨c, hc⟩ := hM.invariance hM.chaitinM hM.chaitinM_partrec hM.chaitinM_prefixFree
   refine ⟨c, fun n => ?_⟩
   obtain ⟨z, hz, hK⟩ := hM.exists_mem_chaitinG_le_K n

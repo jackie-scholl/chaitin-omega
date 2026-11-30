@@ -130,10 +130,10 @@ theorem bitsValue_binBit {x : ℝ≥0∞} (hx : x < 1) : bitsValue (binBit x) = 
   have hx' := ne_top_of_lt hx
   refine le_antisymm (le_of_forall_le_add_inv_two_pow fun n => le_add_inv_two_pow ?_)
     (le_of_forall_le_add_inv_two_pow fun n => le_add_inv_two_pow ?_)
-  · calc _ ≤ (bitsVal (binPre x n) : ℝ≥0∞) + 1 := (bitsValue_bounds _ n).2
-      _ ≤ x * 2 ^ n + 1 := by gcongr; rw [bitsVal_binPre hx]; exact binFloor_le hx' n
-  · calc _ ≤ (bitsVal (binPre x n) : ℝ≥0∞) + 1 := by
-          rw [bitsVal_binPre hx]; exact (lt_binFloor hx' n).le
+  · calc _ ≤ (bitsVal (binPrefix x n) : ℝ≥0∞) + 1 := (bitsValue_bounds _ n).2
+      _ ≤ x * 2 ^ n + 1 := by gcongr; rw [bitsVal_binPrefix hx]; exact binFloor_le hx' n
+  · calc _ ≤ (bitsVal (binPrefix x n) : ℝ≥0∞) + 1 := by
+          rw [bitsVal_binPrefix hx]; exact (lt_binFloor hx' n).le
       _ ≤ _ := by gcongr; exact (bitsValue_bounds _ n).1
 
 /-- If `2ⁿ x` is never a whole number, then `binBit x` is the only binary expansion of
@@ -141,14 +141,14 @@ theorem bitsValue_binBit {x : ℝ≥0∞} (hx : x < 1) : bitsValue (binBit x) = 
 theorem eq_binBit_of_bitsValue {x : ℝ≥0∞} (hx : x < 1)
     (hlt : ∀ n, (binFloor x n : ℝ≥0∞) < x * 2 ^ n) {b : ℕ → Bool} (h : bitsValue b = x) :
     b = binBit x := by
-  have hpre : ∀ n, prefixOf b n = binPre x n := fun n => by
+  have hpre : ∀ n, prefixOf b n = binPrefix x n := fun n => by
     obtain ⟨h1, h2⟩ := bitsValue_bounds b n
     rw [h] at h1 h2
     have h3 : (bitsVal (prefixOf b n) : ℝ≥0∞) < binFloor x n + 1 :=
       h1.trans_lt (lt_binFloor hx.ne_top n)
     have h4 : (binFloor x n : ℝ≥0∞) < bitsVal (prefixOf b n) + 1 := (hlt n).trans_le h2
-    have : bitsVal (prefixOf b n) = bitsVal (binPre x n) := by
-      rw [bitsVal_binPre hx]
+    have : bitsVal (prefixOf b n) = bitsVal (binPrefix x n) := by
+      rw [bitsVal_binPrefix hx]
       have h3' : bitsVal (prefixOf b n) < binFloor x n + 1 := by exact_mod_cast h3
       have h4' : binFloor x n < bitsVal (prefixOf b n) + 1 := by exact_mod_cast h4
       omega

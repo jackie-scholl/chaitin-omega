@@ -24,7 +24,7 @@ a proof of non-halting.
 * **U2 is universal**, both as a Turing machine (`U2_turing_universal`) and as a prefix-free
   machine (`U2_ait_universal`, with `U2_K_invariance`), so `Ω_U2` is a Chaitin Ω.
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.omega_mlRandom`; Martin-Löf 1966), with
-  Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_Ω2pre_add`; Chaitin 1975) on the way, and so
+  Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_binPrefix_Ω_U2_add`; Chaitin 1975) on the way, and so
   irrational (`Ω_U2_irrational`).
 
 To audit the statements, read `Statements.lean`: it restates each headline theorem with
@@ -325,8 +325,8 @@ has `Ω_U2_bounds_44_thresh` and `Ω_U2_bounds_48_jobs`), checked by `native_dec
 | 52 | `Ω_U2_bounds_52` | `282619435525325/2^52` | `282619435525667/2^52` | 342 | 43.58 | 42 |
 | 56 | `Ω_U2_bounds_56` | `4521910968407822/2^56` | `4521910968410092/2^56` | 2270 | 44.85 | 44 |
 
-**Fixed bits.** `Ω2pre_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds whose first `k` bits
-agree into a theorem about `Ω2pre k`, the first `k` bits of Ω_U2. `Examples` applies it to the
+**Fixed bits.** `binPrefix_Ω_U2_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds whose first `k` bits
+agree into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of Ω_U2. `Examples` applies it to the
 kernel-checked `Ω_U2_bounds_plain_36`, giving `Ω_U2_pre_20`, `00010000000100001010`, and to
 `Ω_U2_bounds_56`, giving `Ω_U2_pre_44`, `00010000000100001010011101110000111110100101`. The paper
 claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper bound at
@@ -433,7 +433,7 @@ that the parser reads the printed program back.
 
 ### Ω_U2 is Martin-Löf random
 
-`Chaitin.U2.omega_mlRandom : MLRandom Ω2bit`, where `Ω2bit` is the binary expansion of `Ω_U2`
+`Chaitin.U2.omega_mlRandom : MLRandom (binBit Ω_U2)`, where `binBit Ω_U2` is the binary expansion of `Ω_U2`
 read with floors. The machine-independent theory of prefix complexity is in `Chaitin.AIT`:
 `K V y` is notation for `prefixComplexity V y` (scoped to `Chaitin.AIT`), `haltingProb M` is the
 halting probability of `M`, and `IsOptimal M` says that `M` is an optimal prefix-free machine;
@@ -446,8 +446,8 @@ recursive), `halts_prefixFree` and `U2_K_invariance`, and `haltingProb Uf = Ω_U
 also `Ω_U2_lt_one` directly, from `Ω_U2_le_half`. Tests are measured with `coverMeasure`, the
 weight of the minimal words of a level; `coverMeasure_eq` proves it equals the measure, under
 Mathlib's product of fair coins `Measure.infinitePi`, of the sequences with a prefix in that
-level. The general theorems (Chaitin's bound `IsOptimal.exists_le_K_binPre_add`, …) then give
-`exists_le_K_Ω2pre_add : ∃ c, ∀ n, n ≤ K Uf (encode (Ω2pre n)) + c` (Chaitin 1975), `kraft_chaitin` (Chaitin 1975) and `mlRandom_iff_K` (the Levin–Schnorr
+level. The general theorems (Chaitin's bound `IsOptimal.exists_le_K_binPrefix_add`, …) then give
+`exists_le_K_binPrefix_Ω_U2_add : ∃ c, ∀ n, n ≤ K Uf (encode (binPrefix Ω_U2 n)) + c` (Chaitin 1975), `kraft_chaitin` (Chaitin 1975) and `mlRandom_iff_K` (the Levin–Schnorr
 theorem: Levin 1973, Schnorr 1973, Chaitin 1975) for U2. The Kraft–Chaitin machine itself is
 public: `exists_kraftChaitin_machine` gives, for primitive recursive requests `(d, y)` of total
 weight at most `1`, a partial computable prefix-free machine with a program of length `d + 1`
@@ -459,10 +459,10 @@ program `k` bits shorter: each has weight at most `2^{-k}` times that of its pro
 level has weight at most `2^{-k}·Ω`, and a level's measure is at most its weight
 (`coverMeasure_le`). The corollaries (`Chaitin/Computability/RandomFacts.lean`, for U2
 `Chaitin/U2/Random/Corollaries.lean`): `Ω_U2` is positive (`Ω_U2_pos`), a random sequence is
-not computable (`MLRandom.not_computable`, so `Ω2bit_not_computable`), and `Ω_U2` is irrational
+not computable (`MLRandom.not_computable`, so `binBit_Ω_U2_not_computable`), and `Ω_U2` is irrational
 (`Ω_U2_irrational`: the bits of a rational are computable), so not dyadic
-(`Ω_U2_ne_dyadic`), and `Ω2bit` is its only binary expansion (`bitsValue_Ω2bit`,
-`eq_Ω2bit_of_bitsValue`). All use only `propext`, `Classical.choice` and `Quot.sound`.
+(`Ω_U2_ne_dyadic`), and `binBit Ω_U2` is its only binary expansion (`bitsValue_binBit_Ω_U2`,
+`eq_binBit_Ω_U2_of_bitsValue`). All use only `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Next steps
 

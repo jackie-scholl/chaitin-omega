@@ -11,10 +11,10 @@ U2 is an optimal machine, `IsOptimal` (`Uf_isOptimal`): it is partial computable
 (`Uf_partrec`), its domain is prefix-free (`halts_prefixFree`), and it runs every partial
 computable prefix-free machine after a fixed program (`U2_ait_universal`). The
 general theorems of `Chaitin.AIT` and `Chaitin.Random` apply: Chaitin's bound
-(`exists_le_K_Ω2pre_add`), Kraft–Chaitin (`kraft_chaitin`), Schnorr's direction of
-Levin–Schnorr (`mlRandom_of_K`), and the
-Martin-Löf randomness of the binary expansion `Ω2bit` of `Ω_U2` (`omega_mlRandom`, and against
-the fair-coin measure on Cantor space, `omega_mlRandom_cantor`).
+(`exists_le_K_binPrefix_Ω_U2_add`), Kraft–Chaitin (`kraft_chaitin`), Schnorr's direction of
+Levin–Schnorr (`mlRandom_of_K`), and the Martin-Löf randomness of the binary expansion
+`binBit Ω_U2` of `Ω_U2` (`omega_mlRandom`, and against the fair-coin measure on Cantor space,
+`omega_mlRandom_cantor`).
 -/
 
 open scoped ENNReal
@@ -39,9 +39,9 @@ theorem haltingProb_Uf : haltingProb Uf = Ω_U2 := by
 
 /-- **Chaitin's theorem for U2.** The first `n` bits of `Ω_U2` have prefix complexity at least
 `n − c` on U2. -/
-theorem exists_le_K_Ω2pre_add :
-    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (Ω2pre n)) + c := by
-  simpa only [haltingProb_Uf, Ω2pre] using Uf_isOptimal.exists_le_K_binPre_add
+theorem exists_le_K_binPrefix_Ω_U2_add :
+    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ K Uf (Encodable.encode (binPrefix Ω_U2 n)) + c := by
+  simpa only [haltingProb_Uf] using Uf_isOptimal.exists_le_K_binPrefix_add
 
 /-- **Kraft–Chaitin for U2.** -/
 theorem kraft_chaitin {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
@@ -56,7 +56,7 @@ theorem mlRandom_of_K {x : ℕ → Bool}
   Uf_isOptimal.mlRandom_of_K hx
 
 /-- **`Ω_U2` is Martin-Löf random.** -/
-theorem omega_mlRandom : MLRandom Ω2bit := mlRandom_of_K exists_le_K_Ω2pre_add
+theorem omega_mlRandom : MLRandom (binBit Ω_U2) := mlRandom_of_K exists_le_K_binPrefix_Ω_U2_add
 
 /-- **`Ω_U2` is Martin-Löf random**, in the textbook form: for every uniformly c.e. family of open
 sets `Vₖ` of fair-coin measure at most `2^{-k}`, the binary expansion of `Ω_U2` is outside some
@@ -64,7 +64,7 @@ sets `Vₖ` of fair-coin measure at most `2^{-k}`, the binary expansion of `Ω_U
 theorem omega_mlRandom_cantor (V : ℕ → List Bool → Prop)
     (re : REPred fun p : ℕ × List Bool => V p.1 p.2)
     (small : ∀ k, cantor {x | ∃ n, V k (prefixOf x n)} ≤ 2⁻¹ ^ k) :
-    Ω2bit ∉ ⋂ k, {x | ∃ n, V k (prefixOf x n)} :=
+    binBit Ω_U2 ∉ ⋂ k, {x | ∃ n, V k (prefixOf x n)} :=
   (mlRandom_iff_forall_not_mem _).1 omega_mlRandom (MLTest.ofCantor V re small)
 
 end Chaitin.U2

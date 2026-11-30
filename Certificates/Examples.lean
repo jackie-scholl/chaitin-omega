@@ -50,19 +50,21 @@ theorem Ω_U2_bounds_56 :
     (4521910968407822 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410092 / 2 ^ 56 :=
   Ω_U2_bounds 1000 56 0 0 _ _ (by native_decide)
 
-/-! The fixed bits as theorems about `Ω2pre`, the first bits of Ω_U2 (`Ω2pre_of_bounds`). -/
+/-! The fixed bits as theorems about `binPrefix Ω_U2`, the first bits of Ω_U2
+(`binPrefix_Ω_U2_of_bounds`). -/
 
 /-- The 20 bits fixed by `Ω_U2_bounds_plain_36`, a kernel-checked certificate. -/
-theorem Ω_U2_pre_20 : Ω2pre 20 = numeral 20 0b00010000000100001010 :=
-  Ω2pre_of_bounds (by decide) Ω_U2_bounds_plain_36 (by decide) (by decide)
+theorem Ω_U2_pre_20 : binPrefix Ω_U2 20 = numeral 20 0b00010000000100001010 :=
+  binPrefix_Ω_U2_of_bounds (by decide) Ω_U2_bounds_plain_36 (by decide) (by decide)
 
 /-- The 44 bits fixed by `Ω_U2_bounds_56`. -/
-theorem Ω_U2_pre_44 : Ω2pre 44 = numeral 44 0b00010000000100001010011101110000111110100101 :=
-  Ω2pre_of_bounds (by decide) Ω_U2_bounds_56 (by decide) (by decide)
+theorem Ω_U2_pre_44 :
+    binPrefix Ω_U2 44 = numeral 44 0b00010000000100001010011101110000111110100101 :=
+  binPrefix_Ω_U2_of_bounds (by decide) Ω_U2_bounds_56 (by decide) (by decide)
 
 /-- The first 40 bits of `Ω_U2` are the 40 that Calude & Dinneen (2007, §6) claim. -/
-theorem Ω_U2_pre_40 : Ω2pre 40 = numeral 40 0b0001000000010000101001110111000011111010 :=
-  Ω2pre_of_bounds (by decide) Ω_U2_bounds_56 (by decide) (by decide)
+theorem Ω_U2_pre_40 : binPrefix Ω_U2 40 = numeral 40 0b0001000000010000101001110111000011111010 :=
+  binPrefix_Ω_U2_of_bounds (by decide) Ω_U2_bounds_56 (by decide) (by decide)
 
 /-! Table 2 of Calude & Dinneen (2007) on `Halts` itself, checked by the kernel through
 `haltsAt` (`Chaitin.U2.HaltsAt`): the number of halting words of every length up to 32 bits, and
@@ -154,10 +156,10 @@ info: 'Chaitin.U2.tailOf_mem_dataBound' depends on axioms: [propext, Classical.c
 #print axioms tailOf_mem_dataBound
 
 /--
-info: 'Chaitin.U2.Ω2pre_of_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.binPrefix_Ω_U2_of_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Ω2pre_of_bounds
+#print axioms binPrefix_Ω_U2_of_bounds
 
 /--
 info: 'Chaitin.U2.Ω_U2_pre_20' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -827,13 +827,13 @@ info: 'Chaitin.U2.Universal.U2_K_invariance' depends on axioms: [propext, Classi
 /-- Chaitin's theorem: the first `n` bits of `Ω_U2` have prefix complexity at least `n - c`. -/
 example : ∃ c : ℕ, ∀ n : ℕ,
     (n : ℕ∞) ≤ K Uf (Encodable.encode ((List.range n).map (binBit Ω_U2))) + c :=
-  exists_le_K_Ω2pre_add
+  exists_le_K_binPrefix_Ω_U2_add
 
 /--
-info: 'Chaitin.U2.exists_le_K_Ω2pre_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.exists_le_K_binPrefix_Ω_U2_add' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms exists_le_K_Ω2pre_add
+#print axioms exists_le_K_binPrefix_Ω_U2_add
 
 /--
 info: structure Chaitin.Random.MLTest : Type
@@ -921,7 +921,7 @@ info: 'Chaitin.U2.mlRandom_iff_K' depends on axioms: [propext, Classical.choice,
 dyadic: its binary expansion is unique. -/
 example : 0 < Ω_U2 := Ω_U2_pos
 
-example : ¬ Computable (binBit Ω_U2) := Ω2bit_not_computable
+example : ¬ Computable (binBit Ω_U2) := binBit_Ω_U2_not_computable
 
 example : Irrational Ω_U2.toReal := Ω_U2_irrational
 
@@ -936,13 +936,13 @@ info: 'Chaitin.U2.Ω_U2_irrational' depends on axioms: [propext, Classical.choic
 /-- `binBit Ω_U2` is the only bit sequence whose binary value is `Ω_U2`. -/
 example {b : ℕ → Bool} (h : (∑' n, if b n then (2⁻¹ : ℝ≥0∞) ^ (n + 1) else 0) = Ω_U2) :
     b = binBit Ω_U2 :=
-  eq_Ω2bit_of_bitsValue h
+  eq_binBit_Ω_U2_of_bitsValue h
 
 /--
-info: 'Chaitin.U2.eq_Ω2bit_of_bitsValue' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.eq_binBit_Ω_U2_of_bitsValue' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms eq_Ω2bit_of_bitsValue
+#print axioms eq_binBit_Ω_U2_of_bitsValue
 
 /-- The Kraft–Chaitin theorem: a primitive recursive list of requests `(d, y)` of total weight
 at most `1` is met by a partial computable prefix-free machine, up to one bit. -/
