@@ -67,8 +67,8 @@ same of all the jobs at once. Each task values its own copy of its job (`freshJo
 job by `freshJob_of_mem`), so that no value is shared between threads. The call a run prints
 names `u2Thresh` and `u2ChunkSplits` of `Chaitin.U2`, so it elaborates as printed
 (`ChaitinTest/U2/Cli.lean` proves the one of `u2-run 40`), and the output gives the Lean
-version. `lake comparator` checks the statement of `u2RunValue_eq`, but not those of
-`u2SliceValue_eq` and `u2JobsFrom_tiles`, which the sliced run relies on.
+version. `lake comparator` checks the statements of `u2RunValue_eq`, `u2SliceValue_eq` and
+`u2JobsFrom_tiles`.
 
 A slice of a chunked certificate is computed once, while its module is built, by
 `u2_slice%`, which states the slice's value with an auxiliary axiom of exactly that statement,
@@ -100,7 +100,8 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
 `binBit`, `binPrefix`, `numeral`, `Uf`, `K`, `haltingProb`, `MLTest`, `coverMeasure`, `cantor`,
 `encIn`, `Text.toBits`, …; then they state the headline theorems with `sorry`: the bounds
 (`Ω_U2_bounds_56`, `Ω_U2_bounds_plain_20`, the soundness theorems `Ω_U2_bounds` and
-`Ω_U2_bounds_jobs`, `u2RunValue_eq`), the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and
+`Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq`, `u2JobsFrom_tiles`), the prefixes
+`Ω_U2_pre_44`, `Ω_U2_pre_40` and
 `Ω_U2_pre_20`, Table 2 and the counts of `countU2`, Table 2 and the partial sums of §6 up to 61
 bits (`halts_counts_61`, `paper_partial_sums`, against the paper's data copied from
 `Chaitin/U2/Paper.lean`), `halts_prefixFree` and `Ω_U2_le_half`, universality
@@ -137,7 +138,8 @@ file, and pins the output.
 What this does not check: that the challenge's definitions mean what they should (they are
 the project's, and must be read: the machine against Calude and Dinneen's description, the rest
 against the textbook notions); the functions that the bounds and counts are computed with
-(`u2Bounds`, `u2JobsFrom`, `u2RunValue`, `countU2`, `aDead`), which are holes of the challenge,
+(`u2Bounds`, `u2JobsFrom`, `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `countU2`,
+`aDead`), which are holes of the challenge,
 checked by type only, so that the theorems about them hold whatever they compute, while
 `Ω_U2_bounds_56` and the prefixes do not mention them; the theorem that `Uf` uses,
 `HaltsWith.unique`, checked by statement only; the evaluations behind the `native_decide` axioms,
@@ -511,7 +513,7 @@ nothing, and their output is not a result.
 * With the converses (U2 is partial computable and its domain is prefix-free), both are
   characterizations, like Mathlib's `Nat.Partrec.Code.exists_code`:
   `turing_universal_iff : Partrec g ↔ ∃ t, evalNat t = g` and
-  `ait_universal_iff : (Partrec C ∧ PrefixFree fun x => (C x).Dom) ↔
+  `ait_universal_iff : (Partrec C ∧ IsPrefixFree {x | (C x).Dom}) ↔
   ∃ σ, ∀ x, Uf (σ.toBits ++ x) = C x`.
 * `acceptable`: U2 texts are an acceptable numbering (Rogers), with primitive recursive
   translations both ways to Mathlib's `Nat.Partrec.Code`. The compiler is

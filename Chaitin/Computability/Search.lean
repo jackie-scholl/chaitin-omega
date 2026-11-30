@@ -21,6 +21,8 @@ one bit at a time and stop exactly at the end of a word in the domain of `C`.
 
 namespace Chaitin
 
+open InformationTheory (IsPrefixFree)
+
 open Encodable (encode encodek)
 
 /-! ## The search -/
@@ -78,7 +80,7 @@ structure DomSearch (C : List Bool →. ℕ) (s : ℕ →. ℕ) : Prop where
 computable domain search: it returns the length of some extension of `prefixOfNum N` in the domain,
 which is `0` only for `prefixOfNum N` itself. -/
 theorem exists_domSearch {C : List Bool →. ℕ} (hC : Partrec C)
-    (hpf : PrefixFree fun x => (C x).Dom) :
+    (hpf : IsPrefixFree {x | (C x).Dom}) :
     ∃ s : ℕ →. ℕ, Partrec s ∧ DomSearch C s := by
   refine ⟨search hC, search_partrec hC, search_dom hC, fun N m hm => ?_⟩
   obtain ⟨u, rfl, hu⟩ := mem_search hC hm
@@ -87,7 +89,7 @@ theorem exists_domSearch {C : List Bool →. ℕ} (hC : Partrec C)
     rw [List.length_eq_zero_iff] at h0
     simpa [h0] using hu
   · intro hp
-    rw [hpf _ _ hp hu]
+    rw [isPrefixFree_iff.1 hpf _ _ hp hu]
     rfl
 
 end Chaitin

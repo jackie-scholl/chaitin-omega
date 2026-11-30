@@ -18,6 +18,8 @@ open scoped ENNReal
 
 namespace Chaitin.U2
 
+open InformationTheory (IsPrefixFree)
+
 /-! ## The halting mass -/
 
 open Classical in
@@ -170,7 +172,8 @@ theorem hmassOf_det {P : Program} {S' S : Config → Prop} (hS : StepOf P S' S) 
 /-! ## The mass is at most 1, and the limit of the step-bounded masses -/
 
 theorem haltsFrom_prefixFree (P : Program) (c : Config) :
-    PrefixFree fun x => HaltsFrom P { c with input := x } := by
+    IsPrefixFree {x | HaltsFrom P { c with input := x }} := by
+  rw [isPrefixFree_iff]
   intro u v ⟨n, hn⟩ ⟨m, hm⟩
   by_contra hne
   have hf : run P n (({ c with input := u } : Config).app v) = .fatal := by

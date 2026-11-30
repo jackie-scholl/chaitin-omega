@@ -22,6 +22,8 @@ are primitive recursive translations both ways between them and Mathlib's codes
 
 namespace Chaitin.U2.Universal
 
+open InformationTheory (IsPrefixFree)
+
 open Chaitin.U2
 
 /-! ## Code numbers as texts -/
@@ -111,7 +113,8 @@ theorem univC_dom {w : Word} (h : (univC w).Dom) : ∃ e n, w = codeWord e n := 
   obtain ⟨k, hk, -⟩ := Part.mem_bind_iff.1 hm
   exact ⟨_, _, (by simpa using rfindB_spec hk : codeWord _ _ = w).symm⟩
 
-theorem univC_prefixFree : PrefixFree fun w => (univC w).Dom := by
+theorem univC_prefixFree : IsPrefixFree {w | (univC w).Dom} := by
+  rw [isPrefixFree_iff]
   intro u v hu huv
   obtain ⟨e, n, rfl⟩ := univC_dom hu
   obtain ⟨e', n', h⟩ := univC_dom huv

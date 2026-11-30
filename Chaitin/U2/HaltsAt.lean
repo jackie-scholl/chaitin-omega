@@ -169,7 +169,7 @@ theorem haltsAtD_sound {P : Program} {fuel : Nat} :
       intro u
       constructor
       · rintro ⟨hu, hh⟩
-        have := halts_prefixFree p u hp hh
+        have := isPrefixFree_iff.1 halts_prefixFree p u hp hh
         subst this
         simp_all
       · intro hu

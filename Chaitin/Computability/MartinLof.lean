@@ -29,6 +29,8 @@ open scoped ENNReal
 
 namespace Chaitin.Random
 
+open InformationTheory (IsPrefixFree)
+
 open Chaitin
 
 section Test
@@ -55,7 +57,8 @@ private theorem firstCovered_iff {j : ℕ} {τ : List Bool} :
   simp [firstCovered]
 
 private theorem firstCovered_prefixFree (j : ℕ) :
-    PrefixFree fun τ => firstCovered T j τ = true := by
+    IsPrefixFree {τ | firstCovered T j τ = true} := by
+  rw [isPrefixFree_iff]
   intro u v hu huv
   by_contra hv
   have h1 := ((firstCovered_iff T).1 hu).1

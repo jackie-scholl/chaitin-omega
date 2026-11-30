@@ -18,6 +18,8 @@ computable function with a prefix-free domain (`onEncIn_partrec`, `onEncIn_prefi
 
 namespace Chaitin
 
+open InformationTheory (IsPrefixFree)
+
 /-- Each bit of `L` after a `1`, then a `0`. -/
 def pairCode (L : List Bool) : List Bool := L.flatMap (fun b => [true, b]) ++ [false]
 
@@ -74,7 +76,8 @@ theorem onEncIn_partrec {g : ℕ →. ℕ} (hg : Partrec g) : Partrec (onEncIn g
   have hp : Primrec₂ fun (x : List Bool) (n : ℕ) => decide (encIn n = x) := by primrec
   exact (rfindB_partrec hp.to_comp).bind (hg.comp Computable.snd).to₂
 
-theorem onEncIn_prefixFree (g : ℕ →. ℕ) : PrefixFree fun x => (onEncIn g x).Dom := by
+theorem onEncIn_prefixFree (g : ℕ →. ℕ) : IsPrefixFree {x | (onEncIn g x).Dom} := by
+  rw [isPrefixFree_iff]
   intro u v hu huv
   obtain ⟨n, rfl⟩ := onEncIn_dom hu
   obtain ⟨m, hm⟩ := onEncIn_dom huv
@@ -84,7 +87,7 @@ theorem onEncIn_prefixFree (g : ℕ →. ℕ) : PrefixFree fun x => (onEncIn g x
 computable `C` with a prefix-free domain has a program `σ` with `Φ σ x (C x)` for all data `x`,
 then every partial computable `g` has one with `Φ σ (encIn n) (g n)` for all `n`. -/
 theorem turing_of_ait {T : Type*} {Φ : T → List Bool → Part ℕ → Prop}
-    (h : ∀ C : List Bool →. ℕ, Partrec C → PrefixFree (fun x => (C x).Dom) →
+    (h : ∀ C : List Bool →. ℕ, Partrec C → IsPrefixFree {x | (C x).Dom} →
       ∃ σ : T, ∀ x, Φ σ x (C x))
     {g : ℕ →. ℕ} (hg : Partrec g) : ∃ σ : T, ∀ n, Φ σ (encIn n) (g n) := by
   obtain ⟨σ, hσ⟩ := h _ (onEncIn_partrec hg) (onEncIn_prefixFree g)

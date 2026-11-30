@@ -59,6 +59,10 @@ info: 'Chaitin.U2.Ω_U2_bounds_jobs' depends on axioms: [propext, Classical.choi
 ---
 info: 'Chaitin.U2.u2RunValue_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
+info: 'Chaitin.U2.u2SliceValue_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.u2JobsFrom_tiles' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
 info: 'Chaitin.U2.halts_table2_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.halts_table2_20' depends on axioms: [propext, Classical.choice, Quot.sound]

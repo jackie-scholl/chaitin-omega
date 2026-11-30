@@ -30,6 +30,8 @@ open scoped ENNReal
 
 namespace Chaitin.AIT
 
+open InformationTheory (IsPrefixFree)
+
 /-- The weight `2^{-d}` of a request `some (d, y)`; `none` weighs `0`. -/
 noncomputable def reqWeight (r : Option (ℕ × ℕ)) : ℝ≥0∞ := r.elim 0 fun p => 2⁻¹ ^ p.1
 
@@ -240,7 +242,8 @@ private theorem kcMachine_dom {x : List Bool} (h : (kcMachine req x).Dom) :
   exact ⟨k, d, y, hk', hcw⟩
 
 private theorem kcMachine_prefixFree (hS : ∀ n, reqMass req n ≤ 1) :
-    PrefixFree fun x => (kcMachine req x).Dom := by
+    IsPrefixFree {x | (kcMachine req x).Dom} := by
+  rw [isPrefixFree_iff]
   intro u v hu huv
   obtain ⟨i, di, yi, hi, rfl⟩ := kcMachine_dom req hu
   obtain ⟨j, dj, yj, hj, hcw⟩ := kcMachine_dom req huv
@@ -286,7 +289,7 @@ end Requests
 /-- The Kraft–Chaitin machine for requests indexed by `ℕ`. -/
 private theorem exists_kraftChaitin_machine_nat {req : ℕ → Option (ℕ × ℕ)} (hreq : Primrec req)
     (hW : ∑' i, reqWeight (req i) ≤ 1) :
-    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+    ∃ C : List Bool →. ℕ, Partrec C ∧ IsPrefixFree {x | (C x).Dom} ∧
       ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := by
   have hS := reqMass_le_one req hW
   refine ⟨kcMachine req, kcMachine_partrec hreq, kcMachine_prefixFree req hS, fun i d y hi => ?_⟩
@@ -300,7 +303,7 @@ requests: `exists_kraftChaitin_machine_re` takes a c.e. set and lists its elemen
 primitive recursive `req` (`reqRE`), padding with `none`. -/
 theorem exists_kraftChaitin_machine {ι : Type*} [Primcodable ι] {req : ι → Option (ℕ × ℕ)}
     (hreq : Primrec req) (hW : ∑' i, reqWeight (req i) ≤ 1) :
-    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+    ∃ C : List Bool →. ℕ, Partrec C ∧ IsPrefixFree {x | (C x).Dom} ∧
       ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := by
   let req' : ℕ → Option (ℕ × ℕ) := fun n => (Encodable.decode₂ ι n).bind req
   have hW' : ∑' n, reqWeight (req' n) ≤ 1 := by
@@ -404,7 +407,7 @@ open Classical in
 /-- **The Kraft–Chaitin machine for a c.e. set of requests.** -/
 theorem exists_kraftChaitin_machine_re {W : ℕ × ℕ → Prop} (hW : REPred W)
     (hwt : ∑' p, (if W p then (2⁻¹ : ℝ≥0∞) ^ p.1 else 0) ≤ 1) :
-    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+    ∃ C : List Bool →. ℕ, Partrec C ∧ IsPrefixFree {x | (C x).Dom} ∧
       ∀ d y, W (d, y) → K C y ≤ (d + 1 : ℕ) := by
   obtain ⟨C, hC, hpf, hK⟩ := exists_kraftChaitin_machine (reqRE_primrec hW) (tsum_reqRE hW hwt)
   refine ⟨C, hC, hpf, fun d y h => ?_⟩
@@ -448,7 +451,7 @@ private theorem tsum_range_le (f : ℕ × ℕ → ℝ≥0∞) :
 /-- **The Kraft–Chaitin machine for computable requests.** -/
 theorem exists_kraftChaitin_machine_computable (hreq : Computable req)
     (hW : ∑' i, reqWeight (req i) ≤ 1) :
-    ∃ C : List Bool →. ℕ, Partrec C ∧ PrefixFree (fun x => (C x).Dom) ∧
+    ∃ C : List Bool →. ℕ, Partrec C ∧ IsPrefixFree {x | (C x).Dom} ∧
       ∀ i d y, req i = some (d, y) → K C y ≤ (d + 1 : ℕ) := by
   classical
   obtain ⟨C, hC, hpf, hK⟩ := exists_kraftChaitin_machine_re (range_re hreq)
