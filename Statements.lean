@@ -13,7 +13,7 @@ import Chaitin.Computability.Measure
 
 The module that `comparator.json` names as `solution_module`: it imports the project's proofs of
 the headline theorems that `Challenge.lean` states over Mathlib alone, and `lake comparator`
-checks it against that challenge (see "How results are trusted" in the README). The statements
+checks it against that challenge (see `docs/TRUST.md`). The statements
 themselves, and their unfolded forms, are in `Challenge.lean`.
 
 Below, `#print axioms` runs on each theorem of `comparator.json`, read from the file while this

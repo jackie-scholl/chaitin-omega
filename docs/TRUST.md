@@ -1,0 +1,150 @@
+# How results are trusted
+
+Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`, `u2JobsFrom`,
+…) return a lower and an upper bound on `Ω_U2`. A result is one of two kinds:
+
+* A **certificate** is a Lean theorem `lo/2^r ≤ Ω_U2 ≤ hi/2^r`. `native_decide` checks its
+  computation, or the kernel does, for the plain certificates. For a chunked certificate, the
+  `u2_slice%` command computes it. Chunked certificates are generated on demand by
+  `omega u2-chunks-best`; the one in the tree is `ChaitinTest.Chunks.B32T32D0`.
+* A **proved-program run** is the compiled `omega` binary evaluating the same proved function
+  and printing its result (`omega u2-run R`). The output names the theorem it relies on. The
+  runs that results rely on are recorded in [`runs/`](runs/), each with its command, theorem and
+  Lean version, and `ChaitinFileTest/Readme.lean` checks that the numbers stated in `README.md`
+  and [`RESULTS.md`](RESULTS.md) match them. The check reads the recorded files; it does not run
+  `omega`.
+
+## What the compiled code is trusted for
+
+Both kinds trust the Lean compiler and runtime. In U2's computational core (`ChaitinCore`),
+`ChaitinFileTest/Core.lean` checks two things. No declaration is `partial`, `opaque` or `unsafe`
+or has `implemented_by` or `extern`. Every core module that calls the dead check imports the
+proved `@[csimp]` lemmas that replace it with faster code.
+
+## How a run computes its bounds
+
+A run computes `u2SliceValue` for each slice of jobs (`Chaitin/U2/ParRun.lean`, in the library).
+It orders the slice's jobs heaviest first by their upper charge (`runOrder`), evaluates them in
+parallel with `parMap` and sums them with `List.sum`.
+
+* The order changes no sum (`Tally.sum_perm`).
+* `u2SliceValue_eq` proves that a slice's value equals its `u2ChunkSum`.
+* The slices cut the jobs in order (`Tiles`), so their sum is `u2JobsFrom … 0`
+  (`u2JobsFrom_tiles`). `u2RunValue_eq` proves the same of all the jobs at once.
+* Each task values its own copy of its job (`freshJob`, equal to the job by `freshJob_of_mem`),
+  so that no value is shared between threads.
+
+The call that a run prints names `u2Thresh` and `u2ChunkSplits` of `Chaitin.U2`, so it
+elaborates as printed (`ChaitinTest/U2/Cli.lean` proves the one of `u2-run 40`). The output also
+gives the Lean version. `lake comparator` checks the statement of `u2RunValue_eq`, but not those
+of `u2SliceValue_eq` and `u2JobsFrom_tiles`, which the sliced run relies on.
+
+## The run cache
+
+A run keeps each finished slice's tally in a cache (see
+[`RESULTS.md`](RESULTS.md#proved-program-runs)). A value read from the cache is untrusted. A run
+that used cached values says how many, and says that its bounds are those of the theorem only if
+the cached values are right. A run that computed every slice prints the theorem's call as
+above. The recorded runs in [`runs/`](runs/) use `--cache none`, so they computed every slice.
+
+## Chunked certificates: `u2_slice%` and `u2_total%`
+
+`u2_slice%` computes a slice of a chunked certificate once, while its module is built. It states
+the slice's value with an auxiliary axiom of exactly that statement, as `native_decide` does. It
+trusts what `native_decide` trusts, plus the conversion of the value to a term. `u2_total%` adds
+the slices up in the kernel and adds no axiom. The module docstring of
+`Chaitin/U2/SliceCmd.lean` gives the details. Both commands are in the library `ChaitinCert`,
+outside `Chaitin`.
+
+## Rechecking: `nanoda` and `#u2_recheck`
+
+The toolchain's independent kernel `nanoda_bin` can recheck the theorems.
+`lake env leanexport <module> -- <theorem> > t.ndjson` exports a theorem with everything it
+depends on, Mathlib included. `nanoda_bin c.json` then checks it, where `c.json` gives
+`"export_file_path": "t.ndjson"`, `"nat_extension": true` and `"permitted_axioms"`: `propext`,
+`Classical.choice`, `Quot.sound` and a certificate's own `native_decide` and `u2_slice%` axioms.
+It accepts those axioms without evaluating them.
+
+An axiom named like a `u2_slice%` one could be written by hand. `#u2_recheck <theorem>` (in
+`ChaitinCert`) guards against that:
+
+* For each `…._native.u2_slice.ax_<k>` axiom the theorem depends on, it evaluates the slice
+  again, and fails unless the axiom states exactly what `u2_slice%` would state.
+* For each `…._native.native_decide.ax_<k>` axiom, it compiles and evaluates the term `e` again,
+  and fails unless the axiom states `e = true` of a closed `e` that evaluates to `true`.
+* It lists the other axioms, which it does not check.
+
+`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0`, `Ω_U2_bounds_28` and
+`paper_partial_sums`.
+
+## The statements, checked from outside the project
+
+A statement elaborated inside the project could be changed by a notation, macro, elaborator or
+instance of the project. `Challenge.lean` cannot: it and `Challenge/` import Mathlib and nothing
+of the project. `Challenge/Core.lean`, the machine, imports nothing at all, as `ChaitinCore`
+imports no Mathlib.
+
+They copy the definitions that the headline statements use, under the project's names: the
+machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halts`, `Ω_U2`,
+`binBit`, `binPrefix`, `numeral`, `Uf`, `K`, `haltingProb`, `MLTest`, `coverMeasure`, `cantor`,
+`encIn`, `Text.toBits`, …. Then they state the headline theorems with `sorry`:
+
+* the bounds: `Ω_U2_bounds_56`, `Ω_U2_bounds_plain_20`, the soundness theorems `Ω_U2_bounds` and
+  `Ω_U2_bounds_jobs`, and `u2RunValue_eq`;
+* the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_20`;
+* Table 2 and the counts of `countU2`, and Table 2 and the partial sums of §6 up to 61 bits
+  (`halts_counts_61`, `paper_partial_sums`), against the paper's data copied from
+  `Chaitin/U2/Paper.lean`;
+* `halts_prefixFree` and `Ω_U2_le_half`;
+* universality: `turing_universal_iff`, `ait_universal_iff`, `acceptable`, `K_invariance`,
+  `Uf_isOptimal`;
+* randomness: `exists_le_K_binPrefix_Ω_U2_add`, `mlRandom_binBit_Ω_U2`,
+  `mlRandom_binBit_Ω_U2_cantor`, `mlRandom_iff_K`, and irrationality;
+* the machine-independent theorems for any optimal machine: `IsOptimal.haltingProb_lt_one`,
+  `IsOptimal.exists_le_K_binPrefix_add`, `IsOptimal.mlRandom_iff_K`,
+  `IsOptimal.haltingProb_mlRandom`;
+* Kraft–Chaitin: `exists_kraftChaitin_machine`, `_re`, `_computable`.
+
+`comparator.json` lists them. Lean's comparator then checks the project against them:
+
+```
+lake comparator                           # on Linux, sandboxed by bubblewrap
+lake comparator --inadvisably-no-sandbox  # elsewhere, trusting the project's build
+lake build ComparatorTest                 # the same check, then the cases it must reject
+```
+
+It exports the two environments with `leanexport`. Without loading the project's `.olean`s into
+its own process, it checks:
+
+* that each theorem of `comparator.json` has in `Statements` (the module that imports the
+  project's proofs, `Statements.lean`) the statement it has in `Challenge`, as a term;
+* that every constant the statements use, recursively, is the same declaration (name, universe
+  parameters, type and value) in both, down to Mathlib and Lean's core;
+* that the proofs use only the axioms `propext`, `Classical.choice`, `Quot.sound` and the
+  `native_decide` axioms of `Ω_U2_bounds_56` and `countU2_61`, whose statements `Challenge.lean`
+  gives: `decide (u2Bounds 1000 56 0 0 = (…, …)) = true` and
+  `decide (… countU2 61 10000 …) = true`;
+* that the kernel accepts the project's export.
+
+A forged axiom, of that name but another statement or of another name, is rejected;
+`#u2_recheck` evaluates the permitted ones again. `lake build ComparatorTest`
+(`ComparatorTest.lean`) runs the comparator on exports of `Challenge` and `Statements`, then on
+the cases of `ComparatorCases/`: a bound off by one, an `Ω_U2` summed over other words, a forged
+axiom and an axiom not permitted. It must reject each of them. `Statements.lean`, in the default
+build, runs `#print axioms` on each theorem that `comparator.json` lists, read from the file, and
+pins the output.
+
+## What the comparator does not check
+
+* That the challenge's definitions mean what they should. They are the project's, and must be
+  read: the machine against Calude and Dinneen's description, the rest against the textbook
+  notions.
+* The functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,
+  `u2RunValue`, `countU2`, `aDead`). They are holes of the challenge, checked by type only, so
+  the theorems about them hold whatever they compute. `Ω_U2_bounds_56` and the prefixes do not
+  mention them.
+* The theorem that `Uf` uses, `HaltsWith.unique`, which is checked by statement only.
+* The evaluations behind the `native_decide` axioms, which only `#u2_recheck` redoes.
+* Mathlib and Lean themselves.
+* Without the sandbox, that building the project did not tamper with the exports.
+* Theorems outside `comparator.json`, such as the chunked certificates.

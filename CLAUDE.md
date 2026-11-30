@@ -66,8 +66,8 @@ with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean
   of that test.
 - Any change to the semantics in U2's `Syntax.lean` or `Machine.lean` must keep its tests
   (`ChaitinTest/U2/Basic.lean`) passing (via `lake test`), must update the "decisions" list in
-  the `Syntax.lean` docstring (and the README's one-sentence summary of it, under "The machine
-  U2", if a decision changes), and must keep the `*_primrec` proofs in `Chaitin/U2/Random/`
+  the `Syntax.lean` docstring (and its one-sentence summary in `docs/RESULTS.md`, under "The
+  machine U2", if a decision changes), and must keep the `*_primrec` proofs in `Chaitin/U2/Random/`
   passing. Most of them unfold the original definition and run `primrec`; `run` and
   `BState.feedProg` go through hand copies in `Chaitin/U2/Random/Copies.lean` (an iteration,
   and `decode₂` in place of a dependent `if`), which the build checks against the originals
