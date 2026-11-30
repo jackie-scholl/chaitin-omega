@@ -3,18 +3,20 @@ module
 public import Chaitin.U2.Observe
 public import Chaitin.U2.ParRun
 public import Chaitin.U2.HeadroomCli
+public import Chaitin.U2.Run
 
 /-!
 # `omega u2-gap`: the leaves that make up the gap
 
-`u2-gap R [t] [td] [top] [file]` walks the jobs of `u2-run R t td` (the splits `runSplits R 4096`,
+`u2-gap R [t] [td] [top] [file] [--slices k] [--cache DIR]` walks the jobs of
+`u2-run R t td 1000 k --cache DIR` (its frontier `u2ChunkSplits`, from the same plan `obtainPlan`,
 fuel 1000) with the observer walk `u2JobO`, which is the job value `u2JobVal` itself
 (`Chaitin.U2.u2JobO_tally`), and keeps every leaf whose charges differ: open text, data leaves (no
 bits left, or not split), runs still going with all their data read, and undecided runs. The
 width `hi − lo` of a leaf is its share of the gap: the widths sum to `hiS − loS` of the run's
 tally, which `u2-run` rounds to its gap. It prints the `top` widest leaves, the `top` complete
 programs with the widest data leaves, and the widths by kind, checks that the leaves add up to
-the tally of `u2-run` (exiting with 1 if not), and with `file` writes every leaf as TSV. Untrusted:
+the tally `u2RunValue` of that frontier, whose weights are those of `u2-run` (exiting with 1 if not), and with `file` writes every leaf as TSV. Untrusted:
 a diagnostic, not a proof.
 -/
 
@@ -178,10 +180,14 @@ def Rec.tsv (r : Rec) : String :=
   s!"{r.kind.tag}\t{r.width}\t{r.lo}\t{r.hi}\t{r.bits}\t{dataOf r.rdata}\t{textOf r.rpath}"
 
 /-- `u2-gap`: see the module docstring. -/
-def gapCmd (R t td top : Nat) (file : String) : IO UInt32 := do
+def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : IO UInt32 := do
   let fuel := 1000
-  let jobs := runOrder (u2Jobs (runSplits R 4096) R)
-  IO.println s!"u2-gap depth {R}, t {t}, td {td}: the leaves of the {jobs.length} jobs of u2-run {R} {t} {td} (untrusted)"
+  let m : ChunkGen.ChunkCert := ⟨"", fuel, R, t, td, slices⟩
+  let (some p, _) ← Cli.obtainPlan m (← Cli.openCache cache) false
+    | throw (IO.userError "no frontier")
+  let splits := p.splits
+  let jobs := runOrder (u2Jobs splits R)
+  IO.println s!"u2-gap depth {R}, t {t}, td {td}: the leaves of the {jobs.length} jobs of u2-run {R} {t} {td} (u2ChunkSplits {fuel} {R} {t} {td} {p.share}; untrusted)"
   (← IO.getStdout).flush
   let t0 ← IO.monoMsNow
   let keep := file != ""
@@ -191,7 +197,7 @@ def gapCmd (R t td top : Nat) (file : String) : IO UInt32 := do
     (k.zip g.byKind).map fun ((n, w), (n', w')) => (n + n', w + w')
   let neg := res.foldl (· + ·.neg) 0
   IO.println s!"walked in {(← IO.monoMsNow) - t0} ms"
-  let run := u2RunValue fuel (u2Thresh R t) (u2Thresh R td) R (runSplits R 4096)
+  let run := u2RunValue fuel (u2Thresh R t) (u2Thresh R td) R splits
   let lo := tally.lo potD
   let hi := tally.hi potD
   let total := byKind.foldl (· + ·.2) 0
@@ -243,7 +249,9 @@ def command : Command :=
   { names := ["u2-gap"]
     params := [{ name := "R" }, { name := "t", dflt := "R" }, { name := "td", dflt := "0" },
       { name := "top", dflt := "30" }, { name := "file", kind := .str, dflt := "" }]
-    help := "the leaves of u2-run R t td by their width (their share of the gap), the top ones, by kind and by program, optionally all as TSV (untrusted)"
-    run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.str 4) }
+    flags := [{ name := "slices", dflt := "0" },
+      { name := "cache", kind := .str, dflt := Cli.defaultCache }]
+    help := "the leaves of u2-run R t td (its frontier for --slices and --cache) by their width (their share of the gap), the top ones, by kind and by program, optionally all as TSV (untrusted)"
+    run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.str 4) (a.nat 5) (a.str 6) }
 
 end Chaitin.U2.Gap

@@ -3,7 +3,7 @@ import Chaitin.U2.Gap
 /-!
 # Tests of `omega u2-gap`
 
-On the jobs of `omega u2-run 36`, the observer walk of `u2-gap` gives each job's tally under
+On the jobs of `runSplits 36 4096`, the observer walk of `u2-gap` gives each job's tally under
 `u2JobVal`, the widths of its leaves sum to `hiS − loS` of that tally (none has `hi < lo`), and
 summed they give the bounds of `Ω_U2_bounds_36`.
 -/
@@ -12,7 +12,7 @@ namespace Chaitin.U2.GapTests
 
 open Chaitin.U2 Chaitin.U2.Gap
 
-/-- The walks of the jobs of `u2-run 36`. -/
+/-- The walks of the jobs of `runSplits 36 4096`. -/
 def gaps : List (Job × JobGap) :=
   (u2Jobs (runSplits 36 4096) 36).map fun j => (j, gapJob 36 36 0 1000 30 false j)
 

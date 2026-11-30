@@ -3,10 +3,10 @@ module
 public import Chaitin.U2.Compare
 
 /-!
-# `omega u2-study`: where the gap and the time of `u2-run` go
+# `omega u2-study`: where the gap and the time of the job value go
 
-`u2-study R [every] [seed] [extra] [msample] [target]` values the jobs of `u2-run R` (the splits
-`runSplits R target`) with the walk of the job value `u2JobVal` itself, counting every event it
+`u2-study R [every] [seed] [extra] [msample] [target]` values the jobs of the splits
+`runSplits R target` (a frontier like that of `u2-run R`) with the walk of the job value `u2JobVal` itself, counting every event it
 hands to its observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
 `Chaitin.U2.u2JobO_tally`), and prints:
 
@@ -224,7 +224,7 @@ def sEv (env : Env) : Ev → SM Unit
 def sJob (env : Env) (j : Job) (st : Stats) : Stats :=
   u2JobO (fun st e => ((sEv env e).run st).2) env.fuel env.E env.Ed j st
 
-/-- The complete programs of the job `j` of `u2-run R`, by the path of their text, with the width
+/-- The complete programs of the job `j` at depth `R`, by the path of their text, with the width
 of their data charges (and `potD` per undecided unit), where it is positive. -/
 def progWidths (R : Nat) (j : Job) : Array (Nat × List Nat) :=
   ((Gap.jobAcc R R 0 1000 j).progs.filter (·.2.1 > 0)).map fun (rp, w, _) => (w, rp.reverse)
@@ -269,7 +269,7 @@ where
 
 /-! ### The commands -/
 
-/-- The jobs of `u2-run R` at index `seed` modulo `every`. -/
+/-- The jobs of `runSplits R target` at index `seed` modulo `every`. -/
 def pick (R target every seed : Nat) : Array Job :=
   let jobs := (u2Jobs (runSplits R target) R).toArray
   (jobs.zipIdx.filter fun (_, i) => i % every == seed % every).map (·.1)
@@ -359,7 +359,7 @@ def study (R every seed extra msample target : Nat) : IO UInt32 := do
   printTimes jobs (res.map (·.1)) every
   return 0
 
-/-- `u2-study-time`: the times of the jobs of `u2-run R` on 16 threads, under the job value
+/-- `u2-study-time`: the times of the jobs of `runSplits R target` on 16 threads, under the job value
 `u2JobVal` (`cfg = jobval`) or a configuration of `u2-compare`. -/
 def studyTime (R : Nat) (cfg : String) (every seed target : Nat) : IO UInt32 := do
   let every := max 1 every
@@ -381,7 +381,7 @@ def studyTime (R : Nat) (cfg : String) (every seed target : Nat) : IO UInt32 := 
   printTimes jobs (res.map (·.1)) every
   return 0
 
-/-- `u2-study-data`: the complete programs of `u2-run R` by the width of their data charges, with
+/-- `u2-study-data`: the complete programs of the jobs of `runSplits R target` by the width of their data charges, with
 the totals by text length. -/
 def studyData (R top target : Nat) : IO UInt32 := do
   let jobs := pick R target 1 0
@@ -411,16 +411,16 @@ def commands : List Command := [
   { names := ["u2-study"]
     params := [Cli.req "R", Cli.opt "every" "1", Cli.opt "seed" "0", Cli.opt "extra" "0",
       Cli.opt "msample" "1", Cli.opt "target" "4096"]
-    help := "the gap and the checks of u2-run R split by kind, on the jobs ≡ seed mod every (untrusted)"
+    help := "the gap and the checks of the jobs of runSplits R target split by kind, on the jobs ≡ seed mod every (untrusted)"
     run := fun a => study (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.nat 5) },
   { names := ["u2-study-time"]
     params := [Cli.req "R", Cli.opt "cfg" "jobval" .str, Cli.opt "every" "1", Cli.opt "seed" "0",
       Cli.opt "target" "4096"]
-    help := "the times of the jobs of u2-run R under u2JobVal (cfg = jobval) or a u2-compare configuration, and their schedules on 16 threads (untrusted)"
+    help := "the times of the jobs of runSplits R target under u2JobVal (cfg = jobval) or a u2-compare configuration, and their schedules on 16 threads (untrusted)"
     run := fun a => studyTime (a.nat 0) (a.str 1) (a.nat 2) (a.nat 3) (a.nat 4) },
   { names := ["u2-study-data"]
     params := [Cli.req "R", Cli.opt "top" "30", Cli.opt "target" "4096"]
-    help := "the complete programs of u2-run R by the width of their data charges (untrusted)"
+    help := "the complete programs of the jobs of runSplits R target by the width of their data charges (untrusted)"
     run := fun a => studyData (a.nat 0) (a.nat 1) (a.nat 2) }]
 
 end Chaitin.U2.Study

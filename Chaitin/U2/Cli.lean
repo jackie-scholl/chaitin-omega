@@ -28,8 +28,8 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
   [threads] [fuel]` estimates its cost and result from sampled runs (untrusted).
 * `u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`, untrusted) measure
   how much of the open text charge is real halting mass.
-* `u2-gap R [t] [td] [top] [file]` (`Chaitin.U2.Gap`, untrusted) lists the leaves of `u2-run R`
-  that make up its gap.
+* `u2-gap R [t] [td] [top] [file] [--slices k] [--cache DIR]` (`Chaitin.U2.Gap`, untrusted)
+  lists the leaves of the jobs of `u2-run R t td` that make up its gap.
 -/
 
 @[expose] public section

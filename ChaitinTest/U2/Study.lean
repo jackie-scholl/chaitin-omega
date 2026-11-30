@@ -5,7 +5,7 @@ import Chaitin.U2.Study
 
 `u2-study` values the jobs with `sJob`, which counts the events of the walk of `u2JobVal`. Its
 weight slots (halt 2, undec 3, text upper 4 and lower 5, data lower 6 and upper 7) must give each
-job's weights under `u2JobVal`, on the jobs of `omega u2-run 36`.
+job's weights under `u2JobVal`, on the jobs of `runSplits 36 4096`.
 -/
 
 namespace Chaitin.U2.StudyTests
