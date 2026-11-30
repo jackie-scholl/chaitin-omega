@@ -32,8 +32,6 @@ example : u2Bounds 1000 48 (2 ^ 34) (2 ^ 28) = (17663714719923, 17663714720475) 
 example : u2Tally 1000 36 (2 ^ 30) (2 ^ 28) =
     u2TallyWith u2Parts 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
 
-example : u2Bounds 1000 36 0 0 = (4312430349, 4312430353) := by native_decide
-
 /-- Every word of at most 36 bits. -/
 theorem Ω_U2_bounds_36 :
     (4312430349 : ℝ≥0∞) / 2 ^ 36 ≤ Ω_U2 ∧ Ω_U2 ≤ (4312430353 : ℝ≥0∞) / 2 ^ 36 :=

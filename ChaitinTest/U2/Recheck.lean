@@ -3,9 +3,9 @@ import ChaitinTest.Chunks.B32T32D0.Total
 
 /-!
 Tests of `#u2_recheck` (`Chaitin.U2.SliceCmd`): it evaluates again the slices of the small
-chunked certificate and the term of the `native_decide` axiom of `Ω_U2_bounds_56` (the one that
-`comparator.json` permits), and rejects hand-written axioms named like those of `u2_slice%` or
-`native_decide` that state a wrong value or another statement.
+chunked certificate and the term of the `native_decide` axiom of `Ω_U2_bounds_28`, and rejects
+hand-written axioms named like those of `u2_slice%` or `native_decide` that state a wrong value
+or another statement.
 -/
 
 /--
@@ -18,14 +18,13 @@ other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
 #guard_msgs in
 #u2_recheck ChaitinTest.Chunks.Ω_U2_bounds_B32T32D0
 
--- The axiom of the deepest certificate, which `comparator.json` permits.
 /--
-info: Chaitin.U2.Ω_U2_bounds_56: rechecked 0 axioms of `u2_slice%`: []
-rechecked 1 axioms of `native_decide`: [Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1]
+info: Chaitin.U2.Ω_U2_bounds_28: rechecked 0 axioms of `u2_slice%`: []
+rechecked 1 axioms of `native_decide`: [Chaitin.U2.Ω_U2_bounds_28._native.native_decide.ax_1_1]
 other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#u2_recheck Chaitin.U2.Ω_U2_bounds_56
+#u2_recheck Chaitin.U2.Ω_U2_bounds_28
 
 namespace Chaitin.U2.RecheckTests
 

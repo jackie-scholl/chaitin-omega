@@ -85,7 +85,7 @@ slice of each `…._native.u2_slice.ax_<k>` axiom the theorem depends on and fai
 axiom states exactly what `u2_slice%` would state. It also compiles and evaluates again the term
 `e` of each `…._native.native_decide.ax_<k>` axiom, and fails unless the axiom states `e = true`
 of a closed `e` that evaluates to `true`; it lists the other axioms, which it does not check
-(`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0` and `Ω_U2_bounds_56`).
+(`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0` and `Ω_U2_bounds_28`).
 
 **The statements, checked from outside the project.** `Statements.lean` elaborates inside the
 project, so a notation, macro, elaborator or instance of the project could change what it

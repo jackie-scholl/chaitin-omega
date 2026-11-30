@@ -218,9 +218,11 @@ All of these agree with Table 2 of the paper.
    "&a,100%", "&a,101%", "&a,110%", "&a,111%"]
 #guard (haltingWordsU2 29 100).length == 72
 
-#guard (countU2 29 10000).halts.toList ==
-  [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72]
-#guard (countU2 29 10000).unknown.all (· == 0)
+#guard
+  let c := countU2 29 10000
+  c.halts.toList ==
+    [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 4, 0, 0, 0, 10, 72] &&
+  c.unknown.all (· == 0)
 
 /- The same counts from `bruteU2`, which runs every parsed word with `run` and shares only
 `feed` with `countU2`, here and up to 44 bits. -/
@@ -230,12 +232,13 @@ All of these agree with Table 2 of the paper.
 
 /- The explorer's halting mass agrees with `countU2`: a halting word of `k` bits weighs
 `2^(r-k)` units of `2^{-r}`. With the check for unreachable `%` only the upper bound moves. -/
-def countMass (r : Nat) : Nat :=
-  ((countU2 r 10000).halts.toList.zipIdx.map fun (n, k) => n * 2 ^ (r - k)).sum
+def countMass (r : Nat) (c : Counts) : Nat :=
+  (c.halts.toList.zipIdx.map fun (n, k) => n * 2 ^ (r - k)).sum
 
-#guard (countU2 36 10000).unknown.all (· == 0)
-#guard (u2TallyPlain 1000 36).halt == countMass 36
-#guard (u2TallyPlainDead 1000 36).halt == countMass 36
+#guard
+  let c := countU2 36 10000
+  c.unknown.all (· == 0) && (u2TallyPlain 1000 36).halt == countMass 36 c &&
+  (u2TallyPlainDead 1000 36).halt == countMass 36 c
 
 /-! ## The potential bound on open text, derived by hand
 
@@ -371,9 +374,11 @@ Splitting nothing leaves the root as the only job. -/
 **Frozen from the implementation, not hand-checked.** Every length is exact (no undecided run),
 and every count equals Table 2 of the paper. -/
 
-#guard ((countU2 52 10000).halts.toList.drop 30) ==
-  [0, 40, 20, 32, 0, 0, 212, 90, 609, 9, 473, 177, 249, 9, 602, 3513, 765, 5325, 1521, 4829,
-   1669, 2037, 9304]
-#guard (countU2 52 10000).unknown.all (· == 0)
+#guard
+  let c := countU2 52 10000
+  c.halts.toList.drop 30 ==
+    [0, 40, 20, 32, 0, 0, 212, 90, 609, 9, 473, 177, 249, 9, 602, 3513, 765, 5325, 1521, 4829,
+     1669, 2037, 9304] &&
+  c.unknown.all (· == 0)
 
 end Chaitin.U2.Tests
