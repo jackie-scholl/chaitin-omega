@@ -3,7 +3,9 @@ module
 public import Chaitin.U2.Omega
 public import Chaitin.U2.Explore
 public import Chaitin.U2.DeadSound
-public import Chaitin.U2.Brackets
+public import Chaitin.Computability.Brackets
+public import Chaitin.Computability.ListFacts
+public import Chaitin.Computability.Words
 
 /-!
 # Soundness of the plain U2 explorer
@@ -16,7 +18,7 @@ does the same with `deadFrom`. The steps:
   over the 16 symbols, since no word ends inside a symbol (`not_halts_partial`), and the 4 bits
   of a symbol parse as `feed` reads it (`foldlM_toBits`, `Chaitin.U2.ParseFacts`);
 * `Tally.Bounds`: what a tally (`Chaitin.U2.Tally`, in units of `2^{-n} / D`) bounds below a
-  prefix (`Chaitin.U2.Brackets`), built from the leaves (`bounds_leaf`, `bounds_open`,
+  prefix (`Chaitin.Brackets`), built from the leaves (`bounds_leaf`, `bounds_open`,
   `bounds_dead`) and the splits (`bounds_codes`, `Tally.Bounds.add`); `Ω_U2_bounds_of_tally`
   turns it into bounds on `Ω_U2`.
   The plain explorer uses `D = 1`, the combined one (`Chaitin.U2.BestSound`) `D = potD`;
@@ -219,6 +221,8 @@ theorem not_halts_partial {p : Word} {s : PState} (ho : OpenText p s) (q : Word)
 
 /-! ## Splitting the mass over the next symbol -/
 
+theorem bitStrings_four : bitStrings 4 = (List.finRange 16).map Code.toBits := by decide
+
 theorem tailOf_eq_bitStrings (S : Word → Prop) : ∀ k p, (∀ v : Word, v.length < k → ¬ S (p ++ v)) →
     tailOf S p = ((bitStrings k).map fun v => tailOf S (p ++ v)).sum := by
   intro k
@@ -314,13 +318,6 @@ theorem Tally.loS_sum (D : Nat) (l : List Tally) : l.sum.loS D = (l.map (Tally.l
 
 theorem Tally.hiS_sum (D : Nat) (l : List Tally) : l.sum.hiS D = (l.map (Tally.hiS D)).sum :=
   map_list_sum (Tally.hiSHom D) l
-
-/-- The sums of the explorers, a `foldr` in the code, are list sums. -/
-theorem foldr_add_eq_sum {α M : Type} [AddMonoid M] (l : List α) (f : α → M) (z : M) :
-    l.foldr (fun c acc => f c + acc) z = (l.map f).sum + z := by
-  induction l with
-  | nil => simp
-  | cons c l ih => simp [ih, add_assoc]
 
 theorem cast_foldr {α : Type} (l : List α) (f : α → Nat) :
     (((l.foldr (init := 0) fun c acc => f c + acc) : Nat) : ℝ≥0∞) =

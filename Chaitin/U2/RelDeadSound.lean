@@ -3,6 +3,7 @@ module
 public import Chaitin.U2.RelDead
 public import Chaitin.U2.DeadSound
 public import Chaitin.U2.HaltsAt
+public import Chaitin.Computability.ListFacts
 
 /-!
 # Soundness of `aDead`
@@ -22,29 +23,6 @@ namespace Chaitin.U2
 
 /-! ## Arrays of known differences -/
 
-theorem idx_inj {n i j i' j' : Nat} (hj : j < n) (hj' : j' < n) (h : i * n + j = i' * n + j') :
-    i = i' ∧ j = j' := by
-  have hn : 0 < n := by omega
-  have hd : ∀ a b, b < n → (a * n + b) / n = a := fun a b hb => by
-    rw [Nat.add_comm, Nat.add_mul_div_right _ _ hn, Nat.div_eq_of_lt hb, Nat.zero_add]
-  have hm : ∀ a b, b < n → (a * n + b) % n = b := fun a b hb => by
-    rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hb]
-  exact ⟨by rw [← hd i j hj, h, hd i' j' hj'], by rw [← hm i j hj, h, hm i' j' hj']⟩
-
-theorem idx_lt {n i j : Nat} (hi : i < n) (hj : j < n) : i * n + j < n * n := by
-  have : i * n + n ≤ n * n := by
-    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi
-  omega
-
-theorem getD_setIfInBounds_some {rel : Array (Option Int)} {k k' : Nat} {e : Option Int}
-    {z : Int} (h : (rel.setIfInBounds k e).getD k' none = some z) :
-    (k = k' ∧ e = some z) ∨ (k ≠ k' ∧ rel.getD k' none = some z) := by
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds] at h ⊢
-  split_ifs at h with h1 h2
-  · exact .inl ⟨h1, by simpa using h⟩
-  · cases h
-  · exact .inr ⟨h1, h⟩
-
 theorem capDiff_some {T : Nat} {e : Option Int} {z : Int} (h : capDiff T e = some z) :
     e = some z := by
   unfold capDiff at h
@@ -53,18 +31,6 @@ theorem capDiff_some {T : Nat} {e : Option Int} {z : Int} (h : capDiff T e = som
     · exact h
     · cases h
   · cases h
-
-theorem foldl_range'_inv {β : Type} {n : Nat} (Q : Nat → β → Prop) (f : β → Nat → β) {b0 : β}
-    (h0 : Q 0 b0) (hf : ∀ m b, m < n → Q m b → Q (m + 1) (f b m)) :
-    Q n ((List.range' 0 n).foldl f b0) := by
-  suffices ∀ k, k ≤ n → Q k ((List.range' 0 k).foldl f b0) from this n le_rfl
-  intro k
-  induction k with
-  | zero => intro _; exact h0
-  | succ k ih =>
-    intro hk
-    rw [List.range'_concat, List.foldl_append]
-    simpa using hf k _ (by omega) (ih (by omega))
 
 /-! ## The relation -/
 
@@ -215,7 +181,7 @@ theorem AConf.Rel.assign {a : AConf} {c : Config} (h : a.Rel c) {T r : Nat}
     split at hk
     · next hmr =>
       rcases getD_setIfInBounds_some hk with ⟨he, hz⟩ | ⟨hne, hk⟩
-      · obtain ⟨rfl, rfl⟩ := idx_inj hr hj he
+      · obtain ⟨rfl, rfl⟩ := mixed_radix_two_inj hr hj he
         cases hE' : a.assignE T r v row m with
         | none => rw [hE'] at hz; cases hz
         | some z =>
@@ -225,7 +191,7 @@ theorem AConf.Rel.assign {a : AConf} {c : Config} (h : a.Rel c) {T r : Nat}
           simp only [hget, hmr, ite_true, ite_false]
           omega
       rcases getD_setIfInBounds_some hk with ⟨he, hz⟩ | ⟨hne', hk⟩
-      · obtain ⟨rfl, rfl⟩ := idx_inj hm hj he
+      · obtain ⟨rfl, rfl⟩ := mixed_radix_two_inj hm hj he
         have := hE m k hm hmr hz
         simp only [hget, hmr, ite_true, ite_false]
         omega
@@ -264,7 +230,7 @@ theorem RelValid.set {c : Config} {n : Nat} {rel : Array (Option Int)} (h : RelV
     RelValid c n (rel.setIfInBounds (i0 * n + j0) e) := by
   intro i j hi hj hij k hk
   rcases getD_setIfInBounds_some hk with ⟨hx, hz⟩ | ⟨_, hk⟩
-  · obtain ⟨rfl, rfl⟩ := idx_inj hj0 hj hx
+  · obtain ⟨rfl, rfl⟩ := mixed_radix_two_inj hj0 hj hx
     exact he k hz
   · exact h i j hi hj hij k hk
 
@@ -331,16 +297,6 @@ theorem AConf.Rel.unify {a : AConf} {c : Config} (h : a.Rel c) {r s : Nat}
   exact hin s _ (.inr rfl) (hin r _ (.inl rfl) hv)
 
 /-! ## The abstract step -/
-
-theorem exists_mem_append_left {α : Type} {X Y : List α} {R : α → Prop} (h : ∃ a ∈ X, R a) :
-    ∃ a ∈ X ++ Y, R a := by
-  obtain ⟨a, ha, hr⟩ := h
-  exact ⟨a, List.mem_append_left _ ha, hr⟩
-
-theorem exists_mem_append_right {α : Type} {X Y : List α} {R : α → Prop} (h : ∃ a ∈ Y, R a) :
-    ∃ a ∈ X ++ Y, R a := by
-  obtain ⟨a, ha, hr⟩ := h
-  exact ⟨a, List.mem_append_right _ ha, hr⟩
 
 theorem Arg.regBelow_reg {n s : Nat} (h : (Arg.reg s).regBelow n = true) : s < n := by
   simpa [Arg.regBelow] using h
@@ -583,7 +539,7 @@ theorem AConf.ofConcrete_rel (T pc : Nat) (regs : Array Nat) (input : List Bool)
   refine ⟨DConf.ofConcrete_rel T pc regs input, ?_⟩
   simp only [AConf.ofConcrete, Array.size_map]
   intro i j hi hj _ k hk
-  have hlt := idx_lt hi hj
+  have hlt := mixed_radix_two_lt hi hj
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hlt,
     ↓reduceIte, Option.map_some, Option.getD_some] at hk
   have hk := capDiff_some hk

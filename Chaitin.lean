@@ -2,7 +2,7 @@ module
 
 public import Chaitin.U2.Syntax
 public import Chaitin.U2.Machine
-public import Chaitin.U2.Search
+public import Chaitin.U2.ClosedSearch
 public import Chaitin.U2.Count
 public import Chaitin.U2.RelDead
 public import Chaitin.U2.Dead
@@ -15,7 +15,6 @@ public import Chaitin.U2.ParseFacts
 public import Chaitin.U2.Render
 public import Chaitin.U2.Omega
 public import Chaitin.U2.Uf
-public import Chaitin.U2.Brackets
 public import Chaitin.U2.Bounds
 public import Chaitin.U2.HaltsAt
 public import Chaitin.U2.RelDeadSound
@@ -30,6 +29,8 @@ public import Chaitin.U2.FeedFacts
 public import Chaitin.U2.HaltMass
 public import Chaitin.U2.StraightLine
 public import Chaitin.Computability.Kraft
+public import Chaitin.Computability.Brackets
+public import Chaitin.Computability.ListFacts
 public import Chaitin.Computability.Words
 public import Chaitin.Computability.Complexity
 public import Chaitin.Computability.Evaln

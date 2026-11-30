@@ -3,7 +3,8 @@ module
 public import Chaitin.U2.DataBound
 public import Chaitin.U2.DeadSound
 public import Chaitin.U2.HaltMass
-public import Chaitin.U2.Brackets
+public import Chaitin.Computability.Brackets
+public import Chaitin.Computability.ListFacts
 
 /-!
 # Soundness of the data-mode bounds
@@ -180,9 +181,6 @@ private theorem minL_le : ∀ {l : List Nat} {y : Nat}, y ∈ l → minL l ≤ y
     rcases List.mem_cons.mp h with rfl | h
     · exact Nat.min_le_left _ _
     · exact (Nat.min_le_right _ _).trans (minL_le h)
-
-private theorem getD_of_size_le {v : Array Nat} {j d : Nat} (h : v.size ≤ j) : v.getD j d = d := by
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
 
 private theorem two_inv_mul_le {x y : ℝ≥0∞} (h : x ≤ 2 * y) : 2⁻¹ * x ≤ y := by
   calc 2⁻¹ * x ≤ 2⁻¹ * (2 * y) := by gcongr

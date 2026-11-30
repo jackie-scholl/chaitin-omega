@@ -6,8 +6,8 @@ public import Chaitin.Computability.Kraft
 # Brackets
 
 `Brackets lo hi D x` says that the naturals `lo` and `hi` bound `x` in units of `1 / D`:
-`lo ≤ D · x ≤ hi`. The explorers' bounds are all of this form: a charger's or `dataBound`'s on a
-halting mass (`Chaitin.U2.Charger.Sound`, `Chaitin.U2.BTable.Sound`), and a tally's on the mass
+`lo ≤ D · x ≤ hi`. U2's explorers' bounds are all of this form: a charger's or `dataBound`'s on
+a halting mass (`Chaitin.U2.Charger.Sound`, `Chaitin.U2.BTable.Sound`), and a tally's on the mass
 below a prefix, scaled by `2^n` (`Chaitin.U2.Tally.Bounds`).
 -/
 
@@ -15,7 +15,7 @@ below a prefix, scaled by `2^n` (`Chaitin.U2.Tally.Bounds`).
 
 open scoped ENNReal
 
-namespace Chaitin.U2
+namespace Chaitin
 
 /-- `lo ≤ D · x ≤ hi`. -/
 structure Brackets (lo hi D : ℕ) (x : ℝ≥0∞) : Prop where
@@ -73,4 +73,4 @@ theorem brackets_of_weight {p : List Bool} {x : ℝ≥0∞} {lo hi D : ℕ}
       _ ≤ 2 ^ p.length * (weight p * hi) := by gcongr
       _ = hi := by rw [← mul_assoc, two_pow_length_mul_weight, one_mul]
 
-end Chaitin.U2
+end Chaitin
