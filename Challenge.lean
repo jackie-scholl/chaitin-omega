@@ -125,7 +125,7 @@ theorem Ω_U2_pre_40 : binPrefix Ω_U2 40 = numeral 40 0b00010000000100001010011
 /-- The weights of the jobs from `a` on: a hole. -/
 def u2JobsFrom (fuel E Ed R : Nat) (splits : List (List Nat)) (a : Nat) : Weights := sorry
 
-/-- What `omega u2-run` computes: a hole. -/
+/-- All the jobs valued in parallel and summed, as `omega u2-run` values each slice: a hole. -/
 def u2RunValue (fuel E Ed R : Nat) (splits : List (List Nat)) : Tally := sorry
 
 /-- Whatever `u2JobsFrom` returns bounds `Ω_U2`. -/
@@ -134,7 +134,7 @@ theorem Ω_U2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : We
     (hhi : t.hi potD = hi) :
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := sorry
 
-/-- `omega u2-run` computes the weights of `u2JobsFrom … 0`. -/
+/-- The parallel value has the weights of `u2JobsFrom … 0`. -/
 theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
     (u2RunValue fuel E Ed R splits).weights = u2JobsFrom fuel E Ed R splits 0 := sorry
 

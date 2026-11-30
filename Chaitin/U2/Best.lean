@@ -319,13 +319,13 @@ def u2Thresh (R t : Nat) : Nat := 2 ^ (R + 32) / 2 ^ t
 /-- The predicted cost of a job: its upper charge `2^bits · u2Pot`. -/
 def Job.weight (j : Job) : Nat := 2 ^ j.bits * u2Pot j.state
 
-/-- The jobs, heaviest first by `Job.weight`, the order in which `omega u2-run` hands them to the
-threads, so that no heavy job starts last. A permutation, so it changes no sum. -/
+/-- The jobs, heaviest first by `Job.weight`, the order in which `omega u2-run` hands a slice's
+jobs to the threads, so that no heavy job starts last. A permutation, so it changes no sum. -/
 def runOrder (jobs : List Job) : List Job := jobs.mergeSort fun a b => b.weight ≤ a.weight
 
-/-- The splits of `omega u2-run`: refine every unfinished job with at least 8 text bits left,
-level by level, until there are at least `target` jobs. Any splits give sound bounds
-(`Ω_U2_bounds_jobs`). -/
+/-- Splits that refine every unfinished job with at least 8 text bits left, level by level, until
+there are at least `target` jobs: the frontier of the tests and of `u2-study`. Any splits give
+sound bounds (`Ω_U2_bounds_jobs`). -/
 def runSplits (R target : Nat) : List (List Nat) := Id.run do
   let mut splits : List (List Nat) := []
   for _ in [0:R / 4] do

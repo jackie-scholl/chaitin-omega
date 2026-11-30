@@ -67,7 +67,8 @@ same of all the jobs at once. Each task values its own copy of its job (`freshJo
 job by `freshJob_of_mem`), so that no value is shared between threads. The call a run prints
 names `u2Thresh` and `u2ChunkSplits` of `Chaitin.U2`, so it elaborates as printed
 (`ChaitinTest/U2/Cli.lean` proves the one of `u2-run 40`), and the output gives the Lean
-version. `lake comparator` checks the statement of `u2RunValue_eq`.
+version. `lake comparator` checks the statement of `u2RunValue_eq`, but not those of
+`u2SliceValue_eq` and `u2JobsFrom_tiles`, which the sliced run relies on.
 
 A slice of a chunked certificate is computed once, while its module is built, by
 `u2_slice%`, which states the slice's value with an auxiliary axiom of exactly that statement,
