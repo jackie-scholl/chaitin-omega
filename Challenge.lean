@@ -40,7 +40,7 @@ Three kinds of declarations here are not definitions to compare:
 * the axioms that `native_decide` adds to `Ω_U2_bounds_56` and to `countU2_61` (which
   `halts_counts_61` and `paper_partial_sums` use) are stated here and listed in
   `permitted_axioms`, so the project's axioms must state exactly these; `#u2_recheck`
-  (`ChaitinTest/U2/Recheck.lean`) evaluates them again.
+  evaluates them again (`ChaitinTest/U2/Recheck.lean` does so for `countU2_61`).
 -/
 
 @[expose] public section
