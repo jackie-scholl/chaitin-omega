@@ -36,7 +36,17 @@ ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the 
 - Check a single file: `lake env lean Chaitin/U2/Foo.lean`. Rebuild its imports first
   (`lake build Chaitin.U2.Bar`), or it sees stale `.olean`s.
 - `lake build` runs Mathlib's standard linters on the modules that import Mathlib (the ones
-  turned off, and why, are in `lakefile.toml`). Keep the build free of their warnings.
+  turned off, and why, are in `lakefile.toml`). Keep the build free of warnings: `lake build
+  --wfail` and `lake test --wfail` must pass.
+- Every library file starts with `module` (`public import`s, `@[expose] public section` where
+  proofs or certificates unfold or evaluate the code, and a `meta import` of each module whose
+  code `#eval`, `#guard` or `native_decide` runs). The exceptions are `Statements.lean`, the
+  tests, the `native_decide` certificates and the generated chunk files. A module can only import
+  modules.
+- `lake comparator --inadvisably-no-sandbox` (no sandbox on macOS) checks the project's headline
+  theorems against `Challenge.lean`, which imports only Mathlib (`comparator.json` lists them).
+  When a headline statement or a definition it uses changes, update `Challenge/` to match and
+  rerun it.
 - Commit after every tested change: once `lake build` and `lake test` (the tests in
   `ChaitinTest/` and `ChaitinFileTest/`) succeed, and `lake lint` if declarations changed, commit
   right away with a short message. Never commit an untested or failing tree. Subagents follow the same rule unless their brief says otherwise.
@@ -46,10 +56,11 @@ ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the 
   uncommitted work in it.
 - No `sorry` in committed code. Run `#print axioms` on new headline theorems. `native_decide` is
   fine for certificates; prefer `decide` for small facts.
-- Keep the computational core free of Mathlib: U2's `Syntax`, `Machine`, `Count`, `Dead`,
-  `DeadFast`, `Tally`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `LowPot` and
-  `Best` (library `ChaitinCore`). `ChaitinFileTest/Core.lean` checks this: a new core module goes
-  in the `ChaitinCore` roots in `lakefile.toml` and in the imports of that test.
+- Keep the computational core free of Mathlib: U2's `Syntax`, `Machine`, `Search`, `Count`,
+  `Dead`, `DeadFast`, `Tally`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `LowPot`
+  and `Best` (library `ChaitinCore`). `ChaitinFileTest/Core.lean` checks this: a new core module
+  starts with `module` and goes in the `ChaitinCore` roots in `lakefile.toml` and in the imports
+  of that test.
 - Any change to the semantics in U2's `Syntax.lean` or `Machine.lean` must keep its tests
   (`ChaitinTest/U2/Basic.lean`) passing (via `lake test`), must update the "decisions" list in
   the `Syntax.lean` docstring (and the README's one-sentence summary of it, under "The machine
