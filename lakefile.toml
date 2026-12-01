@@ -18,8 +18,10 @@ autoImplicit = false
 weak.linter.mathlibStandardSet = true
 # The files have no copyright headers.
 weak.linter.style.header = false
-# The tests and certificates are `#guard`, `#eval` and `#print axioms` commands.
-weak.linter.hashCommand = false
+# Mathlib's `linter.hashCommand` (in the standard set) flags `#guard`, `#eval` and `#print axioms`
+# commands that print nothing. The tests and certificates consist of them, so the libraries below
+# that hold them turn it off (`leanOptions`). The two library modules with `#guard` (`Potential`,
+# `LowPot`) are in `ChaitinCore`, which does not import Mathlib, so the linter does not run there.
 # The certificates are checked by `native_decide`, as CLAUDE.md allows.
 weak.linter.style.native = false
 
@@ -57,6 +59,7 @@ roots = ["Chaitin.U2.SliceCmd", "Chaitin.U2.TotalCmd", "Chaitin.U2.ChunkGen"]
 # The certificates: `Certificates.lean` and what it imports.
 [[lean_lib]]
 name = "Certificates"
+leanOptions = {weak.linter.hashCommand = false}
 
 # The solution of `lake comparator`: the project's proofs of the theorems of `comparator.json`,
 # with their axioms pinned. It reads `comparator.json`, so a change to that file rebuilds it.
@@ -67,6 +70,7 @@ text = true
 
 [[lean_lib]]
 name = "Statements"
+leanOptions = {weak.linter.hashCommand = false}
 needs = ["comparatorConfig"]
 
 [[lean_exe]]
@@ -77,6 +81,7 @@ root = "Main"
 # It needs the two libraries below, so `lake test` builds them too.
 [[lean_lib]]
 name = "ChaitinTest"
+leanOptions = {weak.linter.hashCommand = false}
 globs = ["ChaitinTest.+"]
 needs = ["ChaitinCoreTests", "ChaitinReadme", "ChaitinChallengeCopies", "ChaitinModules"]
 
@@ -120,6 +125,7 @@ filter = {extension = ["lean"]}
 
 [[lean_lib]]
 name = "ChaitinReadme"
+leanOptions = {weak.linter.hashCommand = false}
 roots = ["ChaitinFileTest.Readme"]
 needs = ["readme", "docs", "leanToolchain", "lakefile", "chaitinSources"]
 
@@ -161,12 +167,14 @@ globs = ["ComparatorCases.+"]
 
 [[lean_lib]]
 name = "ComparatorTest"
+leanOptions = {weak.linter.hashCommand = false}
 needs = ["Challenge", "ComparatorCases", "Statements", "comparatorConfig"]
 
 # U2 certificates too slow for the default build: `lake build ChaitinDeep`. One module per
 # certificate, so that Lake checks them in parallel. Listed after `Certificates`, so it owns them.
 [[lean_lib]]
 name = "ChaitinDeep"
+leanOptions = {weak.linter.hashCommand = false}
 globs = ["Certificates.Deep.+"]
 
 # U2's chunked certificates (see `Chaitin/U2/Jobs.lean`): empty until `omega u2-chunks-best` writes
@@ -175,4 +183,5 @@ globs = ["Certificates.Deep.+"]
 # it owns them.
 [[lean_lib]]
 name = "ChaitinChunks"
+leanOptions = {weak.linter.hashCommand = false}
 globs = ["Certificates.Chunks.+"]
