@@ -242,7 +242,8 @@ keeps every thread busy to the end. -/
 def chunkFine : Nat := 4096
 
 /-- `splits` refined level by level, splitting every unfinished job with at least 8 text bits
-left, until there are at least `fine` jobs (as `runSplits` refines the root). -/
+left, until there are at least `fine` jobs. Any splits give sound bounds (`Ω_U2_bounds_jobs`);
+the tests use `refineUniform R n []`, a uniform frontier of the root. -/
 def refineUniform (depth fine : Nat) (splits : List (List Nat)) : List (List Nat) := Id.run do
   let mut splits := splits
   for _ in [0:depth / 4] do

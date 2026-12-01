@@ -331,17 +331,4 @@ def Job.weight (j : Job) : Nat := 2 ^ j.bits * u2Pot j.state
 jobs to the threads, so that no heavy job starts last. A permutation, so it changes no sum. -/
 def runOrder (jobs : List Job) : List Job := jobs.mergeSort fun a b => b.weight ≤ a.weight
 
-/-- Splits that refine every unfinished job with at least 8 text bits left, level by level, until
-there are at least `target` jobs: the frontier of the tests and of `u2-study`. Any splits give
-sound bounds (`Ω_U2_bounds_jobs`). -/
-def runSplits (R target : Nat) : List (List Nat) := Id.run do
-  let mut splits : List (List Nat) := []
-  for _ in [0:R / 4] do
-    let jobs := u2Jobs splits R
-    if jobs.length ≥ target then break
-    let more := jobs.filter fun j => j.bits ≥ 8 && j.state.finish.isNone
-    if more.isEmpty then break
-    splits := splits ++ more.map (·.path)
-  return splits
-
 end Chaitin.U2

@@ -108,7 +108,7 @@ lake build ComparatorTest           # the statements against Challenge.lean, by 
 lake exe omega u2-table 40          # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-best 40           # the combined explorer: every bound at once, depth ≤ 40
 lake exe omega u2-run 40            # the proved bounds function at depth 40, jobs in parallel
-lake exe omega u2-headroom 40 16    # how much of the open text charge is real mass (untrusted)
+lake exe omega u2-study 40 1 0 16   # how much of the open text charge is real mass (untrusted)
 lake exe omega u2-estimate-best 72  # estimated cost and gap at depth 72 (untrusted)
 lake exe omega u2-compare 76 default nolow  # one optimization against the default, sampled
 ```

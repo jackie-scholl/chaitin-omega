@@ -2,7 +2,6 @@ module
 
 public import Chaitin.U2.Observe
 public import Chaitin.U2.ParRun
-public import Chaitin.U2.HeadroomCli
 public import Chaitin.U2.Run
 
 /-!
@@ -15,9 +14,10 @@ fuel 1000) with the observer walk `u2JobO`, which is the job value `u2JobVal` it
 bits left, or not split), runs still going with all their data read, and undecided runs. The
 width `hi − lo` of a leaf is its share of the gap: the widths sum to `hiS − loS` of the run's
 tally, which `u2-run` rounds to its gap. It prints the `top` widest leaves, the `top` complete
-programs with the widest data leaves, and the widths by kind, checks that the leaves add up to
-the tally `u2RunValue` of that frontier, whose weights are those of `u2-run` (exiting with 1 if not), and with `file` writes every leaf as TSV. Untrusted:
-a diagnostic, not a proof.
+programs with the widest data leaves, the programs' widths by text length and the widths by kind,
+checks that the leaves add up to the tally `u2RunValue` of that frontier, whose weights are those
+of `u2-run` (exiting with 1 if not), and with `file` writes every leaf as TSV. Untrusted: a
+diagnostic, not a proof.
 -/
 
 @[expose] public section
@@ -126,6 +126,8 @@ structure JobGap where
   top : Array Rec
   /-- The programs with the widest leaves. -/
   progs : Array (List Nat × Nat × Nat)
+  /-- Per text length in symbols: the programs with a positive width and their width. -/
+  progsByLen : Array (Nat × Nat)
   /-- Per kind (`Kind.idx`): the leaves and their width. -/
   byKind : Array (Nat × Nat)
   /-- Per bits left: the leaves and their width. -/
@@ -161,13 +163,18 @@ def gapJob (R t td fuel top : Nat) (keep : Bool) (j : Job) : JobGap :=
       let p := r.rpath.reverse.take L
       m.insert p (m.getD p 0 + r.width)
   let top' := (a.recs.qsort fun x y => x.width > y.width).extract 0 top
-  let progs := ((a.progs.filter (·.2.1 > 0)).qsort fun x y => x.2.1 > y.2.1).extract 0 top
-  { recs := if keep then a.recs else #[], top := top', progs, byKind, byBits, byPrefix,
-    tally := a.tally, neg := a.neg }
+  let wide := a.progs.filter (·.2.1 > 0)
+  let progs := (wide.qsort fun x y => x.2.1 > y.2.1).extract 0 top
+  let progsByLen := wide.foldl (init := #[]) fun k (p, w, _) => addAt k p.length (1, w)
+  { recs := if keep then a.recs else #[], top := top', progs, progsByLen, byKind, byBits,
+    byPrefix, tally := a.tally, neg := a.neg }
+
+/-- The text of the symbols `p`, first first. -/
+def pathText (p : List Nat) : String :=
+  Text.toString (p.map fun c => ⟨c % 16, Nat.mod_lt _ (by decide)⟩)
 
 /-- The text of the symbols `rp`, last first. -/
-def textOf (rp : List Nat) : String :=
-  Text.toString (rp.reverse.map fun c => ⟨c % 16, Nat.mod_lt _ (by decide)⟩)
+def textOf (rp : List Nat) : String := pathText rp.reverse
 
 /-- The data bits `rd`, last first. -/
 def dataOf (rd : List Bool) : String := String.ofList (rd.reverse.map fun b => if b then '1' else '0')
@@ -209,31 +216,38 @@ def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : 
   IO.println s!"by kind: leaves with a positive width, width (units 2^-{R}), share of the gap"
   for k in kinds do
     let (n, w) := byKind[k.idx]!
-    IO.println s!"  {Headroom.pad 42 k.name} {Headroom.pad 9 (toString n)} {Headroom.pad 12 (fmtF (u w) 1)} {Headroom.pad 7 (Headroom.pct w.toFloat total.toFloat)}"
+    IO.println s!"  {pad 42 k.name} {pad 9 (toString n)} {pad 12 (fmtF (u w) 1)} {pad 7 (pct w.toFloat total.toFloat)}"
   let byBits := res.foldl (init := #[]) fun k g =>
     (List.range g.byBits.size).foldl (init := k) fun k i => addAt k i g.byBits[i]!
   IO.println s!"by bits left: leaves, width, share"
   for i in [0:byBits.size] do
     let (n, w) := byBits[i]!
     if n > 0 then
-      IO.println s!"  {Headroom.pad 3 (toString i)} {Headroom.pad 9 (toString n)} {Headroom.pad 12 (fmtF (u w) 1)} {Headroom.pad 7 (Headroom.pct w.toFloat total.toFloat)}"
+      IO.println s!"  {pad 3 (toString i)} {pad 9 (toString n)} {pad 12 (fmtF (u w) 1)} {pad 7 (pct w.toFloat total.toFloat)}"
   for L in prefixLens, li in [0:prefixLens.length] do
     let m := res.foldl (init := ({} : Std.HashMap (List Nat) Nat)) fun m g =>
       (g.byPrefix[li]!).fold (init := m) fun m p w => m.insert p (m.getD p 0 + w)
     let ps := m.toArray.qsort fun x y => x.2 > y.2
     IO.println s!"the {min top ps.size} of {ps.size} text prefixes of {L} symbols with the widest leaves below them: width, share, prefix"
     for (p, w) in ps.extract 0 top do
-      IO.println s!"  {Headroom.pad 10 (fmtF (u w) 1)} {Headroom.pad 7 (Headroom.pct w.toFloat total.toFloat)}  {textOf p.reverse}"
+      IO.println s!"  {pad 10 (fmtF (u w) 1)} {pad 7 (pct w.toFloat total.toFloat)}  {textOf p.reverse}"
   let tops := (res.flatMap (·.top)).qsort fun x y => x.width > y.width
   IO.println s!"the {top} widest leaves: width, share, kind, bits left, lo, hi (units 2^-{R}), text [data bits]"
   for r in tops.extract 0 top do
     let d := if r.rdata.isEmpty then "" else s!" [{dataOf r.rdata}]"
-    IO.println s!"  {Headroom.pad 10 (fmtF (u r.width) 1)} {Headroom.pad 6 (Headroom.pct r.width.toFloat total.toFloat)} {Headroom.pad 7 r.kind.tag} {Headroom.pad 3 (toString r.bits)} {Headroom.pad 10 (fmtF (u r.lo) 1)} {Headroom.pad 10 (fmtF (u r.hi) 1)}  {textOf r.rpath}{d}"
+    IO.println s!"  {pad 10 (fmtF (u r.width) 1)} {pad 6 (pct r.width.toFloat total.toFloat)} {pad 7 r.kind.tag} {pad 3 (toString r.bits)} {pad 10 (fmtF (u r.lo) 1)} {pad 10 (fmtF (u r.hi) 1)}  {textOf r.rpath}{d}"
   let progs := (res.flatMap (·.progs)).qsort fun x y => x.2.1 > y.2.1
   let pw := progs.foldl (· + ·.2.1) 0
   IO.println s!"the {top} complete programs with the widest data leaves (of {fmtF (u pw) 1} / 2^{R} in data leaves and runs): width, share of the gap, leaves, text"
   for (p, w, n) in progs.extract 0 top do
-    IO.println s!"  {Headroom.pad 10 (fmtF (u w) 1)} {Headroom.pad 6 (Headroom.pct w.toFloat total.toFloat)} {Headroom.pad 6 (toString n)}  {textOf p}"
+    IO.println s!"  {pad 10 (fmtF (u w) 1)} {pad 6 (pct w.toFloat total.toFloat)} {pad 6 (toString n)}  {textOf p}"
+  let byLen := res.foldl (init := #[]) fun k g =>
+    (List.range g.progsByLen.size).foldl (init := k) fun k i => addAt k i g.progsByLen[i]!
+  IO.println s!"the complete programs with a positive width by text length: bits, programs, width, share of the gap"
+  for i in [0:byLen.size] do
+    let (n, w) := byLen[i]!
+    if n > 0 then
+      IO.println s!"  {pad 3 (toString (4 * i))} {pad 9 (toString n)} {pad 12 (fmtF (u w) 1)} {pad 7 (pct w.toFloat total.toFloat)}"
   if keep then
     let h ← IO.FS.Handle.mk file .write
     h.putStrLn s!"# u2-gap {R} {t} {td}: lo, hi and width in units of 2^-{R} / {potD}"

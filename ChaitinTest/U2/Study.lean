@@ -5,7 +5,7 @@ import Chaitin.U2.Study
 
 `u2-study` values the jobs with `sJob`, which counts the events of the walk of `u2JobVal`. Its
 weight slots (halt 2, undec 3, text upper 4 and lower 5, data lower 6 and upper 7) must give each
-job's weights under `u2JobVal`, on the jobs of `runSplits 36 4096`.
+job's weights under `u2JobVal`, on the jobs of `refineUniform 36 4096 []`.
 -/
 
 namespace Chaitin.U2.StudyTests
@@ -18,12 +18,12 @@ def studyWeights (R : Nat) (j : Job) : Weights :=
   let st := sJob env (freshJob j) (Array.replicate nStats 0)
   ⟨st[2]!, st[3]!, st[4]!, st[5]! + st[6]!, st[7]!⟩
 
-#guard (u2Jobs (runSplits 36 4096) 36).all fun j =>
+#guard (u2Jobs (refineUniform 36 4096 []) 36).all fun j =>
   studyWeights 36 j == (u2JobVal 1000 (u2Thresh 36 36) (u2Thresh 36 0) j).weights
 
 /- Summed, they give the bounds of `Ω_U2_bounds_36`. -/
 #guard
-  let w := ((u2Jobs (runSplits 36 4096) 36).map (studyWeights 36)).sum
+  let w := ((u2Jobs (refineUniform 36 4096 []) 36).map (studyWeights 36)).sum
   (w.lo potD, w.hi potD) == (4312430349, 4312430353)
 
 end Chaitin.U2.StudyTests

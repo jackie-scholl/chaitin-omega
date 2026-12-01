@@ -3,7 +3,7 @@ module
 public import Chaitin.U2.Count
 public import Chaitin.U2.Paper
 public import Chaitin.U2.Run
-public import Chaitin.U2.HeadroomCli
+public import Chaitin.U2.HaltFrac
 public import Chaitin.U2.ChunkGen
 public import Chaitin.U2.Estimate
 public import Chaitin.U2.Gap
@@ -12,10 +12,10 @@ public import Chaitin.U2.Gap
 The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists them, from the table
 `commands`.
 
-* `u2-table [maxBits] [fuel]` (or `table`) prints the exact halting counts of U2
+* `u2-table [maxBits] [fuel]` prints the exact halting counts of U2
   (`Chaitin.U2.countU2`, proved by `countU2_halts` and `countU2_exactBelow`) next to Table 2 of
   Calude & Dinneen (2007) (`Chaitin.U2.u2Paper`), and the binary digits of the partial sums `Ω^k_{U2}`.
-* `u2-best R [t] [td] [fuel]` (or `u2-bounds`, `bounds`) prints the bounds of the combined
+* `u2-best R [t] [td] [fuel]` prints the bounds of the combined
   explorer (`Chaitin.U2.u2Tally`, `Ω_U2_bounds`) with depth at most `R`: a text prefix
   stops when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
 * `u2-run R [t] [td] [fuel] [slices] [--cache DIR] [--seconds S]` runs the proved bounds function
@@ -26,8 +26,8 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
   value `u2JobVal` (`Chaitin.U2.ChunkGen`) without computing it, for `lake build` to compute
   once (`Chaitin.U2.SliceCmd`), and `u2-estimate-best R [t] [td] [samples]
   [threads] [fuel]` estimates its cost and result from sampled runs (untrusted).
-* `u2-headroom r extra [top]` and `u2-hfrac L extra` (`Chaitin.U2.Headroom`, untrusted) measure
-  how much of the open text charge is real halting mass.
+* `u2-hfrac L extra` (`Chaitin.U2.HaltFrac`, untrusted) measures the halting mass below the
+  complete texts of each length.
 * `u2-gap R [t] [td] [top] [file] [--slices k] [--cache DIR]` (`Chaitin.U2.Gap`, untrusted)
   lists the leaves of the jobs of `u2-run R t td` that make up its gap.
 -/
@@ -357,10 +357,10 @@ def ok (act : IO Unit) : IO UInt32 := do act; return 0
 
 /-- The command table of `omega`, without `u2-compare`. -/
 def commands : List Command := [
-  { names := ["u2-table", "table"], params := [opt "maxBits" "50", opt "fuel" "10000"]
+  { names := ["u2-table"], params := [opt "maxBits" "50", opt "fuel" "10000"]
     help := "halting counts of U2 per length, next to Table 2 of the paper"
     run := fun a => ok (u2Table (a.nat 0) (a.nat 1)) },
-  { names := ["u2-best", "u2-bounds", "bounds"]
+  { names := ["u2-best"]
     params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000"]
     help := "bounds of the combined explorer, depth ≤ R, text stopping below 2^-t, data below 2^-td"
     run := fun a => ok (u2BestCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3)) },
@@ -382,11 +382,8 @@ def commands : List Command := [
       opt "fuel" "1000"]
     help := "estimate the cost and gap of u2-chunks-best R t td (untrusted, within 3 minutes)"
     run := fun a => u2EstimateBest (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.nat 5) },
-  { names := ["u2-headroom"], params := [opt "r" "40", opt "extra" "16", opt "top" "20"]
-    help := "how much of the open text charge is real halting mass (untrusted)"
-    run := fun a => ok (Headroom.u2Headroom (a.nat 0) (a.nat 1) (a.nat 2)) },
   { names := ["u2-hfrac"], params := [opt "L" "12", opt "extra" "16"]
     help := "halting mass below the complete texts of each length (untrusted)"
-    run := fun a => ok (Headroom.u2HaltFrac (a.nat 0) (a.nat 1)) }]
+    run := fun a => ok (HaltFrac.u2HaltFrac (a.nat 0) (a.nat 1)) }]
 
 end Chaitin.U2.Cli

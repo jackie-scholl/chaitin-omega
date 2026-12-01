@@ -39,11 +39,11 @@ def parsed (name : String) (args : List String) : Option (List String) :=
 #guard parsed "u2-run" ["76x"] == none
 #guard parsed "u2-run" [] == none
 #guard parsed "u2-run" ["1", "2", "3", "4", "5", "6"] == none
-#guard parsed "bounds" ["48"] == some ["48", "48", "0", "1000"]
+#guard parsed "u2-best" ["48"] == some ["48", "48", "0", "1000"]
 #guard parsed "u2-chunks-best" ["32", "32", "0", "."] ==
   some ["32", "32", "0", ".", "0", "1000", "Certificates.Chunks", ".lake/omega-cache"]
 #guard parsed "u2-chunks-best" ["32", "32", "0"] == none
-#guard parsed "table" [] == some ["50", "10000"]
+#guard parsed "u2-table" [] == some ["50", "10000"]
 
 /-! ### Certificate text -/
 
@@ -108,25 +108,29 @@ def cfg (s : String) : Option Compare.Variant := (parseVariant s).toOption
 #guard allocate #[50, 50, 50] 3 == #[2, 2, 2]
 
 -- `default` is the job value of the certificates.
-example : (u2Jobs (runSplits 36 100) 36).map (({} : Compare.Variant).val 36) =
-    (u2Jobs (runSplits 36 100) 36).map (u2JobVal 1000 (u2Thresh 36 36) (u2Thresh 36 0)) := by
+example : (u2Jobs (refineUniform 36 100 []) 36).map (({} : Compare.Variant).val 36) =
+    (u2Jobs (refineUniform 36 100 []) 36).map
+      (u2JobVal 1000 (u2Thresh 36 36) (u2Thresh 36 0)) := by
   native_decide
 
-example : (u2Jobs (runSplits 40 300) 40).map (({} : Compare.Variant).val 40) =
-    (u2Jobs (runSplits 40 300) 40).map (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0)) := by
+example : (u2Jobs (refineUniform 40 300 []) 40).map (({} : Compare.Variant).val 40) =
+    (u2Jobs (refineUniform 40 300 []) 40).map
+      (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0)) := by
   native_decide
 
 -- The unproved lower bound inside `=` only raises `lo`, and stays below the proved `hi`.
-example : (((u2Jobs (runSplits 40 300) 40).map
+example : (((u2Jobs (refineUniform 40 300 []) 40).map
       ((({ eq.depth := 4, eq.min := 3 } : Compare.Variant).val 40))).sum.lo potD,
-    ((u2Jobs (runSplits 40 300) 40).map (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum.lo
-      potD) = (68998885624, 68998885614) := by
+    ((u2Jobs (refineUniform 40 300 []) 40).map
+      (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum.lo potD) =
+    (68998885624, 68998885614) := by
   native_decide
 
 -- The knobs `t`, `td` and `fuel` reach the job value as its arguments.
-example : (u2Jobs (runSplits 36 100) 36).map
+example : (u2Jobs (refineUniform 36 100 []) 36).map
       (({ t := some 30, td := 34, fuel := 500 } : Compare.Variant).val 36) =
-    (u2Jobs (runSplits 36 100) 36).map (u2JobVal 500 (u2Thresh 36 30) (u2Thresh 36 34)) := by
+    (u2Jobs (refineUniform 36 100 []) 36).map
+      (u2JobVal 500 (u2Thresh 36 30) (u2Thresh 36 34)) := by
   native_decide
 end Compare
 
@@ -199,7 +203,8 @@ run_cmd do
 
 /-- Any splits give the bounds of the unsplit explorer: the frontier drops the children on which
 the text check holds, as the explorer does. -/
-example : let t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (runSplits 40 300) 0
+example :
+    let t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (refineUniform 40 300 []) 0
     (t.lo potD, t.hi potD) = u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0) := by
   native_decide
 
