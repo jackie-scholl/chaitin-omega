@@ -9,10 +9,12 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
   `omega u2-chunks-best`; the one in the tree is `ChaitinTest.Chunks.B32T32D0`.
 * A **proved-program run** is the compiled `omega` binary evaluating the same proved function
   and printing its result (`omega u2-run R`). The output names the theorem it relies on. The
-  runs that results rely on are recorded in [`runs/`](runs/), each with its command, theorem and
-  Lean version, and `ChaitinFileTest/Readme.lean` checks that the numbers stated in `README.md`
-  and [`RESULTS.md`](RESULTS.md) match them. The check reads the recorded files; it does not run
-  `omega`.
+  runs that results rely on are recorded in [`runs/`](runs/), each with its command, theorem,
+  Lean version and commit, and `ChaitinFileTest/Readme.lean` checks that the numbers stated in
+  `README.md` and [`RESULTS.md`](RESULTS.md) match them. The check reads the recorded files; it
+  does not run `omega`. CI reruns `u2-run 40` and compares its whole output with its record; the
+  deeper records are refreshed by hand when the code they ran changes (see
+  [`RESULTS.md`](RESULTS.md#proved-program-runs)).
 
 ## What the compiled code is trusted for
 

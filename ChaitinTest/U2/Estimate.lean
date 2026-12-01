@@ -1,0 +1,80 @@
+import Chaitin.U2.Cli
+
+/-!
+# Tests of `omega u2-estimate-best`
+
+The estimators of `Chaitin.U2.Estimate` are exact on a full sample: a stratum sampled whole has
+its total and no variance. At depth 32, where every job runs quickly, the estimate of
+`u2-estimate-best 32` with a sample larger than its frontier samples every job, and then its `lo`
+is that of `omega u2-run 32`, `269526895 / 2^32` (the bounds of
+`ChaitinTest.Chunks.Ω_U2_bounds_B32T32D0` are `269526895 / 2^32` and `269526898 / 2^32`), with no
+spread. Its gap, `(hiS - loS) / potD` before the endpoints are rounded outward, is the `2` below
+the `3` of the bounds. This runs the phases of `u2EstimateWith` one by one, without its exits.
+-/
+
+namespace Chaitin.U2.EstimateTests
+
+open Chaitin.Cli Chaitin.U2.Estimate Chaitin.U2.Cli
+
+/-! ### The estimators -/
+
+-- A stratum sampled whole: the total, with no variance, with or without the ratio.
+#guard
+  let e := stratumEst 3 6 #[2, 4, 6] #[1, 2, 3] true 0
+  (e.val, e.var) == (12, 0)
+#guard
+  let e := stratumEst 3 0 #[2, 4, 6] #[0, 0, 0] false 0
+  (e.val, e.var) == (12, 0)
+-- Half of a stratum with `y = 2x`: the ratio estimate is exact, with no spread.
+#guard
+  let e := stratumEst 4 10 #[2, 4] #[1, 2] true 0
+  (e.val, e.var) == (20, 0)
+-- An empty or single sample counts as 100% uncertain.
+#guard
+  let e := stratumEst 4 10 #[] #[] true 3
+  (e.val, e.var) == (30, 900)
+#guard
+  let e := stratumEst 4 0 #[5] #[0] false 0
+  (e.val, e.var) == (20, 400)
+
+-- `shuffle` permutes, and is seeded.
+#guard
+  let (a, _) := shuffle (Array.range 50) (mkStdGen 2026)
+  a.qsort (· < ·) == Array.range 50 && a != Array.range 50 &&
+    a == (shuffle (Array.range 50) (mkStdGen 2026)).1
+
+/-! ### `u2-estimate-best 32` with every job sampled -/
+
+/-- The output of the phases of `u2EstimateBest 32 32 0 samples 1 1000`, or an error when a phase
+was cut short. -/
+def estimate32 (samples : Nat) : IO String := do
+  let jv := u2JobVal 1000 (u2Thresh 32 32) (u2Thresh 32 0)
+  let tStart ← IO.monoMsNow
+  let stragglers ← IO.mkRef false
+  let some (_, jobs, px) ← estimateFrontier jv 32 8 4 tStart stragglers
+    | throw (IO.userError "the proxy round did not finish")
+  if ← stragglers.get then throw (IO.userError "a refinement round was cut short")
+  let tProxy ← IO.monoMsNow
+  let (out, smp) ← IO.FS.withIsolatedStreams do
+    let smp ← estimateSample jv jobs px samples 4 tStart tProxy
+    estimateReport 32 32 8 1000 1 4 jobs px smp
+    return smp
+  unless smp.going.isEmpty && smp.done.size == jobs.size do
+    throw (IO.userError s!"sampled {smp.done.size} of {jobs.size} jobs, {smp.going.size} going")
+  let total := smp.done.foldl (fun (s : Tally) (_, _, _, t) => s + t) 0
+  unless (total.lo potD, total.hi potD) == (269526895, 269526898) do
+    throw (IO.userError s!"the sampled jobs give {total.lo potD} and {total.hi potD}")
+  return out
+
+/-- The lines of the estimate of `lo` and of the gap. -/
+def estimateLines (out : String) : List String :=
+  (out.splitOn "\n").filter fun l => l.startsWith "lo: " || l.startsWith "estimated gap: "
+
+/--
+info: ["estimated gap: 2 (95%: 2 to 2) / 2^32",
+ "lo: at least 269526891 / 2^32 (exact: the lower bound at 24 text bits, scaled), estimated 269526895 ± 0 (95%)"]
+-/
+#guard_msgs in
+#eval return estimateLines (← estimate32 1000000)
+
+end Chaitin.U2.EstimateTests

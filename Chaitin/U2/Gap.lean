@@ -8,7 +8,7 @@ public import Chaitin.U2.Run
 # `omega u2-gap`: the leaves that make up the gap
 
 `u2-gap R [t] [td] [top] [file] [--slices k] [--cache DIR]` walks the jobs of
-`u2-run R t td 1000 k --cache DIR` (its frontier `u2ChunkSplits`, from the same plan `obtainPlan`,
+`u2-run R t td 1000 slices --cache DIR` with `slices = k` (its frontier `u2ChunkSplits`, from the same plan `obtainPlan`,
 fuel 1000) with the observer walk `u2JobO`, which is the job value `u2JobVal` itself
 (`Chaitin.U2.u2JobO_tally`), and keeps every leaf whose charges differ: open text, data leaves (no
 bits left, or not split), runs still going with all their data read, and undecided runs. The

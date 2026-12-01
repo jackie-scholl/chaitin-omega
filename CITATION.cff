@@ -3,6 +3,7 @@ message: "If you use this work, please cite it as below. All rights reserved: no
 title: "Chaitin's Ω in Lean"
 type: software
 version: 0.1.0
+repository-code: "https://github.com/jackie-scholl/chaitin-omega"
 authors:
   - given-names: Jackie
     family-names: Scholl

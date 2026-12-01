@@ -34,12 +34,17 @@ jobs:
           lake test --wfail
 
       # The compiled `omega` binary runs the proved bounds function and prints the bounds that
-      # `Chaitin.U2.CliTests.Ω_U2_bounds_run_40` (in `ChaitinTest/U2/Cli.lean`) proves.
+      # `Chaitin.U2.CliTests.Ω_U2_bounds_run_40` (in `ChaitinTest/U2/Cli.lean`) proves. Its whole
+      # output must be the recorded `docs/runs/u2-run-40.txt` (the lines after the `#` header),
+      # with the running time and the Lean version removed from both.
       - name: omega u2-run 40
         run: |
           set -o pipefail
-          lake exe omega u2-run 40 | tee run.log
-          grep -F "68998885614 / 2^40 ≤ Ω_U2 ≤ 68998885642 / 2^40" run.log
+          norm() { sed -E -e 's/   \([0-9]+ ms\)$//' -e 's/, with Lean [^ ]+$/, with Lean/'; }
+          .lake/build/bin/omega u2-run 40 --cache none | tee run.log
+          grep -v '^#' docs/runs/u2-run-40.txt | sed '/./,$!d' | norm > expected.log
+          norm < run.log > actual.log
+          diff expected.log actual.log
 
       # Replays each built module's declarations in the toolchain's kernel checker, one process
       # per module: `leanchecker` given two modules that import Mathlib segfaults. It reads each
