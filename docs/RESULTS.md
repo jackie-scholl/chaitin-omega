@@ -154,7 +154,8 @@ its bound.
   reading at the cutoff is charged an interval on its halting mass over fair-coin input. The
   interval comes from a graph of abstract configurations, with Bellman iterations from below and
   a checked super-solution from above, built once per program (`chargerTable`). `deadFrom` is
-  the case `hi = 0`. Runs resume where they read past their data (`exploreData`, with Brent's
+  the case `hi = 0`. The dead check runs after the charge, and only where the interval is
+  `(0, hi)` with `hi > 0` or missing: elsewhere it could not change the tally. Runs resume where they read past their data (`exploreData`, with Brent's
   cycle detection in `brentS`; Brent 1980) instead of restarting.
 * *A lower bound on open text* (`Chaitin/U2/LowPot.lean`, `tailOf_ge_potLo`). Completing a text
   with straight-line code (no `=`) and `%` halts with at least the mass of the program that ends

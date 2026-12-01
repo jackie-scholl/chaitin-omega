@@ -15,7 +15,8 @@ holds adds nothing and is not walked. Below each complete program `exploreData` 
 bits from the state of `brentS`, with a leaf charge that keeps a state per program
 (`Charger`): the state is built at the program's first configuration with all its data read, and
 passed down to the data bits below it, so that `dataBound`'s table (`BTable`) is built once per
-program instead of at every node (`chargerTable`). A data node is expanded into its two bits when
+program instead of at every node (`chargerTable`). The dead check runs after the charge, and only
+where the charge leaves it something to close (`needsDead`). A data node is expanded into its two bits when
 its charge leaves at least `Ed` open. A charge may also say nothing (`none`): at a read past the
 data that counts as the full weight `(0, D)`.
 
@@ -57,6 +58,10 @@ structure Charger (α : Type) where
 /-- No charge: the full weight at every read past the data. -/
 def Charger.full : Charger Unit := ⟨fun _ _ => (), fun _ _ _ => ((), none)⟩
 
+/-- Whether a dead check can still close a node charged `q`: not where `q = (lo, 0)`, which
+weighs nothing already, nor where `lo > 0`, since some run from there halts. -/
+def needsDead (q : Option (Nat × Nat)) : Bool := q.all fun q => q.1 == 0 && q.2 != 0
+
 /-- `dataBound` with one table per program: the table built at the first read past the data,
 and a new one (for the nodes below) where a configuration is not in it. -/
 def chargerTable (prm : DBParams) : Charger BTable where
@@ -85,16 +90,19 @@ def exploreData {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed :
     | .halt => .ofHalt (2 ^ b)
     | .fatal | .loops => 0
     | .undecided c =>
-      if dead P c.pc c.regs then 0
-      else if c.input.isEmpty then
-        match (ch.charge P (ch.state P x c) c).2 with
-        | some q => .ofData (2 ^ b * q.1) (2 ^ b * q.2)
-        | none => .ofUndec (2 ^ b)
+      if c.input.isEmpty then
+        let q := (ch.charge P (ch.state P x c) c).2
+        if needsDead q && dead P c.pc c.regs then 0
+        else
+          match q with
+          | some q => .ofData (2 ^ b * q.1) (2 ^ b * q.2)
+          | none => .ofUndec (2 ^ b)
+      else if dead P c.pc c.regs then 0
       else .ofUndec (2 ^ b)
     | .eof m sp c pow lam =>
-      if dead P c.pc c.regs then 0
+      let r := ch.charge P (ch.state P x c) c
+      if needsDead r.2 && dead P c.pc c.regs then 0
       else
-        let r := ch.charge P (ch.state P x c) c
         let q := r.2.getD (0, D)
         match b with
         | 0 => .ofData q.1 q.2

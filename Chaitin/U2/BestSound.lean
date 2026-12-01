@@ -221,23 +221,27 @@ theorem exploreData_sound {α : Type} (K : Kit α) {Good : Program → α → Pr
       have full := bounds_open (D := potD) (t := .ofUndec (2 ^ b)) p b rfl (by simp [mul_comm])
       simp only
       split
-      · next h => exact bounds_outcome_dead hd K.dead_ok ho (.inl rfl) h potD _
-      split
       · next hin =>
         have hin' : c'.input = [] := List.isEmpty_iff.mp hin
+        split
+        · next h =>
+          exact bounds_outcome_dead hd K.dead_ok ho (.inl rfl) (Bool.and_eq_true _ _ ▸ h).2 potD _
         split
         · next q hq =>
           obtain ⟨lo, hi⟩ := q
           exact bounds_charge hd hj hin' ((hch.2 P _ c' (hst c')).2 d j lo hi hj hin' hq) b
             (by simp) (by simp)
         · exact full
-      · exact full
+      · split
+        · next h => exact bounds_outcome_dead hd K.dead_ok ho (.inl rfl) h potD _
+        · exact full
     | eof m sp' c' pow' lam' =>
       rw [hb] at ho
       simp only [Stop.toOutcome] at ho
       simp only
       split
-      · next h => exact bounds_outcome_dead hd K.dead_ok ho (.inr rfl) h potD _
+      · next h =>
+        exact bounds_outcome_dead hd K.dead_ok ho (.inr rfl) (Bool.and_eq_true _ _ ▸ h).2 potD _
       obtain ⟨j, hj, hs⟩ := Outcome.holds_of_eq ho
       have hin := step_eof_input hs
       have hgood := (hch.2 P _ c' (hst c')).1

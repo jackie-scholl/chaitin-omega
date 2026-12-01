@@ -91,16 +91,19 @@ def dataO {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat) 
     | .halt => obs acc (.halt ctx P (2 ^ b))
     | .fatal | .loops => acc
     | .undecided c =>
-      if dead P c.pc c.regs then obs acc (.dead ctx P)
-      else if c.input.isEmpty then
-        match (ch.charge P (ch.state P x c) c).2 with
-        | some q => obs acc (.data ctx P .run (2 ^ b * q.1) (2 ^ b * q.2))
-        | none => obs acc (.undec ctx P (2 ^ b))
+      if c.input.isEmpty then
+        let q := (ch.charge P (ch.state P x c) c).2
+        if needsDead q && dead P c.pc c.regs then obs acc (.dead ctx P)
+        else
+          match q with
+          | some q => obs acc (.data ctx P .run (2 ^ b * q.1) (2 ^ b * q.2))
+          | none => obs acc (.undec ctx P (2 ^ b))
+      else if dead P c.pc c.regs then obs acc (.dead ctx P)
       else obs acc (.undec ctx P (2 ^ b))
     | .eof m sp c pow lam =>
-      if dead P c.pc c.regs then obs acc (.dead ctx P)
+      let r := ch.charge P (ch.state P x c) c
+      if needsDead r.2 && dead P c.pc c.regs then obs acc (.dead ctx P)
       else
-        let r := ch.charge P (ch.state P x c) c
         let q := r.2.getD (0, D)
         match b with
         | 0 => obs acc (.data ctx P .zero q.1 q.2)
