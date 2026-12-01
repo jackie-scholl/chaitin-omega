@@ -58,7 +58,7 @@ theorem sum {ι : Type} (l : List ι) {lo hi : ι → ℕ} {x : ι → ℝ≥0�
 end Brackets
 
 theorem two_pow_length_mul_weight (p : List Bool) : 2 ^ p.length * weight p = 1 :=
-  ENNReal.two_pow_mul_inv_two_pow _
+  two_pow_mul_inv_two_pow _
 
 /-- Bounds on `x` relative to the weight of `p` bracket `2^{|p|} · x`. -/
 theorem brackets_of_weight {p : List Bool} {x : ℝ≥0∞} {lo hi D : ℕ}

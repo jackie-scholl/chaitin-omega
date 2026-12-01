@@ -262,7 +262,7 @@ theorem weight_mul_sum_codes (p : Word) (f : Code → ℝ≥0∞) :
 theorem weight_mul_sixteen (p : Word) (v : ℝ≥0∞) :
     weight p * 2⁻¹ ^ 4 * (16 * v) = weight p * v := by
   have h16 : (2 : ℝ≥0∞)⁻¹ ^ 4 * 16 = 1 := by
-    rw [show (16 : ℝ≥0∞) = 2 ^ 4 by norm_num, mul_comm]; exact ENNReal.two_pow_mul_inv_two_pow 4
+    rw [show (16 : ℝ≥0∞) = 2 ^ 4 by norm_num, mul_comm]; exact two_pow_mul_inv_two_pow 4
   rw [mul_assoc, ← mul_assoc _ 16, h16, one_mul]
 
 /-- **One symbol of an upper bound.** If `tailOf S` splits over the 16 symbols below `p`, each

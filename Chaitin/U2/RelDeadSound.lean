@@ -539,14 +539,12 @@ theorem AConf.ofConcrete_rel (T pc : Nat) (regs : Array Nat) (input : List Bool)
   refine ⟨DConf.ofConcrete_rel T pc regs input, ?_⟩
   simp only [AConf.ofConcrete, Array.size_map]
   intro i j hi hj _ k hk
-  have hlt := mixed_radix_two_lt hi hj
+  have hlt : i * regs.size + j < regs.size * regs.size :=
+    (Nat.mul_add_lt_iff_of_lt (b := regs.size) (d := 0) hj (by omega)).2 (.inl hi)
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hlt,
     ↓reduceIte, Option.map_some, Option.getD_some] at hk
   have hk := capDiff_some hk
-  have hd : (i * regs.size + j) / regs.size = i := by
-    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hj, Nat.zero_add]
-  have hm : (i * regs.size + j) % regs.size = j := by
-    rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hj]
+  obtain ⟨hd, hm⟩ := mixed_radix_two (a := i) hj
   rw [hd, hm] at hk
   simp only [Option.some.injEq] at hk
   rw [← hk]
