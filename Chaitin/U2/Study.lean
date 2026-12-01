@@ -292,7 +292,7 @@ where
 index `seed` modulo `every`. -/
 def pick (R every seed slices : Nat) (cache : String) : IO (Array Job) := do
   let m : ChunkGen.ChunkCert := ⟨"", 1000, R, R, 0, slices⟩
-  let (some p, _) ← Cli.obtainPlan m (← Cli.openCache cache) false
+  let (some p, _) ← Run.obtainPlan m (← Run.openCache cache) false
     | throw (IO.userError "no frontier")
   let jobs := (u2Jobs p.splits R).toArray
   return (jobs.zipIdx.filter fun (_, i) => i % every == seed % every).map (·.1)
@@ -327,7 +327,7 @@ def study (R every seed extra msample slices : Nat) (cache : String) : IO UInt32
   let every := max 1 every
   let jobs ← pick R every seed slices cache
   let env : Env := { fuel := 1000, E := u2Thresh R R, Ed := u2Thresh R 0, extra, msample := max 1 msample }
-  let k ← Cli.hwThreads
+  let k ← Run.hwThreads
   IO.println s!"u2-study depth {R}: {jobs.size} jobs (index ≡ {seed % every} mod {every}) of u2-run {R}, extra {extra}, one leaf in {msample} sampled (untrusted)"
   (← IO.getStdout).flush
   let t0 ← IO.monoMsNow
@@ -386,7 +386,7 @@ def studyTime (R : Nat) (cfg : String) (every seed slices : Nat) (cache : String
     IO UInt32 := do
   let every := max 1 every
   let jobs ← pick R every seed slices cache
-  let k ← Cli.hwThreads
+  let k ← Run.hwThreads
   let val ← if cfg == "jobval" then pure (u2JobVal 1000 (u2Thresh R R) (u2Thresh R 0))
     else match Compare.parseVariant cfg with
       | .ok c => pure (c.val R)
@@ -409,12 +409,12 @@ def commands : List Command := [
   { names := ["u2-study"]
     params := [Cli.req "R", Cli.opt "every" "1", Cli.opt "seed" "0", Cli.opt "extra" "0",
       Cli.opt "msample" "1"]
-    flags := [Cli.opt "slices" "0", Cli.opt "cache" Cli.defaultCache .str]
+    flags := [Cli.opt "slices" "0", Cli.opt "cache" Run.defaultCache .str]
     help := "the gap and the checks of the jobs of u2-run R (its frontier for --slices and --cache) split by kind, on the jobs ≡ seed mod every (untrusted)"
     run := fun a => study (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.nat 5) (a.str 6) },
   { names := ["u2-study-time"]
     params := [Cli.req "R", Cli.opt "cfg" "jobval" .str, Cli.opt "every" "1", Cli.opt "seed" "0"]
-    flags := [Cli.opt "slices" "0", Cli.opt "cache" Cli.defaultCache .str]
+    flags := [Cli.opt "slices" "0", Cli.opt "cache" Run.defaultCache .str]
     help := "the times of the jobs of u2-run R (its frontier for --slices and --cache) under u2JobVal (cfg = jobval) or a u2-compare configuration, and their schedules on the hardware threads (untrusted)"
     run := fun a => studyTime (a.nat 0) (a.str 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.str 5) }]
 

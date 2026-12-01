@@ -1,6 +1,6 @@
 module
 
-public import Chaitin.U2.ParRun
+public import Chaitin.U2.Frontier
 public import Chaitin.U2.ChunkGen
 
 /-!
@@ -25,7 +25,7 @@ stored as soon as it is done, summed by `u2RunSlicedOf`.
 
 @[expose] public section
 
-namespace Chaitin.U2.Cli
+namespace Chaitin.U2.Run
 
 open Chaitin.Cli Chaitin.U2.ChunkGen
 
@@ -284,4 +284,4 @@ def runSlices (m : ChunkCert) (cache : Option Cache) (p : Plan) (progress : Bool
     | throw (IO.userError "the slices do not cut the jobs")
   return (.done x, cached, done - cached)
 
-end Chaitin.U2.Cli
+end Chaitin.U2.Run

@@ -17,6 +17,7 @@ import Chaitin.U2.Best
 import Chaitin.Cli
 import Chaitin.U2.Run
 import Chaitin.U2.ParRun
+import Chaitin.U2.Frontier
 import Chaitin.U2.Cli
 
 /-!
@@ -43,7 +44,7 @@ open Lean
 /-- The modules that `omega u2-run` runs besides the core: the commands, their helpers and the
 parallel run of the proved bounds function. -/
 def runModules : List Name :=
-  [`Chaitin.Cli, `Chaitin.U2.Run, `Chaitin.U2.ParRun, `Chaitin.U2.Cli]
+  [`Chaitin.Cli, `Chaitin.U2.Run, `Chaitin.U2.ParRun, `Chaitin.U2.Frontier, `Chaitin.U2.Cli]
 
 /-- The modules of `ChaitinCore`: the imports of this module from `Chaitin`, other than
 `runModules`. -/
@@ -127,7 +128,7 @@ partial def closure (env : Environment) (m : Name) : NameSet :=
     | m :: ms => if seen.contains m then go ms seen else go ((imps m).toList ++ ms) (seen.insert m)
   go (imps m).toList {}
 
-/-- info: [Chaitin.U2.Explore, Chaitin.U2.Jobs, Chaitin.U2.TextDead] -/
+/-- info: [Chaitin.U2.Explore, Chaitin.U2.TextDead, Chaitin.U2.Best] -/
 #guard_msgs in
 run_cmd do
   let env ← getEnv

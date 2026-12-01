@@ -1,6 +1,6 @@
 module
 
-public import Chaitin.U2.Bounds
+public import Chaitin.U2.ExploreSound
 
 /-!
 # Kernel-checked bounds on Ω_U2
@@ -8,7 +8,7 @@ public import Chaitin.U2.Bounds
 Every word of at most `r` bits, with the plain bounds (`Ω_U2_bounds_plain`): the full weight of
 each open prefix in the upper bound, checked by the kernel (`decide +kernel`); so is
 `Ω_U2_bounds_plain_28_dead`, with the check for unreachable `%`. They need only
-`Chaitin.U2.Bounds`, so they build alongside the combined explorer's soundness proofs. Ω_U2
+`Chaitin.U2.ExploreSound`, so they build alongside the combined explorer's soundness proofs. Ω_U2
 starts with 3 zeros (`%` alone has 4 bits), so the significant bits are the fixed bits after them.
 -/
 

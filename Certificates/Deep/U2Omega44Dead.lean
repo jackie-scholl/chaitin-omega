@@ -1,6 +1,6 @@
 module
 
-public import Chaitin.U2.Bounds
+public import Chaitin.U2.ExploreSound
 
 /-!
 # The 44-bit certificate for Ω_U2 with the check for unreachable `%`, checked by the kernel

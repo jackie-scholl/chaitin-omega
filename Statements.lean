@@ -2,7 +2,7 @@ import Certificates.Examples
 import Certificates.Paper
 import Chaitin.U2.ParRun
 import Chaitin.U2.BestSound
-import Chaitin.U2.CountCorrect
+import Chaitin.U2.CountSound
 import Chaitin.U2.Universal.Iff
 import Chaitin.U2.Universal.Acceptable
 import Chaitin.U2.Random.MartinLof

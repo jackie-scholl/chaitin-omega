@@ -14,7 +14,7 @@ open scoped ENNReal
 
 namespace Chaitin.U2.CliTests
 
-open Chaitin.Cli Chaitin.U2.ChunkGen Chaitin.U2.Cli
+open Chaitin.Cli Chaitin.U2.ChunkGen Chaitin.U2.Cli Chaitin.U2.Run
 
 /-! ### Arguments -/
 

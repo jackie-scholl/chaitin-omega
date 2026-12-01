@@ -14,7 +14,7 @@ the `3` of the bounds. This runs the phases of `u2EstimateWith` one by one, with
 
 namespace Chaitin.U2.EstimateTests
 
-open Chaitin.Cli Chaitin.U2.Estimate Chaitin.U2.Cli
+open Chaitin.Cli Chaitin.U2.Estimate Chaitin.U2.Cli Chaitin.U2.Run
 
 /-! ### The estimators -/
 

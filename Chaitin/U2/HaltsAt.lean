@@ -1,6 +1,6 @@
 module
 
-public import Chaitin.U2.Bounds
+public import Chaitin.U2.ExploreSound
 public import Mathlib.Data.Set.Card
 
 /-!

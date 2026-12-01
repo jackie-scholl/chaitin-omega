@@ -1,4 +1,4 @@
-import Chaitin.U2.CountCorrect
+import Chaitin.U2.CountSound
 import Chaitin.U2.Paper
 
 /-!

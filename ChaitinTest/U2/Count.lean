@@ -1,4 +1,4 @@
-import Chaitin.U2.CountCorrect
+import Chaitin.U2.CountSound
 
 /-!
 # Tests of the proved counter `countU2`

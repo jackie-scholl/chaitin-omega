@@ -12,7 +12,7 @@ public import Chaitin.U2.EqLowSound
 A node of the combined explorer may stop early: its leaf charge bounds the mass below it. For
 open text that is the potential bound (`u2Pot_sound`) and the lower potential; for a run that
 reads past its data it is a bound on the halting mass `hmass` (`Chaitin.U2.HaltMass`).
-`Tally.Bounds` (`Chaitin.U2.Bounds`) says what a tally bounds below a prefix, with the lemmas
+`Tally.Bounds` (`Chaitin.U2.ExploreSound`) says what a tally bounds below a prefix, with the lemmas
 that build it from the leaves (`bounds_leaf`, `bounds_dead`) and the splits (`bounds_codes`,
 `Tally.Bounds.add`); `Ω_U2_bounds_of_tally` turns it into bounds on `Ω_U2`.
 
@@ -20,7 +20,7 @@ A `Charger` is sound (`Charger.Sound`) when some invariant on its states holds f
 builds, is kept by every charge, and makes every bound it gives on the halting mass `hmass`
 hold; for `chargerTable` the invariant is `BTable.Sound`.
 
-The text walk's soundness is `walkText_bounds` (`Chaitin.U2.Bounds`), here with the data nodes
+The text walk's soundness is `walkText_bounds` (`Chaitin.U2.ExploreSound`), here with the data nodes
 and the open text leaves (`exploreTextWith_sound`), and, for the jobs, with the job values
 (`frontier_bounds`).
 
@@ -166,7 +166,7 @@ structure Kit (α : Type) extends Parts α where
   pot_ok : Pot.UpperSound pot
   potL_ok : Pot.LowerSound potL
 
-/-- The default kit: `u2Parts` (`deadFrom`, `textCheck`, `dataBound` with one table per program,
+/-- The default kit: `u2Parts` (`u2Dead`, `textCheck`, `dataBound` with one table per program,
 `u2Pot`, `potLo`). -/
 def u2Kit : Kit BTable where
   toParts := u2Parts

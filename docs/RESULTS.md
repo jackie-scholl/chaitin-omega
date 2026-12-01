@@ -32,7 +32,7 @@ constants have no leading zeros, and the data must be read exactly.
 `lake exe omega u2-table maxBits` prints the halting counts per length next to Table 2, and the
 partial sums `Ω^k_{U2}`. It is a proved-program run of `countU2`:
 
-* `countU2_halts` (`Chaitin/U2/CountCorrect.lean`) proves that when `countU2` reports no
+* `countU2_halts` (`Chaitin/U2/CountSound.lean`) proves that when `countU2` reports no
   undecided run, its count for each length `L ≤ N` is
   `{w : Word | w.length = L ∧ Halts w}.ncard`.
 * `countU2_exactBelow` proves the count of every length below the first one with an undecided
@@ -98,8 +98,8 @@ The results:
 ### The plain explorer
 
 The plain explorer (`Chaitin/U2/Explore.lean`, sound by `Ω_U2_bounds_plain` in
-`Chaitin/U2/Bounds.lean`) walks the text symbol by symbol and the data bit by bit. It runs each
-data prefix from the start for at most `fuel` steps.
+`Chaitin/U2/ExploreSound.lean`) walks the text symbol by symbol and the data bit by bit. It runs
+each data prefix from the start for at most `fuel` steps.
 
 * A prefix is settled by a run that halts, ends in `fatal` (illegal branch, unread data) or
   repeats a configuration exactly, and by a text the parser rejects.
@@ -157,15 +157,16 @@ its bound.
   interval comes from a graph of abstract configurations, with Bellman iterations from below and
   a checked super-solution from above, built once per program (`chargerTable`). `deadFrom` is
   the case `hi = 0`. The dead check runs after the charge, and only where the interval is
-  `(0, hi)` with `hi > 0` or missing: elsewhere it could not change the tally. Runs resume where they read past their data (`exploreData`, with Brent's
-  cycle detection in `brentS`; Brent 1980) instead of restarting.
+  `(0, hi)` with `hi > 0` or missing: elsewhere it could not change the tally. Runs resume where
+  they read past their data (`exploreData`, with Brent's cycle detection in `brentS`; Brent 1980)
+  instead of restarting.
 * *A lower bound on open text* (`Chaitin/U2/LowPot.lean`, `tailOf_ge_potLo`). Completing a text
   with straight-line code (no `=`) and `%` halts with at least the mass of the program that ends
   the text right there (`hmass_straight`). So the open text is charged from below too (`potLo`).
   What it misses is the text inside an unfinished `=` and the completions through `=`.
-* *A lower bound inside `=`* (`Chaitin/U2/LowPot.lean`, `potLoEq_sound`, `eqQ_qsound`). An open
-  leaf inside `=` whose upper charge is at least `E / 8` is charged from below by its completions
-  of up to 4 symbols: where the `=` is finished, the straight-line bound after it, with the
+* *A lower bound inside `=`* (`Chaitin/U2/LowPot.lean`, `potLoEq_sound` and `eqQ_qsound` in
+  `Chaitin/U2/EqLowSound.lean`). An open leaf inside `=` whose upper charge is at least `E / 8`
+  is charged from below by its completions of up to 4 symbols (`eqDefault`): where the `=` is finished, the straight-line bound after it, with the
   halting mass of `B (=r,x,t) %` bounded by the lower iteration of `dataBound` on one graph per
   finished code `B`, that of `B % %` (`eqGraph`), whose first `%` stands for the `=`.
 
@@ -201,8 +202,8 @@ Its certificates are in `Examples`, and `Ω_U2_bounds_36` in `BestExamples` (whi
 `binPrefix_Ω_U2_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds whose first `k` bits agree
 into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of `Ω_U2`. `bitString_binPrefix_Ω_U2`
 (`Chaitin/U2/FixedBits.lean`) applies it to the count of fixed bits in the tables, and
-`bitString_binPrefix_Ω_U2_jobs` to the output of `u2JobsFrom` that `omega u2-run` prints. `Examples` applies it
-twice:
+`bitString_binPrefix_Ω_U2_jobs` to the output of `u2JobsFrom` that `omega u2-run` prints.
+`Examples` applies it twice:
 
 * to the kernel-checked `Ω_U2_bounds_plain_36`, giving `Ω_U2_pre_20`, `00010000000100001010`;
 * to `Ω_U2_bounds_56`, giving `Ω_U2_pre_44`, `00010000000100001010011101110000111110100101`.
@@ -218,7 +219,8 @@ that the first 40 bits of `Ω_U2` are exactly these. The 53 bits fixed by the in
 `u2RunSliced`, whose weights are `u2JobsFrom fuel E Ed R splits 0` (`u2RunSliced_eq`), in the
 compiled binary, with the jobs in parallel. It prints its bounds and the call that
 `Ω_U2_bounds_jobs` covers. It uses the frontier and the slices of
-`u2-chunks-best R t td` with `slices` (`u2ChunkSplits`, `Chaitin/U2/Run.lean`).
+`u2-chunks-best R t td` with `slices` (`u2ChunkSplits`, `Chaitin/U2/Frontier.lean`), and keeps
+them in its cache (`Chaitin/U2/Run.lean`).
 
 Without the bound inside `=`, any frontier gives the same bounds: a child on which the text check
 holds gives no job (`frontier`), as the explorer drops it. With it, any frontier gives the same
@@ -285,8 +287,8 @@ checks that its files are what `ChunkGen`'s templates write, and that its bounds
 `omega u2-run 32`.
 
 `u2-chunks-best` and `u2-run` keep the plan they pick in the cache, so both cut the jobs the same
-way. When the cache holds every slice of the certificate,
-`u2-chunks-best` prints the bounds that its build will give (untrusted).
+way. When the cache holds every slice of the certificate, `u2-chunks-best` prints the bounds that
+its build will give (untrusted).
 
 A chunked certificate and a run give the same numbers by different routes. A chunked
 certificate is a theorem in the Lean environment, which other proofs can import and build on (a

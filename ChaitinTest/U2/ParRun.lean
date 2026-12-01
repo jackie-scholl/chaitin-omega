@@ -1,4 +1,4 @@
-import Chaitin.U2.ParRun
+import Chaitin.U2.Frontier
 
 /-!
 # Tests of `u2RunValue` and `u2SliceValue`

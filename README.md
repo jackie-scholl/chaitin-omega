@@ -58,8 +58,9 @@ weight if need be.
   `ChaitinFileTest/Readme.lean` checks that the numbers in these documents match them. CI reruns
   `u2-run 40` on every push and compares its output with `u2-run-40.txt`; the deeper runs are
   too slow for CI, so they are rerun and refreshed when the explorer or the job value changes.
-* [`docs/HISTORY.md`](docs/HISTORY.md): results that exist only at archive tags (deeper plain
-  certificates, earlier chunked certificates and explorers, the earlier machine `U`).
+* [`docs/HISTORY.md`](docs/HISTORY.md): results that exist only at archive tags or earlier
+  commits (deeper plain certificates, earlier chunked certificates, explorers and runs, the
+  earlier machine `U`), and the work measured and rejected.
 
 ## Reproduce the paper
 
@@ -88,7 +89,7 @@ The toolchain, the version in `lean-toolchain`, comes from elan; Mathlib's versi
 in `lakefile.toml`. Before the first build, fetch Mathlib's compiled files with
 `lake exe cache get`, or `lake build` compiles all of Mathlib.
 
-Quick commands, at small depths:
+Quick commands, at small depths or sampled:
 
 ```
 lake build                          # the libraries, the certificates and omega
@@ -117,11 +118,11 @@ lake build ChaitinDeep                  # the kernel-checked certificates at dep
 ## Layout
 
 The libraries and the executable are declared in `lakefile.toml`; `lake build` builds the first
-five below, `lake test` builds `ChaitinTest` and the libraries it needs, and `lake lint` runs Batteries' environment
-linters (`runLinter`) on the library and the `omega` commands. Each module's docstring describes
-it. As in Mathlib (`Mathlib/`, `MathlibTest/`, `Archive/`), the library is in `Chaitin/` and the
-rest is outside it. `ChaitinFileTest/Modules.lean` checks that every module in the tree belongs
-to one of them.
+five below, `lake test` builds `ChaitinTest` and the libraries it needs, and `lake lint` runs
+Batteries' environment linters (`runLinter`) on the library and the `omega` commands. Each
+module's docstring describes it. As in Mathlib (`Mathlib/`, `MathlibTest/`, `Archive/`), the
+library is in `Chaitin/` and the rest is outside it. `ChaitinFileTest/Modules.lean` checks that
+every module in the tree belongs to one of them.
 
 * `Chaitin` (root `Chaitin.lean`): the theory and the explorers.
   * `Chaitin/Computability/`: the theory that does not depend on the machine: Kraft's
@@ -135,8 +136,9 @@ to one of them.
     code.
 
   `Chaitin.lean` does not import the modules of the `omega` commands (`Chaitin.U2.Cli` and the
-  modules it and `Chaitin.U2.Study` import, such as `Compare`, `Estimate` and `Gap`), nor those
-  of `ChaitinCert`: they are in `Chaitin/U2/` but built through `omega` and `ChaitinCert`.
+  modules it and `Chaitin.U2.Study` import, such as `Frontier` and `Run` of `u2-run`, `Compare`,
+  `Estimate` and `Gap`), nor those of `ChaitinCert`: they are in `Chaitin/U2/` but built through
+  `omega` and `ChaitinCert`. The proved run, `ParRun`, is in `Chaitin`.
   `Chaitin/Cli.lean` (the argument parser, number formatting and a worker pool with a deadline)
   is imported by both.
 * `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
@@ -214,6 +216,6 @@ to one of them.
 * **Mathlib.** The mathlib Community, *The Lean Mathematical Library*, Proceedings of the 9th ACM
   SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020), 367–381,
   [doi:10.1145/3372885.3373824](https://doi.org/10.1145/3372885.3373824);
-  <https://github.com/leanprover-community/mathlib4> (at the `rev` in `lakefile.toml`). The universality proofs
-  build on `Turing.PartrecToTM2` (`Mathlib.Computability.TuringMachine.ToPartrec`) and
+  <https://github.com/leanprover-community/mathlib4> (at the `rev` in `lakefile.toml`). The
+  universality proofs build on `Turing.PartrecToTM2` (`Mathlib.Computability.TuringMachine.ToPartrec`) and
   `Turing.TM2` (`Mathlib.Computability.TuringMachine.StackTuringMachine`).

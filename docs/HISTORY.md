@@ -1,7 +1,8 @@
 # Results at archive tags
 
-These results are not on `main`. Each lives at the git tag named with it, where its theorems
-were named `omega2_…` (on `main` they are `Ω_U2_…`). Check out the tag to build them.
+These results are not on `main`. Each lives at the git tag or commit named with it; at the tags,
+the theorems were named `omega2_…` (on `main` they are `Ω_U2_…`). Check out the tag or commit to
+build them.
 
 ## Plain certificates at depths 56 to 68: `archive/deep-56-68`
 
@@ -70,10 +71,11 @@ explorers.
 ## Rejected and archived work
 
 Work that was measured or started and then not merged. Each tag keeps it as it was; none of it is
-proved, and none of it is used by a result.
+used by a result.
 
 * `archive/eq-pot`: a sharper upper potential inside `=` (`lookPot`, summing the completions of
-  the `=` to its end), as the `u2-compare` variant `eqlook`. Unproved. Rejected on the measure:
+  the `=` to its end), as the `u2-compare` variant `eqlook` of that tag (not the knob of that
+  name on `main`, the proved lower bound inside `=`). Unproved. Rejected on the measure:
   +0.21, +0.06 and +0.04 precision at depths 72, 76 and 80, for 1.6, 1.2 and 1.4 times the time.
 * `archive/see-eq`: a lower bound through an unfinished `=` (`seeLo`), as the `u2-compare` knob
   `see`. Unproved. Rejected on the measure: +1.0 precision for 10 to 43 times the time.

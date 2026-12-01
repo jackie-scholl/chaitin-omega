@@ -190,7 +190,7 @@ def Rec.tsv (r : Rec) : String :=
 def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : IO UInt32 := do
   let fuel := 1000
   let m : ChunkGen.ChunkCert := ⟨"", fuel, R, t, td, slices⟩
-  let (some p, _) ← Cli.obtainPlan m (← Cli.openCache cache) false
+  let (some p, _) ← Run.obtainPlan m (← Run.openCache cache) false
     | throw (IO.userError "no frontier")
   let splits := p.splits
   let jobs := runOrder (u2Jobs splits R)
@@ -264,7 +264,7 @@ def command : Command :=
     params := [{ name := "R" }, { name := "t", dflt := "R" }, { name := "td", dflt := "0" },
       { name := "top", dflt := "30" }, { name := "file", kind := .str, dflt := "" }]
     flags := [{ name := "slices", dflt := "0" },
-      { name := "cache", kind := .str, dflt := Cli.defaultCache }]
+      { name := "cache", kind := .str, dflt := Run.defaultCache }]
     help := "the leaves of u2-run R t td (its frontier for --slices and --cache) by their width (their share of the gap), the top ones, by kind and by program, optionally all as TSV (untrusted)"
     run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.str 4) (a.nat 5) (a.str 6) }
 

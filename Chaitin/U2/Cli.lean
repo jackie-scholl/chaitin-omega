@@ -9,8 +9,9 @@ public import Chaitin.U2.Estimate
 public import Chaitin.U2.Gap
 
 /-!
-The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists them, from the table
-`commands`.
+The commands of `omega` (`Main.lean`), on the machine U2: the table `commands`, to which
+`Main.lean` adds those of `Chaitin.U2.Compare` and `Chaitin.U2.Study`. `omega help` lists them all
+with their arguments.
 
 * `u2-table [maxBits] [fuel]` prints the exact halting counts of U2
   (`Chaitin.U2.countU2`, proved by `countU2_halts` and `countU2_exactBelow`) next to Table 2 of
@@ -30,13 +31,17 @@ The commands of `omega` (`Main.lean`), on the machine U2; `omega help` lists the
   complete texts of each length.
 * `u2-gap R [t] [td] [top] [file] [--slices k] [--cache DIR]` (`Chaitin.U2.Gap`, untrusted)
   lists the leaves of the jobs of `u2-run R t td` that make up its gap.
+* `u2-compare R A B …` (`Chaitin.U2.Compare`, untrusted) compares two configurations of the job
+  value on a random sample of the jobs at depth `R`.
+* `u2-study R …` and `u2-study-time R …` (`Chaitin.U2.Study`, untrusted) split the gap, the checks
+  and the times of the jobs of `u2-run R` by kind.
 -/
 
 @[expose] public section
 
 namespace Chaitin.U2.Cli
 
-open Chaitin.Cli Chaitin.U2.ChunkGen Chaitin.U2.Estimate
+open Chaitin.Cli Chaitin.U2.ChunkGen Chaitin.U2.Estimate Chaitin.U2.Run
 
 /-! ### `u2-table` -/
 

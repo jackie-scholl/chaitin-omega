@@ -1,7 +1,8 @@
 # Chaitin Ω in Lean
 
-Lean 4 + Mathlib, at the versions in `lean-toolchain` and the Mathlib `rev` in `lakefile.toml`. The toolchain is in `~/.elan/bin`, which is not on `PATH` by default:
-prefix commands with `export PATH=$HOME/.elan/bin:$PATH;`.
+Lean 4 + Mathlib, at the versions in `lean-toolchain` and the Mathlib `rev` in `lakefile.toml`.
+The toolchain is in `~/.elan/bin`, which is not on `PATH` by default: prefix commands with
+`export PATH=$HOME/.elan/bin:$PATH;`.
 
 **Time limit: never, ever run a command that can take more than 3 minutes without explicit
 permission from the owner.** This covers builds, certificate generation and `omega` runs, by
@@ -26,9 +27,11 @@ ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the 
 `ChaitinTest/` and `ChaitinFileTest/`, the headline statements over Mathlib alone in
 `Challenge.lean` and `Challenge/`, and the solution that `lake comparator` checks against them,
 with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean`. The
-`omega` executable is `Main.lean`, which runs U2's commands from the table in
-`Chaitin/U2/Cli.lean`, with helpers in `Chaitin/Cli.lean` and the certificate text of
-`u2-chunks-best` in `Chaitin/U2/ChunkGen.lean`. After changing that text, rerun
+`omega` executable is `Main.lean`, which runs U2's commands from the tables in
+`Chaitin/U2/Cli.lean`, `Compare.lean` and `Study.lean`, with helpers in `Chaitin/Cli.lean`. A run
+goes through the frontier (`Chaitin/U2/Frontier.lean`), the plan and cache (`Run.lean`) and the
+proved slice valuation (`ParRun.lean`); the certificate text of `u2-chunks-best` is in
+`Chaitin/U2/ChunkGen.lean`. After changing that text, rerun
 `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks` from the repository root, or
 `ChaitinTest/U2/Cli.lean` fails.
 
@@ -49,11 +52,12 @@ with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean
   theorems against `Challenge.lean`, which imports only Mathlib (`comparator.json` lists them).
   When a headline statement or a definition it uses changes, update `Challenge/` to match and
   rerun it. With `lake --dir DIR`, add `--config DIR/comparator.json` (absolute path), or it reads
-  the `comparator.json` of the shell's directory. A theorem added to `comparator.json` needs its axioms pinned in `Statements.lean`,
-  which `lake build` checks.
+  the `comparator.json` of the shell's directory. A theorem added to `comparator.json` needs its
+  axioms pinned in `Statements.lean`, which `lake build` checks.
 - Commit after every tested change: once `lake build` and `lake test` (the tests in
   `ChaitinTest/` and `ChaitinFileTest/`) succeed, and `lake lint` if declarations changed, commit
-  right away with a short message. Never commit an untested or failing tree. Subagents follow the same rule unless their brief says otherwise.
+  right away with a short message. Never commit an untested or failing tree. Subagents follow the
+  same rule unless their brief says otherwise.
 - Remove a worktree (e.g. under `~/wt/`) as soon as nobody is changing it any more, i.e. once its
   branch is merged or abandoned. Keep the branch, or a tag for unmerged work (e.g.
   `archive/<name>`), in git so nothing is lost. Before removing a worktree, commit or archive any
@@ -61,10 +65,10 @@ with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean
 - No `sorry` in committed code. Run `#print axioms` on new headline theorems. `native_decide` is
   fine for certificates; prefer `decide` for small facts.
 - Keep the computational core free of Mathlib: U2's `Syntax`, `Machine`, `ClosedSearch`, `Count`,
-  `RelDead`, `Dead`, `DeadFast`, `Tally`, `Explore`, `Potential`, `Jobs`, `TextDead`, `DataBound`, `LowPot`
-  and `Best` (library `ChaitinCore`). `ChaitinFileTest/Core.lean` checks this: a new core module
-  starts with `module` and goes in the `ChaitinCore` roots in `lakefile.toml` and in the imports
-  of that test.
+  `RelDead`, `Dead`, `DeadFast`, `Tally`, `Explore`, `Potential`, `Jobs`, `TextDead`,
+  `DataBound`, `LowPot` and `Best` (library `ChaitinCore`). `ChaitinFileTest/Core.lean` checks
+  this: a new core module starts with `module` and goes in the `ChaitinCore` roots in
+  `lakefile.toml` and in the imports of that test.
 - Any change to the semantics in U2's `Syntax.lean` or `Machine.lean` must keep its tests
   (`ChaitinTest/U2/Basic.lean`) passing (via `lake test`), must update the "decisions" list in
   the `Syntax.lean` docstring (and its one-sentence summary in `docs/RESULTS.md`, under "The
@@ -73,9 +77,8 @@ with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean
   `BState.feedProg` go through hand copies in `Chaitin/U2/Random/Copies.lean` (an iteration,
   and `decode₂` in place of a dependent `if`), which the build checks against the originals
   with `*_eq` lemmas there. Update those copies to match, and the challenge's hand copy of both
-  files, `Challenge/Core.lean` (`ChaitinFileTest/Challenge.lean`, run by `lake test`, and `lake build ComparatorTest` fail
-  until it matches), and fix
-  whatever of these breaks. If the
+  files, `Challenge/Core.lean` (`ChaitinFileTest/Challenge.lean`, run by `lake test`, and
+  `lake build ComparatorTest` fail until it matches), and fix whatever of these breaks. If the
   change alters an expected test value, derive the new value by hand; never just copy what the
   code now gives.
 - Mathlib has deprecated the `ENNReal.`-prefixed tsum lemmas. Use the generic names

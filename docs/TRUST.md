@@ -20,7 +20,7 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 
 Both kinds trust the Lean compiler and runtime. `ChaitinFileTest/Core.lean` checks two things.
 In U2's computational core (`ChaitinCore`) and in the modules a run goes through
-(`Chaitin/U2/Run.lean`, `ParRun.lean`, `Chaitin/U2/Cli.lean` and `Chaitin/Cli.lean`), no
+(`Chaitin/U2/Run.lean`, `ParRun.lean`, `Frontier.lean`, `Cli.lean` and `Chaitin/Cli.lean`), no
 declaration is `partial`, `opaque` or `unsafe` or has `implemented_by` or `extern`. Every core
 module that calls the dead check imports the proved `@[csimp]` lemmas that replace it with faster
 code.
@@ -46,9 +46,9 @@ with `parMap` and sums them with `List.sum`.
 * The run computes `u2RunSliced` unfolded: it builds the thunks `u2SliceThunks`, forces them
   one by one so as to store each finished slice in the cache, and sums the same thunks with
   `u2RunSlicedOf`. Its frontier is `u2ChunkSplits` unfolded, `u2ChunkSplitsOf` of
-  `u2ChunkFrontier`, computed once; the cut, from measured costs, is untrusted but checked by
-  `Tiles`. So the only untrusted input to a printed result is the cache: the plan (frontier and
-  cut) and the slice values read from it.
+  `u2ChunkFrontier` (`Chaitin/U2/Frontier.lean`), computed once; the cut, from measured costs,
+  is untrusted but checked by `Tiles`. So the only untrusted input to a printed result is the
+  cache: the plan (frontier and cut) and the slice values read from it.
 * Each task values its own copy of its job (`freshJob`, equal to the job by `freshJob_of_mem`),
   so that no value is shared between threads.
 
@@ -63,7 +63,8 @@ A run keeps its plan (the frontier and its cut) and each finished slice's tally 
 [`RESULTS.md`](RESULTS.md#proved-program-runs)). What is read from the cache is untrusted, and it
 is the only untrusted input to a run's result. A run that used the cached plan or cached values
 says so, and says that its bounds are those of the theorem only if the cached values are right. A
-run that computed its plan and every slice prints the theorem's call as above. The recorded runs in [`runs/`](runs/) use `--cache none`, so they computed every slice.
+run that computed its plan and every slice prints the theorem's call as above. The recorded runs
+in [`runs/`](runs/) use `--cache none`, so they computed every slice.
 
 ## Chunked certificates: `u2_slice%` and `u2_total%`
 
@@ -111,17 +112,23 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
   `Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq`
   and `Ω_U2_bounds_sliced`;
 * the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_20`;
-* Table 2 and the counts of `countU2`, and Table 2 and the partial sums of §6 up to 61 bits
-  (`halts_counts_61`, `paper_partial_sums`), against the paper's data copied from
-  `Chaitin/U2/Paper.lean`;
+* Table 2 and the counts of `countU2` (`countU2_halts`, `countU2_exactBelow`, `countU2_maxEqs`,
+  `aDead_sound`), and Table 2 and the partial sums of §6 up to 61 bits (`halts_counts_61`,
+  `paper_partial_sums`), against the paper's data copied from `Chaitin/U2/Paper.lean`;
 * `halts_prefixFree` and `Ω_U2_le_half`;
+* the machine as a function: `dom_Uf`, `mem_Uf`, `haltingProb_Uf`;
 * universality: `turing_universal_iff`, `ait_universal_iff`, `acceptable`, `K_invariance`,
   `Uf_isOptimal`;
 * randomness: `exists_le_K_binPrefix_Ω_U2_add`, `mlRandom_binBit_Ω_U2`,
-  `mlRandom_binBit_Ω_U2_cantor`, `mlRandom_iff_K`, and irrationality;
+  `mlRandom_binBit_Ω_U2_cantor`, `mlRandom_iff_K`, `coverMeasure_eq`, and the corollaries
+  `Ω_U2_pos`, `binBit_Ω_U2_not_computable`, `Ω_U2_irrational`, `Ω_U2_ne_dyadic`,
+  `eq_binBit_Ω_U2_of_bitsValue`;
+* halting from the bits of `Ω_U2`, and `Ω_U2` left-c.e.: `exists_partrec_halts_binPrefix_Ω_U2`,
+  `exists_computableIn_halts_binBit_Ω_U2`, `exists_computable_tendsto_Ω_U2`;
 * the machine-independent theorems for any optimal machine: `IsOptimal.haltingProb_lt_one`,
   `IsOptimal.exists_le_K_binPrefix_add`, `IsOptimal.mlRandom_iff_K`,
-  `IsOptimal.haltingProb_mlRandom`;
+  `IsOptimal.haltingProb_mlRandom`, `IsOptimal.exists_partrec_halts_binPrefix`,
+  `IsOptimal.exists_computableIn_halts`, `IsOptimal.exists_computable_tendsto_haltingProb`;
 * Kraft–Chaitin: `exists_kraftChaitin_machine`, `_re`, `_computable`.
 
 `comparator.json` lists them. Lean's comparator then checks the project against them:

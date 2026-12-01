@@ -20,7 +20,7 @@ latter. The kernel checks both proofs; `u2_total%` adds no axiom.
 
 public meta section
 
-namespace Chaitin.U2.SliceCmd
+namespace Chaitin.U2.TotalCmd
 
 open Lean Meta Elab Command
 
@@ -89,4 +89,4 @@ syntax (name := u2Total) "u2_total% " ident ", " ident " from " ident (ppSpace i
     addDeclarationRangesFromSyntax bndName stx bnd
     logInfo m!"{bndName} :{indentExpr bty}"
 
-end Chaitin.U2.SliceCmd
+end Chaitin.U2.TotalCmd

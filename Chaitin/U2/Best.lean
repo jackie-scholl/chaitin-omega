@@ -1,6 +1,7 @@
 module
 
 public import Chaitin.U2.Jobs
+public import Chaitin.U2.RelDead
 public import Chaitin.U2.LowPot
 
 /-!
@@ -36,7 +37,7 @@ Soundness: `Chaitin.U2.Ω_U2_bounds_with`, `Chaitin.U2.Ω_U2_bounds`.
 
 The explorers take their parts bundled (`Parts`: dead check, text check, charger, the two
 potentials and the expansion rule; `Chaitin.U2.Kit` adds the soundness of the first five). The
-default parts are `u2Parts` (`deadFrom`, `textCheck`, `dataBound` with `dbDefault`, `u2Pot`,
+default parts are `u2Parts` (`u2Dead`, `textCheck`, `dataBound` with `dbDefault`, `u2Pot`,
 `potLo`, `Expand.width`), the default tally `u2Tally`, and
 `u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of `Chaitin.U2.Jobs` with them, for chunked
 certificates.
@@ -256,6 +257,24 @@ def exploreTextS (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams
 `1 / potD`. -/
 def u2TallyWith {α : Type} (K : Parts α) (fuel R E Ed : Nat) : Tally :=
   exploreText K fuel E Ed R PState.init
+
+/-- The second cap of `u2Dead`. A smaller cap merges more values, so a search that runs out of
+budget at `deadCap` can close at it: reading loops that count a register up, for one. -/
+def deadRetryCap : Nat := 8
+
+/-- A dead check: `deadFrom` at the cap `cap` with the budget `budget`; where that fails and
+`retry` holds, at `deadRetryCap`; and where that fails too and `rel` holds, the relational check
+`aDeadWith` at the cap `rcap` with the budget `rbudget`. Running `deadRetryCap` first is no
+faster. -/
+def deadWith (cap budget : Nat) (retry rel : Bool) (rcap rbudget : Nat) : DeadCheck :=
+  fun P pc regs =>
+    deadFrom P cap budget pc regs || (retry && deadFrom P deadRetryCap budget pc regs) ||
+      (rel && aDeadWith P rcap rbudget pc regs)
+
+/-- The dead check of the combined explorer: `deadWith` with the default caps and budgets, the
+retry and the relational check `aDead`, which keeps exact differences between registers and so
+closes loops that move two registers in step. -/
+def u2Dead : DeadCheck := deadWith deadCap deadBudget true true deadCap deadBudget
 
 /-- The default charger: `dataBound` with `dbDefault`, one table per program. -/
 def u2Charger : Charger BTable := chargerTable dbDefault

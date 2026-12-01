@@ -15,10 +15,10 @@ public import Chaitin.U2.ParseFacts
 public import Chaitin.U2.Render
 public import Chaitin.U2.Omega
 public import Chaitin.U2.Uf
-public import Chaitin.U2.Bounds
+public import Chaitin.U2.ExploreSound
 public import Chaitin.U2.HaltsAt
 public import Chaitin.U2.RelDeadSound
-public import Chaitin.U2.CountCorrect
+public import Chaitin.U2.CountSound
 public import Chaitin.U2.Paper
 public import Chaitin.U2.Potential
 public import Chaitin.U2.PotentialSound

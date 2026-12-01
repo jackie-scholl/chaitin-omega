@@ -28,7 +28,7 @@ A configuration is a comma-separated list of names from `variants` and `key=valu
 
 namespace Chaitin.U2.Compare
 
-open Chaitin.Cli Chaitin.U2.Cli Chaitin.U2.Estimate
+open Chaitin.Cli Chaitin.U2.Cli Chaitin.U2.Estimate Chaitin.U2.Run
 
 /-- A variant of the job value: its knobs. `t = none` stands for `R`. -/
 structure Variant where
