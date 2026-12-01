@@ -1,5 +1,6 @@
 module
 
+public import Mathlib.Computability.RecursiveIn
 public import Mathlib.Data.Set.Card
 public import Mathlib.NumberTheory.Real.Irrational
 public import Challenge.Binary
@@ -281,6 +282,23 @@ theorem IsOptimal.mlRandom_iff_K {M : List Bool →. ℕ} (hM : IsOptimal M) {x 
 theorem IsOptimal.haltingProb_mlRandom {M : List Bool →. ℕ} (hM : IsOptimal M) :
     MLRandom (binBit (haltingProb M)) := sorry
 
+/-- The first `n` bits of the halting probability of an optimal machine decide halting on every
+word shorter than `n`. -/
+theorem IsOptimal.exists_partrec_halts_binPrefix {M : List Bool →. ℕ} (hM : IsOptimal M) :
+    ∃ f : List Bool → List Bool →. Bool, Partrec₂ f ∧
+      ∀ n w, w.length < n → ∃ b ∈ f (binPrefix (haltingProb M) n) w, (b = true ↔ (M w).Dom) :=
+  sorry
+
+/-- Halting on an optimal machine is computable from the bits of its halting probability. -/
+theorem IsOptimal.exists_computableIn_halts {M : List Bool →. ℕ} (hM : IsOptimal M) :
+    ∃ g : List Bool → Bool, (∀ w, g w = true ↔ (M w).Dom) ∧
+      ComputableIn {fun k => Part.some (binBit (haltingProb M) k).toNat} g := sorry
+
+/-- The halting probability of an optimal machine is left-c.e. -/
+theorem IsOptimal.exists_computable_tendsto_haltingProb {M : List Bool →. ℕ} (hM : IsOptimal M) :
+    ∃ a : ℕ → ℕ, Computable a ∧ Monotone (fun s => (a s : ℝ≥0∞) / 2 ^ s) ∧
+      Filter.Tendsto (fun s => (a s : ℝ≥0∞) / 2 ^ s) Filter.atTop (nhds (haltingProb M)) := sorry
+
 end Chaitin.AIT
 
 namespace Chaitin.U2
@@ -359,6 +377,21 @@ theorem Ω_U2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k := sorr
 /-- `binBit Ω_U2` is the only bit sequence whose binary value is `Ω_U2`. -/
 theorem eq_binBit_Ω_U2_of_bitsValue {b : ℕ → Bool} (h : bitsValue b = Ω_U2) : b = binBit Ω_U2 :=
   sorry
+
+/-- The first `n` bits of `Ω_U2` decide halting on every word shorter than `n`. -/
+theorem exists_partrec_halts_binPrefix_Ω_U2 :
+    ∃ f : Word → Word →. Bool, Partrec₂ f ∧
+      ∀ n w, w.length < n → ∃ b ∈ f (binPrefix Ω_U2 n) w, (b = true ↔ Halts w) := sorry
+
+/-- Halting on U2 is computable from the bits of `Ω_U2`. -/
+theorem exists_computableIn_halts_binBit_Ω_U2 :
+    ∃ g : Word → Bool, (∀ w, g w = true ↔ Halts w) ∧
+      ComputableIn {fun k => Part.some (binBit Ω_U2 k).toNat} g := sorry
+
+/-- `Ω_U2` is left-c.e.: a computable increasing sequence of dyadic rationals converges to it. -/
+theorem exists_computable_tendsto_Ω_U2 :
+    ∃ a : ℕ → ℕ, Computable a ∧ Monotone (fun s => (a s : ℝ≥0∞) / 2 ^ s) ∧
+      Filter.Tendsto (fun s => (a s : ℝ≥0∞) / 2 ^ s) Filter.atTop (nhds Ω_U2) := sorry
 
 end Chaitin.U2
 

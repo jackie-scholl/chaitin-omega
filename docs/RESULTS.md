@@ -396,5 +396,12 @@ The corollaries are in `Chaitin/Computability/RandomFacts.lean`, and for U2 in
   dyadic (`Ω_U2_ne_dyadic`).
 * `binBit Ω_U2` is its only binary expansion (`bitsValue_binBit_Ω_U2`,
   `eq_binBit_Ω_U2_of_bitsValue`).
+* The first `n` bits of `Ω_U2` decide halting on every word shorter than `n`
+  (`exists_partrec_halts_binPrefix_Ω_U2`, from `IsOptimal.exists_partrec_halts_binPrefix`), so
+  halting on U2 is computable from the bits of `Ω_U2` (`exists_computableIn_halts_binBit_Ω_U2`,
+  Mathlib's `ComputableIn` with the bits as oracle).
+* `Ω_U2` is left-c.e.: the mass of the words found halting by stage `s` is a computable
+  increasing sequence of dyadic rationals that converges to it (`exists_computable_tendsto_Ω_U2`,
+  from `IsOptimal.exists_computable_tendsto_haltingProb`).
 
 All use only `propext`, `Classical.choice` and `Quot.sound`.

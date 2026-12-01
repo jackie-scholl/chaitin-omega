@@ -27,6 +27,11 @@ without a proof of non-halting.
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.mlRandom_binBit_Ω_U2`; Martin-Löf 1966). On the
   way it satisfies Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_binPrefix_Ω_U2_add`; Chaitin
   1975), and it is irrational (`Ω_U2_irrational`).
+* **The bits of `Ω_U2` decide halting**: its first `n` bits decide halting on every word shorter
+  than `n` (`exists_partrec_halts_binPrefix_Ω_U2`), so halting on U2 is computable from them
+  (`exists_computableIn_halts_binBit_Ω_U2`).
+* **`Ω_U2` is left-c.e.**: a computable increasing sequence of dyadic rationals converges to it
+  (`exists_computable_tendsto_Ω_U2`).
 
 To audit the statements, read `Challenge.lean` and the modules in `Challenge/`. They import
 Mathlib and nothing of the project, define what the statements use from scratch, and state each
