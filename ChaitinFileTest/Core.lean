@@ -15,15 +15,18 @@ import Chaitin.U2.DataBound
 import Chaitin.U2.LowPot
 import Chaitin.U2.Best
 import Chaitin.Cli
+import Chaitin.U2.Run
+import Chaitin.U2.ParRun
+import Chaitin.U2.Cli
 
 /-!
 The computational core `ChaitinCore` stays free of Mathlib: this module imports every root of
 `ChaitinCore` and fails if any module they import is outside Lean's own `Init`, `Std` and `Lean`
 and the project's `Chaitin`. It reads the roots from `lakefile.toml` while it is built (the
 library `ChaitinCoreTests` depends on it) and fails unless its imports from `Chaitin`, other
-than `Chaitin.Cli`, are those roots. It also checks that the compiled code of the core is the
-code of its definitions, and that the `@[csimp]` lemmas of `DeadFast` reach every core module
-that runs the dead check.
+than the modules of `omega`'s run path (`runModules`), are those roots. It also checks that the
+compiled code of the core and of the run path is the code of its definitions, and that the
+`@[csimp]` lemmas of `DeadFast` reach every core module that runs the dead check.
 -/
 
 open Lean in
@@ -37,11 +40,16 @@ namespace Chaitin.U2.CoreTests
 
 open Lean
 
+/-- The modules that `omega u2-run` runs besides the core: the commands, their helpers and the
+parallel run of the proved bounds function. -/
+def runModules : List Name :=
+  [`Chaitin.Cli, `Chaitin.U2.Run, `Chaitin.U2.ParRun, `Chaitin.U2.Cli]
+
 /-- The modules of `ChaitinCore`: the imports of this module from `Chaitin`, other than
-`Chaitin.Cli` (which this module imports for `repoRoot`). -/
+`runModules`. -/
 def coreModules (env : Environment) : List Name :=
   (env.header.imports.map (·.module)).toList.filter fun m =>
-    (`Chaitin).isPrefixOf m && m != `Chaitin.Cli
+    (`Chaitin).isPrefixOf m && !runModules.contains m
 
 /-- The `roots` of the library `name` in the text of `lakefile.toml`. -/
 def libRoots (toml name : String) : Option (List Name) := do
@@ -61,23 +69,30 @@ run_cmd do
     throwError "the roots of ChaitinCore in lakefile.toml, {roots}, are not the core imports of \
       ChaitinFileTest.Core, {imps}"
 
-/-- The declarations of the core modules, with the module of each. -/
-def coreDecls (env : Environment) : Array (Name × Name × ConstantInfo) :=
-  let core := coreModules env
+/-- The declarations of the modules `mods`, with the module of each. -/
+def declsIn (env : Environment) (mods : List Name) : Array (Name × Name × ConstantInfo) :=
   env.constants.fold (init := #[]) fun acc n ci =>
     match env.getModuleIdxFor? n with
     | some i =>
       let m := env.header.moduleNames[i.toNat]!
-      if core.contains m then acc.push (m, n, ci) else acc
+      if mods.contains m then acc.push (m, n, ci) else acc
     | none => acc
 
-/-! The compiled code of the core is the code of its definitions: no declaration is `partial`,
-`opaque` or `unsafe`, and none has `implemented_by` or `extern`. -/
+/-- The declarations of the core modules, with the module of each. -/
+def coreDecls (env : Environment) : Array (Name × Name × ConstantInfo) :=
+  declsIn env (coreModules env)
+
+/-! The compiled code of the core and of the run path is the code of its definitions: no
+declaration is `partial`, `opaque` or `unsafe`, and none has `implemented_by` or `extern`. -/
 
 run_cmd do
   let env ← getEnv
   let decls := coreDecls env
   unless decls.size > 1000 do throwError "only {decls.size} core declarations"
+  for m in runModules do
+    let k := (declsIn env [m]).size
+    unless k > 10 do throwError "only {k} declarations in {m}"
+  let decls := decls ++ declsIn env runModules
   let mut bads : Array String := #[]
   for (m, n, ci) in decls do
     -- Lean's own: `f._unsafe_rec`, the compiled code of a recursive `f`, and `T.ctorIdx`,

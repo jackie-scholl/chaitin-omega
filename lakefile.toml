@@ -78,7 +78,7 @@ root = "Main"
 [[lean_lib]]
 name = "ChaitinTest"
 globs = ["ChaitinTest.+"]
-needs = ["ChaitinCoreTests", "ChaitinReadme"]
+needs = ["ChaitinCoreTests", "ChaitinReadme", "ChaitinChallengeCopies"]
 
 # The check of the computational core, which reads the roots of `ChaitinCore` above: a library
 # of its own, so that a change to this file reruns it without rebuilding the other tests.
@@ -109,6 +109,24 @@ text = true
 name = "ChaitinReadme"
 roots = ["ChaitinFileTest.Readme"]
 needs = ["readme", "docs"]
+
+# The check that the challenge's copies `Challenge/Core.lean` and `Challenge/Paper.lean` declare
+# what the project declares, which elaborates them from their text. A library of its own, so that
+# a change to one of them reruns it.
+[[input_file]]
+name = "challengeCore"
+path = "Challenge/Core.lean"
+text = true
+
+[[input_file]]
+name = "challengePaper"
+path = "Challenge/Paper.lean"
+text = true
+
+[[lean_lib]]
+name = "ChaitinChallengeCopies"
+roots = ["ChaitinFileTest.Challenge"]
+needs = ["challengeCore", "challengePaper"]
 
 # The challenge of `lake comparator`: the headline statements and every definition they use,
 # restated from scratch over Mathlib alone, with `sorry` for each proof. Not built by default.
