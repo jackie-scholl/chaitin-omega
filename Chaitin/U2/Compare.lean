@@ -30,6 +30,176 @@ namespace Chaitin.U2.Compare
 
 open Chaitin.Cli Chaitin.U2.Cli Chaitin.U2.Estimate
 
+/-! ### Prototypes: unproved, used by no certificate or run
+
+The lower bound inside `=` (`eqlook=d`): `potLoQ` is `0` there, since the straight-line
+completions have no `=`. `potLoEq` sums it over the completions of the `=` in progress, up to `d`
+more symbols: at the symbol that finishes the instruction (an opcode or `%`), `potLoQ` with a
+lower bound `q'` on `potD · hmass` of the finished code `B'` followed by `%`. Not proved; the
+argument would be `tailOf_ge_potLo` at each completion and the mass below a node being the mean
+of the mass below its children. `q'` is (`eqmode`):
+
+* `0`: `qOf B'`, a run and possibly a `dataBound` graph per completion;
+* `1`: `qHalt B'`, `potD` if the run on the empty data halts without reading;
+* `2`: from the halting flow of `Q = B%` (`haltFlow`), computed once per finished code `B`: the
+  flow into the `%` nodes of `Q`'s graph whose abstract registers decide the new `=r,x,t`: the
+  test fails (the run falls through to the straight-line rest), or holds and `t` is exactly the
+  next label. -/
+
+/-- The `%` nodes of the graph of `Q = B%` from its start with all registers `0`, each with a
+lower bound on the probability (in units of `1 / potD`) that a run halts there: flow from the
+start pushed `n` rounds along reads (halved) and along choices with one successor that cannot
+fail, and dropped at the other choices and at unknown nodes. Unproved. -/
+def haltFlow (prm : DBParams) (n : Nat) (B : List Instr) : Array (DConf × Nat) := Id.run do
+  let Q := progQ B
+  unless B.all fun i => i.regsBelow Q.nregs && i != .halt do return #[]
+  let G := (bBuild Q prm.cap prm.budget (DConf.ofConcrete prm.cap 0 (Array.replicate Q.nregs 0))).1
+  let N := G.nodes.size
+  let mut cur := (Array.replicate N 0).set! 0 potD
+  let mut acc := Array.replicate N 0
+  for _ in [0:n] do
+    let mut nxt := Array.replicate N 0
+    let mut moved := false
+    for i in [0:N] do
+      let m := cur[i]!
+      if m > 0 then
+        match G.kinds[i]? with
+        | some .halt => acc := acc.modify i (· + m)
+        | some (.read j0 j1) =>
+          nxt := (nxt.modify j0 (· + m / 2)).modify j1 (· + m / 2)
+          moved := true
+        | some (.choice [j] false) =>
+          nxt := nxt.modify j (· + m)
+          moved := true
+        | _ => pure ()
+    cur := nxt
+    unless moved do break
+  return (Array.range N).filterMap fun i =>
+    if acc[i]! > 0 then G.nodes[i]?.map (·, acc[i]!) else none
+
+/-- At a `%` node `a` of `B%`, the run of `B (=r,x,t) …` reaches the rest after the `=`. -/
+def eqPasses (len : Nat) (a : DConf) : Instr → Bool
+  | .eq r x t =>
+    !(a.get r).canEq (a.val x) || ((a.get r).surelyEq (a.val x) && a.get t == .exact (len + 1))
+  | _ => false
+
+/-- `q'` of `eqmode = 2` for the finished code `B' = i :: B`, from the halting flow of `B`. -/
+def flowQ (fl : Array (DConf × Nat)) : List Instr → Nat
+  | i :: B => fl.foldl (fun acc (a, m) => if eqPasses B.length a i then acc + m else acc) 0
+  | [] => 0
+
+/-- `qOf` of the run on the empty data alone: `potD` if `Q` halts without reading, else `0`. -/
+def qHalt (B : List Instr) : Nat :=
+  let Q := progQ B
+  if B.all fun i => i.regsBelow Q.nregs && i != .halt then
+    match outcome Q qFuel [] with
+    | .halt => potD
+    | _ => 0
+  else 0
+
+/-- The lower bound inside `=` with `d` more symbols, in the units of `potLoQ`, with `qf` for
+`q'`: the symbols that finish the instruction (an opcode or `%`, from `s.close`) add
+`q' · Σ f / potD` for the values `f` of `slAt` after them, the others go one symbol deeper, where
+they stay inside `=`. Unproved. -/
+def potLoEq (F : Array Nat) (qf : List Instr → Nat) : Nat → PState → Nat
+  | 0, _ => 0
+  | d + 1, s =>
+    let fin : Nat :=
+      match s.close with
+      | some s0 =>
+        if regsNeeded s0.done ≤ s0.nregs then
+          let f := ([8, 10, 11, 12, 13] : List Code).foldr (init := 0) fun c acc =>
+            (match s0.start c with
+              | some s' => slAt F s'
+              | none => 0) + acc
+          if f = 0 then 0 else qf s0.done * f / potD
+        else 0
+      | none => 0
+    let deeper : Nat :=
+      match d with
+      | 0 => 0
+      | _ =>
+        ([0, 1, 2, 3, 4, 5, 6, 7, 9, 14, 15] : List Code).foldr (init := 0) fun c acc =>
+          (match feed s c with
+            | some s' =>
+              match s'.mode with
+              | .ops .eq _ _ => potLoEq F qf d s'
+              | _ => 0
+            | none => 0) + acc
+    (fin + deeper) / 16
+
+/-- The settings of the prototype lower bound inside `=`. -/
+structure EqLook where
+  /-- More symbols looked at (0: off). -/
+  depth : Nat := 0
+  /-- How `q'` is computed: 0 `qOf`, 1 `qHalt`, 2 `flowQ`. -/
+  mode : Nat := 2
+  /-- Whether the expansion test uses the bound too, or only the open leaves. -/
+  inTest : Bool := false
+  /-- The rounds of `haltFlow`. -/
+  rounds : Nat := 400
+  /-- Only at open leaves of upper charge at least `E / 2^min`. -/
+  min : Nat := 64
+  /-- The node budget of `haltFlow`'s graph. -/
+  budget : Nat := 2000
+
+/-- The halting flow of `B` with the settings `e`, computed when first needed. -/
+def EqLook.flow (e : EqLook) (prm : DBParams) (B : List Instr) : Thunk (Array (DConf × Nat)) :=
+  Thunk.mk fun _ => haltFlow { prm with budget := e.budget } e.rounds B
+
+/-- `potLoQ`, and `potLoEq` inside `=` (`e.depth = 0`: `potLoQ`), with the halting flow `fl` of
+the finished code. Unproved. -/
+def potLoE (F : Array Nat) (prm : DBParams) (e : EqLook) (s : PState) (q : Nat)
+    (fl : Thunk (Array (DConf × Nat))) (worth : Bool := true) : Nat :=
+  match e.depth, s.mode with
+  | d + 1, .ops .eq _ _ =>
+    if !worth then 0 else
+    potLoEq F (match e.mode with | 0 => qOf prm | 1 => qHalt | _ => flowQ fl.get) (d + 1) s
+  | _, _ => potLoQ F s q
+
+/-- `exploreTextS` with the lower bound `potLoE` at the open leaves, and in the test for expanding
+if `e.inTest`; `fl` is the halting flow of the finished code, computed when first needed.
+Unproved for `e.depth > 0`. -/
+def exploreTextSE (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (e : EqLook)
+    (E Ed : Nat) : Nat → List Instr × Nat → Thunk (Array (DConf × Nat)) → PState → Tally
+  | b + 4, qc, fl, s =>
+    let hi := K.pot s
+    let lo := if e.inTest then potLoE F prm e s qc.2 fl else potLoQ F s qc.2
+    if K.expand.test E (b + 4) hi lo then
+      let m : Thunk (Option Memo) := Thunk.mk fun _ => memoAt K.chk prm s
+      (List.finRange 16).foldr (init := .tnode) fun c acc =>
+        (match feed s c with
+          | none => 0
+          | some s' =>
+            match s'.finish with
+            | some (P, dd) => exploreDataM K fuel Ed m.get P b dd
+            | none =>
+              let fl' := if s'.atBoundary then e.flow prm s'.done else fl
+              match (if s'.atBoundary then Memo.for m.get s' else none) with
+              | some mm =>
+                if mm.dead then 0
+                else exploreTextSE K fuel F prm e E Ed b (mm.key.1, mm.q.get.1) fl' s'
+              | none =>
+                if K.chk s' then 0
+                else exploreTextSE K fuel F prm e E Ed b (qCache prm qc s'.done) fl' s') + acc
+    else
+      let lo := if e.inTest then lo
+        else potLoE F prm e s qc.2 fl (E ≤ 2 ^ (b + 4 + e.min) * hi)
+      .tnode + .ofText (2 ^ (b + 4) * lo) (2 ^ (b + 4) * hi)
+  | b, qc, fl, s =>
+    let hi := K.pot s
+    .tnode + .ofText (2 ^ b * potLoE F prm e s qc.2 fl (E ≤ 2 ^ (b + e.min) * hi)) (2 ^ b * hi)
+
+/-- `jobValS` with `exploreTextSE`. Unproved for `e.depth > 0`. -/
+def jobValSE (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook)
+    (fuel E Ed : Nat) (j : Job) : Tally :=
+  match j.state.finish with
+  | some (P, dd) => exploreDataS K.dead potD K.ch Ed P fuel j.bits dd
+  | none =>
+    if K.chk j.state then 0
+    else exploreTextSE K fuel F prm e E Ed j.bits (j.state.done, qOf prm j.state.done)
+      (e.flow prm j.state.done) j.state
+
 /-- A variant of the job value: its knobs. `t = none` stands for `R`. -/
 structure Variant where
   /-- Open text stops below `2^-t`. -/
@@ -69,6 +239,8 @@ structure Variant where
   share : Bool := true
   /-- Which open text is expanded. -/
   expand : Expand := .width
+  /-- The unproved lower bound inside `=` (`potLoEq`). -/
+  eq : EqLook := {}
 
 /-- The named configurations: name, what it changes, and the change. -/
 def variants : List (String × String × (Variant → Variant)) := [
@@ -101,7 +273,17 @@ def knobs : List (String × String × (Variant → Nat → Variant)) := [
   ("dbcap", "dataBound: cap on abstract values", fun c v => { c with db.cap := v }),
   ("dbbudget", "dataBound: node budget", fun c v => { c with db.budget := v }),
   ("dblo", "dataBound: sweeps for lo", fun c v => { c with db.loRounds := v }),
-  ("dbhi", "dataBound: sweeps for hi", fun c v => { c with db.hiRounds := v })]
+  ("dbhi", "dataBound: sweeps for hi", fun c v => { c with db.hiRounds := v }),
+  ("eqlook", "UNPROVED lower bound inside = over its completions of at most this many symbols",
+    fun c v => { c with eq.depth := v }),
+  ("eqmode", "eqlook's bound per completion: 0 qOf, 1 qHalt, 2 halting flow (default)",
+    fun c v => { c with eq.mode := v }),
+  ("eqtest", "1: the expansion test uses the eqlook bound too, 0: only the open leaves",
+    fun c v => { c with eq.inTest := v != 0 }),
+  ("eqrounds", "eqlook: rounds of the halting flow", fun c v => { c with eq.rounds := v }),
+  ("eqmin", "eqlook: only at open leaves of upper charge at least E / 2^eqmin",
+    fun c v => { c with eq.min := v }),
+  ("eqbudget", "eqlook: node budget of the halting flow's graph", fun c v => { c with eq.budget := v })]
 
 /-- The variant named by `s`: its named variants and knobs applied in order to the default. -/
 def parseVariant (s : String) : Except String Variant := do
@@ -122,7 +304,7 @@ def parseVariant (s : String) : Except String Variant := do
 /-- The settings of `c`, in one line. -/
 def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap}{if c.dretry then s!" then {deadRetryCap}" else ""} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, expansion by {match c.expand with | .pot => "pot" | .width => "width"}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap}{if c.dretry then s!" then {deadRetryCap}" else ""} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, expansion by {match c.expand with | .pot => "pot" | .width => "width"}{if c.eq.depth > 0 then s!", UNPROVED lower bound inside = with {c.eq.depth} symbols, mode {c.eq.mode}{if c.eq.inTest then " (also in the expansion test)" else ""}" else ""}"
 
 /-- The dead check of `c`: `deadWith` with its knobs. -/
 def Variant.deadCheck (c : Variant) : DeadCheck :=
@@ -153,7 +335,9 @@ def Variant.val (c : Variant) (R : Nat) (j : Job) : Tally :=
   let E := u2Thresh R (c.t.getD R)
   let Ed := u2Thresh R c.td
   if c.data then
-    if c.share && c.low then jobValS (c.parts (chargerTable c.db)) slTable c.db c.fuel E Ed j
+    if c.share && c.low then
+      if c.eq.depth > 0 then jobValSE (c.parts (chargerTable c.db)) slTable c.db c.eq c.fuel E Ed j
+      else jobValS (c.parts (chargerTable c.db)) slTable c.db c.fuel E Ed j
     else valWith c (chargerTable c.db) E Ed j
   else valWith c Charger.full E Ed j
 
