@@ -41,21 +41,21 @@ theorem isPrefixFree_iff {α : Type*} {S : List α → Prop} :
 
 open Classical in
 /-- **Kraft's inequality** for bit strings, from Mathlib's
-`InformationTheory.IsPrefixFree.finsetSum_one_div_card_pow_length_le_one`. -/
+`InformationTheory.IsPrefixFree.tsum_one_div_card_pow_length_le_one`. -/
 theorem kraft (S : List Bool → Prop) (hS : IsPrefixFree {w | S w}) :
     ∑' w, (if S w then weight w else 0) ≤ 1 := by
-  rw [tsum_eq_iSup_sum]
-  refine iSup_le fun F => ?_
-  have hF : IsPrefixFree ((F.filter S : Finset (List Bool)) : Set (List Bool)) :=
-    hS.anti fun w hw => (Finset.mem_filter.1 hw).2
-  have h := hF.finsetSum_one_div_card_pow_length_le_one
-  rw [← Finset.sum_filter, ← ENNReal.ofReal_one]
-  refine le_trans (le_of_eq ?_) (ENNReal.ofReal_le_ofReal h)
-  rw [ENNReal.ofReal_sum_of_nonneg fun _ _ => by positivity]
-  refine Finset.sum_congr rfl fun w _ => ?_
-  rw [weight, ENNReal.ofReal_pow (by positivity)]
-  rw [Fintype.card_bool, one_div, ENNReal.ofReal_inv_of_pos (by norm_num)]
-  simp
+  have h := ENNReal.ofReal_le_ofReal hS.tsum_one_div_card_pow_length_le_one
+  rw [ENNReal.ofReal_tsum_of_nonneg (fun _ => by positivity) hS.summable_one_div_card_pow_length,
+    ENNReal.ofReal_one] at h
+  refine le_trans (le_of_eq ?_) h
+  rw [tsum_subtype {w | S w} fun w => ENNReal.ofReal ((1 / (Fintype.card Bool : ℝ)) ^ w.length)]
+  refine tsum_congr fun w => ?_
+  simp only [Set.indicator_apply, Set.mem_ofPred_eq]
+  split_ifs
+  · rw [weight, ENNReal.ofReal_pow (by positivity), Fintype.card_bool, one_div,
+      ENNReal.ofReal_inv_of_pos (by norm_num)]
+    simp
+  · rfl
 
 open Classical in
 /-- A sum over strings that is bounded on the strings of length at most `n`, for every `n`, is
@@ -92,31 +92,30 @@ theorem tsum_word (f : List Bool → ℝ≥0∞) :
 
 /-! ## Powers of two in `ℝ≥0∞`
 
-Mathlib has none of these. They live in the root `ENNReal` namespace: a `Chaitin.ENNReal` would
-shadow it wherever `Chaitin` is open. Mathlib's `pow_le_pow_iff_right_of_lt_one₀` does not apply
+Mathlib has none of these. Mathlib's `pow_le_pow_iff_right_of_lt_one₀` does not apply
 to `ℝ≥0∞` (it needs `PosMulStrictMono`). -/
 
-theorem _root_.ENNReal.two_pow_mul_inv_two_pow (r : ℕ) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
+theorem two_pow_mul_inv_two_pow (r : ℕ) : (2 : ℝ≥0∞) ^ r * 2⁻¹ ^ r = 1 := by
   rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
 
-theorem _root_.ENNReal.two_pow_mul_inv_two_pow_of_le {n k : ℕ} (h : k ≤ n) :
+theorem two_pow_mul_inv_two_pow_of_le {n k : ℕ} (h : k ≤ n) :
     (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2 ^ (n - k) := by
   conv_lhs =>
-    rw [← Nat.sub_add_cancel h, pow_add, mul_assoc, ENNReal.two_pow_mul_inv_two_pow, mul_one]
+    rw [← Nat.sub_add_cancel h, pow_add, mul_assoc, two_pow_mul_inv_two_pow, mul_one]
 
-theorem _root_.ENNReal.two_pow_mul_inv_two_pow_of_ge {n k : ℕ} (h : n ≤ k) :
+theorem two_pow_mul_inv_two_pow_of_ge {n k : ℕ} (h : n ≤ k) :
     (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ k = 2⁻¹ ^ (k - n) := by
   conv_lhs =>
-    rw [← Nat.sub_add_cancel h, pow_add, mul_left_comm, ENNReal.two_pow_mul_inv_two_pow, mul_one]
+    rw [← Nat.sub_add_cancel h, pow_add, mul_left_comm, two_pow_mul_inv_two_pow, mul_one]
 
-theorem _root_.ENNReal.inv_two_pow_sub_le (a k : ℕ) :
+theorem inv_two_pow_sub_le (a k : ℕ) :
     (2 : ℝ≥0∞)⁻¹ ^ (a - k) ≤ 2 ^ k * 2⁻¹ ^ a := by
   rcases le_or_gt k a with h | h
-  · rw [ENNReal.two_pow_mul_inv_two_pow_of_ge h]
-  · rw [ENNReal.two_pow_mul_inv_two_pow_of_le h.le, show a - k = 0 by omega, pow_zero]
+  · rw [two_pow_mul_inv_two_pow_of_ge h]
+  · rw [two_pow_mul_inv_two_pow_of_le h.le, show a - k = 0 by omega, pow_zero]
     exact one_le_pow₀ (by norm_num)
 
-theorem _root_.ENNReal.le_of_inv_two_pow_le {a b : ℕ} (h : (2 : ℝ≥0∞)⁻¹ ^ a ≤ 2⁻¹ ^ b) :
+theorem le_of_inv_two_pow_le {a b : ℕ} (h : (2 : ℝ≥0∞)⁻¹ ^ a ≤ 2⁻¹ ^ b) :
     b ≤ a := by
   rw [← ENNReal.inv_pow, ← ENNReal.inv_pow, ENNReal.inv_le_inv] at h
   exact (Nat.pow_le_pow_iff_right Nat.one_lt_two).1 (by exact_mod_cast h)

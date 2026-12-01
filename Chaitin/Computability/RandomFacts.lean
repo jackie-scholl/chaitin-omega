@@ -91,7 +91,7 @@ private theorem sum_bits_mul (b : ℕ → Bool) (n : ℕ) :
   | zero => simp [prefixOf, bitsVal]
   | succ n ih =>
     have h1 : (2⁻¹ : ℝ≥0∞) ^ (n + 1) * (2 ^ n * 2) = 1 := by
-      rw [← pow_succ, mul_comm]; exact ENNReal.two_pow_mul_inv_two_pow _
+      rw [← pow_succ, mul_comm]; exact two_pow_mul_inv_two_pow _
     rw [Finset.sum_range_succ, add_mul, prefixOf_succ, bitsVal_append_singleton,
       pow_succ (2 : ℝ≥0∞) n, ← mul_assoc, ih]
     cases b n <;> simp [h1] <;> ring
@@ -116,13 +116,13 @@ theorem bitsValue_bounds (b : ℕ → Bool) (n : ℕ) :
   rw [← hs, add_mul, sum_bits_mul]
   refine ⟨le_self_add, add_le_add_right ?_ _⟩
   calc _ ≤ (2⁻¹ : ℝ≥0∞) ^ n * 2 ^ n := by gcongr; exact tsum_bits_tail_le b n
-    _ = 1 := by rw [mul_comm]; exact ENNReal.two_pow_mul_inv_two_pow _
+    _ = 1 := by rw [mul_comm]; exact two_pow_mul_inv_two_pow _
 
 private theorem le_add_inv_two_pow {a b : ℝ≥0∞} {n : ℕ} (h : a * 2 ^ n ≤ b * 2 ^ n + 1) :
     a ≤ b + 2⁻¹ ^ n :=
-  calc a = a * 2 ^ n * 2⁻¹ ^ n := by rw [mul_assoc, ENNReal.two_pow_mul_inv_two_pow, mul_one]
+  calc a = a * 2 ^ n * 2⁻¹ ^ n := by rw [mul_assoc, two_pow_mul_inv_two_pow, mul_one]
     _ ≤ (b * 2 ^ n + 1) * 2⁻¹ ^ n := by gcongr
-    _ = b + 2⁻¹ ^ n := by rw [add_mul, mul_assoc, ENNReal.two_pow_mul_inv_two_pow, mul_one, one_mul]
+    _ = b + 2⁻¹ ^ n := by rw [add_mul, mul_assoc, two_pow_mul_inv_two_pow, mul_one, one_mul]
 
 private theorem le_of_forall_le_add_inv_two_pow {a b : ℝ≥0∞} (h : ∀ n : ℕ, a ≤ b + 2⁻¹ ^ n) :
     a ≤ b := by

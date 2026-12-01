@@ -123,7 +123,7 @@ private theorem foundMass_eq (s : ℕ) :
   refine List.map_congr_left fun w hw => ?_
   have hl := hM.length_lt_of_mem_found hw
   simp only [Function.comp_apply, Nat.cast_pow, Nat.cast_ofNat, weight]
-  exact (ENNReal.two_pow_mul_inv_two_pow_of_le hl.le).symm
+  exact (two_pow_mul_inv_two_pow_of_le hl.le).symm
 
 private theorem mem_found_of_halts {w : List Bool} (h : (M w).Dom) :
     ∃ t, ∀ s ≥ t, w ∈ hM.found s := by
@@ -204,7 +204,7 @@ private theorem mem_found_of_stageOK {n s : ℕ}
       · exact hM.halts_of_mem_found (List.mem_toFinset.1 hv)
   rw [Finset.sum_insert (by simpa using hnot)] at hF
   have hww : (2 : ℝ≥0∞) ≤ weight w * 2 ^ n := by
-    rw [weight, mul_comm, ENNReal.two_pow_mul_inv_two_pow_of_le hlen.le]
+    rw [weight, mul_comm, two_pow_mul_inv_two_pow_of_le hlen.le]
     exact le_self_pow₀ (by norm_num) (by omega)
   have h1 : (((binFloor (haltingProb M) n - 1 : ℕ) : ℝ≥0∞)) + 2 ≤ haltingProb M * 2 ^ n :=
     calc _ ≤ (∑ v ∈ (hM.found s).toFinset, weight v) * 2 ^ n + weight w * 2 ^ n :=
@@ -247,7 +247,7 @@ private theorem exists_stage (n : ℕ) : ∃ s, hM.stageOK n (binFloor (haltingP
     calc ((binFloor (haltingProb M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n
           < haltingProb M * 2 ^ n * 2⁻¹ ^ n :=
           (ENNReal.mul_lt_mul_iff_left (by simp) (by simp)).2 h1
-      _ = haltingProb M := by rw [mul_assoc, ENNReal.two_pow_mul_inv_two_pow, mul_one]
+      _ = haltingProb M := by rw [mul_assoc, two_pow_mul_inv_two_pow, mul_one]
   obtain ⟨t, ht⟩ := lt_iSup_iff.1 hlt
   refine ⟨max n t, hM.stageOK_iff.2 ⟨le_max_left _ _, ?_⟩⟩
   have hsub : ∑ w ∈ (hM.found t).toFinset, weight w ≤
@@ -256,7 +256,7 @@ private theorem exists_stage (n : ℕ) : ∃ s, hM.stageOK n (binFloor (haltingP
       List.mem_toFinset.2 (hM.found_mono (le_max_right _ _) (List.mem_toFinset.1 hw))
   calc ((binFloor (haltingProb M) n - 1 : ℕ) : ℝ≥0∞)
       = ((binFloor (haltingProb M) n - 1 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n * 2 ^ n := by
-        rw [mul_assoc, mul_comm (2⁻¹ ^ n), ENNReal.two_pow_mul_inv_two_pow, mul_one]
+        rw [mul_assoc, mul_comm (2⁻¹ ^ n), two_pow_mul_inv_two_pow, mul_one]
     _ ≤ _ := by gcongr; exact ht.le.trans hsub
 
 /-- The output at a late enough stage has no `M`-program shorter than `n`. -/

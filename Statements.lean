@@ -41,7 +41,7 @@ info: 'Chaitin.U2.Ω_U2_bounds_56' depends on axioms: [propext,
  Quot.sound,
  Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1]
 ---
-info: 'Chaitin.U2.Ω_U2_bounds_plain_20' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Ω_U2_bounds_plain_36' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.Ω_U2_pre_20' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---

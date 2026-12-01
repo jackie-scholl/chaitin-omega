@@ -16,10 +16,12 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 
 ## What the compiled code is trusted for
 
-Both kinds trust the Lean compiler and runtime. In U2's computational core (`ChaitinCore`),
-`ChaitinFileTest/Core.lean` checks two things. No declaration is `partial`, `opaque` or `unsafe`
-or has `implemented_by` or `extern`. Every core module that calls the dead check imports the
-proved `@[csimp]` lemmas that replace it with faster code.
+Both kinds trust the Lean compiler and runtime. `ChaitinFileTest/Core.lean` checks two things.
+In U2's computational core (`ChaitinCore`) and in the modules a run goes through
+(`Chaitin/U2/Run.lean`, `ParRun.lean`, `Chaitin/U2/Cli.lean` and `Chaitin/Cli.lean`), no
+declaration is `partial`, `opaque` or `unsafe` or has `implemented_by` or `extern`. Every core
+module that calls the dead check imports the proved `@[csimp]` lemmas that replace it with faster
+code.
 
 ## How a run computes its bounds
 
@@ -27,6 +29,9 @@ A run computes `u2SliceValue` for each slice of jobs (`Chaitin/U2/ParRun.lean`, 
 It orders the slice's jobs heaviest first by their upper charge (`runOrder`), evaluates them in
 parallel with `parMap` and sums them with `List.sum`.
 
+* `parMap_eq` proves `parMap f l = l.map f` from Lean's logical model of tasks, in which
+  `Task.spawn fn` is the task `⟨fn ()⟩` and `Task.get` its value. The runtime implements both
+  natively, on its thread pool, and is trusted to agree with that model.
 * The order changes no sum (`Tally.sum_perm`).
 * `u2SliceValue_eq` proves that a slice's value equals its `u2ChunkSum`.
 * The slices cut the jobs in order (`Tiles`), so their sum is `u2JobsFrom … 0`
@@ -89,7 +94,7 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
 `binBit`, `binPrefix`, `numeral`, `Uf`, `K`, `haltingProb`, `MLTest`, `coverMeasure`, `cantor`,
 `encIn`, `Text.toBits`, …. Then they state the headline theorems with `sorry`:
 
-* the bounds: `Ω_U2_bounds_56`, `Ω_U2_bounds_plain_20`, the soundness theorems `Ω_U2_bounds` and
+* the bounds: `Ω_U2_bounds_56`, `Ω_U2_bounds_plain_36`, the soundness theorems `Ω_U2_bounds` and
   `Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq` and `u2JobsFrom_tiles`;
 * the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_20`;
 * Table 2 and the counts of `countU2`, and Table 2 and the partial sums of §6 up to 61 bits
@@ -132,7 +137,9 @@ A forged axiom, of that name but another statement or of another name, is reject
 the cases of `ComparatorCases/`: a bound off by one, an `Ω_U2` summed over other words, a forged
 axiom and an axiom not permitted. It must reject each of them. `Statements.lean`, in the default
 build, runs `#print axioms` on each theorem that `comparator.json` lists, read from the file, and
-pins the output.
+pins the output. `lake test` checks the two copies that import nothing, `Challenge/Core.lean` and
+`Challenge/Paper.lean`, without the comparator: `ChaitinFileTest/Challenge.lean` elaborates each
+from its text and fails unless every declaration in it has the type and value of the project's.
 
 ## What the comparator does not check
 

@@ -85,9 +85,4 @@ theorem mixed_radix_two_inj {n i j i' j' : Nat} (hj : j < n) (hj' : j' < n)
   obtain ⟨h1', h2'⟩ := mixed_radix_two (a := i') hj'
   exact ⟨by rw [← h1, h, h1'], by rw [← h2, h, h2']⟩
 
-theorem mixed_radix_two_lt {n i j : Nat} (hi : i < n) (hj : j < n) : i * n + j < n * n := by
-  have : i * n + n ≤ n * n := by
-    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi
-  omega
-
 end Chaitin
