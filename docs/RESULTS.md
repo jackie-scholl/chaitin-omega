@@ -289,20 +289,20 @@ not a result.
 * `omega u2-compare R A B [samples] [seed] [budget] [full] [threads]` compares two
   configurations of the job value on paired samples, to judge an optimization at a depth too
   deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
-* `omega u2-headroom r extra [top]` and `omega u2-hfrac L extra` measure how much of the charge
-  on open text, and of the mass of complete texts, is real halting mass.
-* `omega u2-study R …` counts the events of the job value on the jobs of `runSplits R target`
-  and splits the gap and the work by kind (`Chaitin/U2/Study.lean`).
+* `omega u2-hfrac L extra` measures how much of the mass of the complete texts of each length is
+  real halting mass.
+* `omega u2-study R …` counts the events of the job value on the jobs of `u2-run R` and splits
+  the gap and the work by kind; with `extra`, it also measures how much of the open text charge
+  is real halting mass (`Chaitin/U2/Study.lean`).
 * `omega u2-gap R [t] [td] [top] [file] [--slices k] [--cache DIR]` lists the leaves of the jobs
   of `u2-run R t td` whose charges differ: the ones that make up the gap. It uses the same
   frontier, from the same plan. It lists the widest, and groups them by kind, by bits left, by
-  text prefix and by program; with `file`, it writes all of them as TSV. It checks that their
-  tally is the run's and that their widths add up to the gap (`Chaitin/U2/Gap.lean`).
-* `omega u2-study-time R [cfg] [every] [seed] [target]` times the jobs of `runSplits R target`
-  under `u2JobVal` (`cfg = jobval`, the default) or a `u2-compare` configuration, and their
-  schedules on 16 threads.
-* `omega u2-study-data R [top] [target]` lists the complete programs of the jobs of
-  `runSplits R target` by the width of their data charges, with the totals by text length.
+  text prefix, by program and by program length; with `file`, it writes all of them as TSV. It
+  checks that their tally is the run's and that their widths add up to the gap
+  (`Chaitin/U2/Gap.lean`).
+* `omega u2-study-time R [cfg] [every] [seed]` times the jobs of `u2-run R` under `u2JobVal`
+  (`cfg = jobval`, the default) or a `u2-compare` configuration, and their schedules on the
+  hardware threads.
 
 ## U2 is universal
 

@@ -95,6 +95,12 @@ def cutSlices (costs : Array Nat) (k : Nat) : Array (Nat × Nat) := Id.run do
 def padLeft (c : Char) (w : Nat) (s : String) : String :=
   String.ofList (List.replicate (w - s.length) c) ++ s
 
+/-- `s` padded on the left with spaces to `w` columns. -/
+def pad (w : Nat) (s : String) : String := padLeft ' ' w s
+
+/-- `x` as a percentage of `total` (`-` when `total` is not positive). -/
+def pct (x total : Float) : String := if total ≤ 0 then "-" else fmtF (100 * x / total) ++ "%"
+
 /-- `i` in decimal, padded with leading zeros to `w` digits. -/
 def padNum (w i : Nat) : String := padLeft '0' w (toString i)
 

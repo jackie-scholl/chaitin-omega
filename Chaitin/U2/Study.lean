@@ -1,13 +1,15 @@
 module
 
 public import Chaitin.U2.Compare
+public import Chaitin.U2.Render
 
 /-!
 # `omega u2-study`: where the gap and the time of the job value go
 
-`u2-study R [every] [seed] [extra] [msample] [target]` values the jobs of the splits
-`runSplits R target` (a frontier like that of `u2-run R`) with the walk of the job value `u2JobVal` itself, counting every event it
-hands to its observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
+`u2-study R [every] [seed] [extra] [msample] [--slices k] [--cache DIR]` values the jobs of
+`u2-run R` (its frontier `u2ChunkSplits`, from the same plan `obtainPlan`, as `u2-gap` walks
+them) with the walk of the job value `u2JobVal` itself, counting every event it hands to its
+observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
 `Chaitin.U2.u2JobO_tally`), and prints:
 
 * the gap split into open text (upper charge `2^b · pot`, lower charge `2^b · potL`), data leaves
@@ -18,12 +20,13 @@ hands to its observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
 * with `extra > 0`, every `msample`-th open text leaf explored `extra` more bits with the combined
   explorer, which brackets the true mass below it: how much of the open text is real mass;
 * how often the dead check and the text check fire, and how the data leaves end;
-* the time of the jobs and the makespan of their schedules on 16 threads (for a sample, each
-  sampled job standing for `every` jobs).
+* the time of the jobs and the makespan of their schedules on the hardware threads (for a
+  sample, each sampled job standing for `every` jobs).
 
 Only the jobs whose index is `seed` modulo `every` run (all with `every = 1`), so that deep depths
-can be sampled; the totals are then scaled by `every`. `u2-study-time R [target]` times the jobs
-of `u2JobVal` itself. Untrusted: nothing here is a proof.
+can be sampled; the totals are then scaled by `every`. `u2-study-time R [cfg] [every] [seed]`
+times the same jobs under `u2JobVal` itself or a configuration of `u2-compare`. Untrusted: nothing
+here is a proof.
 -/
 
 @[expose] public section
@@ -31,6 +34,7 @@ of `u2JobVal` itself. Untrusted: nothing here is a proof.
 namespace Chaitin.U2.Study
 
 open Chaitin.Cli Chaitin.U2
+open Chaitin.U2.Gap (u pathText)
 
 /-- Counters and sums, in one array (`nStats` slots). -/
 abbrev Stats := Array Nat
@@ -229,8 +233,23 @@ of their data charges (and `potD` per undecided unit), where it is positive. -/
 def progWidths (R : Nat) (j : Job) : Array (Nat × List Nat) :=
   ((Gap.jobAcc R R 0 1000 j).progs.filter (·.2.1 > 0)).map fun (rp, w, _) => (w, rp.reverse)
 
-/-- The text of a path of symbols. -/
-def pathText (p : List Nat) : String := Text.toString (p.map fun c => ⟨c % 16, Nat.mod_lt _ (by decide)⟩)
+/-- The symbol of the instruction. -/
+def opChar : Op → Char
+  | .eq => '=' | .set => '&' | .add => '+' | .read => '!'
+
+/-- A parser key: the registers so far, then the instruction in progress with `R` for each
+finished operand and the token in progress (`·` none, a name, `0`, or `1…` for a constant). -/
+def showKey (s : PState) : String :=
+  let m := match s.mode with
+    | .idle => "idle"
+    | .data _ => "data"
+    | .ops op args tok =>
+      let t := match tok with
+        | .none => "·"
+        | .name v => Text.toString ((nameDigits v).map letterCode)
+        | .num _ z => if z then "0" else "1…"
+      String.ofList [opChar op] ++ String.join (args.map fun _ => "R,") ++ t
+  s!"{s.nregs} regs, {m}"
 
 /-! ### Schedules -/
 
@@ -245,9 +264,9 @@ def makespan (k : Nat) (ts : Array Nat) : Nat := Id.run do
     free := free.set! m (free[m]! + t)
   return free.foldl max 0
 
-/-- Print the job times: CPU, the makespans of the list order and of the longest first on 16
+/-- Print the job times: CPU, the makespans of the list order and of the longest first on `k`
 threads, and the largest jobs. -/
-def printTimes (jobs : Array Job) (ts : Array Nat) (every : Nat) : IO Unit := do
+def printTimes (k : Nat) (jobs : Array Job) (ts : Array Nat) (every : Nat) : IO Unit := do
   let cpu := ts.foldl (· + ·) 0
   let sorted := ts.qsort (· > ·)
   let byW := (Array.range ts.size).qsort fun a b => jobs[a]!.weight > jobs[b]!.weight
@@ -256,26 +275,27 @@ def printTimes (jobs : Array Job) (ts : Array Nat) (every : Nat) : IO Unit := do
   let rep {α : Type} (a : Array α) : Array α := a.flatMap fun x => Array.replicate every x
   let tsF := rep ts
   let byWF := rep byW
-  IO.println s!"job times: {ts.size} jobs, CPU {s cpu} s (scaled ×{every}: {s (cpu * every)} s), CPU/16 {s (cpu * every / 16)} s"
-  IO.println s!"  makespan on 16 threads (each sampled job standing for {every}): list order {s (makespan 16 tsF)} s, reversed {s (makespan 16 tsF.reverse)} s, longest first {s (makespan 16 (tsF.qsort (· > ·)))} s, heaviest first (runOrder) {s (makespan 16 (byWF.map (ts[·]!)))} s"
-  IO.println s!"  largest jobs: {(sorted.extract 0 10).toList.map s} s; the largest 1% of the jobs take {pct (sorted.extract 0 (max 1 (ts.size / 100))) cpu}% of the CPU, the largest 10% {pct (sorted.extract 0 (max 1 (ts.size / 10))) cpu}%"
+  IO.println s!"job times: {ts.size} jobs, CPU {s cpu} s (scaled ×{every}: {s (cpu * every)} s), CPU/{k} {s (cpu * every / k)} s"
+  IO.println s!"  makespan on {k} threads (each sampled job standing for {every}): list order {s (makespan k tsF)} s, reversed {s (makespan k tsF.reverse)} s, longest first {s (makespan k (tsF.qsort (· > ·)))} s, heaviest first (runOrder) {s (makespan k (byWF.map (ts[·]!)))} s"
+  IO.println s!"  largest jobs: {(sorted.extract 0 10).toList.map s} s; the largest 1% of the jobs take {cpuPct (sorted.extract 0 (max 1 (ts.size / 100))) cpu}% of the CPU, the largest 10% {cpuPct (sorted.extract 0 (max 1 (ts.size / 10))) cpu}%"
   let order := (Array.range ts.size).qsort fun a b => ts[a]! > ts[b]!
   for i in order.extract 0 5 do
     let ⟨p, b, st⟩ := jobs[i]!
-    IO.println s!"    job {i} of {ts.size}: {s ts[i]!} s, {b} bits left, path {pathText p}, {Headroom.showKey st}"
+    IO.println s!"    job {i} of {ts.size}: {s ts[i]!} s, {b} bits left, path {pathText p}, {showKey st}"
 where
   /-- The share of `cpu` that the times `a` take, in percent. -/
-  pct (a : Array Nat) (cpu : Nat) : String := fmtF (100 * (a.foldl (· + ·) 0).toFloat / (max 1 cpu).toFloat) 1
+  cpuPct (a : Array Nat) (cpu : Nat) : String := fmtF (100 * (a.foldl (· + ·) 0).toFloat / (max 1 cpu).toFloat) 1
 
 /-! ### The commands -/
 
-/-- The jobs of `runSplits R target` at index `seed` modulo `every`. -/
-def pick (R target every seed : Nat) : Array Job :=
-  let jobs := (u2Jobs (runSplits R target) R).toArray
-  (jobs.zipIdx.filter fun (_, i) => i % every == seed % every).map (·.1)
-
-/-- `x` in units of `2^{-R}` from units of `1 / potD`, as a float. -/
-def u (x : Nat) : Float := x.toFloat / potD.toFloat
+/-- The jobs of `u2-run R` with `slices` and the cache `cache` (fuel 1000, `t = R`, `td = 0`) at
+index `seed` modulo `every`. -/
+def pick (R every seed slices : Nat) (cache : String) : IO (Array Job) := do
+  let m : ChunkGen.ChunkCert := ⟨"", 1000, R, R, 0, slices⟩
+  let (some p, _) ← Cli.obtainPlan m (← Cli.openCache cache) false
+    | throw (IO.userError "no frontier")
+  let jobs := (u2Jobs p.splits R).toArray
+  return (jobs.zipIdx.filter fun (_, i) => i % every == seed % every).map (·.1)
 
 /-- Print a dimension of the open text: per entry with leaves, the leaves, the upper and lower
 charge, their difference (the gap of this part) and its share of the total open text gap. -/
@@ -286,7 +306,7 @@ def printDim (st : Stats) (d : Dim) (name : Nat → String) (scale : Float) : IO
     let k := d.base + 4 * i
     if st[k]! > 0 then
       let g := u (st[k + 1]! - st[k + 2]!) * scale
-      IO.println s!"  {Headroom.pad 14 (name i)} {Headroom.pad 10 (toString (st[k]! * scale.toUInt64.toNat))} {Headroom.pad 12 (fmtF (u st[k + 1]! * scale) 0)} {Headroom.pad 12 (fmtF (u st[k + 2]! * scale) 0)} {Headroom.pad 12 (fmtF g 0)} {Headroom.pad 7 (Headroom.pct g gapT)} {Headroom.pad 12 (fmtF (u st[k + 3]! * scale) 0)}"
+      IO.println s!"  {pad 14 (name i)} {pad 10 (toString (st[k]! * scale.toUInt64.toNat))} {pad 12 (fmtF (u st[k + 1]! * scale) 0)} {pad 12 (fmtF (u st[k + 2]! * scale) 0)} {pad 12 (fmtF g 0)} {pad 7 (pct g gapT)} {pad 12 (fmtF (u st[k + 3]! * scale) 0)}"
 
 /-- Print the mass samples of a table: per entry, the samples, the charges and the mass interval
 as fractions of the upper charge. -/
@@ -300,21 +320,22 @@ def printMass (st : Stats) (base size : Nat) (name : Nat → String) : IO Unit :
       let ml := st[k + 3]!.toFloat
       let mh := st[k + 4]!.toFloat
       let gp := hi - lo
-      IO.println s!"  {Headroom.pad 14 (name i)} {Headroom.pad 8 (toString st[k]!)}  {fmtF (lo / hi) 3}  {fmtF (ml / hi) 3}  {fmtF (mh / hi) 3};  pot slack ≥ {Headroom.pct (hi - mh) gp}, potL slack ≥ {Headroom.pct (ml - lo) gp}, unresolved {Headroom.pct (mh - ml) gp}"
+      IO.println s!"  {pad 14 (name i)} {pad 8 (toString st[k]!)}  {fmtF (lo / hi) 3}  {fmtF (ml / hi) 3}  {fmtF (mh / hi) 3};  pot slack ≥ {pct (hi - mh) gp}, potL slack ≥ {pct (ml - lo) gp}, unresolved {pct (mh - ml) gp}"
 
 /-- `u2-study`: see the module docstring. -/
-def study (R every seed extra msample target : Nat) : IO UInt32 := do
+def study (R every seed extra msample slices : Nat) (cache : String) : IO UInt32 := do
   let every := max 1 every
-  let jobs := pick R target every seed
+  let jobs ← pick R every seed slices cache
   let env : Env := { fuel := 1000, E := u2Thresh R R, Ed := u2Thresh R 0, extra, msample := max 1 msample }
-  IO.println s!"u2-study depth {R}: {jobs.size} jobs (index ≡ {seed % every} mod {every}) of runSplits {R} {target}, extra {extra}, one leaf in {msample} sampled (untrusted)"
+  let k ← Cli.hwThreads
+  IO.println s!"u2-study depth {R}: {jobs.size} jobs (index ≡ {seed % every} mod {every}) of u2-run {R}, extra {extra}, one leaf in {msample} sampled (untrusted)"
   (← IO.getStdout).flush
   let t0 ← IO.monoMsNow
   -- Each job starts its leaf count at an offset from its path, so that the first leaf of every
   -- job is not always sampled.
   let start (j : Job) : Stats :=
     (Array.replicate nStats 0).set! cLeafSeq ((hash j.path).toNat % env.msample)
-  let (out, going) ← pool 16 jobs (fun j => sJob env (freshJob j) (start j))
+  let (out, going) ← pool k jobs (fun j => sJob env (freshJob j) (start j))
     (fun st => st[0]! == 0) (t0 + 165000) (t0 + 170000)
   unless going.isEmpty do
     IO.println s!"cut short at 170 s with {going.size} jobs still going"
@@ -350,77 +371,51 @@ def study (R every seed extra msample target : Nat) : IO UInt32 := do
   let byW := (Array.range jobs.size).qsort fun a b => dw[a]! > dw[b]!
   IO.println s!"data width by job (unscaled, units 2^-{R}): total {fmtF (u totW) 0}"
   for i in byW.extract 0 8 do
-    IO.println s!"  job {i}: {fmtF (u dw[i]!) 0} ({Headroom.pct dw[i]!.toFloat totW.toFloat}), path {pathText jobs[i]!.path}"
+    IO.println s!"  job {i}: {fmtF (u dw[i]!) 0} ({pct dw[i]!.toFloat totW.toFloat}), path {pathText jobs[i]!.path}"
   for i in byW.extract 0 3 do
     let ps := (progWidths R (freshJob jobs[i]!)).qsort fun a b => a.1 > b.1
     IO.println s!"  programs of job {i} by data width: {ps.size} with a positive width"
     for (w, p) in ps.extract 0 6 do
-      IO.println s!"    {fmtF (u w) 0} ({Headroom.pct w.toFloat dw[i]!.toFloat}) {pathText p}"
-  printTimes jobs (res.map (·.1)) every
+      IO.println s!"    {fmtF (u w) 0} ({pct w.toFloat dw[i]!.toFloat}) {pathText p}"
+  printTimes k jobs (res.map (·.1)) every
   return 0
 
-/-- `u2-study-time`: the times of the jobs of `runSplits R target` on 16 threads, under the job value
-`u2JobVal` (`cfg = jobval`) or a configuration of `u2-compare`. -/
-def studyTime (R : Nat) (cfg : String) (every seed target : Nat) : IO UInt32 := do
+/-- `u2-study-time`: the times of the jobs of `u2-run R` on the hardware threads, under the job
+value `u2JobVal` (`cfg = jobval`) or a configuration of `u2-compare`. -/
+def studyTime (R : Nat) (cfg : String) (every seed slices : Nat) (cache : String) :
+    IO UInt32 := do
   let every := max 1 every
-  let jobs := pick R target every seed
+  let jobs ← pick R every seed slices cache
+  let k ← Cli.hwThreads
   let val ← if cfg == "jobval" then pure (u2JobVal 1000 (u2Thresh R R) (u2Thresh R 0))
     else match Compare.parseVariant cfg with
       | .ok c => pure (c.val R)
       | .error e => IO.eprintln e; return 2
   let t0 ← IO.monoMsNow
-  let (out, going) ← pool 16 jobs (fun j => val (freshJob j)) (·.halt == 0) (t0 + 165000)
+  let (out, going) ← pool k jobs (fun j => val (freshJob j)) (·.halt == 0) (t0 + 165000)
     (t0 + 170000)
   unless going.isEmpty do
     IO.println s!"cut short at 170 s with {going.size} jobs still going"
     IO.Process.exit 1
   let some res := out.mapM id | IO.println "some jobs did not run"; return 1
-  IO.println s!"u2-study-time depth {R}, {cfg}: {jobs.size} jobs in {(← IO.monoMsNow) - t0} ms wall on 16 dedicated threads"
+  IO.println s!"u2-study-time depth {R}, {cfg}: {jobs.size} jobs in {(← IO.monoMsNow) - t0} ms wall on {k} dedicated threads"
   let x := (res.map (·.2)).foldl (· + ·) 0
   IO.println s!"  {x.lo potD} ≤ {x.hi potD} / 2^{R}: gap {x.hi potD - x.lo potD}, precision {precision R (x.lo potD) (x.hi potD)}, text nodes {x.tnodes}, data nodes {x.dnodes}"
-  printTimes jobs (res.map (·.1)) every
-  return 0
-
-/-- `u2-study-data`: the complete programs of the jobs of `runSplits R target` by the width of their data charges, with
-the totals by text length. -/
-def studyData (R top target : Nat) : IO UInt32 := do
-  let jobs := pick R target 1 0
-  let t0 ← IO.monoMsNow
-  let val (j : Job) : Array (Nat × List Nat) := progWidths R (freshJob j)
-  let (out, going) ← pool 16 jobs val (fun _ => false) (t0 + 165000) (t0 + 170000)
-  unless going.isEmpty do
-    IO.println s!"cut short at 170 s with {going.size} jobs still going"
-    IO.Process.exit 1
-  let some res := out.mapM id | IO.println "some jobs did not run"; return 1
-  let ps := (res.flatMap (·.2)).qsort fun a b => a.1 > b.1
-  let tot := ps.foldl (· + ·.1) 0
-  IO.println s!"u2-study-data depth {R} in {(← IO.monoMsNow) - t0} ms: {ps.size} programs with a positive data width, total {fmtF (u tot) 1} / 2^{R}"
-  let mut byLen : Array Nat := Array.replicate (R / 4 + 2) 0
-  for (w, p) in ps do byLen := byLen.modify p.length (· + w)
-  IO.println "  by text length (bits): width, share"
-  for i in [0:byLen.size] do
-    if byLen[i]! > 0 then
-      IO.println s!"    {4 * i}: {fmtF (u byLen[i]!) 1} ({Headroom.pct byLen[i]!.toFloat tot.toFloat})"
-  IO.println s!"  the {top} widest:"
-  for (w, p) in ps.extract 0 top do
-    IO.println s!"    {fmtF (u w) 1} ({Headroom.pct w.toFloat tot.toFloat}) {pathText p}"
+  printTimes k jobs (res.map (·.1)) every
   return 0
 
 /-- The commands of this module. -/
 def commands : List Command := [
   { names := ["u2-study"]
     params := [Cli.req "R", Cli.opt "every" "1", Cli.opt "seed" "0", Cli.opt "extra" "0",
-      Cli.opt "msample" "1", Cli.opt "target" "4096"]
-    help := "the gap and the checks of the jobs of runSplits R target split by kind, on the jobs ≡ seed mod every (untrusted)"
-    run := fun a => study (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.nat 5) },
+      Cli.opt "msample" "1"]
+    flags := [Cli.opt "slices" "0", Cli.opt "cache" Cli.defaultCache .str]
+    help := "the gap and the checks of the jobs of u2-run R (its frontier for --slices and --cache) split by kind, on the jobs ≡ seed mod every (untrusted)"
+    run := fun a => study (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.nat 5) (a.str 6) },
   { names := ["u2-study-time"]
-    params := [Cli.req "R", Cli.opt "cfg" "jobval" .str, Cli.opt "every" "1", Cli.opt "seed" "0",
-      Cli.opt "target" "4096"]
-    help := "the times of the jobs of runSplits R target under u2JobVal (cfg = jobval) or a u2-compare configuration, and their schedules on 16 threads (untrusted)"
-    run := fun a => studyTime (a.nat 0) (a.str 1) (a.nat 2) (a.nat 3) (a.nat 4) },
-  { names := ["u2-study-data"]
-    params := [Cli.req "R", Cli.opt "top" "30", Cli.opt "target" "4096"]
-    help := "the complete programs of the jobs of runSplits R target by the width of their data charges (untrusted)"
-    run := fun a => studyData (a.nat 0) (a.nat 1) (a.nat 2) }]
+    params := [Cli.req "R", Cli.opt "cfg" "jobval" .str, Cli.opt "every" "1", Cli.opt "seed" "0"]
+    flags := [Cli.opt "slices" "0", Cli.opt "cache" Cli.defaultCache .str]
+    help := "the times of the jobs of u2-run R (its frontier for --slices and --cache) under u2JobVal (cfg = jobval) or a u2-compare configuration, and their schedules on the hardware threads (untrusted)"
+    run := fun a => studyTime (a.nat 0) (a.str 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.str 5) }]
 
 end Chaitin.U2.Study
