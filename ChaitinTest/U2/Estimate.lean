@@ -62,7 +62,7 @@ def estimate32 (samples : Nat) : IO String := do
   unless smp.going.isEmpty && smp.done.size == jobs.size do
     throw (IO.userError s!"sampled {smp.done.size} of {jobs.size} jobs, {smp.going.size} going")
   let total := smp.done.foldl (fun (s : Tally) (_, _, _, t) => s + t) 0
-  unless (total.lo potD, total.hi potD) == (269526895, 269526898) do
+  unless (total.lo potD, total.hi potD) == (269526896, 269526898) do
     throw (IO.userError s!"the sampled jobs give {total.lo potD} and {total.hi potD}")
   return out
 
@@ -71,8 +71,8 @@ def estimateLines (out : String) : List String :=
   (out.splitOn "\n").filter fun l => l.startsWith "lo: " || l.startsWith "estimated gap: "
 
 /--
-info: ["estimated gap: 2 (95%: 2 to 2) / 2^32",
- "lo: at least 269526891 / 2^32 (exact: the lower bound at 24 text bits, scaled), estimated 269526895 ± 0 (95%)"]
+info: ["estimated gap: 1 (95%: 1 to 1) / 2^32",
+ "lo: at least 269526891 / 2^32 (exact: the lower bound at 24 text bits, scaled), estimated 269526896 ± 0 (95%)"]
 -/
 #guard_msgs in
 #eval return estimateLines (← estimate32 1000000)

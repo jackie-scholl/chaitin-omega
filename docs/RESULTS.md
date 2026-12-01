@@ -163,6 +163,11 @@ its bound.
   with straight-line code (no `=`) and `%` halts with at least the mass of the program that ends
   the text right there (`hmass_straight`). So the open text is charged from below too (`potLo`).
   What it misses is the text inside an unfinished `=` and the completions through `=`.
+* *A lower bound inside `=`* (`Chaitin/U2/LowPot.lean`, `potLoEq_sound`, `eqQ_qsound`). An open
+  leaf inside `=` whose upper charge is at least `E / 8` is charged from below by its completions
+  of up to 4 symbols: where the `=` is finished, the straight-line bound after it, with the
+  halting mass of `B (=r,x,t) %` bounded by the lower iteration of `dataBound` on one graph per
+  finished code `B`, that of `B % %` (`eqGraph`), whose first `%` stands for the `=`.
 
 The children of a text node that finish the same instruction share one text check, one `qOf`
 and the data table of `%` (`exploreTextS`). This gives the same tally as computing them per
@@ -184,12 +189,12 @@ Its certificates are in `Examples`, and `Ω_U2_bounds_36` in `BestExamples` (whi
 
 | depth | certificate | lower bound | upper bound | gap | precision | fixed bits |
 |---|---|---|---|---|---|---|
-| 28 | `Ω_U2_bounds_28` | `16845430/2^28` | `16845432/2^28` | 2 | 27.00 | 24 |
-| 36 | `Ω_U2_bounds_36` | `4312430349/2^36` | `4312430353/2^36` | 4 | 34.00 | 31 |
-| 44 | `Ω_U2_bounds_44` | `1103982169995/2^44` | `1103982170030/2^44` | 35 | 38.87 | 38 |
-| 48 | `Ω_U2_bounds_48` | `17663714720222/2^48` | `17663714720434/2^48` | 212 | 40.27 | 38 |
-| 52 | `Ω_U2_bounds_52` | `282619435525325/2^52` | `282619435525667/2^52` | 342 | 43.58 | 42 |
-| 56 | `Ω_U2_bounds_56` | `4521910968407822/2^56` | `4521910968410092/2^56` | 2270 | 44.85 | 44 |
+| 28 | `Ω_U2_bounds_28` | `16845431/2^28` | `16845432/2^28` | 1 | 28.00 | 24 |
+| 36 | `Ω_U2_bounds_36` | `4312430351/2^36` | `4312430353/2^36` | 2 | 35.00 | 31 |
+| 44 | `Ω_U2_bounds_44` | `1103982170019/2^44` | `1103982170030/2^44` | 11 | 40.54 | 40 |
+| 48 | `Ω_U2_bounds_48` | `17663714720319/2^48` | `17663714720434/2^48` | 115 | 41.15 | 40 |
+| 52 | `Ω_U2_bounds_52` | `282619435525543/2^52` | `282619435525667/2^52` | 124 | 45.05 | 42 |
+| 56 | `Ω_U2_bounds_56` | `4521910968408782/2^56` | `4521910968410092/2^56` | 1310 | 45.64 | 45 |
 
 ### Fixed bits
 
@@ -215,22 +220,24 @@ compiled binary, with the jobs in parallel. It prints its bounds and the call th
 `Ω_U2_bounds_jobs` covers. It uses the frontier and the slices of
 `u2-chunks-best R t td` with `slices` (`u2ChunkSplits`, `Chaitin/U2/Run.lean`).
 
-Any frontier gives the same bounds: a child on which the text check holds gives no job
-(`frontier`), as the explorer drops it. `ChaitinTest/U2/Cli.lean` checks that at depth 40 the
-jobs give exactly the bounds of `u2-best 40`.
+Without the bound inside `=`, any frontier gives the same bounds: a child on which the text check
+holds gives no job (`frontier`), as the explorer drops it. With it, any frontier gives the same
+upper bound, and the lower bound can move by a few units: an open leaf inside `=` that a job
+splits gets the bounds of its children instead of its own. `ChaitinTest/U2/Cli.lean` checks both
+at depth 40 against `u2-best 40`.
 
 The runs at depths 60 to 72, with the default settings (`t = R`, `td = 0`, fuel 1000), by
 `Ω_U2_bounds_jobs`. Depth 72 gives the headline bounds:
 
 | depth | lower bound | upper bound | gap | precision | fixed bits | record |
 |---|---|---|---|---|---|---|
-| 60 | `72350575494541943/2^60` | `72350575494545776/2^60` | 3833 | 48.10 | 45 | [`u2-run-60.txt`](runs/u2-run-60.txt) |
-| 64 | `1157609207912699172/2^64` | `1157609207912722305/2^64` | 23133 | 49.50 | 49 | [`u2-run-64.txt`](runs/u2-run-64.txt) |
-| 68 | `18521747326603377813/2^68` | `18521747326603421285/2^68` | 43472 | 52.59 | 52 | [`u2-run-68.txt`](runs/u2-run-68.txt) |
-| 72 | `296347957225654340029/2^72` | `296347957225654609479/2^72` | 269450 | 53.96 | 53 | [`u2-run-72.txt`](runs/u2-run-72.txt) |
+| 60 | `72350575494543700/2^60` | `72350575494545776/2^60` | 2076 | 48.98 | 45 | [`u2-run-60.txt`](runs/u2-run-60.txt) |
+| 64 | `1157609207912708325/2^64` | `1157609207912722305/2^64` | 13980 | 50.23 | 49 | [`u2-run-64.txt`](runs/u2-run-64.txt) |
+| 68 | `18521747326603396082/2^68` | `18521747326603421285/2^68` | 25203 | 53.38 | 53 | [`u2-run-68.txt`](runs/u2-run-68.txt) |
+| 72 | `296347957225654443358/2^72` | `296347957225654609479/2^72` | 166121 | 54.66 | 53 | [`u2-run-72.txt`](runs/u2-run-72.txt) |
 
-These runs use the lower bound on open text. The same depths without it, from older code, are in
-[`HISTORY.md`](HISTORY.md).
+These runs use the lower bounds on open text, inside `=` too. The same depths without them, from
+older code, are in [`HISTORY.md`](HISTORY.md).
 
 Each record names the commit its `omega` was built from. CI does not rerun these: they are too
 deep for it. It reruns `u2-run 40` on every push and compares the whole output with

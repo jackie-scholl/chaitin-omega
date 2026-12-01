@@ -182,13 +182,36 @@ theorem qOf_sound (prm : DBParams) (B : List Instr) :
 /-- The finished instructions of `s` are `B` followed by instructions without `=`. -/
 def SLFrom (B : List Instr) (s : PState) : Prop := ∃ R, s.done = R ++ B ∧ ∀ i ∈ R, i.isEq = false
 
-/-- `F` bounds the straight-line mass below every text prefix whose finished code extends `B`,
-given a lower bound `q` on the halting mass of `Q = B %`. -/
-def LoSound (B : List Instr) (q : Nat) (F : Array Nat) : Prop :=
-  ∀ p s, OpenText p s → SLFrom B s → regsNeeded B ≤ s.nregs →
+/-- `Q = B %` with `n` registers (`progQ B` for `n = regsNeeded B`). -/
+def progQN (B : List Instr) (n : Nat) : Program := ⟨(Instr.halt :: B).reverse.toArray, n⟩
+
+/-- `q` is a lower bound on `potD` times the halting mass of `B %` with `n` registers, and is `0`
+unless `B` writes only registers below `n` and has no `%`. -/
+def QSound (B : List Instr) (n q : Nat) : Prop :=
+  (q : ℝ≥0∞) ≤ potD * hmass (progQN B n) ((progQN B n).start []) ∧
+    (q = 0 ∨ ∀ i ∈ B, i.writesBelow n = true ∧ i ≠ .halt)
+
+theorem qOf_qsound (prm : DBParams) (B : List Instr) : QSound B (regsNeeded B) (qOf prm B) := by
+  refine ⟨qOf_sound prm B, ?_⟩
+  rcases qOf_check prm B with h | h
+  · exact .inl h
+  · refine .inr fun i hi => ?_
+    have := List.all_eq_true.mp h i hi
+    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at this
+    exact ⟨Instr.writesBelow_of_regsBelow this.1, this.2⟩
+
+/-- `F` bounds the straight-line mass below every text prefix whose finished code extends `B`
+and that has at least `n` registers, given a lower bound `q` on the halting mass of `B %` with
+`n` registers (`QSound`). -/
+def LoSoundN (B : List Instr) (n q : Nat) (F : Array Nat) : Prop :=
+  ∀ p s, OpenText p s → SLFrom B s → n ≤ s.nregs →
       weight p * ((q * slAt F s : Nat) : ℝ≥0∞) ≤ tailOf Halts p * (potD * potD)
 
-theorem loSound_zero (B : List Instr) (q : Nat) : LoSound B q (Array.replicate keyCount 0) := by
+/-- `LoSoundN` with the registers of `Q = B %`. -/
+abbrev LoSound (B : List Instr) (q : Nat) (F : Array Nat) : Prop := LoSoundN B (regsNeeded B) q F
+
+theorem loSound_zero (B : List Instr) (n q : Nat) :
+    LoSoundN B n q (Array.replicate keyCount 0) := by
   intro p s ho _ _
   have : slAt (Array.replicate keyCount 0) s = 0 := by
     unfold slAt
@@ -253,17 +276,15 @@ private theorem eq_cons_of_cons_eq_append {α : Type} {a : α} {l R B : List α}
 
 /-- **The child of `slSound_step` that ends the text with `%`**: the program `t.done` with no
 data halts with at least the mass of `Q = B %`. -/
-theorem slChild_data {B : List Instr} {q : Nat} {F : Array Nat}
-    (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
-    (hB : q = 0 ∨ (B.all fun i => i.regsBelow (progQ B).nregs && i != .halt) = true)
+theorem slChild_data {B : List Instr} {n q : Nat} {F : Array Nat} (hq : QSound B n q)
     {p : Word} {s t : PState} {c : Code} (hpc : parse (p ++ c.toBits) = some ⟨t, 0, 0⟩)
     (hf : feed s c = some t) (hb : t.mode = .data []) (hsl : SLFrom B t)
-    (hn : regsNeeded B ≤ t.nregs) :
+    (hn : n ≤ t.nregs) :
     weight (p ++ c.toBits) * ((q * slAt F t : Nat) : ℝ≥0∞) ≤
       tailOf Halts (p ++ c.toBits) * (potD * potD) := by
   have hsl0 : slAt F t = potD := by simp [slAt, hb]
   rw [hsl0]
-  rcases hB with hq0 | hBc
+  rcases hq.2 with hq0 | hBc
   · simp [hq0]
   obtain ⟨l, hl⟩ := feed_data hf hb
   set P : Program := ⟨t.done.reverse.toArray, t.nregs⟩ with hP
@@ -271,35 +292,27 @@ theorem slChild_data {B : List Instr} {q : Nat} {F : Array Nat}
     simp [decode, hpc, PState.finish, hb, hP]
   have htail := tailOf_eq_hmass hdec (j := 0) (c := P.start []) rfl rfl
   obtain ⟨R1, hR1, hR1e⟩ := hsl
-  have hnoh : Instr.halt ∉ B := by
-    intro hm'
-    have := List.all_eq_true.mp hBc _ hm'
-    simp at this
+  have hnoh : Instr.halt ∉ B := fun hm' => (hBc _ hm').2 rfl
   obtain ⟨R2, rfl⟩ := eq_cons_of_cons_eq_append (hl ▸ hR1) hnoh
   have hmono := hmass_straight (Bl := B.reverse) (Rl := (Instr.halt :: R2).reverse)
-    (n := regsNeeded B) (P := P)
+    (n := n) (P := P)
     (by simp [hP, hR1]) (by simpa [hP] using hn)
-    (fun i hi => by
-      have := List.all_eq_true.mp hBc i (List.mem_reverse.mp hi)
-      simp only [Bool.and_eq_true] at this
-      exact this.1)
+    (fun i hi => (hBc i (List.mem_reverse.mp hi)).1)
     (fun i hi => hR1e i (List.mem_reverse.mp hi)) (by simp)
-  have hQ : progQ B = ⟨(B.reverse ++ [Instr.halt]).toArray, regsNeeded B⟩ := by
-    simp [progQ]
+  have hQ : progQN B n = ⟨(B.reverse ++ [Instr.halt]).toArray, n⟩ := by
+    simp [progQN]
   rw [← hQ] at hmono
   rw [htail]
   calc weight (p ++ c.toBits) * ((q * potD : Nat) : ℝ≥0∞)
       = weight (p ++ c.toBits) * (q : ℝ≥0∞) * potD := by push_cast; ring
     _ ≤ weight (p ++ c.toBits) * (potD * hmass P (P.start [])) * potD := by
-        gcongr; exact hq.trans (by gcongr)
+        gcongr; exact hq.1.trans (by gcongr)
     _ = _ := by ring
 
 /-- One round of `slStep` keeps the bound: the straight-line mass satisfies the equations that
 the round rounds down. -/
-theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
-    (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
-    (hB : q = 0 ∨ (B.all fun i => i.regsBelow (progQ B).nregs && i != .halt) = true)
-    (h : LoSound B q F) : LoSound B q (slStep F) := by
+theorem slSound_step {B : List Instr} {n q : Nat} {F : Array Nat} (hq : QSound B n q)
+    (h : LoSoundN B n q F) : LoSoundN B n q (slStep F) := by
   intro p s ho hsl hn
   have hwf : s.WF := parse_wf ho.parse_eq
   by_cases heq : ∃ args tok, s.mode = .ops .eq args tok
@@ -324,12 +337,12 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
         rcases List.mem_append.mp hi with hi | hi
         · exact hR0e i hi
         · exact hRe i hi⟩
-      have hn' : regsNeeded B ≤ t.nregs := le_trans hn (feed_ext hf).2
+      have hn' : n ≤ t.nregs := le_trans hn (feed_ext hf).2
       by_cases hd : ∃ bits, t.mode = .data bits
       · obtain ⟨bits, hb⟩ := hd
         have hb0 := hdata bits hb
         subst hb0
-        exact slChild_data hq hB (by simpa using hpc) hf hb hsl' hn'
+        exact slChild_data hq (by simpa using hpc) hf hb hsl' hn'
       · simp only [not_exists] at hd
         exact h _ _ ⟨by simpa using hpc, hd⟩ hsl' hn'
   refine le_tailOf_mul_of_codes _ (tailOf_eq_codes ho) hc ?_
@@ -345,28 +358,27 @@ theorem slSound_step {B : List Instr} {q : Nat} {F : Array Nat}
       = (q : ℝ≥0∞) * ((slAt (slStep F) s * 16 : Nat) : ℝ≥0∞) := by push_cast; ring
     _ ≤ (q : ℝ≥0∞) * slNext F s := by gcongr; exact slStep_le hwf ho.mode_ne
 
-theorem slSound_iter {B : List Instr} {q : Nat}
-    (hq : (q : ℝ≥0∞) ≤ potD * hmass (progQ B) ((progQ B).start []))
-    (hB : q = 0 ∨ (B.all fun i => i.regsBelow (progQ B).nregs && i != .halt) = true) :
-    ∀ n F, LoSound B q F → LoSound B q (slIter n F) := by
-  intro n
-  induction n with
+theorem slSound_iter {B : List Instr} {n q : Nat} (hq : QSound B n q) :
+    ∀ k F, LoSoundN B n q F → LoSoundN B n q (slIter k F) := by
+  intro k
+  induction k with
   | zero => exact fun _ h => h
-  | succ n ih =>
+  | succ k ih =>
     intro F h
     -- Structural recursion or `rw [slIter]` here makes the kernel check very slow;
     -- `eq_def` doesn't.
-    rw [show slIter (n + 1) F = slIter n (slStep F) from slIter.eq_def _ _]
-    exact ih _ (slSound_step hq hB h)
+    rw [show slIter (k + 1) F = slIter k (slStep F) from slIter.eq_def _ _]
+    exact ih _ (slSound_step hq h)
 
-/-- The table after `n` rounds bounds the straight-line mass for every finished code. -/
-theorem slIter_loSound (prm : DBParams) (n : Nat) (B : List Instr) :
-    LoSound B (qOf prm B) (slIter n (Array.replicate keyCount 0)) :=
-  slSound_iter (qOf_sound prm B) (qOf_check prm B) n _ (loSound_zero B (qOf prm B))
-
-theorem slTable_loSound (prm : DBParams) (B : List Instr) : LoSound B (qOf prm B) slTable := by
+/-- `slTable` bounds the straight-line mass for every finished code `B`, register count `n` and
+lower bound `q` on the halting mass of `B %` (`QSound`). -/
+theorem slTable_loSoundN {B : List Instr} {n q : Nat} (hq : QSound B n q) :
+    LoSoundN B n q slTable := by
   unfold slTable
-  exact slIter_loSound prm slRounds B
+  exact slSound_iter hq slRounds _ (loSound_zero B n q)
+
+theorem slTable_loSound (prm : DBParams) (B : List Instr) : LoSound B (qOf prm B) slTable :=
+  slTable_loSoundN (qOf_qsound prm B)
 
 /-- **The lower bound on open text.** For any table `F` that bounds the straight-line mass for
 every finished code (`LoSound`), the words extending a text prefix `p` at a symbol boundary

@@ -28,6 +28,6 @@ add up to the widths of those kinds. -/
 
 #guard
   let t := (gaps.map (·.2.tally)).sum
-  (t.lo potD, t.hi potD) == (4312430349, 4312430353)
+  (t.lo potD, t.hi potD) == (4312430350, 4312430353)
 
 end Chaitin.U2.GapTests

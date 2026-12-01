@@ -49,6 +49,18 @@ The same depths with the lower bound, from the code on `main`, are the runs in
 runs, so the difference is not the lower bound's effect alone. Depth 72 without the lower bound
 is the chunked certificate `omega2_bounds_B72T72D0` above.
 
+## Runs without the lower bound inside `=`: commit 077fce9
+
+The recorded `u2-run` at depths 60 to 72 before the lower bound inside `=` (`EqLook.leafLo`), with
+the same frontiers and upper bounds as the runs in [`RESULTS.md`](RESULTS.md#proved-program-runs):
+
+| `R` | lower bound | gap | precision | fixed bits |
+|---|---|---|---|---|
+| 60 | `72350575494541943/2^60` | 3833 | 48.10 | 45 |
+| 64 | `1157609207912699172/2^64` | 23133 | 49.50 | 49 |
+| 68 | `18521747326603377813/2^68` | 43472 | 52.59 | 52 |
+| 72 | `296347957225654340029/2^72` | 269450 | 53.96 | 53 |
+
 ## The machine U: `archive/u-final`
 
 The earlier machine `U` of Calude, Dinneen & Shu 2002 and its results. `archive/u-final` and

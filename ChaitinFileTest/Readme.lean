@@ -227,7 +227,7 @@ def check : MetaM Unit := do
   unless missing.isEmpty do
     throwError "the docs do not state:\n{"\n".intercalate missing.toList}"
 
-/-- info: "| `4521910968407822/2^56` | `4521910968410092/2^56` | 2270 | 44.85 | 44 |" -/
+/-- info: "| `4521910968408782/2^56` | `4521910968410092/2^56` | 1310 | 45.64 | 45 |" -/
 #guard_msgs in
 #eval row ``Ω_U2_bounds_56
 
@@ -241,7 +241,7 @@ def checkRun40 : MetaM Unit := do
   let file := "docs/runs/u2-run-40.txt"
   let s ← readRel file
   for t in ["# Command: lake exe omega u2-run 40 --cache none ",
-      "\n68998885614 / 2^40 ≤ Ω_U2 ≤ 68998885642 / 2^40\n",
+      "\n68998885623 / 2^40 ≤ Ω_U2 ≤ 68998885642 / 2^40\n",
       "\n  by Ω_U2_bounds_jobs (in Chaitin.U2) on u2JobsFrom 1000 (u2Thresh 40 40) \
         (u2Thresh 40 0) 40 (u2ChunkSplits 1000 40 40 0 32) 0, with Lean "] do
     unless has s t do throwError "{file} lacks: {t}"

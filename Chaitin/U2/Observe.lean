@@ -135,9 +135,9 @@ def dataMO (K : Parts BTable) (fuel Ed : Nat) (m : Option Memo) (P : Program) (r
     (obs acc (.prog ⟨rp, [], b⟩ P))
 
 /-- `exploreTextS` with the observer `obs`, at the text `rp` (last first). -/
-def textSO (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (E Ed : Nat) :
-    Nat → List Nat → List Instr × Nat → PState → σ → σ
-  | b + 4, rp, qc, s, acc =>
+def textSO (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (e : EqLook)
+    (E Ed : Nat) : Nat → List Nat → List Instr × Nat → Thunk (Option DGraph) → PState → σ → σ
+  | b + 4, rp, qc, g, s, acc =>
     let hi := K.pot s
     let lo := potLoQ F s qc.2
     if K.expand.test E (b + 4) hi lo then
@@ -152,28 +152,31 @@ def textSO (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (E E
             match (if s'.atBoundary then Memo.for m.get s' else none) with
             | some mm =>
               if mm.dead then obs acc (.textDead ⟨c.val :: rp, [], b⟩ s')
-              else textSO K fuel F prm E Ed b (c.val :: rp) (mm.key.1, mm.q.get.1) s' acc
+              else textSO K fuel F prm e E Ed b (c.val :: rp) (mm.key.1, mm.q.get.1) mm.g s' acc
             | none =>
               if K.chk s' then obs acc (.textDead ⟨c.val :: rp, [], b⟩ s')
-              else textSO K fuel F prm E Ed b (c.val :: rp) (qCache prm qc s'.done) s' acc
+              else textSO K fuel F prm e E Ed b (c.val :: rp) (qCache prm qc s'.done)
+                (gCache prm qc g s'.done) s' acc
       obs acc (.tnode ⟨rp, [], b + 4⟩ s)
-    else obs acc (.text ⟨rp, [], b + 4⟩ s qc.2 (2 ^ (b + 4) * lo) (2 ^ (b + 4) * hi))
-  | b, rp, qc, s, acc =>
-    obs acc (.text ⟨rp, [], b⟩ s qc.2 (2 ^ b * potLoQ F s qc.2) (2 ^ b * K.pot s))
+    else obs acc (.text ⟨rp, [], b + 4⟩ s qc.2 (2 ^ (b + 4) * e.leafLo F prm E (b + 4) hi g s qc.2)
+      (2 ^ (b + 4) * hi))
+  | b, rp, qc, g, s, acc =>
+    obs acc (.text ⟨rp, [], b⟩ s qc.2 (2 ^ b * e.leafLo F prm E b (K.pot s) g s qc.2)
+      (2 ^ b * K.pot s))
 
 /-- `jobValS` with the observer `obs`, at the job's path. -/
-def jobO (K : Parts BTable) (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat) (j : Job)
-    (acc : σ) : σ :=
+def jobO (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook) (fuel E Ed : Nat)
+    (j : Job) (acc : σ) : σ :=
   match j.state.finish with
   | some (P, d) => dataSO obs K.dead potD K.ch Ed P j.path.reverse fuel j.bits d acc
   | none =>
     if K.chk j.state then obs acc (.textDead ⟨j.path.reverse, [], j.bits⟩ j.state)
-    else textSO obs K fuel F prm E Ed j.bits j.path.reverse (j.state.done, qOf prm j.state.done)
-      j.state acc
+    else textSO obs K fuel F prm e E Ed j.bits j.path.reverse (j.state.done, qOf prm j.state.done)
+      (Thunk.mk fun _ => eqGraph prm j.state.done) j.state acc
 
 /-- `u2JobVal` with the observer `obs`. -/
 def u2JobO (fuel E Ed : Nat) (j : Job) (acc : σ) : σ :=
-  jobO obs u2Parts slTable dbDefault fuel E Ed j acc
+  jobO obs u2Parts slTable dbDefault eqDefault fuel E Ed j acc
 
 end Walks
 
@@ -229,14 +232,15 @@ theorem foldl_add_eq {β : Type} (F : Tally → β → Tally) (g : β → Tally)
       Tally.add_assoc]
 
 theorem textSO_tally (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams)
-    (E Ed : Nat) :
-    ∀ (b : Nat) (rp : List Nat) (qc : List Instr × Nat) (s : PState) (acc : Tally),
-      textSO tallyObs K fuel F prm E Ed b rp qc s acc =
-        acc + exploreTextS K fuel F prm E Ed b qc s := by
+    (e : EqLook) (E Ed : Nat) :
+    ∀ (b : Nat) (rp : List Nat) (qc : List Instr × Nat) (g : Thunk (Option DGraph)) (s : PState)
+      (acc : Tally),
+      textSO tallyObs K fuel F prm e E Ed b rp qc g s acc =
+        acc + exploreTextS K fuel F prm e E Ed b qc g s := by
   intro b
   induction b using Nat.strongRecOn with
   | _ b ih =>
-  intro rp qc s acc
+  intro rp qc g s acc
   match b with
   | 0 | 1 | 2 | 3 => simp only [textSO, exploreTextS, tallyObs, Ev.tally]
   | b + 4 =>
@@ -260,12 +264,12 @@ theorem textSO_tally (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBPa
             simp only [heq]
             split
             · simp [tallyObs, Ev.tally, Tally.add_zero]
-            · exact ih b (by omega) _ _ _ _
+            · exact ih b (by omega) _ _ _ _ _
     · rfl
 
-theorem jobO_tally (K : Parts BTable) (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat)
-    (j : Job) (acc : Tally) :
-    jobO tallyObs K F prm fuel E Ed j acc = acc + jobValS K F prm fuel E Ed j := by
+theorem jobO_tally (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook)
+    (fuel E Ed : Nat) (j : Job) (acc : Tally) :
+    jobO tallyObs K F prm e fuel E Ed j acc = acc + jobValS K F prm e fuel E Ed j := by
   unfold jobO jobValS
   split
   all_goals rename_i heq; simp only [heq]

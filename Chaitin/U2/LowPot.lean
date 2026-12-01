@@ -224,4 +224,180 @@ def potLo (s : PState) : Nat := potLoWith slTable dbDefault s
 def qCache (prm : DBParams) (qc : List Instr × Nat) (B : List Instr) : List Instr × Nat :=
   if qc.1 = B then qc else (B, qOf prm B)
 
+/-! ## Inside `=`
+
+`potLoQ` is `0` inside `=`, since the straight-line completions have no `=`, and most of the mass
+the potential charges to open text sits there. `potLoEq` bounds it from below by its completions
+of at most `d` more symbols: a symbol that finishes the instruction, giving the finished code
+`B' = (=r,x,t) :: B`, adds the straight-line bound after it, `q' · slAt F`, where `q'` bounds
+`potD` times the halting mass of `B (=r,x,t) %` with the registers of `B`; a symbol that does not
+adds the bound one symbol deeper. The mass below a node is the mean of the mass below its 16
+children, so the sum, rounded down, is a lower bound (`Chaitin.U2.potLoEq_sound`).
+
+`q'` comes from one graph per finished code `B` (`eqGraph`): the data-mode graph of `B % %` from
+its start with all registers `0`. Away from the label `|B|` of the first `%`, the program
+`B (=r,x,t) %` has the same instructions and the same length, so the same graph; a `%` node at
+`|B|` stands for the `=`, and every run from it halts (with no more data) where the test certainly
+fails or the target is certainly `|B| + 1`, the label of the last `%` (`eqPass`). `eqQ` is the
+lower iteration of `dataBound` with the value `potD` at the `%` nodes that pass and `0` at the
+others (`DGraph.loIterW`), sound by the argument of `Chaitin.U2.dataLo_sound`
+(`Chaitin.U2.eqQ_sound`).
+
+The combined explorer (`Chaitin.U2.Best`) takes the bound at its open text leaves inside `=` whose
+upper charge is at least `E / 2^min` (`EqLook.leafLo`), building the graph of `B` when a leaf
+first needs it. -/
+
+/-- `B % %` with the registers of `B`: the program whose graph stands for every `B (=r,x,t) %`. -/
+def progQ2 (B : List Instr) : Program :=
+  ⟨(Instr.halt :: Instr.halt :: B).reverse.toArray, regsNeeded B⟩
+
+/-- The graph of `B % %` from its start with all registers `0`, if it passes `DGraph.ok` and `B`
+names only registers below `regsNeeded B` and has no `%`. -/
+def eqGraph (prm : DBParams) (B : List Instr) : Option DGraph :=
+  let Q := progQ2 B
+  if B.all fun i => i.regsBelow Q.nregs && i != .halt then
+    let a0 := DConf.ofConcrete prm.cap 0 (Array.replicate Q.nregs 0)
+    let G := (bBuild Q prm.cap prm.budget a0).1
+    if G.nodes[0]? == some a0 && G.ok Q prm.cap then some G else none
+  else none
+
+/-- At a `%` node `a` of the graph of `B % %` (`len = |B|`), every run of `B (=r,x,t) %` from a
+configuration that `a` describes halts: it is at the last `%`, or at the `=` where the test
+certainly fails or the target is certainly the label `len + 1` of the last `%`. -/
+def eqPass (len r : Nat) (x : Arg) (t : Nat) (a : DConf) : Bool :=
+  a.pc != len || !(a.get r).canEq (a.val x) || a.get t == .exact (len + 1)
+
+/-- The value at node `k` if it is a `%` node: `potD` where `eqPass`, else `0`. -/
+def eqW (G : DGraph) (len r : Nat) (x : Arg) (t : Nat) (k : Nat) : Nat :=
+  match G.nodes[k]? with
+  | some a => if eqPass len r x t a then potD else 0
+  | none => 0
+
+/-- `DGraph.loAtF` with the value `w i` at a `%` node `i`. -/
+def DGraph.loAtW (G : DGraph) (w : Nat → Nat) (v : Array Nat) (i : Nat) : Nat :=
+  match G.kinds[i]? with
+  | some .halt => w i
+  | some (.read j0 j1) => (v.getD j0 0 + v.getD j1 0) / 2
+  | some (.choice js f) => if f then 0 else DGraph.minAt v js
+  | none => 0
+
+/-- Update nodes `i - 1, …, 0` in place by `loAtW`, also telling whether an entry changed (or
+`ch` held). -/
+def DGraph.loSweepW (G : DGraph) (w : Nat → Nat) : Nat → Array Nat → Bool → Array Nat × Bool
+  | 0, v, ch => (v, ch)
+  | i + 1, v, ch =>
+    let x := G.loAtW w v i
+    let ch := ch || match v[i]? with
+      | some y => y != x
+      | none => false
+    G.loSweepW w i (v.setIfInBounds i x) ch
+
+/-- At most `n` sweeps, stopping after one that changes nothing. -/
+def DGraph.loIterW (G : DGraph) (w : Nat → Nat) : Nat → Array Nat → Array Nat
+  | 0, v => v
+  | n + 1, v =>
+    match G.loSweepW w G.nodes.size v false with
+    | (v', true) => G.loIterW w n v'
+    | (v', false) => v'
+
+/-- A lower bound on `potD` times the halting mass of `B (=r,x,t) %` with the registers of `B`,
+from `G = eqGraph prm B` (`Chaitin.U2.eqQ_sound`); `0` for the other instructions. -/
+def eqQ (prm : DBParams) (G : Option DGraph) : List Instr → Nat
+  | .eq r x t :: B =>
+    match G with
+    | some G =>
+      (G.loIterW (eqW G B.length r x t) prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
+    | none => 0
+  | _ => 0
+
+/-- The symbols that finish an instruction in progress: the opcodes and `%`. -/
+def closers : List Nat := [8, 10, 11, 12, 13]
+
+/-- The sum of `f` over the 16 symbols. Compiled code runs `sumCodesF`, a loop without a list
+(`sumCodes_eq_fast`). -/
+def sumCodes (f : Code → Nat) : Nat := (List.finRange 16).foldr (init := 0) fun c acc => f c + acc
+
+/-- `sumCodes` as a loop from the last symbol down. -/
+def sumCodesF (f : Code → Nat) : Nat := go 16 0
+where
+  /-- Add `f` at the symbols below `k` to `acc`. -/
+  go : Nat → Nat → Nat
+    | 0, acc => acc
+    | k + 1, acc => go k ((if h : k < 16 then f ⟨k, h⟩ else 0) + acc)
+
+@[csimp] theorem sumCodes_eq_fast : @sumCodes = @sumCodesF := by
+  funext f
+  simp [sumCodes, sumCodesF, sumCodesF.go, List.finRange_succ]
+
+/-- The fewest symbols that finish the instruction in progress: the token, a comma and a
+symbol for each slot after it, and the symbol after the instruction (`0` outside one). -/
+def PState.toClose (s : PState) : Nat :=
+  match s.mode with
+  | .ops op args tok =>
+    (if tok = .none then 1 else 0) + 2 * (op.slots.length - args.length - 1) + 1
+  | _ => 0
+
+/-- The lower bound below the parser state `s`, over its completions of at most `d` more
+symbols, in units of `2^{-|p|} / potD`: a symbol that finishes the instruction (one of
+`closers`, giving the finished code `B'`) adds `qf B' · slAt F / potD` after it, and any other
+adds the bound one symbol deeper, where the finished code is still `s.done`
+(`Chaitin.U2.potLoEq_sound`). It is `0` where the instruction needs more than `d` symbols to
+finish (`PState.toClose`), since none of its completions counts. -/
+def potLoEq (F : Array Nat) (qf : List Instr → Nat) : Nat → PState → Nat
+  | 0, _ => 0
+  | d + 1, s =>
+    if d + 1 < s.toClose then 0 else
+    let sc := s.close
+    let q : Thunk Nat := Thunk.mk fun _ =>
+      match sc with
+      | some s0 => qf s0.done
+      | none => 0
+    sumCodes (fun c =>
+      if c.val ∈ closers then
+        match sc with
+        | none => 0
+        | some s0 =>
+          match s0.start c with
+          | none => 0
+          | some s' =>
+            let f := slAt F s'
+            if f = 0 then 0 else q.get * f / potD
+      else if d = 0 then 0
+      else
+        match feed s c with
+        | none => 0
+        | some s' => potLoEq F qf d s') / 16
+
+/-- The lower bound at open text with parser state `s`, in units of `2^{-|p|} / potD`: inside `=`
+(for `d > 0`) `potLoEq` with `eqQ` and the graph `g` of `s.done`, elsewhere `potLoQ F s q`. -/
+def potLoE (F : Array Nat) (prm : DBParams) (d : Nat) (g : Thunk (Option DGraph)) (s : PState)
+    (q : Nat) : Nat :=
+  match d, s.mode with
+  | d + 1, .ops .eq _ _ =>
+    if regsNeeded s.done ≤ s.nregs then potLoEq F (fun B => eqQ prm g.get B) (d + 1) s else 0
+  | _, _ => potLoQ F s q
+
+/-- The settings of the bound inside `=` at the open leaves of the combined explorer. -/
+structure EqLook where
+  /-- The most symbols of the completions (`0`: no bound inside `=`). -/
+  depth : Nat
+  /-- Only at open leaves of upper charge at least `E / 2^min`. -/
+  min : Nat
+  deriving Repr
+
+/-- The settings of the certificates: completions of up to 4 symbols, at the open leaves of upper
+charge at least `E / 8`. -/
+def eqDefault : EqLook := ⟨4, 3⟩
+
+/-- The lower charge of an open leaf with `n` bits left, upper charge `hi` and the threshold `E`:
+`potLoE` where `E ≤ 2^(n + min) · hi`, else `potLoQ F s q`. -/
+def EqLook.leafLo (e : EqLook) (F : Array Nat) (prm : DBParams) (E n hi : Nat)
+    (g : Thunk (Option DGraph)) (s : PState) (q : Nat) : Nat :=
+  if E ≤ 2 ^ (n + e.min) * hi then potLoE F prm e.depth g s q else potLoQ F s q
+
+/-- `g` if `qc` is for `B`, else the graph of `B`, computed when first needed. -/
+def gCache (prm : DBParams) (qc : List Instr × Nat) (g : Thunk (Option DGraph)) (B : List Instr) :
+    Thunk (Option DGraph) :=
+  if qc.1 = B then g else Thunk.mk fun _ => eqGraph prm B
+
 end Chaitin.U2

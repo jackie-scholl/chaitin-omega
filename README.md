@@ -5,16 +5,16 @@ Calude & Dinneen, *Exact Approximations of Omega Numbers* (IJBC 17(6), 2007; CDM
 see [References](#references)). They got 40 bits of `Ω_U2` from all programs of up to 84 bits,
 without a proof of non-halting.
 
-* **Bounds on `Ω_U2` to precision 53.96**:
-  `296347957225654340029/2^72 ≤ Ω_U2 ≤ 296347957225654609479/2^72`.
+* **Bounds on `Ω_U2` to precision 54.66**:
+  `296347957225654443358/2^72 ≤ Ω_U2 ≤ 296347957225654609479/2^72`.
   They come from `omega u2-run 72`, the compiled run of a function whose output Lean proves to
   bound `Ω_U2` (`Ω_U2_bounds_jobs`); the run is recorded in
   [`docs/runs/u2-run-72.txt`](docs/runs/u2-run-72.txt). Precision is `-log2(hi - lo)`, the width
   of the interval in bits. The interval fixes the first 53 bits (50 significant):
   `0.00010000000100001010011101110000111110100101101111001`, which are the first bits of `Ω_U2`
   by `bitString_binPrefix_Ω_U2_jobs`. They begin with all 40 bits the paper claims.
-* **Certificates** (Lean theorems) go to depth 56: `Ω_U2_bounds_56` has precision 44.85 and
-  fixes 44 bits (41 significant). `Ω_U2_pre_44` states those 44 bits as a theorem about
+* **Certificates** (Lean theorems) go to depth 56: `Ω_U2_bounds_56` has precision 45.64 and
+  fixes 45 bits (42 significant). `Ω_U2_pre_44` states the first 44 as a theorem about
   `binPrefix Ω_U2 44`, and `Ω_U2_pre_40` states that the first 40 are the 40 the paper claims.
   The certificates checked by the kernel alone (no `native_decide`) go to depth 44 and fix 29
   bits (`Ω_U2_bounds_plain_44_dead`).

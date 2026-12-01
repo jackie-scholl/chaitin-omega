@@ -21,9 +21,11 @@ def studyWeights (R : Nat) (j : Job) : Weights :=
 #guard (u2Jobs (refineUniform 36 4096 []) 36).all fun j =>
   studyWeights 36 j == (u2JobVal 1000 (u2Thresh 36 36) (u2Thresh 36 0) j).weights
 
-/- Summed, they give the bounds of `Ω_U2_bounds_36`. -/
+/- Summed, they give the bounds of `u2JobsFrom` on these jobs: the `hi` of `Ω_U2_bounds_36`, and a
+`lo` one below its `4312430351`, since the bound inside `=` at a split leaf is not the sum of the
+bounds at its children. -/
 #guard
   let w := ((u2Jobs (refineUniform 36 4096 []) 36).map (studyWeights 36)).sum
-  (w.lo potD, w.hi potD) == (4312430349, 4312430353)
+  (w.lo potD, w.hi potD) == (4312430350, 4312430353)
 
 end Chaitin.U2.StudyTests

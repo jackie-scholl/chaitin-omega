@@ -24,31 +24,31 @@ set_option maxRecDepth 100000
 /-- Every word of at most 28 bits with the combined explorer. Fixes 24 bits (21 significant):
 `0.000100000001000010100111`. -/
 theorem Ω_U2_bounds_28 :
-    (16845430 : ℝ≥0∞) / 2 ^ 28 ≤ Ω_U2 ∧ Ω_U2 ≤ 16845432 / 2 ^ 28 :=
+    (16845431 : ℝ≥0∞) / 2 ^ 28 ≤ Ω_U2 ∧ Ω_U2 ≤ 16845432 / 2 ^ 28 :=
   Ω_U2_bounds 1000 28 0 0 _ _ (by native_decide)
 
-/-- Every word of at most 44 bits with the combined explorer. Fixes 38 bits (35 significant):
-`0.00010000000100001010011101110000111110`. -/
+/-- Every word of at most 44 bits with the combined explorer. Fixes 40 bits (37 significant):
+`0.0001000000010000101001110111000011111010`. -/
 theorem Ω_U2_bounds_44 :
-    (1103982169995 : ℝ≥0∞) / 2 ^ 44 ≤ Ω_U2 ∧ Ω_U2 ≤ 1103982170030 / 2 ^ 44 :=
+    (1103982170019 : ℝ≥0∞) / 2 ^ 44 ≤ Ω_U2 ∧ Ω_U2 ≤ 1103982170030 / 2 ^ 44 :=
   Ω_U2_bounds 1000 44 0 0 _ _ (by native_decide)
 
-/-- Every word of at most 48 bits with the combined explorer. Fixes 38 bits (35 significant):
-`0.00010000000100001010011101110000111110`. -/
+/-- Every word of at most 48 bits with the combined explorer. Fixes 40 bits (37 significant):
+`0.0001000000010000101001110111000011111010`. -/
 theorem Ω_U2_bounds_48 :
-    (17663714720222 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714720434 / 2 ^ 48 :=
+    (17663714720319 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714720434 / 2 ^ 48 :=
   Ω_U2_bounds 1000 48 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 52 bits with the combined explorer. Fixes 42 bits (39 significant):
 `0.000100000001000010100111011100001111101001`. -/
 theorem Ω_U2_bounds_52 :
-    (282619435525325 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525667 / 2 ^ 52 :=
+    (282619435525543 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525667 / 2 ^ 52 :=
   Ω_U2_bounds 1000 52 0 0 _ _ (by native_decide)
 
-/-- Every word of at most 56 bits with the combined explorer. Fixes 44 bits (41 significant):
-`0.00010000000100001010011101110000111110100101`. -/
+/-- Every word of at most 56 bits with the combined explorer. Fixes 45 bits (42 significant):
+`0.000100000001000010100111011100001111101001011`. -/
 theorem Ω_U2_bounds_56 :
-    (4521910968407822 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410092 / 2 ^ 56 :=
+    (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410092 / 2 ^ 56 :=
   Ω_U2_bounds 1000 56 0 0 _ _ (by native_decide)
 
 /-! The fixed bits as theorems about `binPrefix Ω_U2`, the first bits of Ω_U2

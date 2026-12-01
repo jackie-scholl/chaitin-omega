@@ -81,7 +81,7 @@ run_cmd do
 #guard ChaitinTest.Chunks.B32T32D0.splits == u2ChunkSplits 1000 32 32 0 3
 
 -- Its bounds are those that `omega u2-best 32` and `omega u2-run 32` print.
-example : (269526895 : ℝ≥0∞) / 2 ^ 32 ≤ Ω_U2 ∧ Ω_U2 ≤ 269526898 / 2 ^ 32 :=
+example : (269526896 : ℝ≥0∞) / 2 ^ 32 ≤ Ω_U2 ∧ Ω_U2 ≤ 269526898 / 2 ^ 32 :=
   ChaitinTest.Chunks.Ω_U2_bounds_B32T32D0
 
 /-! ### `u2-compare` -/
@@ -97,8 +97,10 @@ def cfg (s : String) : Option Compare.Variant := (parseVariant s).toOption
 #guard ((cfg "notext,tcap=4").map fun c => (c.text, c.tcap)) == some (false, 4)
 #guard ((cfg "dbbudget=500,nodata").map fun c => (c.db.budget, c.data)) == some (500, false)
 #guard ((cfg "t=70").map (·.t)) == some (some 70)
-#guard ((cfg "eqlook=4,eqmin=3,eqmode=1").map fun c => (c.eq.depth, c.eq.min, c.eq.mode)) ==
-  some (4, 3, 1)
+#guard ((cfg "default").map fun c => (c.eq.depth, c.eq.min)) == some (4, 3)
+#guard ((cfg "eqlook=2,eqmin=5").map fun c => (c.eq.depth, c.eq.min)) == some (2, 5)
+#guard ((cfg "noeq").map (·.eq.depth)) == some 0
+#guard (cfg "eqmode=1").isNone
 #guard (cfg "nolo").isNone
 #guard (cfg "dcap=x").isNone
 #guard (cfg "dcap=1=2").isNone
@@ -118,12 +120,13 @@ example : (u2Jobs (refineUniform 40 300 []) 40).map (({} : Compare.Variant).val 
       (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0)) := by
   native_decide
 
--- The unproved lower bound inside `=` only raises `lo`, and stays below the proved `hi`.
-example : (((u2Jobs (refineUniform 40 300 []) 40).map
-      ((({ eq.depth := 4, eq.min := 3 } : Compare.Variant).val 40))).sum.lo potD,
-    ((u2Jobs (refineUniform 40 300 []) 40).map
-      (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum.lo potD) =
-    (68998885624, 68998885614) := by
+-- The lower bound inside `=` only raises `lo`: `noeq` has the same `hi`.
+example : let a := ((u2Jobs (refineUniform 40 300 []) 40).map
+      ((({ eq := ⟨0, 3⟩ } : Compare.Variant).val 40))).sum
+    let b := ((u2Jobs (refineUniform 40 300 []) 40).map
+      (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
+    ((a.lo potD, a.hi potD), (b.lo potD, b.hi potD)) =
+      ((68998885614, 68998885642), (68998885624, 68998885642)) := by
   native_decide
 
 -- The knobs `t`, `td` and `fuel` reach the job value as its arguments.
@@ -138,7 +141,7 @@ end Compare
 
 /-- The call that `omega u2-run 40` prints, with its bounds. -/
 theorem Ω_U2_bounds_run_40 :
-    (68998885614 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
+    (68998885623 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
   Ω_U2_bounds_jobs
     (t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (u2ChunkSplits 1000 40 40 0 32) 0) rfl
     (by native_decide) (by native_decide)
@@ -177,7 +180,7 @@ run_cmd do
     unless some x == u2RunSliced 1000 (u2Thresh 32 32) (u2Thresh 32 0) 32 splits cuts.toList
           (fun _ _ => none) &&
         x.weights == u2JobsFrom 1000 (u2Thresh 32 32) (u2Thresh 32 0) 32 splits 0 &&
-        (x.lo potD, x.hi potD) == (269526895, 269526898) do
+        (x.lo potD, x.hi potD) == (269526896, 269526898) do
       throwError "u2-run 32 gives {repr x}"
     let (.done y, 3, 0) ← runSlices m c p false | throwError "not every slice came from the cache"
     let some c := c | throwError "no cache"
@@ -201,11 +204,23 @@ run_cmd do
   finally
     IO.FS.removeDirAll dir
 
-/-- Any splits give the bounds of the unsplit explorer: the frontier drops the children on which
-the text check holds, as the explorer does. -/
+/-- Without the bound inside `=`, any splits give the bounds of the unsplit explorer: the frontier
+drops the children on which the text check holds, as the explorer does. -/
+example :
+    let off : EqLook := ⟨0, 3⟩
+    let t := ((u2Jobs (refineUniform 40 300 []) 40).map
+      (jobValS u2Parts slTable dbDefault off 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
+    let u := exploreTextS u2Parts 1000 slTable dbDefault off (u2Thresh 40 40) (u2Thresh 40 0) 40
+      ([], qOf dbDefault []) (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
+    (t.lo potD, t.hi potD) = (u.lo potD, u.hi potD) := by
+  native_decide
+
+/-- With it, they give the same `hi` and may change `lo`: a split leaf inside `=` gets the bounds
+of its children, which look one symbol further. -/
 example :
     let t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (refineUniform 40 300 []) 0
-    (t.lo potD, t.hi potD) = u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0) := by
+    ((t.lo potD, t.hi potD), u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0)) =
+      ((68998885624, 68998885642), (68998885622, 68998885642)) := by
   native_decide
 
 end Chaitin.U2.CliTests

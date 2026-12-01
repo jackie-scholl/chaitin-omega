@@ -84,11 +84,21 @@ theorem Config.Pad.put {N : Nat} {c c' : Config} (h : c.Pad N c') {r : Nat} (hr 
 theorem Config.Pad.input {N : Nat} {c c' : Config} (h : c.Pad N c') (x y : List Bool) :
     ({ c with input := x } : Config).Pad N { c' with input := y } := h
 
+/-- Every register the instruction writes is below `n`: an `=` writes none, and the registers
+that it reads past the end read `0`, as the padded ones do. -/
+def Instr.writesBelow (n : Nat) : Instr → Bool
+  | .eq _ _ _ => true
+  | i => i.regsBelow n
+
+theorem Instr.writesBelow_of_regsBelow {n : Nat} {i : Instr} (h : i.regsBelow n = true) :
+    i.writesBelow n = true := by
+  cases i <;> simp_all [Instr.writesBelow]
+
 /-- A step of `Q` that does not read is a step of `P` on the padded configuration, where `P`
 has the same instruction at that label and at least as many labels. -/
 theorem step_pad {Q P : Program} {N : Nat} {ins : Instr} {c c' d : Config}
     (hQ : Q.body[c.pc]? = some ins) (hP : P.body[c.pc]? = some ins)
-    (hsz : Q.body.size ≤ P.body.size) (hreg : ins.regsBelow c.regs.size = true)
+    (hsz : Q.body.size ≤ P.body.size) (hreg : ins.writesBelow c.regs.size = true)
     (hpad : c.Pad N c') (hd : step Q { c with input := [] } = .next d) :
     ∃ d', step P { c' with input := [] } = .next d' ∧ d.Pad N d' := by
   have hP' : P.body[({ c' with input := [] } : Config).pc]? = some ins := by
@@ -107,12 +117,12 @@ theorem step_pad {Q P : Program} {N : Nat} {ins : Instr} {c c' d : Config}
   | set r x =>
     simp only [exec, Result.next.injEq] at hd ⊢
     subst hd
-    simp only [Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hreg
+    simp only [Instr.writesBelow, Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hreg
     exact ⟨_, rfl, by rw [hv]; exact (hpad.input [] []).put hreg.1 _⟩
   | add r x =>
     simp only [exec, Result.next.injEq] at hd ⊢
     subst hd
-    simp only [Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hreg
+    simp only [Instr.writesBelow, Instr.regsBelow, Bool.and_eq_true, decide_eq_true_eq] at hreg
     exact ⟨_, rfl, by rw [hv, hg]; exact (hpad.input [] []).put hreg.1 _⟩
   | eq r x t =>
     simp only [exec] at hd ⊢
@@ -135,7 +145,7 @@ theorem step_pad {Q P : Program} {N : Nat} {ins : Instr} {c c' d : Config}
 configuration with `n` registers, weigh at most the halting mass of `P` from its padding. -/
 theorem hmassN_le_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
     (hgetP : ∀ i : Nat, P.body[i]? = (Bl ++ (Rl ++ [Instr.halt]))[i]?)
-    (hB : ∀ i ∈ Bl, i.regsBelow n = true)
+    (hB : ∀ i ∈ Bl, i.writesBelow n = true)
     (hone : ∀ c : Config, Bl.length ≤ c.pc → c.pc ≤ Bl.length + Rl.length → hmass P c = 1)
     (hQsz : Bl.length + 1 ≤ P.body.size) :
     ∀ k (c c' : Config), c.regs.size = n → c.Pad P.nregs c' →
@@ -153,7 +163,7 @@ theorem hmassN_le_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
         ⟨_, List.getElem?_eq_getElem hlt⟩
       rw [hins] at hQi hPi
       have hPi' : P.body[c'.pc]? = some ins := by rw [hpad.1]; exact hPi
-      have hreg : ins.regsBelow c.regs.size = true := by
+      have hreg : ins.writesBelow c.regs.size = true := by
         rw [hsz]; exact hB ins (List.mem_of_getElem? hins)
       cases ins with
       | halt =>
@@ -163,7 +173,7 @@ theorem hmassN_le_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
       | read r =>
         unfold hmassN hmass
         rw [hmassOf_read (stepOf_run _ k) hQi, hmassOf_read (stepOf_halts P) hPi']
-        simp only [Instr.regsBelow, decide_eq_true_eq] at hreg
+        simp only [Instr.writesBelow, Instr.regsBelow, decide_eq_true_eq] at hreg
         gcongr
         · exact ih _ _ (by simp [Config.put, Config.adv, hsz]) (hpad.put hreg 0)
         · exact ih _ _ (by simp [Config.put, Config.adv, hsz]) (hpad.put hreg 1)
@@ -192,9 +202,9 @@ theorem hmassN_le_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
 
 /-- **The straight-line bound on programs.** `P` runs the instructions `Bl`, then
 instructions without `=` up to a final `%`. Its halting mass is at least that of `Bl %`, with
-`n ≤ P.nregs` registers, when `Bl` names only registers below `n`. -/
+`n ≤ P.nregs` registers, when `Bl` writes only registers below `n`. -/
 theorem hmass_straight {Bl Rl : List Instr} {n : Nat} {P : Program}
-    (hP : P.body.toList = Bl ++ Rl) (hn : n ≤ P.nregs) (hB : ∀ i ∈ Bl, i.regsBelow n = true)
+    (hP : P.body.toList = Bl ++ Rl) (hn : n ≤ P.nregs) (hB : ∀ i ∈ Bl, i.writesBelow n = true)
     (hR : ∀ i ∈ Rl, i.isEq = false) (hlast : Rl.getLast? = some .halt) :
     hmass ⟨(Bl ++ [Instr.halt]).toArray, n⟩ (Program.start ⟨(Bl ++ [Instr.halt]).toArray, n⟩ []) ≤
       hmass P (P.start []) := by

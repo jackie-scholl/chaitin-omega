@@ -28,8 +28,10 @@ An open text leaf `s` with `b` bits left is charged `2^b · pot s` from above an
 `2^b · potL s` from below, both in units of `1 / potD`; the lower charge goes to `dlo`, with the
 lower charges of the data leaves. The potential `pot` is `u2Pot` by default, and the lower
 potential `potL` is `potLo` of `Chaitin.U2.LowPot`, whose `qOf` depends only on the finished code
-`s.done`: `exploreTextQ` keeps it down the tree. Both are `exploreTextWith`, the walk of the
-text (`walkText`) with a state carried down.
+`s.done`: `exploreTextQ` keeps it down the tree. At an open leaf inside `=` whose upper charge is
+at least `E / 2^min`, the lower charge is the bound over the completions of the `=`
+(`EqLook.leafLo`, with `eqDefault`). Both are `exploreTextWith`, the walk of the text
+(`walkText`) with a state carried down.
 Soundness: `Chaitin.U2.Ω_U2_bounds_with`, `Chaitin.U2.Ω_U2_bounds`.
 
 The explorers take their parts bundled (`Parts`: dead check, text check, charger, the two
@@ -150,33 +152,38 @@ structure Parts (α : Type) where
   expand : Expand
 
 /-- The combined walk of the text (`walkText`) with the parts `K`, except that the lower potential
-is `potL x s`, with the state `x : β` carried down by `next`. -/
+is `potL x s` in the test for expanding and `leafL n x s` at an open leaf with `n` bits left, with
+the state `x : β` carried down by `next`. -/
 def exploreTextWith {α β : Type} (K : Parts α) (fuel : Nat) (potL : β → PState → Nat)
-    (next : β → PState → β) (E Ed : Nat) (b : Nat) (x : β) (s : PState) : Tally :=
+    (leafL : Nat → β → PState → Nat) (next : β → PState → β) (E Ed : Nat) (b : Nat) (x : β)
+    (s : PState) : Tally :=
   walkText 0 (· + ·) .tnode K.chk (fun n x s => K.expand.test E n (K.pot s) (potL x s))
-    (fun n x s => .tnode + .ofText (2 ^ n * potL x s) (2 ^ n * K.pot s))
+    (fun n x s => .tnode + .ofText (2 ^ n * leafL n x s) (2 ^ n * K.pot s))
     (fun b _ _ _ P d => exploreDataS K.dead potD K.ch Ed P fuel b d) (fun x _ s' => next x s') b x s
 
 /-- The texts below the parser state `s`, at a symbol boundary, with `b` bits left and the parts
 `K`. -/
 def exploreText {α : Type} (K : Parts α) (fuel : Nat) (E Ed : Nat) (b : Nat) (s : PState) :
     Tally :=
-  exploreTextWith K fuel (fun _ => K.potL) (fun _ _ => ()) E Ed b () s
+  exploreTextWith K fuel (fun _ => K.potL) (fun _ _ => K.potL) (fun _ _ => ()) E Ed b () s
 
 /-- `exploreText` with the lower potential `potLoWith F prm` in place of `K.potL`, keeping `qOf`
-of the nearest ancestor's finished code (`qc`, `Chaitin.U2.exploreTextQ_sound`). -/
+of the nearest ancestor's finished code (`qc`, `Chaitin.U2.exploreTextQ_sound`), and at the open
+leaves `EqLook.leafLo` with `e`. -/
 def exploreTextQ {α : Type} (K : Parts α) (fuel : Nat) (F : Array Nat) (prm : DBParams)
-    (E Ed : Nat) (b : Nat) (qc : List Instr × Nat) (s : PState) : Tally :=
-  exploreTextWith K fuel (fun qc s => potLoQ F s qc.2) (fun qc s' => qCache prm qc s'.done)
-    E Ed b qc s
+    (e : EqLook) (E Ed : Nat) (b : Nat) (qc : List Instr × Nat) (s : PState) : Tally :=
+  exploreTextWith K fuel (fun qc s => potLoQ F s qc.2)
+    (fun n qc s => e.leafLo F prm E n (K.pot s) (Thunk.mk fun _ => eqGraph prm s.done) s qc.2)
+    (fun qc s' => qCache prm qc s'.done) E Ed b qc s
 
 /-! ## Sharing among siblings
 
 The children of a text node that finish the same instruction (the four opcodes after it) have
 the same finished code and registers, so the same text check and the same `qOf`; and the child
 `%` is the program `Q` of `qOf`, whose table at its first read `qOf` builds when it takes
-`dataLo` there. `exploreTextS` computes them once per node, lazily, at its first child after an
-opcode (`Memo`), and gives the same tally as `exploreTextQ`
+`dataLo` there, and the same graph `eqGraph` for the bound inside `=`. `exploreTextS` computes them
+once per node, lazily, at its first child after an opcode (`Memo`), keeps the graph down the tree
+while the finished code stays the same (`gCache`), and gives the same tally as `exploreTextQ`
 (`Chaitin.U2.exploreTextS_eq`) when the text check depends only on the finished code and the
 registers at an instruction boundary and the charger is `chargerTable`. -/
 
@@ -188,13 +195,16 @@ structure Memo where
   dead : Bool
   /-- `qOfTab` of its finished code. -/
   q : Thunk (Nat × Option (Config × BTable))
+  /-- `eqGraph` of its finished code. -/
+  g : Thunk (Option DGraph)
 
 /-- The memo of the children of `s`: that of its first child after an opcode (`+ = & !`) at an
 instruction boundary. -/
 def memoAt (chk : TextCheck) (prm : DBParams) (s : PState) : Option Memo :=
   (([8, 10, 11, 12] : List Code).findSome? fun c =>
       (feed s c).filter fun s' => s'.finish.isNone && s'.atBoundary).map fun s0 =>
-    ⟨(s0.done, s0.nregs), chk s0, Thunk.mk fun _ => qOfTab prm s0.done⟩
+    ⟨(s0.done, s0.nregs), chk s0, Thunk.mk fun _ => qOfTab prm s0.done,
+      Thunk.mk fun _ => eqGraph prm s0.done⟩
 
 /-- The memo, if it is for the child `s'`. -/
 def Memo.for (m : Option Memo) (s' : PState) : Option Memo :=
@@ -213,11 +223,12 @@ def exploreDataM (K : Parts BTable) (fuel Ed : Nat) (m : Option Memo) (P : Progr
     | none => none
   exploreData K.dead potD K.ch Ed P x b fuel (P.start d) (P.start d) 1 0
 
-/-- `exploreTextQ` with the text check, `qOf` and the table of `%` shared among the children at
-an instruction boundary (`Chaitin.U2.exploreTextS_eq`). -/
-def exploreTextS (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (E Ed : Nat) :
-    Nat → List Instr × Nat → PState → Tally
-  | b + 4, qc, s =>
+/-- `exploreTextQ` with the text check, `qOf`, the table of `%` and the graph of `eqGraph` shared
+among the children at an instruction boundary, and the graph `g` of `s.done` kept down the tree
+(`Chaitin.U2.exploreTextS_eq`). -/
+def exploreTextS (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (e : EqLook)
+    (E Ed : Nat) : Nat → List Instr × Nat → Thunk (Option DGraph) → PState → Tally
+  | b + 4, qc, g, s =>
     let hi := K.pot s
     let lo := potLoQ F s qc.2
     if K.expand.test E (b + 4) hi lo then
@@ -231,12 +242,15 @@ def exploreTextS (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams
             | none =>
               match (if s'.atBoundary then Memo.for m.get s' else none) with
               | some mm =>
-                if mm.dead then 0 else exploreTextS K fuel F prm E Ed b (mm.key.1, mm.q.get.1) s'
+                if mm.dead then 0
+                else exploreTextS K fuel F prm e E Ed b (mm.key.1, mm.q.get.1) mm.g s'
               | none =>
                 if K.chk s' then 0
-                else exploreTextS K fuel F prm E Ed b (qCache prm qc s'.done) s') + acc
-    else .tnode + .ofText (2 ^ (b + 4) * lo) (2 ^ (b + 4) * hi)
-  | b, qc, s => .tnode + .ofText (2 ^ b * potLoQ F s qc.2) (2 ^ b * K.pot s)
+                else exploreTextS K fuel F prm e E Ed b (qCache prm qc s'.done)
+                  (gCache prm qc g s'.done) s') + acc
+    else .tnode + .ofText (2 ^ (b + 4) * e.leafLo F prm E (b + 4) hi g s qc.2) (2 ^ (b + 4) * hi)
+  | b, qc, g, s =>
+    .tnode + .ofText (2 ^ b * e.leafLo F prm E b (K.pot s) g s qc.2) (2 ^ b * K.pot s)
 
 /-- The combined tally of `Ω_U2` with depth at most `R`, for any parts, in units of
 `1 / potD`. -/
@@ -261,10 +275,12 @@ def u2Parts : Parts BTable where
   potL := potLo
   expand := .width
 
-/-- The default tally: `u2TallyWith u2Parts`, with `qOf` cached and shared among siblings
-(`Chaitin.U2.exploreTextQ_sound`, `Chaitin.U2.exploreTextS_eq`). -/
+/-- The default tally: `u2TallyWith u2Parts` with the bound inside `=` at the open leaves
+(`eqDefault`), with `qOf` cached and shared among siblings (`Chaitin.U2.exploreTextQ_sound`,
+`Chaitin.U2.exploreTextS_eq`). -/
 def u2Tally (fuel R E Ed : Nat) : Tally :=
-  exploreTextS u2Parts fuel slTable dbDefault E Ed R ([], qOf dbDefault []) PState.init
+  exploreTextS u2Parts fuel slTable dbDefault eqDefault E Ed R ([], qOf dbDefault [])
+    (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
 
 /-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.Ω_U2_bounds`). -/
 def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
@@ -274,28 +290,30 @@ def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
 /-! ## Jobs -/
 
 /-- The combined tally below a job of `Chaitin.U2.Jobs`, whose bits left now count to `R`, with
-the lower potential `potLoWith F prm` and `qOf` cached (`Chaitin.U2.jobValQ_sound`). -/
-def jobValQ {α : Type} (K : Parts α) (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat)
+the lower potential `potLoWith F prm` and `qOf` cached, and `EqLook.leafLo` with `e` at the open
+leaves (`Chaitin.U2.jobValQ_sound`). -/
+def jobValQ {α : Type} (K : Parts α) (F : Array Nat) (prm : DBParams) (e : EqLook)
+    (fuel E Ed : Nat) (j : Job) : Tally :=
+  match j.state.finish with
+  | some (P, d) => exploreDataS K.dead potD K.ch Ed P fuel j.bits d
+  | none =>
+    if K.chk j.state then 0
+    else exploreTextQ K fuel F prm e E Ed j.bits (j.state.done, qOf prm j.state.done) j.state
+
+/-- `jobValQ` with the checks and tables shared among siblings (`exploreTextS`,
+`Chaitin.U2.jobValS_eq`). -/
+def jobValS (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook) (fuel E Ed : Nat)
     (j : Job) : Tally :=
   match j.state.finish with
   | some (P, d) => exploreDataS K.dead potD K.ch Ed P fuel j.bits d
   | none =>
     if K.chk j.state then 0
-    else exploreTextQ K fuel F prm E Ed j.bits (j.state.done, qOf prm j.state.done) j.state
-
-/-- `jobValQ` with the checks and tables shared among siblings (`exploreTextS`,
-`Chaitin.U2.jobValS_eq`). -/
-def jobValS (K : Parts BTable) (F : Array Nat) (prm : DBParams) (fuel E Ed : Nat) (j : Job) :
-    Tally :=
-  match j.state.finish with
-  | some (P, d) => exploreDataS K.dead potD K.ch Ed P fuel j.bits d
-  | none =>
-    if K.chk j.state then 0
-    else exploreTextS K fuel F prm E Ed j.bits (j.state.done, qOf prm j.state.done) j.state
+    else exploreTextS K fuel F prm e E Ed j.bits (j.state.done, qOf prm j.state.done)
+      (Thunk.mk fun _ => eqGraph prm j.state.done) j.state
 
 /-- The tally of a job with the default instance of the combined explorer. -/
 def u2JobVal (fuel E Ed : Nat) (j : Job) : Tally :=
-  jobValS u2Parts slTable dbDefault fuel E Ed j
+  jobValS u2Parts slTable dbDefault eqDefault fuel E Ed j
 
 /-- The weights of the jobs `a` to `a + n - 1`: what a slice certificate states. -/
 def u2ChunkSum (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : Weights :=
