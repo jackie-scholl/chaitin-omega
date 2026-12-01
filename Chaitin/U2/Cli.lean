@@ -239,7 +239,9 @@ def estimateReport (r n shift fuel threads workers : Nat) (jobs : Array Job)
   let { order, strata, done := res, going := censored } := smp
   let unfinished := censored.size
   let scale := jobs.map fun j => 2 ^ (min j.bits shift)
-  let lo0 := (Array.range jobs.size).foldl (fun a i => a + scale[i]! * px[i]!.2.lo potD) 0
+  -- `lo` in units of `1 / potD`, rounded down once at the end, not once per job.
+  let lo0S := (Array.range jobs.size).foldl (fun a i => a + scale[i]! * px[i]!.2.loS potD) 0
+  let lo0 := lo0S / potD
   -- The quantities: full-depth `y` against the proxy `x`, per job.
   -- The width of the charges of the open text and the data leaves, in units of `1 / potD`.
   let wid (t : Tally) : Nat := t.text + t.dhi - t.dlo
@@ -248,7 +250,7 @@ def estimateReport (r n shift fuel threads workers : Nat) (jobs : Array Job)
   let qs : Array (String × Bool × (Nat → Nat → Tally → Float) × (Nat → Float)) := #[
     ("time", true, fun _ ns _ => ns.toFloat, fun j => px[j]!.1.toFloat),
     ("lo", false, fun j _ t =>
-      Float.ofInt ((t.lo potD : Int) - (scale[j]! * px[j]!.2.lo potD : Nat)), fun _ => 0),
+      Float.ofInt ((t.loS potD : Int) - (scale[j]! * px[j]!.2.loS potD : Nat)) / potF, fun _ => 0),
     ("charges", true, fun _ _ t => (wid t).toFloat / potF,
       fun j => (scale[j]! * wid px[j]!.2).toFloat / potF),
     ("undec", true, fun _ _ t => t.undec.toFloat, fun j => (scale[j]! * px[j]!.2.undec).toFloat),
@@ -280,7 +282,7 @@ def estimateReport (r n shift fuel threads workers : Nat) (jobs : Array Job)
   let gap := es[4]!
   IO.println s!"estimated gap: {ci gap 1 0} / 2^{n}"
   IO.println s!"  open text and data leaves {fmtF es[2]!.val 0}, undecided after {fuel} steps {fmtF es[3]!.val 0}"
-  let loEst := lo0 + (max (0 : Float) es[1]!.val).round.toUInt64.toNat
+  let loEst := (lo0S + (max (0 : Float) (es[1]!.val * potF)).round.toUInt64.toNat) / potD
   IO.println s!"lo: at least {lo0} / 2^{n} (exact: the lower bound at {r - shift} text bits, scaled), estimated {loEst} ± {fmtF (1.96 * es[1]!.var.sqrt) 0} (95%)"
   let bitsAt (gp : Float) : Nat := n - (if gp ≤ 1 then 0 else gp.log2.ceil.toUInt64.toNat)
   let sg := 1.96 * gap.var.sqrt
