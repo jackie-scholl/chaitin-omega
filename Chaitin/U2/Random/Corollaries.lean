@@ -12,6 +12,9 @@ theorem (`mlRandom_iff_K`), the bits of `Ω_U2` are not computable (`binBit_Ω_U
 `Ω_U2` is irrational (`Ω_U2_irrational`) and not dyadic (`Ω_U2_ne_dyadic`), the
 floor bounds of `binPrefix Ω_U2` are strict (`bitsVal_binPrefix_Ω_U2_lt`), and `binBit Ω_U2` is
 the only binary expansion of `Ω_U2` (`bitsValue_binBit_Ω_U2`, `eq_binBit_Ω_U2_of_bitsValue`).
+From `Chaitin.Computability.ChaitinBound`: the bits of `Ω_U2` decide halting
+(`exists_partrec_halts_binPrefix_Ω_U2`, `exists_computableIn_halts_binBit_Ω_U2`), and `Ω_U2` is
+left-c.e. (`exists_computable_tendsto_Ω_U2`).
 -/
 
 @[expose] public section
@@ -52,5 +55,28 @@ theorem bitsValue_binBit_Ω_U2 : bitsValue (binBit Ω_U2) = Ω_U2 := bitsValue_b
 theorem eq_binBit_Ω_U2_of_bitsValue {b : ℕ → Bool} (h : bitsValue b = Ω_U2) : b = binBit Ω_U2 :=
   (Uf_isOptimal.eq_binBit_of_bitsValue (h.trans haltingProb_Uf.symm)).trans
     (congrArg binBit haltingProb_Uf)
+
+/-- **The first `n` bits of `Ω_U2` decide halting** on every word shorter than `n`. -/
+theorem exists_partrec_halts_binPrefix_Ω_U2 :
+    ∃ f : Word → Word →. Bool, Partrec₂ f ∧
+      ∀ n w, w.length < n → ∃ b ∈ f (binPrefix Ω_U2 n) w, (b = true ↔ Halts w) := by
+  obtain ⟨f, hf, h⟩ := Uf_isOptimal.exists_partrec_halts_binPrefix
+  refine ⟨f, hf, fun n w hw => ?_⟩
+  obtain ⟨b, hb, hb'⟩ := h n w hw
+  exact ⟨b, haltingProb_Uf ▸ hb, hb'.trans dom_Uf⟩
+
+/-- **Halting on U2 is computable from the bits of `Ω_U2`.** -/
+theorem exists_computableIn_halts_binBit_Ω_U2 :
+    ∃ g : Word → Bool, (∀ w, g w = true ↔ Halts w) ∧
+      ComputableIn {fun k => Part.some (binBit Ω_U2 k).toNat} g := by
+  obtain ⟨g, hg, hc⟩ := Uf_isOptimal.exists_computableIn_halts
+  exact ⟨g, fun w => (hg w).trans dom_Uf, haltingProb_Uf ▸ hc⟩
+
+/-- **`Ω_U2` is left-c.e.**: a computable increasing sequence of dyadic rationals converges to
+it. -/
+theorem exists_computable_tendsto_Ω_U2 :
+    ∃ a : ℕ → ℕ, Computable a ∧ Monotone (fun s => (a s : ℝ≥0∞) / 2 ^ s) ∧
+      Filter.Tendsto (fun s => (a s : ℝ≥0∞) / 2 ^ s) Filter.atTop (nhds Ω_U2) :=
+  haltingProb_Uf ▸ Uf_isOptimal.exists_computable_tendsto_haltingProb
 
 end Chaitin.U2

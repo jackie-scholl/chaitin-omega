@@ -136,6 +136,18 @@ info: 'Chaitin.AIT.exists_kraftChaitin_machine' depends on axioms: [propext, Cla
 info: 'Chaitin.AIT.exists_kraftChaitin_machine_re' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.AIT.exists_kraftChaitin_machine_computable' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.AIT.IsOptimal.exists_partrec_halts_binPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.AIT.IsOptimal.exists_computableIn_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.AIT.IsOptimal.exists_computable_tendsto_haltingProb' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.exists_partrec_halts_binPrefix_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.exists_computableIn_halts_binBit_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.exists_computable_tendsto_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #eval show CommandElabM Unit from do

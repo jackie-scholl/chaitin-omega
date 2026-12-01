@@ -3,6 +3,7 @@ module
 public import Chaitin.Computability.Random
 public import Chaitin.Computability.Binary
 public import Chaitin.Computability.Evaln
+public import Mathlib.Computability.RecursiveIn
 
 /-!
 # Chaitin's lower bound `K(Ω↾n) ≥ n − c`
@@ -19,6 +20,12 @@ halting word of length `< n` has been found: a missing one would add at least `2
 machine then outputs a number bigger than every output of those words, which therefore has
 no `M`-program shorter than `n`. Its domain is inside the domain of `M`, so it is prefix-free,
 and invariance gives `n ≤ K_M(Ω↾n) + c`.
+
+The same stages give two more theorems. At a late enough stage for `Ω↾n`, the words found are
+exactly the halting words shorter than `n`, so `Ω↾n` decides halting below `n`
+(`IsOptimal.exists_partrec_halts_binPrefix`), and halting is computable with an oracle for the
+bits of `Ω` (`IsOptimal.exists_computableIn_halts`). The mass found by stage `s` increases to
+`Ω`, so `Ω` is left-c.e. (`IsOptimal.exists_computable_tendsto_haltingProb`).
 -/
 
 @[expose] public section
@@ -352,6 +359,121 @@ theorem exists_le_K_binPrefix_add :
   calc (n : ℕ∞) ≤ K M z := hK
     _ ≤ K hM.chaitinM z + c := hc z
     _ ≤ x.length + c := by gcongr; exact K_le_length (Part.mem_bind_iff.2 ⟨_, hx, hz⟩)
+
+/-! ## The bits of `Ω` decide halting -/
+
+/-- On `p` and `w`, search a late enough stage for `p` and say whether `w` was found by then. -/
+private noncomputable def haltsBelow (p w : List Bool) : Part Bool :=
+  (rfindB (fun q s => hM.stageOK q.1 q.2 s) (p.length, bitsVal p)).map fun s =>
+    (hM.found s).any fun v => decide (v = w)
+
+private theorem haltsBelow_partrec : Partrec₂ hM.haltsBelow := by
+  refine Partrec.map ((rfindB_partrec (Primrec₂.to_comp ?_)).comp
+    (by primrec : Primrec fun q : List Bool × List Bool => (q.1.length, bitsVal q.1)).to_comp)
+    (Primrec₂.to_comp ?_)
+  · unfold stageOK; primrec
+  · primrec
+
+open Classical in
+private theorem haltsBelow_eq {n : ℕ} {w : List Bool} (hw : w.length < n) :
+    hM.haltsBelow (binPrefix (haltingProb M) n) w = Part.some (decide (M w).Dom) := by
+  obtain ⟨s0, hs0⟩ := hM.exists_stage n
+  obtain ⟨s, hs, hspec⟩ := exists_mem_rfindB
+    (b := fun q s => hM.stageOK q.1 q.2 s) (a := (n, binFloor (haltingProb M) n)) hs0
+  refine Part.eq_some_iff.2 ?_
+  rw [haltsBelow, length_binPrefix, bitsVal_binPrefix hM.haltingProb_lt_one n]
+  convert Part.mem_map _ hs using 1
+  refine Bool.eq_iff_iff.2 ?_
+  simp only [decide_eq_true_eq, List.any_eq_true, exists_eq_right]
+  exact ⟨fun h => hM.mem_found_of_stageOK hspec h hw, hM.halts_of_mem_found⟩
+
+/-- **The first `n` bits of `Ω` decide halting** on every word shorter than `n`. -/
+theorem exists_partrec_halts_binPrefix :
+    ∃ f : List Bool → List Bool →. Bool, Partrec₂ f ∧
+      ∀ n w, w.length < n → ∃ b ∈ f (binPrefix (haltingProb M) n) w, (b = true ↔ (M w).Dom) := by
+  classical
+  refine ⟨hM.haltsBelow, hM.haltsBelow_partrec, fun n w hw => ⟨_, ?_, decide_eq_true_iff⟩⟩
+  rw [hM.haltsBelow_eq hw]
+  exact Part.mem_some _
+
+attribute [local fun_prop] Primrec.unpair
+
+omit hM in
+/-- A primitive recursive function is recursive in every oracle. -/
+private theorem natRecursiveIn_of_primrec {O : Set (ℕ →. ℕ)} {f : ℕ → ℕ} (hf : Primrec f) :
+    Nat.RecursiveIn O fun n => Part.some (f n) :=
+  RecursiveIn.iff_nat.1 hf.to_comp.partrec.recursiveIn
+
+omit hM in
+/-- The prefix `b↾n`, computed with an oracle for the bits of `b`. -/
+private theorem recursiveIn_prefixOf (b : ℕ → Bool) :
+    Nat.RecursiveIn {fun k => Part.some (b k).toNat} fun n =>
+      Part.some (Encodable.encode (prefixOf b n)) := by
+  let step : ℕ → ℕ := fun r =>
+    Encodable.encode (wordOf r.unpair.1.unpair.2.unpair.2 ++ [decide (r.unpair.2 = 1)])
+  have hstep : Nat.RecursiveIn {fun k => Part.some (b k).toNat} fun q =>
+      Part.some (step (Nat.pair q (b q.unpair.2.unpair.1).toNat)) := by
+    refine (Nat.RecursiveIn.comp (natRecursiveIn_of_primrec (by primrec : Primrec step))
+      (Nat.RecursiveIn.pair (natRecursiveIn_of_primrec Primrec.id)
+      (Nat.RecursiveIn.comp (.oracle _ rfl) (natRecursiveIn_of_primrec
+        (by primrec : Primrec fun q : ℕ => q.unpair.2.unpair.1))))).of_eq fun q => ?_
+    simp [Seq.seq]
+  have hpre := Nat.RecursiveIn.prec Nat.RecursiveIn.zero hstep
+  refine (Nat.RecursiveIn.comp hpre (natRecursiveIn_of_primrec
+    (Primrec₂.natPair.comp (Primrec.const 0) Primrec.id))).of_eq fun n => ?_
+  simp only [Part.bind_eq_bind, Part.bind_some, Nat.unpair_pair, id_eq]
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change Part.bind _ _ = _
+    rw [ih, Part.bind_some, prefixOf_succ]
+    simp [step, wordOf, Encodable.encodek]
+
+/-- **Halting is computable from the bits of `Ω`.** -/
+theorem exists_computableIn_halts :
+    ∃ g : List Bool → Bool, (∀ w, g w = true ↔ (M w).Dom) ∧
+      ComputableIn {fun k => Part.some (binBit (haltingProb M) k).toNat} g := by
+  classical
+  refine ⟨fun w => decide (M w).Dom, fun w => decide_eq_true_iff, ?_⟩
+  let O : Set (ℕ →. ℕ) := {fun k => Part.some (binBit (haltingProb M) k).toNat}
+  let G : ℕ → Part ℕ := fun r => Part.bind (Encodable.decode (α := List Bool) r.unpair.1) fun w =>
+    (hM.haltsBelow (wordOf r.unpair.2) w).map Encodable.encode
+  have hG : Nat.RecursiveIn O G := by
+    refine RecursiveIn.iff_nat.1 (Partrec.recursiveIn ?_)
+    refine Partrec.bind (Computable.ofOption (by primrec : Primrec fun r : ℕ =>
+      Encodable.decode (α := List Bool) r.unpair.1).to_comp) ?_
+    exact Partrec.map (hM.haltsBelow_partrec.comp
+      ((by primrec : Primrec fun r : ℕ => wordOf r.unpair.2).to_comp.comp Computable.fst)
+      Computable.snd) (Computable.encode.comp Computable.snd).to₂
+  refine (Nat.RecursiveIn.comp hG (Nat.RecursiveIn.pair (natRecursiveIn_of_primrec Primrec.id)
+    (Nat.RecursiveIn.comp (recursiveIn_prefixOf (binBit (haltingProb M)))
+      (natRecursiveIn_of_primrec (by primrec : Primrec fun n : ℕ =>
+        ((Encodable.decode (α := List Bool) n).getD []).length + 1))))).of_eq fun n => ?_
+  rcases hd : Encodable.decode (α := List Bool) n with _ | w
+  · simp [G, hd, Seq.seq]
+  · have h := hM.haltsBelow_eq (Nat.lt_succ_self w.length)
+    simp only [binPrefix] at h
+    simp [G, hd, Seq.seq, wordOf, Encodable.encodek, h]
+
+/-! ## `Ω` is left-c.e. -/
+
+private theorem foundMass_div (s : ℕ) :
+    (hM.foundMass s : ℝ≥0∞) / 2 ^ s = ∑ w ∈ (hM.found s).toFinset, weight w := by
+  rw [foundMass_eq, mul_comm, ENNReal.mul_div_cancel_right (pow_ne_zero _ two_ne_zero)
+    (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)]
+
+/-- **`Ω` is left-c.e.**: a computable increasing sequence of dyadic rationals converges to it. -/
+theorem exists_computable_tendsto_haltingProb :
+    ∃ a : ℕ → ℕ, Computable a ∧ Monotone (fun s => (a s : ℝ≥0∞) / 2 ^ s) ∧
+      Filter.Tendsto (fun s => (a s : ℝ≥0∞) / 2 ^ s) Filter.atTop (nhds (haltingProb M)) := by
+  classical
+  have hmono : Monotone (fun s => (hM.foundMass s : ℝ≥0∞) / 2 ^ s) := fun s t hst => by
+    simp only [foundMass_div]
+    exact Finset.sum_le_sum_of_subset fun w hw =>
+      List.mem_toFinset.2 (hM.found_mono hst (List.mem_toFinset.1 hw))
+  refine ⟨hM.foundMass, hM.foundMass_primrec.to_comp, hmono, ?_⟩
+  convert tendsto_atTop_iSup hmono
+  simp only [foundMass_div, hM.iSup_foundWeight]
 
 end IsOptimal
 
