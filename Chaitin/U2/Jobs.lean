@@ -40,9 +40,10 @@ def Job.dropBits (j : Job) (n : Nat) : Job := { j with bits := j.bits - n }
 budget at `deadCap` can close at it: reading loops that count a register up, for one. -/
 def deadRetryCap : Nat := 8
 
-/-- A dead check, cheapest first: `deadFrom` at the cap `cap` with the budget `budget`; where that
-fails and `retry` holds, at `deadRetryCap`; and where that fails too and `rel` holds, the
-relational check `aDeadWith` at the cap `rcap` with the budget `rbudget`. -/
+/-- A dead check: `deadFrom` at the cap `cap` with the budget `budget`; where that fails and
+`retry` holds, at `deadRetryCap`; and where that fails too and `rel` holds, the relational check
+`aDeadWith` at the cap `rcap` with the budget `rbudget`. Running `deadRetryCap` first is no
+faster. -/
 def deadWith (cap budget : Nat) (retry rel : Bool) (rcap rbudget : Nat) : DeadCheck :=
   fun P pc regs =>
     deadFrom P cap budget pc regs || (retry && deadFrom P deadRetryCap budget pc regs) ||
