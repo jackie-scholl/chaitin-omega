@@ -1,6 +1,6 @@
 # Chaitin Ω in Lean
 
-Lean 4.36 + Mathlib v4.36.0. The toolchain is in `~/.elan/bin`, which is not on `PATH` by default:
+Lean 4 + Mathlib, at the versions in `lean-toolchain` and the Mathlib `rev` in `lakefile.toml`. The toolchain is in `~/.elan/bin`, which is not on `PATH` by default:
 prefix commands with `export PATH=$HOME/.elan/bin:$PATH;`.
 
 **Time limit: never, ever run a command that can take more than 3 minutes without explicit
@@ -48,7 +48,8 @@ with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean
 - `lake comparator --inadvisably-no-sandbox` (no sandbox on macOS) checks the project's headline
   theorems against `Challenge.lean`, which imports only Mathlib (`comparator.json` lists them).
   When a headline statement or a definition it uses changes, update `Challenge/` to match and
-  rerun it. A theorem added to `comparator.json` needs its axioms pinned in `Statements.lean`,
+  rerun it. With `lake --dir DIR`, add `--config DIR/comparator.json` (absolute path), or it reads
+  the `comparator.json` of the shell's directory. A theorem added to `comparator.json` needs its axioms pinned in `Statements.lean`,
   which `lake build` checks.
 - Commit after every tested change: once `lake build` and `lake test` (the tests in
   `ChaitinTest/` and `ChaitinFileTest/`) succeed, and `lake lint` if declarations changed, commit
@@ -72,7 +73,8 @@ with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean
   `BState.feedProg` go through hand copies in `Chaitin/U2/Random/Copies.lean` (an iteration,
   and `decode₂` in place of a dependent `if`), which the build checks against the originals
   with `*_eq` lemmas there. Update those copies to match, and the challenge's hand copy of both
-  files, `Challenge/Core.lean` (`lake build ComparatorTest` fails until it matches), and fix
+  files, `Challenge/Core.lean` (`ChaitinFileTest/Challenge.lean`, run by `lake test`, and `lake build ComparatorTest` fail
+  until it matches), and fix
   whatever of these breaks. If the
   change alters an expected test value, derive the new value by hand; never just copy what the
   code now gives.
