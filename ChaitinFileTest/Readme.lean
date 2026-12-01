@@ -1,5 +1,6 @@
 import Certificates
 import Chaitin.Cli
+import Chaitin.U2.FixedBits
 
 /-!
 # The docs state the certified bounds and the recorded runs
@@ -10,11 +11,13 @@ the docs state:
 
 * each certificate below as it is: the cells `| lo/2^r | hi/2^r | gap | precision | fixed bits |`
   of its row in `docs/RESULTS.md`, every number derived from the theorem's statement (read from
-  its type, not recomputed), and the bits of the `binPrefix Ω_U2` theorems;
+  its type, not recomputed), with `bitString_binPrefix_Ω_U2` applied to it so that the fixed bits
+  are bits of `Ω_U2`, and the bits of the `binPrefix Ω_U2` theorems;
 * each recorded `u2-run R`: that the file is the run's output (its precision line is the one the
   bounds give, with the default settings and no timing), that `docs/RESULTS.md` has its row, and
-  for depth 72 that `README.md` states its bounds, precision and fixed bits, and that those bits
-  begin with those of `Ω_U2_pre_40`;
+  for depth 72 that `README.md` states its bounds, precision and fixed bits (`Cli.fixedBits`, the
+  first bits of `Ω_U2` by `bitString_binPrefix_Ω_U2_jobs`), and that those bits begin with those
+  of `Ω_U2_pre_40`;
 * the recorded `u2-table 75`: no undecided length, Table 2 up to 61 bits, the rows of the exact
   counts from 62 bits, and the most `=` executions.
 
@@ -65,9 +68,16 @@ def cells (r lo hi : Nat) : String :=
   s!"| `{lo}/2^{r}` | `{hi}/2^{r}` | {hi - lo} | {Cli.precision r lo hi} | \
     {Cli.sharedBits r lo hi} |"
 
-/-- The cells of a certificate's table row. -/
+/-- The cells of a certificate's table row, after checking that `bitString_binPrefix_Ω_U2`
+applies to the certificate, so that its fixed bits are the first bits of `Ω_U2`. -/
 def row (thm : Name) : MetaM String := do
   let (r, lo, hi) ← boundsOf thm
+  let pf ← mkAppM ``bitString_binPrefix_Ω_U2 #[mkConst thm]
+  let want ← mkEq (← mkAppM ``Cli.bitString #[← mkAppM ``binPrefix #[mkConst ``Ω_U2,
+    ← mkAppM ``Cli.sharedBits #[toExpr r, toExpr lo, toExpr hi]]])
+    (← mkAppM ``Cli.fixedBits #[toExpr r, toExpr lo, toExpr hi])
+  unless ← isDefEq (← inferType pf) want do
+    throwError "{thm}: bitString_binPrefix_Ω_U2 gives {← inferType pf}"
   return cells r lo hi
 
 /-- The bits of a theorem `binPrefix Ω_U2 k = numeral k N`. -/
@@ -129,8 +139,7 @@ def checkRun (r : Nat) (readme results : String) (missing : Array String) :
     | _ => throwError "{file}: not a bounds line: {l}"
   let mut missing := missing
   let k := Cli.sharedBits r lo hi
-  let bits := Cli.binString lo (2 ^ r) k
-  let zeros := (bits.toList.takeWhile (· == '0')).length
+  let bits := Cli.fixedBits r lo hi
   let inFile := [s!"# Command: lake exe omega u2-run {r} --cache none ",
     s!"\n  gap {hi - lo} / 2^{r}: ", "\n" ++ Cli.sharedLine r lo hi ++ "\n",
     s!"\n  by Ω_U2_bounds_jobs (in Chaitin.U2) on u2JobsFrom 1000 (u2Thresh {r} {r}) \
@@ -145,7 +154,8 @@ def checkRun (r : Nat) (readme results : String) (missing : Array String) :
     unless pre40.isPrefixOf bits do
       missing := missing.push s!"{file}: bits not those of Ω_U2_pre_40"
     for t in [s!"`{lo}/2^{r} ≤ Ω_U2 ≤ {hi}/2^{r}`", s!"precision {Cli.precision r lo hi}",
-        s!"the first {k} bits ({k - zeros} significant): `0.{bits}`"] do
+        s!"the first {k} bits ({Cli.significantBits r lo hi} significant): `0.{bits}`",
+        "`bitString_binPrefix_Ω_U2_jobs`"] do
       unless has readme t do missing := missing.push s!"README.md: {t}"
     let t := s!"The {k} bits fixed by the interval of `omega u2-run {r}`"
     unless has results t do missing := missing.push s!"docs/RESULTS.md: {t}"
@@ -203,10 +213,8 @@ def check : MetaM Unit := do
     let s ← preBits thm
     unless has results s do missing := missing.push s!"{thm}: {s}"
   let (r, lo, hi) ← boundsOf ``Ω_U2_bounds_56
-  let k := Cli.sharedBits r lo hi
-  let zeros := ((Cli.binString lo (2 ^ r) k).toList.takeWhile (· == '0')).length
-  let t := s!"`Ω_U2_bounds_56` has precision {Cli.precision r lo hi} and fixes {k} bits \
-    ({k - zeros} significant)"
+  let t := s!"`Ω_U2_bounds_56` has precision {Cli.precision r lo hi} and fixes \
+    {Cli.sharedBits r lo hi} bits ({Cli.significantBits r lo hi} significant)"
   unless has readme t do missing := missing.push s!"README.md: {t}"
   for r in runDepths do
     missing ← checkRun r readme results missing

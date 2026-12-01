@@ -2,7 +2,8 @@ module
 
 /-!
 Helpers for the commands of `omega` (`Chaitin/U2/Cli.lean`): number formatting, the argument
-parser driven by a command table, timing, and a worker pool with a deadline. Untrusted: the
+parser driven by a command table, timing, and a worker pool with a deadline. Untrusted, except
+`fixedBits`, the bits of `Ω_U2` that bounds fix (`Chaitin.U2.bitString_binPrefix_Ω_U2`): the
 parallel run of the proved bounds function is in `Chaitin.U2.ParRun`.
 -/
 
@@ -14,9 +15,49 @@ namespace Chaitin.Cli
 def binString (n d k : Nat) : String :=
   String.ofList ((List.range k).map fun i => if (n * 2 ^ (i + 1) / d) % 2 = 1 then '1' else '0')
 
-/-- The leading bits that `lo / 2^n` and `hi / 2^n` share. -/
-def sharedBits (n lo hi : Nat) : Nat :=
-  ((List.range (n + 1)).takeWhile fun j => lo * 2 ^ j / 2 ^ n = hi * 2 ^ j / 2 ^ n).length - 1
+/-- A word as a string of `0`s and `1`s. -/
+def bitString (w : List Bool) : String := String.ofList (w.map fun b => if b then '1' else '0')
+
+/-- The leading bits that `lo / 2^n` and `hi / 2^n` share: the largest `k ≤ n` with
+`lo / 2^(n-k) = hi / 2^(n-k)`, or `0` if there is none. -/
+def sharedBits (n lo hi : Nat) : Nat := go n
+where
+  /-- The largest `k ≤ j` with `lo / 2^(n-k) = hi / 2^(n-k)`, or `0`. -/
+  go : Nat → Nat
+    | 0 => 0
+    | j + 1 => if lo / 2 ^ (n - (j + 1)) = hi / 2 ^ (n - (j + 1)) then j + 1 else go j
+
+theorem sharedBits_go_le (n lo hi : Nat) : ∀ j, sharedBits.go n lo hi j ≤ j
+  | 0 => Nat.le_refl 0
+  | j + 1 => by
+    have := sharedBits_go_le n lo hi j
+    simp only [sharedBits.go]
+    split <;> omega
+
+theorem sharedBits_go_spec (n lo hi : Nat) : ∀ j, sharedBits.go n lo hi j = 0 ∨
+    lo / 2 ^ (n - sharedBits.go n lo hi j) = hi / 2 ^ (n - sharedBits.go n lo hi j)
+  | 0 => .inl rfl
+  | j + 1 => by
+    simp only [sharedBits.go]
+    split
+    · exact .inr ‹_›
+    · exact sharedBits_go_spec n lo hi j
+
+theorem sharedBits_le (n lo hi : Nat) : sharedBits n lo hi ≤ n := sharedBits_go_le n lo hi n
+
+/-- The shared bits are `0`, or `lo` and `hi` agree on that many of their `n` bits. -/
+theorem sharedBits_spec (n lo hi : Nat) : sharedBits n lo hi = 0 ∨
+    lo / 2 ^ (n - sharedBits n lo hi) = hi / 2 ^ (n - sharedBits n lo hi) :=
+  sharedBits_go_spec n lo hi n
+
+/-- The leading bits that `lo / 2^n` and `hi / 2^n` share, as a string. Bounds
+`lo / 2^n ≤ Ω_U2 ≤ hi / 2^n` make them the first bits of `Ω_U2`
+(`Chaitin.U2.bitString_binPrefix_Ω_U2`). -/
+def fixedBits (n lo hi : Nat) : String := binString lo (2 ^ n) (sharedBits n lo hi)
+
+/-- The fixed bits after the leading zeros of `fixedBits n lo hi`. -/
+def significantBits (n lo hi : Nat) : Nat :=
+  sharedBits n lo hi - ((fixedBits n lo hi).toList.takeWhile (· == '0')).length
 
 /-- `x` with `d` decimals (negative numbers print as 0). -/
 def fmtF (x : Float) (d : Nat := 2) : String :=
@@ -35,10 +76,7 @@ def precision (n lo hi : Nat) : String :=
 /-- The line that gives the precision of `lo / 2^n` and `hi / 2^n`, how many leading bits they
 share, and how many of those come after the leading zeros. -/
 def sharedLine (n lo hi : Nat) : String :=
-  let k := sharedBits n lo hi
-  let bits := binString lo (2 ^ n) k
-  let zeros := (bits.toList.takeWhile (· == '0')).length
-  s!"  precision -log2(hi - lo) = {precision n lo hi}; the endpoints share {k} leading bits, {k - zeros} significant: 0.{bits}"
+  s!"  precision -log2(hi - lo) = {precision n lo hi}; the endpoints share {sharedBits n lo hi} leading bits, {significantBits n lo hi} significant: 0.{fixedBits n lo hi}"
 
 /-- Cut the jobs into about `k` contiguous slices `(start, count)` of similar cost. -/
 def cutSlices (costs : Array Nat) (k : Nat) : Array (Nat × Nat) := Id.run do

@@ -11,8 +11,8 @@ without a proof of non-halting.
   bound `Ω_U2` (`Ω_U2_bounds_jobs`); the run is recorded in
   [`docs/runs/u2-run-72.txt`](docs/runs/u2-run-72.txt). Precision is `-log2(hi - lo)`, the width
   of the interval in bits. The interval fixes the first 53 bits (50 significant):
-  `0.00010000000100001010011101110000111110100101101111001`. They begin with all 40 bits the
-  paper claims.
+  `0.00010000000100001010011101110000111110100101101111001`, which are the first bits of `Ω_U2`
+  by `bitString_binPrefix_Ω_U2_jobs`. They begin with all 40 bits the paper claims.
 * **Certificates** (Lean theorems) go to depth 56: `Ω_U2_bounds_56` has precision 44.85 and
   fixes 44 bits (41 significant). `Ω_U2_pre_44` states those 44 bits as a theorem about
   `binPrefix Ω_U2 44`, and `Ω_U2_pre_40` states that the first 40 are the 40 the paper claims.

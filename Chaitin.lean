@@ -67,6 +67,7 @@ public import Chaitin.U2.Random.Computable
 public import Chaitin.U2.Random.MartinLof
 public import Chaitin.U2.Random.Corollaries
 public import Chaitin.U2.Digits
+public import Chaitin.U2.FixedBits
 public import Chaitin.U2.DataBound
 public import Chaitin.U2.DataBoundSound
 public import Chaitin.U2.LowPot

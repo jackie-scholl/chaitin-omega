@@ -1,5 +1,6 @@
 import Chaitin.U2.BestSound
 import Chaitin.U2.Digits
+import Chaitin.U2.FixedBits
 import Chaitin.U2.HaltsAt
 import Certificates.KernelExamples
 
@@ -160,6 +161,18 @@ info: 'Chaitin.U2.binPrefix_Ω_U2_of_bounds' depends on axioms: [propext, Classi
 -/
 #guard_msgs in
 #print axioms binPrefix_Ω_U2_of_bounds
+
+/--
+info: 'Chaitin.U2.bitString_binPrefix_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms bitString_binPrefix_Ω_U2
+
+/--
+info: 'Chaitin.U2.bitString_binPrefix_Ω_U2_jobs' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms bitString_binPrefix_Ω_U2_jobs
 
 /--
 info: 'Chaitin.U2.Ω_U2_pre_20' depends on axioms: [propext, Classical.choice, Quot.sound]

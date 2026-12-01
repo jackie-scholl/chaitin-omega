@@ -10,8 +10,10 @@ theorems, and the numbers from runs against the recorded outputs.
 * *Depth `r`*: every program text of up to `r` bits is explored.
 * *Precision*: `-log2(hi - lo)` of the bounds, the width of the interval in bits. It is the
   headline measure: it moves with every improvement, while the count of fixed bits jumps.
-* *Fixed bits*: the leading bits that `lo` and `hi` share. `Ω_U2` starts with 3 zeros (`%` has 4
-  bits), so the *significant* bits are the fixed bits after them, 3 fewer.
+* *Fixed bits*: the leading bits that `lo` and `hi` share (`Chaitin.Cli.sharedBits`, printed by
+  `Chaitin.Cli.fixedBits`); they are the first bits of `Ω_U2` (`bitString_binPrefix_Ω_U2`).
+  `Ω_U2` starts with 3 zeros (`%` has 4 bits; `Ω_U2_pre_20`), so the *significant* bits are the
+  fixed bits after them, 3 fewer.
 
 ## The machine U2
 
@@ -191,7 +193,9 @@ Its certificates are in `Examples`, and `Ω_U2_bounds_36` in `BestExamples` (whi
 ### Fixed bits
 
 `binPrefix_Ω_U2_of_bounds` (`Chaitin/U2/Digits.lean`) turns bounds whose first `k` bits agree
-into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of `Ω_U2`. `Examples` applies it
+into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of `Ω_U2`. `bitString_binPrefix_Ω_U2`
+(`Chaitin/U2/FixedBits.lean`) applies it to the count of fixed bits in the tables, and
+`bitString_binPrefix_Ω_U2_jobs` to the output of `u2JobsFrom` that `omega u2-run` prints. `Examples` applies it
 twice:
 
 * to the kernel-checked `Ω_U2_bounds_plain_36`, giving `Ω_U2_pre_20`, `00010000000100001010`;
