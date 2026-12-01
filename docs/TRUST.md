@@ -23,29 +23,40 @@ proved `@[csimp]` lemmas that replace it with faster code.
 
 ## How a run computes its bounds
 
-A run computes `u2SliceValue` for each slice of jobs (`Chaitin/U2/ParRun.lean`, in the library).
-It orders the slice's jobs heaviest first by their upper charge (`runOrder`), evaluates them in
-parallel with `parMap` and sums them with `List.sum`.
+A run computes `u2RunSliced` on its frontier and its cut into slices (`Chaitin/U2/ParRun.lean`,
+in the library). It checks that the slices cut the jobs (`Tiles`) against `u2Jobs` itself, values
+each slice with `u2SliceValue`, unless the cache gives its value, and sums the slices. A slice's
+value orders its jobs heaviest first by their upper charge (`runOrder`), evaluates them in parallel
+with `parMap` and sums them with `List.sum`.
 
 * The order changes no sum (`Tally.sum_perm`).
 * `u2SliceValue_eq` proves that a slice's value equals its `u2ChunkSum`.
 * The slices cut the jobs in order (`Tiles`), so their sum is `u2JobsFrom … 0`
   (`u2JobsFrom_tiles`). `u2RunValue_eq` proves the same of all the jobs at once.
+* `u2RunSliced_eq` puts these together: when every value the cache gives is its slice's
+  `u2ChunkSum`, the weights of `u2RunSliced` are `u2JobsFrom … 0`, and `Ω_U2_bounds_sliced`
+  bounds `Ω_U2` by what `u2RunSliced` returns with no cached value.
+* The run computes `u2RunSliced` unfolded: it builds the thunks `u2SliceThunks`, forces them
+  one by one so as to store each finished slice in the cache, and sums the same thunks with
+  `u2RunSlicedOf`. Its frontier is `u2ChunkSplits` unfolded, `u2ChunkSplitsOf` of
+  `u2ChunkFrontier`, computed once; the cut, from measured costs, is untrusted but checked by
+  `Tiles`. So the only untrusted input to a printed result is the cache: the plan (frontier and
+  cut) and the slice values read from it.
 * Each task values its own copy of its job (`freshJob`, equal to the job by `freshJob_of_mem`),
   so that no value is shared between threads.
 
 The call that a run prints names `u2Thresh` and `u2ChunkSplits` of `Chaitin.U2`, so it
 elaborates as printed (`ChaitinTest/U2/Cli.lean` proves the one of `u2-run 40`). The output also
 gives the Lean version. `lake comparator` checks the statements of `u2RunValue_eq`,
-`u2SliceValue_eq` and `u2JobsFrom_tiles`.
+`u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq` and `Ω_U2_bounds_sliced`.
 
 ## The run cache
 
-A run keeps each finished slice's tally in a cache (see
-[`RESULTS.md`](RESULTS.md#proved-program-runs)). A value read from the cache is untrusted. A run
-that used cached values says how many, and says that its bounds are those of the theorem only if
-the cached values are right. A run that computed every slice prints the theorem's call as
-above. The recorded runs in [`runs/`](runs/) use `--cache none`, so they computed every slice.
+A run keeps its plan (the frontier and its cut) and each finished slice's tally in a cache (see
+[`RESULTS.md`](RESULTS.md#proved-program-runs)). What is read from the cache is untrusted, and it
+is the only untrusted input to a run's result. A run that used the cached plan or cached values
+says so, and says that its bounds are those of the theorem only if the cached values are right. A
+run that computed its plan and every slice prints the theorem's call as above. The recorded runs in [`runs/`](runs/) use `--cache none`, so they computed every slice.
 
 ## Chunked certificates: `u2_slice%` and `u2_total%`
 
@@ -90,7 +101,8 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
 `encIn`, `Text.toBits`, …. Then they state the headline theorems with `sorry`:
 
 * the bounds: `Ω_U2_bounds_56`, `Ω_U2_bounds_plain_20`, the soundness theorems `Ω_U2_bounds` and
-  `Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq` and `u2JobsFrom_tiles`;
+  `Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq`
+  and `Ω_U2_bounds_sliced`;
 * the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_20`;
 * Table 2 and the counts of `countU2`, and Table 2 and the partial sums of §6 up to 61 bits
   (`halts_counts_61`, `paper_partial_sums`), against the paper's data copied from
@@ -140,7 +152,8 @@ pins the output.
   read: the machine against Calude and Dinneen's description, the rest against the textbook
   notions.
 * The functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,
-  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `countU2`, `aDead`). They are holes of
+  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `countU2`, `aDead`).
+  They are holes of
   the challenge, checked by type only, so the theorems about them hold whatever they compute.
   `Ω_U2_bounds_56` and the prefixes do not mention them.
 * The theorem that `Uf` uses, `HaltsWith.unique`, which is checked by statement only.

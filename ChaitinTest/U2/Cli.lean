@@ -25,10 +25,15 @@ def cmd (name : String) : Command :=
 def parsed (name : String) (args : List String) : Option (List String) :=
   (parseArgs (cmd name) args).toOption.map (·.vals.toList)
 
-#guard parsed "u2-run" ["76"] == some ["76", "76", "0", "1000", "0", ".lake/omega-cache"]
-#guard parsed "u2-run" ["76", "70", "4"] == some ["76", "70", "4", "1000", "0", ".lake/omega-cache"]
-#guard parsed "u2-run" ["76", "--cache", "d"] == some ["76", "76", "0", "1000", "0", "d"]
-#guard parsed "u2-run" ["--cache=d=e", "76", "70"] == some ["76", "70", "0", "1000", "0", "d=e"]
+#guard parsed "u2-run" ["76"] ==
+  some ["76", "76", "0", "1000", "0", ".lake/omega-cache", "none"]
+#guard parsed "u2-run" ["76", "70", "4"] ==
+  some ["76", "70", "4", "1000", "0", ".lake/omega-cache", "none"]
+#guard parsed "u2-run" ["76", "--cache", "d"] == some ["76", "76", "0", "1000", "0", "d", "none"]
+#guard parsed "u2-run" ["--cache=d=e", "76", "70"] ==
+  some ["76", "70", "0", "1000", "0", "d=e", "none"]
+#guard parsed "u2-run" ["76", "--seconds", "60"] ==
+  some ["76", "76", "0", "1000", "0", ".lake/omega-cache", "60"]
 #guard parsed "u2-run" ["76", "--cache"] == none
 #guard parsed "u2-run" ["76", "--threads", "4"] == none
 #guard parsed "u2-run" ["76x"] == none
@@ -135,10 +140,11 @@ info: 'Chaitin.U2.CliTests.Ω_U2_bounds_run_40' depends on axioms: [propext,
 #guard_msgs in
 #print axioms Ω_U2_bounds_run_40
 
-/- With a cache, `u2-run 32 32 0 1000 3` has the plan of the test certificate, and a rerun with
-every slice in the cache, or with one missing (an interrupted run), gives the same tally, whose
-weights are `u2JobsFrom … 0` and whose bounds are the certificate's. With `slices = 0`, the
-second run reads the plan from the cache. -/
+/- With a cache, `u2-run 32 32 0 1000 3` has the plan of the test certificate, whose value is
+`u2RunSliced` with no cached slice, and a rerun with every slice in the cache, or with one missing
+(an interrupted run), gives the same tally, whose weights are `u2JobsFrom … 0` and whose bounds are
+the certificate's. A run with a spent budget computes one slice and stops, and the rerun finishes.
+The plan is kept in the cache, and read back the same. -/
 open Lean Elab Command in
 run_cmd do
   let root ← repoRoot (← getFileName)
@@ -151,16 +157,29 @@ run_cmd do
     let (some p, false) ← obtainPlan m c false | throwError "no plan"
     unless p.splits == splits && p.cuts == cuts && p.share == 3 do
       throwError "the plan of u2-run differs from the frontier and cuts of {mode.full}"
-    let (x, 0) ← runSlices m c p false | throwError "a slice came from an empty cache"
-    unless x.weights == u2JobsFrom 1000 (u2Thresh 32 32) (u2Thresh 32 0) 32 splits 0 &&
+    let (some q, true) ← obtainPlan m c false | throwError "the plan is not in the cache"
+    unless q.splits == p.splits && q.cuts == p.cuts && q.share == p.share && q.costs == p.costs do
+      throwError "the plan from the cache differs"
+    let (.done x, 0, 3) ← runSlices m c p false | throwError "a slice came from an empty cache"
+    unless some x == u2RunSliced 1000 (u2Thresh 32 32) (u2Thresh 32 0) 32 splits cuts.toList
+          (fun _ _ => none) &&
+        x.weights == u2JobsFrom 1000 (u2Thresh 32 32) (u2Thresh 32 0) 32 splits 0 &&
         (x.lo potD, x.hi potD) == (269526895, 269526898) do
       throwError "u2-run 32 gives {repr x}"
-    let (y, 3) ← runSlices m c p false | throwError "not every slice came from the cache"
+    let (.done y, 3, 0) ← runSlices m c p false | throwError "not every slice came from the cache"
     let some c := c | throwError "no cache"
     let njobs := (u2Jobs splits 32).length
-    IO.FS.removeFile (slicePath c 32 (sliceKey m splits njobs cuts[1]!.1 cuts[1]!.2))
-    let (z, 2) ← runSlices m c p false | throwError "not two slices from the cache"
-    unless y == x && z == x do throwError "the cached runs give {repr y} and {repr z}"
+    let rm (i : Nat) :=
+      IO.FS.removeFile (slicePath c 32 (sliceKey m splits njobs cuts[i]!.1 cuts[i]!.2))
+    rm 1
+    let (.done z, 2, 1) ← runSlices m c p false | throwError "not two slices from the cache"
+    rm 0
+    rm 2
+    let (.stopped 2 3, 1, 1) ← runSlices m c p false (some 0)
+      | throwError "the budget did not stop the run"
+    let (.done w, 2, 1) ← runSlices m c p false (some 0) | throwError "the rerun did not finish"
+    unless y == x && z == x && w == x do
+      throwError "the cached runs give {repr y}, {repr z}, {repr w}"
     let m0 := { m with slices := 0 }
     let (some p0, false) ← obtainPlan m0 c false | throwError "no plan"
     let (some p1, true) ← obtainPlan m0 c false | throwError "the plan is not in the cache"

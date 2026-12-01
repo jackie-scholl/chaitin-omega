@@ -16,6 +16,8 @@
     "Chaitin.U2.u2RunValue_eq",
     "Chaitin.U2.u2SliceValue_eq",
     "Chaitin.U2.u2JobsFrom_tiles",
+    "Chaitin.U2.u2RunSliced_eq",
+    "Chaitin.U2.Ω_U2_bounds_sliced",
     "Chaitin.U2.halts_table2_counts",
     "Chaitin.U2.halts_table2_20",
     "Chaitin.U2.halts_table2_24",
@@ -58,6 +60,7 @@
     "Chaitin.U2.u2Jobs",
     "Chaitin.U2.u2ChunkSum",
     "Chaitin.U2.u2SliceValue",
+    "Chaitin.U2.u2RunSliced",
     "Chaitin.U2.countU2",
     "Chaitin.U2.aDead"
   ],

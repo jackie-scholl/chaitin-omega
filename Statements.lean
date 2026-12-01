@@ -1,6 +1,7 @@
 import Certificates.Examples
 import Certificates.Paper
 import Chaitin.U2.ParRun
+import Chaitin.U2.BestSound
 import Chaitin.U2.CountCorrect
 import Chaitin.U2.Universal.Iff
 import Chaitin.U2.Universal.Acceptable
@@ -62,6 +63,10 @@ info: 'Chaitin.U2.u2RunValue_eq' depends on axioms: [propext, Classical.choice, 
 info: 'Chaitin.U2.u2SliceValue_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.u2JobsFrom_tiles' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.u2RunSliced_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.Ω_U2_bounds_sliced' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.halts_table2_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---

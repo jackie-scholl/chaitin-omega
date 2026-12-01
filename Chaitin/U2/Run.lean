@@ -4,18 +4,23 @@ public import Chaitin.U2.ParRun
 public import Chaitin.U2.ChunkGen
 
 /-!
-The plan and the slice cache that `omega u2-run` and `omega u2-chunks-best` share.
+The plan and the slice cache that `omega u2-run` and `omega u2-chunks-best` share, and the run.
 
 A plan is the frontier `u2ChunkSplits fuel R t td share` and its cut into slices of similar cost
 (`cutSlices` of each job's share of the `proxyCost` of its measured ancestor, `Measured`). With a
-number of slices given, the plan is a function of the settings; with `slices = 0`, `planSlices` picks the share and the number of slices from a
-timed prediction, and the cache keeps that choice, so that a rerun has the same plan.
+number of slices given, the plan is a function of the settings; with `slices = 0`, `planSlices`
+picks the share and the number of slices from a timed prediction. The cache keeps the plan, so that
+a rerun has the same plan without measuring the frontier again.
 
-The cache is a directory of small text files, one per finished slice, holding its `Tally` under
-a key line that names everything the value depends on: the fuel, the thresholds `E` and `Ed`,
-the depth, the frontier (its length and hash), the number of jobs, the slice's range, and the code
-(the subdirectory `codeId`). Untrusted: a value read from the cache is what a file says, and
-`u2-run` says so when it uses one.
+The cache is a directory of small text files: the plan, and one file per finished slice holding
+its `Tally` under a key line that names everything the value depends on: the fuel, the thresholds
+`E` and `Ed`, the depth, the frontier (its length and hash), the number of jobs, the slice's range,
+and the code (the subdirectory `codeId`). Untrusted: what is read from the cache is what a file
+says, and `u2-run` says so when it uses any.
+
+The run (`runSlices`) computes `u2RunSliced` (`Chaitin.U2.ParRun`) on the plan, with the slices
+read from the cache as its cached values: the thunks of `u2SliceThunks`, forced one by one and each
+stored as soon as it is done, summed by `u2RunSlicedOf`.
 -/
 
 @[expose] public section
@@ -47,36 +52,28 @@ structure Plan where
 /-- The seconds of one core that `u2-chunks-best` aims at per slice, by its prediction. -/
 def sliceSecs : Float := 60
 
-/-- A measured frontier: the jobs that `refineFrontier` measured, with their `proxyCost` and
-nanoseconds, and the frontier after `refineUniform`, each job with the cost and nanoseconds of its
-measured ancestor shared out evenly among that ancestor's jobs. -/
+/-- A measured frontier: the splits `u2ChunkSplits fuel R t td share`, computed once with the jobs
+that their `refineFrontier` measured last and the milliseconds it took, and each final job's share
+of the cost of its measured ancestor. -/
 structure Measured where
-  /-- The measured jobs. -/
+  /-- The jobs measured last. -/
   coarse : Array Job
-  /-- Their costs and nanoseconds. -/
-  cpx : Array (Nat × Nat)
+  /-- Their costs. -/
+  cost : Array Nat
+  /-- The wall milliseconds of the whole `u2ChunkFrontier`, on every hardware thread. -/
+  ms : Nat
   /-- The final frontier. -/
   splits : List (List Nat)
   /-- Its jobs' shares of the cost. -/
   costs : Array Nat
 
-/-- The frontier `u2ChunkSplits fuel R t td share` of the settings `m`, measured on every hardware
-thread (`pool`). `verbose` prints every round. -/
-def measuredFrontier (m : ChunkCert) (share : Nat) (verbose : Bool) : IO (Option Measured) := do
-  let hw ← hwThreads
-  let shift := chunkShift m.R
-  let cost := proxyCost m.fuel (u2Thresh m.R m.t) (u2Thresh m.R m.td) shift
-  let far := (← IO.monoMsNow) + 1000000000000
-  let measure (todo : Array Job) : IO (Option (Array (Nat × Nat))) := do
-    let (out, _) ← pool hw todo cost (· == 0) far far
-    return out.mapM fun o => o.map fun (ns, c) => (c, ns)
-  let report (n total big : Nat) : IO Unit := do
-    if verbose then
-      IO.println s!"{n} jobs, cost {total} at {m.R - shift} bits; splitting {big}"
-      (← IO.getStdout).flush
-  let some (sp, coarse, cpx) ← refineFrontier m.R share measure (fun _ => pure true) report
-    | return none
-  let splits := refineUniform m.R chunkFine sp
+/-- The frontier `u2ChunkSplits fuel R t td share` of the settings `m`: its splits are
+`u2ChunkSplitsOf R (u2ChunkFrontier fuel R t td share)`, which is `u2ChunkSplits` unfolded, computed
+once, and the costs come from the same `u2ChunkFrontier`. -/
+def measuredFrontier (m : ChunkCert) (share : Nat) : IO (Option Measured) := do
+  let (fr, ms) ← timed Option.isSome fun _ => u2ChunkFrontier m.fuel m.R m.t m.td share
+  let some (_, coarse, cpx) := fr | return none
+  let splits := u2ChunkSplitsOf m.R fr
   let jobs := (u2Jobs splits m.R).toArray
   let idx : Std.HashMap (List Nat) Nat := Std.HashMap.ofList (coarse.toList.map (·.path) |>.zipIdx)
   let owner (j : Job) : Nat := Id.run do
@@ -86,38 +83,37 @@ def measuredFrontier (m : ChunkCert) (share : Nat) (verbose : Bool) : IO (Option
   let owners := jobs.map owner
   let counts := owners.foldl (fun c i => c.modify i (· + 1)) (coarse.map fun _ => 0)
   let costs := owners.map fun i => cpx[i]!.1 / max 1 counts[i]!
-  return some { coarse, cpx, splits, costs }
+  return some { coarse, cost := cpx.map (·.1), ms, splits, costs }
 
 /-- The plan of `share` with `k` slices. -/
-def planOf (m : ChunkCert) (share k : Nat) (verbose : Bool) : IO (Option Plan) := do
-  let some f ← measuredFrontier m share verbose | return none
+def planOf (m : ChunkCert) (share k : Nat) : IO (Option Plan) := do
+  let some f ← measuredFrontier m share | return none
   return some { share, splits := f.splits, costs := f.costs, cuts := cutSlices f.costs k }
 
 /-- The plan of `u2-chunks-best`: `m.slices` slices for the share `m.slices`, or with
 `m.slices = 0` enough that each slice's predicted time on one core is about `sliceSecs`, for the
 share 32 or, with more than 32 slices, for the share of the first prediction. The prediction
-(untrusted) is the time of the jobs `chunkShift R` bits short times the growth of their cost from
-twice as many bits short. -/
+(untrusted) is the CPU time of the frontier's measurement (its wall time on every hardware thread,
+an overestimate since it measured the split jobs too) times the growth of the cost of the jobs
+measured last from `2 · chunkShift R` to `chunkShift R` bits short. -/
 def planSlices (m : ChunkCert) (verbose : Bool := true) : IO (Option Plan) := do
-  if m.slices != 0 then return ← planOf m m.slices m.slices verbose
+  if m.slices != 0 then return ← planOf m m.slices m.slices
   let shift := chunkShift m.R
+  let hw ← hwThreads
   let predict (f : Measured) : IO Nat := do
-    let (jobs, px) := (f.coarse, f.cpx)
-    let c1 := px.foldl (· + ·.1) 0
+    let c1 := f.cost.foldl (· + ·) 0
     let far := proxyCost m.fuel (u2Thresh m.R m.t) (u2Thresh m.R m.td) (2 * shift)
-    let c2 := (parMap far jobs.toList).foldl (· + ·) 0
+    let c2 := (parMap far f.coarse.toList).foldl (· + ·) 0
     let g := c1.toFloat / (max 1 c2).toFloat
-    let ns := px.map (·.2)
-    let cpu := (ns.foldl (· + ·) 0).toFloat * g / 1e9
+    let cpu := f.ms.toFloat * hw.toFloat * g / 1000
     let k := max 1 (cpu / sliceSecs).ceil.toUInt64.toNat
-    let big := (ns.foldl max 0).toFloat * g / 1e9
     if verbose then
-      IO.println s!"predicted CPU time {fmtF cpu 1} s (the jobs at {m.R - shift} bits times their growth {fmtF g 2} from {m.R - 2 * shift} bits; untrusted, `u2-estimate-best` measures it): {k} slices of about {fmtF (cpu / k.toFloat) 1} s; the largest measured job about {fmtF big 1} s"
+      IO.println s!"predicted CPU time {fmtF cpu 1} s (the frontier's {f.ms} ms on {hw} threads, at {m.R - shift} bits, times the growth {fmtF g 2} of its last jobs from {m.R - 2 * shift} bits; untrusted, `u2-estimate-best` measures it): {k} slices of about {fmtF (cpu / k.toFloat) 1} s"
     return k
-  let some f ← measuredFrontier m 32 verbose | return none
+  let some f ← measuredFrontier m 32 | return none
   let k ← predict f
   let (share, f) ← if k ≤ 32 then pure (32, f) else do
-    let some f ← measuredFrontier m k verbose | return none
+    let some f ← measuredFrontier m k | return none
     pure (k, f)
   let k ← if share == 32 then pure k else predict f
   return some { share, splits := f.splits, costs := f.costs, cuts := cutSlices f.costs k }
@@ -165,7 +161,7 @@ def readKeyed (p : System.FilePath) (key : String) : IO (Option String) := do
   | k :: rest => return if k == key then some ("\n".intercalate rest) else none
   | [] => return none
 
-/-- The key line of the plan of the settings `m` (with `m.slices = 0`). -/
+/-- The key line of the plan of the settings `m`. -/
 def planKey (m : ChunkCert) : String :=
   s!"u2 plan R {m.R} t {m.t} td {m.td} fuel {m.fuel} slices {m.slices}"
 
@@ -173,20 +169,43 @@ def planKey (m : ChunkCert) : String :=
 def planPath (c : Cache) (m : ChunkCert) : System.FilePath :=
   c.dir / s!"plan-R{m.R}T{m.t}D{m.td}F{m.fuel}S{m.slices}.txt"
 
-/-- The plan of `m`: with `m.slices = 0` and a cache, the share and the number of slices that the
-cache keeps (or `planSlices`, then kept), else `planSlices`. Also whether the cache gave it. -/
+/-- The text of the plan `p` in its cache file, after the key line. -/
+def planText (p : Plan) : String :=
+  let nums (l : List Nat) := " ".intercalate (l.map toString)
+  s!"share {p.share}\ncuts {nums (p.cuts.toList.flatMap fun (a, n) => [a, n])}\ncosts {nums p.costs.toList}\n" ++
+    String.join (p.splits.map fun q => s!"split {nums q}\n")
+
+/-- The numbers `a₀ n₀ a₁ n₁ …` as pairs `(a₀, n₀), (a₁, n₁), …`. -/
+def pairsOf : List Nat → List (Nat × Nat)
+  | a :: n :: r => (a, n) :: pairsOf r
+  | _ => []
+
+/-- The plan of the text `s` that `planText` wrote. -/
+def parsePlan (s : String) : Option Plan := do
+  let ls := s.splitOn "\n"
+  let field (k : String) : Option (List Nat) :=
+    (ls.findSome? fun l => (l.dropPrefix? (k ++ " ")).map (·.toString)).map numsOf
+  let [share] ← field "share" | none
+  let cs ← field "cuts"
+  let costs ← field "costs"
+  let splits := ls.filterMap fun l =>
+    if l == "split" then some [] else (l.dropPrefix? "split ").map fun r => numsOf r.toString
+  return { share, splits, costs := costs.toArray, cuts := (pairsOf cs).toArray }
+
+/-- The plan of `m`: the one the cache keeps, or else `planSlices`, then kept in the cache, so
+that a rerun neither measures the frontier again nor cuts it differently. Also whether the cache
+gave it. A plan from the cache is untrusted like a slice value: `u2-run` says so. -/
 def obtainPlan (m : ChunkCert) (cache : Option Cache) (verbose : Bool := true) :
     IO (Option Plan × Bool) := do
   let some c := cache | return (← planSlices m verbose, false)
-  if m.slices != 0 then return (← planSlices m verbose, false)
   if let some s ← readKeyed (planPath c m) (planKey m) then
-    if let [share, k] := numsOf s then
+    if let some p := parsePlan s then
       if verbose then
-        IO.println s!"the plan from the cache: the frontier for the share {share}, {k} slices"
-      return (← planOf m share k verbose, true)
+        IO.println s!"the plan from the cache: the frontier for the share {p.share}, {p.cuts.size} slices"
+      return (some p, true)
   let p ← planSlices m verbose
   if let some p := p then
-    writeAtomic (planPath c m) s!"{planKey m}\n{p.share} {p.cuts.size}\n"
+    writeAtomic (planPath c m) s!"{planKey m}\n{planText p}"
   return (p, false)
 
 /-- The key line of the slice `(a, n)` of the jobs of `splits` with the settings `m`. -/
@@ -217,36 +236,52 @@ def cachedSlices (m : ChunkCert) (c : Cache) (splits : List (List Nat)) (njobs :
 
 /-! ### The run -/
 
-/-- The value of every slice of the plan `p`, in the order of the cut, summed, and how many of
-them the cache gave. Each missing slice, in turn, is `u2SliceValue`: its jobs valued in parallel
-heaviest first and summed (its weights are its `u2ChunkSum`, `u2SliceValue_eq`), stored in the
-cache as soon as it is done. The cut tiles the jobs (`Tiles`), so the weights of the sum are
-`u2JobsFrom … 0` (`u2JobsFrom_tiles`) when no slice came from the cache. `progress` prints the
+/-- How a run of `runSlices` ended. -/
+inductive RunEnd where
+  /-- Every slice is done: the value of `u2RunSliced` on the plan. -/
+  | done (x : Tally)
+  /-- The time budget ran out with slices missing; those done are in the cache. -/
+  | stopped (done total : Nat)
+
+/-- The value of the plan `p`: `u2RunSliced` on its splits and cut, with the slices of the cache
+as its cached values (`u2RunSliced_eq`), and how many of them the cache gave, and how many were
+computed here. The thunks of `u2SliceThunks` are forced in the order of the cut, each stored in the
+cache as soon as it is done, and then summed by `u2RunSlicedOf`: that is `u2RunSliced` unfolded.
+With `deadline` (monotonic ms), it starts no slice after it, except the first one missing, so that
+each run makes progress; it then stops (`RunEnd.stopped`) without summing. `progress` prints the
 slices done. -/
-def runSlices (m : ChunkCert) (cache : Option Cache) (p : Plan) (progress : Bool) :
-    IO (Tally × Nat) := do
-  let njobs := p.costs.size
-  unless Tiles p.cuts.toList 0 njobs do throw (IO.userError "the slices do not cut the jobs")
-  let mut vals ← match cache with
+def runSlices (m : ChunkCert) (cache : Option Cache) (p : Plan) (progress : Bool)
+    (deadline : Option Nat := none) : IO (RunEnd × Nat × Nat) := do
+  let cuts := p.cuts.toList
+  let njobs := (u2Jobs p.splits m.R).length
+  unless Tiles cuts 0 njobs do throw (IO.userError "the slices do not cut the jobs")
+  let read ← match cache with
     | some c => cachedSlices m c p.splits njobs p.cuts
     | none => pure (p.cuts.map fun _ => none)
-  let cached := (vals.filter (·.isSome)).size
+  let tab : Std.HashMap (Nat × Nat) Tally :=
+    (p.cuts.zip read).foldl (fun t (c, v) => match v with | some x => t.insert c x | none => t) {}
+  let ts := u2SliceThunks m.fuel (u2Thresh m.R m.t) (u2Thresh m.R m.td) m.R p.splits cuts
+    fun a n => tab[(a, n)]?
+  let tsA := ts.toArray
+  let cached := (read.filter (·.isSome)).size
   let total := p.cuts.size
   if progress && cached > 0 then
     IO.println s!"{cached} of {total} slices from the cache"
     (← IO.getStdout).flush
   let mut done := cached
   for i in [0:total] do
-    if vals[i]!.isSome then continue
+    if read[i]!.isSome then continue
+    if let some d := deadline then
+      if done > cached && (← IO.monoMsNow) ≥ d then return (.stopped done total, cached, done - cached)
     let (a, n) := p.cuts[i]!
-    let (x, _) ← timed (·.halt == 0) fun _ =>
-      u2SliceValue m.fuel (u2Thresh m.R m.t) (u2Thresh m.R m.td) m.R p.splits a n
+    let (x, _) ← timed (·.halt == 0) fun _ => tsA[i]!.get
     if let some c := cache then writeSlice c m.R (sliceKey m p.splits njobs a n) x
-    vals := vals.set! i (some x)
     done := done + 1
     if progress then
       IO.println s!"  slice {i} done: {done} of {total}"
       (← IO.getStdout).flush
-  return (vals.foldl (fun s v => s + v.getD 0) 0, cached)
+  let some x := u2RunSlicedOf m.R p.splits cuts ts
+    | throw (IO.userError "the slices do not cut the jobs")
+  return (.done x, cached, done - cached)
 
 end Chaitin.U2.Cli
