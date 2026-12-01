@@ -92,6 +92,8 @@ def cfg (s : String) : Option Compare.Variant := (parseVariant s).toOption
 #guard ((cfg "notext,tcap=4").map fun c => (c.text, c.tcap)) == some (false, 4)
 #guard ((cfg "dbbudget=500,nodata").map fun c => (c.db.budget, c.data)) == some (500, false)
 #guard ((cfg "t=70").map (·.t)) == some (some 70)
+#guard ((cfg "eqlook=4,eqmin=3,eqmode=1").map fun c => (c.eq.depth, c.eq.min, c.eq.mode)) ==
+  some (4, 3, 1)
 #guard (cfg "nolo").isNone
 #guard (cfg "dcap=x").isNone
 #guard (cfg "dcap=1=2").isNone
@@ -107,6 +109,13 @@ example : (u2Jobs (runSplits 36 100) 36).map (({} : Compare.Variant).val 36) =
 
 example : (u2Jobs (runSplits 40 300) 40).map (({} : Compare.Variant).val 40) =
     (u2Jobs (runSplits 40 300) 40).map (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0)) := by
+  native_decide
+
+-- The unproved lower bound inside `=` only raises `lo`, and stays below the proved `hi`.
+example : (((u2Jobs (runSplits 40 300) 40).map
+      ((({ eq.depth := 4, eq.min := 3 } : Compare.Variant).val 40))).sum.lo potD,
+    ((u2Jobs (runSplits 40 300) 40).map (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum.lo
+      potD) = (68998885624, 68998885614) := by
   native_decide
 
 -- The knobs `t`, `td` and `fuel` reach the job value as its arguments.
