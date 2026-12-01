@@ -34,10 +34,10 @@ proof uses no axiom outside the list there. See `docs/TRUST.md`.
 
 Three kinds of declarations here are not definitions to compare:
 * the functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,
-  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `countU2`, `aDead`) are holes, `sorry`
-  here, listed in `definition_names`: the comparator checks only their types. The theorems
-  about them hold for the project's definitions, whatever these are; `Ω_U2_bounds_56`, the
-  prefixes, `halts_counts_61` and `paper_partial_sums` do not mention them.
+  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `countU2`, `aDead`) are
+  holes, `sorry` here, listed in `definition_names`: the comparator checks only their types.
+  The theorems about them hold for the project's definitions, whatever these are;
+  `Ω_U2_bounds_56`, the prefixes, `halts_counts_61` and `paper_partial_sums` do not mention them.
 * the theorem that a definition uses (`HaltsWith.unique`, inside `Uf`) is stated with `sorry`
   and listed in `theorem_names`, so only its statement is compared.
 * the axioms that `native_decide` adds to `Ω_U2_bounds_56` and to `countU2_61` (which
@@ -160,6 +160,26 @@ theorem u2JobsFrom_tiles {fuel E Ed R : Nat} {splits : List (List Nat)} :
     ∀ {cuts : List (Nat × Nat)} {a : Nat}, Tiles cuts a (u2Jobs splits R).length →
       u2JobsFrom fuel E Ed R splits a =
         (cuts.map fun c => u2ChunkSum fuel E Ed R splits c.1 c.2).sum := sorry
+
+/-- The slices `cuts` of the jobs, each valued as `u2SliceValue` values it unless `cached` gives its
+value, summed, or `none` when the slices do not cut the jobs (`Tiles`): what `omega u2-run`
+computes. A hole. -/
+def u2RunSliced (fuel E Ed R : Nat) (splits : List (List Nat)) (cuts : List (Nat × Nat))
+    (cached : Nat → Nat → Option Tally) : Option Tally := sorry
+
+/-- With every cached value right, the sliced run has the weights of `u2JobsFrom … 0`. -/
+theorem u2RunSliced_eq {fuel E Ed R : Nat} {splits : List (List Nat)} {cuts : List (Nat × Nat)}
+    {cached : Nat → Nat → Option Tally} {x : Tally}
+    (hc : ∀ a n y, cached a n = some y → y.weights = u2ChunkSum fuel E Ed R splits a n)
+    (h : u2RunSliced fuel E Ed R splits cuts cached = some x) :
+    x.weights = u2JobsFrom fuel E Ed R splits 0 := sorry
+
+/-- What the sliced run returns with no cached value bounds `Ω_U2`. -/
+theorem Ω_U2_bounds_sliced {fuel E Ed R : Nat} {splits : List (List Nat)}
+    {cuts : List (Nat × Nat)} {x : Tally} {lo hi : Nat}
+    (h : u2RunSliced fuel E Ed R splits cuts (fun _ _ => none) = some x)
+    (hlo : x.weights.lo potD = lo) (hhi : x.weights.hi potD = hi) :
+    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := sorry
 
 /-! ## Halting counts -/
 

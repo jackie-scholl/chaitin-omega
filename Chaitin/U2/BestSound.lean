@@ -1,6 +1,7 @@
 module
 
 public import Chaitin.U2.Best
+public import Chaitin.U2.ParRun
 public import Chaitin.U2.RelDeadSound
 public import Chaitin.U2.TextDeadSound
 public import Chaitin.U2.LowPotSound
@@ -523,5 +524,14 @@ theorem Ω_U2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : We
   rw [u2JobsFrom, List.drop_zero] at h
   subst h hlo hhi
   exact Ω_U2_bounds_of_root (by simp [potD]) hs
+
+/-- **Bounds on `Ω_U2` from what `omega u2-run` computes** with every slice computed
+(`u2RunSliced_eq`). -/
+theorem Ω_U2_bounds_sliced {fuel E Ed R : Nat} {splits : List (List Nat)}
+    {cuts : List (Nat × Nat)} {x : Tally} {lo hi : Nat}
+    (h : u2RunSliced fuel E Ed R splits cuts (fun _ _ => none) = some x)
+    (hlo : x.weights.lo potD = lo) (hhi : x.weights.hi potD = hi) :
+    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R :=
+  Ω_U2_bounds_jobs (u2RunSliced_eq (by simp) h).symm hlo hhi
 
 end Chaitin.U2

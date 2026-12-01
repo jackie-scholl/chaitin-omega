@@ -14,8 +14,10 @@ sum (`Tally.sum_perm`), and `u2RunValue_eq` proves its weights equal to `u2JobsF
 `omega u2-run` values the frontier of the chunked certificates (`u2ChunkSplits`) one slice at a
 time: `u2SliceValue` values a range of jobs as `u2RunValue` values them all, `u2SliceValue_eq`
 proves its weights equal to the slice's `u2ChunkSum`, and `u2JobsFrom_tiles` adds up the slices
-of a cut (`Tiles`) into `u2JobsFrom … 0`, so `Ω_U2_bounds_jobs` turns what the run prints into
-bounds on `Ω_U2`.
+of a cut (`Tiles`) into `u2JobsFrom … 0`. What the run computes is `u2RunSliced`: it checks the
+cut and sums the slices, each either computed or read from the cache, and `u2RunSliced_eq` proves
+its weights equal to `u2JobsFrom … 0` when every cached value is right, so `Ω_U2_bounds_jobs`
+(and `Ω_U2_bounds_sliced`) turn what the run prints into bounds on `Ω_U2`.
 -/
 
 @[expose] public section
@@ -142,6 +144,49 @@ theorem u2JobsFrom_tiles {fuel E Ed R : Nat} {splits : List (List Nat)} :
     rw [List.map_cons, List.sum_cons]
     exact u2JobsFrom_step rfl (u2JobsFrom_tiles h)
 
+theorem Tally.weights_sum (l : List Tally) : l.sum.weights = (l.map Tally.weights).sum := by
+  induction l with
+  | nil => exact Tally.weights_zero
+  | cons x l ih => rw [List.sum_cons, Tally.weights_add, ih, List.map_cons, List.sum_cons]
+
+/-- The value of each slice of `cuts`, to compute when asked: the one that `cached` gives for its
+range, or else its `u2SliceValue`. A `Thunk` keeps its value once computed, so `u2-run` computes
+each slice once, in turn, stores it in its cache, and then sums these same thunks. -/
+def u2SliceThunks (fuel E Ed R : Nat) (splits : List (List Nat)) (cuts : List (Nat × Nat))
+    (cached : Nat → Nat → Option Tally) : List (Thunk Tally) :=
+  cuts.map fun c => match cached c.1 c.2 with
+    | some x => Thunk.pure x
+    | none => Thunk.mk fun _ => u2SliceValue fuel E Ed R splits c.1 c.2
+
+/-- The sum of the values `ts` of the slices `cuts`, if the slices cut the jobs (`Tiles`). -/
+def u2RunSlicedOf (R : Nat) (splits : List (List Nat)) (cuts : List (Nat × Nat))
+    (ts : List (Thunk Tally)) : Option Tally :=
+  if Tiles cuts 0 (u2Jobs splits R).length then some (ts.map Thunk.get).sum else none
+
+/-- What `omega u2-run` computes: the slices `cuts` of the jobs of `splits`, each valued by
+`u2SliceValue` unless `cached` gives its value, summed, or `none` if the slices do not cut the
+jobs. A run with every slice computed passes `fun _ _ => none`. -/
+def u2RunSliced (fuel E Ed R : Nat) (splits : List (List Nat)) (cuts : List (Nat × Nat))
+    (cached : Nat → Nat → Option Tally) : Option Tally :=
+  u2RunSlicedOf R splits cuts (u2SliceThunks fuel E Ed R splits cuts cached)
+
+theorem u2RunSliced_eq {fuel E Ed R : Nat} {splits : List (List Nat)} {cuts : List (Nat × Nat)}
+    {cached : Nat → Nat → Option Tally} {x : Tally}
+    (hc : ∀ a n y, cached a n = some y → y.weights = u2ChunkSum fuel E Ed R splits a n)
+    (h : u2RunSliced fuel E Ed R splits cuts cached = some x) :
+    x.weights = u2JobsFrom fuel E Ed R splits 0 := by
+  unfold u2RunSliced u2RunSlicedOf at h
+  split at h
+  · rename_i ht
+    obtain rfl := Option.some.inj h
+    rw [u2JobsFrom_tiles ht, Tally.weights_sum, u2SliceThunks, List.map_map, List.map_map]
+    refine congrArg List.sum (List.map_congr_left fun c _ => ?_)
+    simp only [Function.comp_apply]
+    split
+    · next y hy => exact hc _ _ _ hy
+    · exact u2SliceValue_eq ..
+  · exact absurd h (by simp)
+
 /-! ### The frontier of the chunked certificates -/
 
 /-- The text bits that the frontier of the chunked certificates drops from a job to measure its
@@ -208,16 +253,26 @@ def refineUniform (depth fine : Nat) (splits : List (List Nat)) : List (List Nat
     splits := splits ++ more.map (·.path)
   return splits
 
+/-- The `refineFrontier` of `u2ChunkSplits`, with every job's `proxyCost` measured in parallel:
+its splits, the jobs it measured last and their costs. -/
+def u2ChunkFrontier (fuel R t td share : Nat) :
+    Option (List (List Nat) × Array Job × Array (Nat × Unit)) :=
+  let cost := proxyCost fuel (u2Thresh R t) (u2Thresh R td) (chunkShift R)
+  let measure (todo : Array Job) : Id (Option (Array (Nat × Unit))) :=
+    some (parMap (fun j => (cost j, ())) todo.toList).toArray
+  Id.run (refineFrontier R share measure (fun _ => pure true) fun _ _ _ => pure ())
+
+/-- The splits of a `u2ChunkFrontier`, refined uniformly to `chunkFine` jobs. -/
+def u2ChunkSplitsOf (R : Nat) :
+    Option (List (List Nat) × Array Job × Array (Nat × Unit)) → List (List Nat)
+  | some (splits, _, _) => refineUniform R chunkFine splits
+  | none => []
+
 /-- The frontier of the chunked certificates of `u2-chunks-best R t td` (and of `u2-run`) for
 `share` slices: `refineFrontier` with every job's `proxyCost` `chunkShift R` bits short, measured
 in parallel, then `refineUniform` to `chunkFine` jobs. Any splits give sound bounds
 (`Ω_U2_bounds_jobs`). -/
 def u2ChunkSplits (fuel R t td share : Nat) : List (List Nat) :=
-  let cost := proxyCost fuel (u2Thresh R t) (u2Thresh R td) (chunkShift R)
-  let measure (todo : Array Job) : Id (Option (Array (Nat × Unit))) :=
-    some (parMap (fun j => (cost j, ())) todo.toList).toArray
-  match Id.run (refineFrontier R share measure (fun _ => pure true) fun _ _ _ => pure ()) with
-  | some (splits, _, _) => refineUniform R chunkFine splits
-  | none => []
+  u2ChunkSplitsOf R (u2ChunkFrontier fuel R t td share)
 
 end Chaitin.U2

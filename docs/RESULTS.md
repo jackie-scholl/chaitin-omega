@@ -209,9 +209,10 @@ that the first 40 bits of `Ω_U2` are exactly these. The 53 bits fixed by the in
 
 ## Proved-program runs
 
-`omega u2-run R [t] [td] [fuel] [slices] [--cache DIR]` evaluates
-`u2JobsFrom fuel E Ed R splits 0` in the compiled binary, with the jobs in parallel. It prints
-its bounds and the call that `Ω_U2_bounds_jobs` covers. It uses the frontier and the slices of
+`omega u2-run R [t] [td] [fuel] [slices] [--cache DIR] [--seconds S]` evaluates
+`u2RunSliced`, whose weights are `u2JobsFrom fuel E Ed R splits 0` (`u2RunSliced_eq`), in the
+compiled binary, with the jobs in parallel. It prints its bounds and the call that
+`Ω_U2_bounds_jobs` covers. It uses the frontier and the slices of
 `u2-chunks-best R t td` with `slices` (`u2ChunkSplits`, `Chaitin/U2/Run.lean`).
 
 Any frontier gives the same bounds: a child on which the text check holds gives no job
@@ -231,14 +232,17 @@ The runs at depths 60 to 72, with the default settings (`t = R`, `td = 0`, fuel 
 These runs use the lower bound on open text. The same depths without it, from older code, are in
 [`HISTORY.md`](HISTORY.md).
 
-**The cache.** The run keeps each finished slice's tally in a cache, `DIR` (default
-`.lake/omega-cache`; `--cache none` turns it off). There is one file per slice, under a key line
-with the fuel, the thresholds, the depth, a hash of the frontier and the slice's range. The files
+**The cache.** The run keeps its plan (the frontier and the cut) and each finished slice's tally
+in a cache, `DIR` (default `.lake/omega-cache`; `--cache none` turns it off). There is one file
+for the plan and one per slice, under a key line with the fuel, the thresholds, the depth, a hash
+of the frontier and the slice's range. The files
 are in a subdirectory per build of `omega`, named by the Lean version and a hash of the
 executable; the executable links in all the code, so a code change starts an empty cache. An
-interrupted run resumes: a rerun computes only the missing slices. A cached value is untrusted
+interrupted run resumes: a rerun reads the plan instead of measuring the frontier again, and
+computes only the missing slices. With `--seconds S` the run starts no slice after `S` seconds,
+except the first one it computes, and exits with 2, to be rerun. A cached value is untrusted
 ([`TRUST.md`](TRUST.md#the-run-cache)). `ChaitinTest/U2/Cli.lean` checks that runs with a full
-and with a partial cache give the same tally.
+and with a partial cache, and a run stopped by its budget then rerun, give the same tally.
 
 ## Chunked certificates
 
@@ -266,8 +270,8 @@ ChaitinTest.Chunks` from the repository root) is built by `lake test`. `ChaitinT
 checks that its files are what `ChunkGen`'s templates write, and that its bounds are those of
 `omega u2-run 32`.
 
-With `slices = 0`, `u2-chunks-best` and `u2-run` keep the slice count they pick in the cache, so
-both cut the jobs the same way. When the cache holds every slice of the certificate,
+`u2-chunks-best` and `u2-run` keep the plan they pick in the cache, so both cut the jobs the same
+way. When the cache holds every slice of the certificate,
 `u2-chunks-best` prints the bounds that its build will give (untrusted).
 
 A chunked certificate and a run give the same numbers by different routes. A chunked
