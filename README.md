@@ -54,61 +54,51 @@ weight if need be.
   explorers behind them; proved-program runs, chunked certificates and the diagnostic commands;
   universality; randomness.
 * [`docs/runs/`](docs/runs/): the recorded output of the `omega` runs that results rely on, each
-  with its command, theorem and Lean version. `ChaitinFileTest/Readme.lean` checks that the
-  numbers in these documents match them.
+  with its command, theorem, Lean version and the commit `omega` was built from.
+  `ChaitinFileTest/Readme.lean` checks that the numbers in these documents match them. CI reruns
+  `u2-run 40` on every push and compares its output with `u2-run-40.txt`; the deeper runs are
+  too slow for CI, so they are rerun and refreshed when the explorer or the job value changes.
 * [`docs/HISTORY.md`](docs/HISTORY.md): results that exist only at archive tags (deeper plain
   certificates, earlier chunked certificates and explorers, the earlier machine `U`).
 
+## Reproduce the paper
+
+From the repository root, with elan installed (if `~/.elan/bin` is not on `PATH`, run
+`export PATH=$HOME/.elan/bin:$PATH` first):
+
+```
+lake exe cache get                        # Mathlib's compiled files, once
+lake build                                # checks Certificates/Paper.lean among the rest
+lake exe omega u2-table 61                # the halting counts up to 61 bits, next to Table 2
+lake exe omega u2-run 40                  # proved bounds at depth 40
+lake comparator --inadvisably-no-sandbox  # the statements against Challenge.lean (macOS)
+```
+
+`lake build` checks `halts_counts_61` (Table 2 up to 61 bits), `paper_partial_sums` (the partial
+sums of §6) and `Ω_U2_pre_40` (the paper's 40 bits). `u2-table 61` prints the same counts as a
+proved-program run, and `u2-run 40` prints bounds whose 31 fixed bits match the paper's; its
+output is [`docs/runs/u2-run-40.txt`](docs/runs/u2-run-40.txt). On Linux, `lake comparator`
+runs sandboxed by bubblewrap and needs no flag. It reads `comparator.json` from the current
+directory, so with `lake --dir DIR` add `--config DIR/comparator.json`, with `DIR` an absolute
+path.
+
 ## Building
 
-The toolchain (Lean 4.36, from `lean-toolchain`) comes from elan; if `~/.elan/bin` is not on
-`PATH`, run `export PATH=$HOME/.elan/bin:$PATH` first. Before the first build, fetch Mathlib's
-compiled files with `lake exe cache get`, or `lake build` compiles all of Mathlib.
-
-The Lean libraries and executable (see `lakefile.toml`); `lake build` builds the first five:
-
-* `Chaitin` (root `Chaitin.lean`): U2, `Chaitin/Computability` and `Chaitin/Compile`. Its
-  sub-library `ChaitinCore` is U2's Mathlib-free computational core, compiled to native code.
-* `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
-  and `u2_total%`) and the generator of their text.
-* `Certificates` (root `Certificates.lean`): the certificates in `Certificates/`.
-* `Statements`: `Statements.lean`, the solution of `lake comparator`: the proofs of the theorems
-  of `comparator.json`, with their axioms pinned; rebuilt whenever `comparator.json` changes.
-* `omega`: the executable (`Main.lean`). `lake exe omega help` lists the commands with their
-  arguments and defaults.
-* `ChaitinTest`: the tests in `ChaitinTest/`, built by `lake test`, which also builds the next
-  two.
-* `ChaitinCoreTests`: `ChaitinFileTest/Core.lean`, the checks of the core, rerun whenever
-  `lakefile.toml` changes.
-* `ChaitinReadme`: `ChaitinFileTest/Readme.lean`, the check of the numbers in `README.md` and
-  `docs/`, rerun whenever one of them changes.
-* `Challenge`: `Challenge.lean` and `Challenge/`, the headline statements over Mathlib alone, for
-  `lake comparator`; not in the default build, as its proofs are `sorry`.
-* `ComparatorTest`: `ComparatorTest.lean`, which runs the comparator on the challenge and on the
-  cases of the library `ComparatorCases` (`ComparatorCases/`), which it must reject; not in the
-  default build: `lake build ComparatorTest`.
-* `ChaitinDeep`: the slow kernel-checked certificates at depth 44 in `Certificates/Deep/`, not
-  in the default build.
-* `ChaitinChunks`: the chunked certificates that `omega u2-chunks-best` generates on demand in
-  `Certificates/Chunks/` (ignored by git; the one in the tree is the test
-  `ChaitinTest.Chunks.B32T32D0`), not in the default build:
-  `lake build Certificates.Chunks.B<R>T<t>D<td>.Total`.
-
-`lake lint` runs Batteries' environment linters (`runLinter`) on the library and the `omega`
-commands.
+The toolchain, the version in `lean-toolchain`, comes from elan; Mathlib's version is the `rev`
+in `lakefile.toml`. Before the first build, fetch Mathlib's compiled files with
+`lake exe cache get`, or `lake build` compiles all of Mathlib.
 
 Quick commands, at small depths:
 
 ```
-lake exe cache get                  # Mathlib's compiled files, once
 lake build                          # the libraries, the certificates and omega
 lake test                           # the tests
 lake lint                           # Batteries' linters
 lake build ComparatorTest           # the statements against Challenge.lean, by lake comparator
+lake exe omega help                 # the commands, with their arguments and defaults
 lake exe omega u2-table 40          # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-best 40           # the combined explorer: every bound at once, depth ≤ 40
 lake exe omega u2-run 40            # the proved bounds function at depth 40, jobs in parallel
-lake exe omega u2-headroom 40 16    # how much of the open text charge is real mass (untrusted)
 lake exe omega u2-estimate-best 72  # estimated cost and gap at depth 72 (untrusted)
 lake exe omega u2-compare 76 default nolow  # one optimization against the default, sampled
 ```
@@ -120,38 +110,67 @@ lake exe omega u2-run 72                # the headline bounds
 lake exe omega u2-best 68               # the combined explorer at depth 68
 lake exe omega u2-chunks-best 72 72 0 . # a chunked certificate, then
                                         #   lake build Certificates.Chunks.B72T72D0.Total
-lake exe omega u2-table 61              # the exact counts up to the paper's 61 bits
 lake build ChaitinDeep                  # the kernel-checked certificates at depth 44
 ```
 
 ## Layout
 
-`Chaitin.lean` imports the library; each module's docstring describes it. The library is in
-`Chaitin/`, and the rest is outside it, as in Mathlib (`Mathlib/`, `MathlibTest/`, `Archive/`):
+The libraries and the executable are declared in `lakefile.toml`; `lake build` builds the first
+five below, `lake test` builds `ChaitinTest` and the libraries it needs, and `lake lint` runs Batteries' environment
+linters (`runLinter`) on the library and the `omega` commands. Each module's docstring describes
+it. As in Mathlib (`Mathlib/`, `MathlibTest/`, `Archive/`), the library is in `Chaitin/` and the
+rest is outside it. `ChaitinFileTest/Modules.lean` checks that every module in the tree belongs
+to one of them.
 
-* `Chaitin/Computability/`: the theory that does not depend on the machine: Kraft's inequality,
-  prefix complexity, optimal machines, Martin-Löf tests and randomness.
-* `Chaitin/Compile/`: the machine-independent compiler pieces: TM2 stacks as numbers and the
-  layout of Mathlib's `PartrecToTM2` machine.
-* `Chaitin/U2/`: the machine U2, its halting counts, `Ω_U2`, the explorers that bound it with
-  their soundness proofs, and the `omega` commands (`Cli`, `Compare`).
-* `Chaitin/U2/Universal/`: universality of U2.
-* `Chaitin/U2/Random/`: randomness of `Ω_U2`.
-* `Chaitin/Cli.lean`: the argument parser, number formatting and a worker pool with a deadline.
-* `Certificates/`: the certificates (`KernelExamples`, `Examples`, `BestExamples`, `Paper`), in
-  `Certificates/Deep/` those of `ChaitinDeep`, and in `Certificates/Chunks/` the chunked ones that
-  `omega u2-chunks-best` writes (`ChaitinChunks`).
-* `Statements.lean`: the solution of `lake comparator`, with the axioms of its theorems pinned.
-* `Challenge.lean`, `Challenge/`, `comparator.json`: the headline statements over Mathlib alone,
-  and the configuration of `lake comparator`; `ComparatorTest.lean` and `ComparatorCases/`: its
-  tests.
-* `ChaitinTest/`: the tests, with their helpers in `ChaitinTest/Helpers.lean` and the small
-  chunked certificate in `ChaitinTest/Chunks/`.
-* `ChaitinFileTest/`: the tests that read `lakefile.toml`, `README.md` and `docs/`, each a
-  library of its own.
+* `Chaitin` (root `Chaitin.lean`): the theory and the explorers.
+  * `Chaitin/Computability/`: the theory that does not depend on the machine: Kraft's
+    inequality, prefix complexity, optimal machines, Martin-Löf tests and randomness.
+  * `Chaitin/Compile/`: the machine-independent compiler pieces: TM2 stacks as numbers and the
+    layout of Mathlib's `PartrecToTM2` machine.
+  * `Chaitin/U2/`: the machine U2, its halting counts, `Ω_U2`, and the explorers that bound it
+    with their soundness proofs; `Chaitin/U2/Universal/`: universality of U2;
+    `Chaitin/U2/Random/`: randomness of `Ω_U2`.
+  * `ChaitinCore`, a sub-library: U2's Mathlib-free computational core, compiled to native
+    code.
+
+  `Chaitin.lean` does not import the modules of the `omega` commands (`Chaitin.U2.Cli` and the
+  modules it and `Chaitin.U2.Study` import, such as `Compare`, `Estimate` and `Gap`), nor those
+  of `ChaitinCert`: they are in `Chaitin/U2/` but built through `omega` and `ChaitinCert`.
+  `Chaitin/Cli.lean` (the argument parser, number formatting and a worker pool with a deadline)
+  is imported by both.
+* `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
+  and `u2_total%`) and the generator of their text (`SliceCmd`, `TotalCmd`, `ChunkGen`).
+* `Certificates` (root `Certificates.lean`): the certificates in `Certificates/`
+  (`KernelExamples`, `Examples`, `BestExamples`, `Paper`).
+* `Statements`: `Statements.lean`, the solution of `lake comparator`: the proofs of the theorems
+  of `comparator.json`, with their axioms pinned; rebuilt whenever `comparator.json` changes.
+* `omega`: the executable (`Main.lean`).
+* `ChaitinTest`: the tests in `ChaitinTest/`, with their helpers in `ChaitinTest/Helpers.lean`
+  and the small chunked certificate in `ChaitinTest/Chunks/`, built by `lake test`, which also
+  builds the libraries of `ChaitinFileTest/`, each of its own so that it reruns only when the
+  files it reads change:
+  * `ChaitinCoreTests`: `ChaitinFileTest/Core.lean`, the checks of the core, which read
+    `lakefile.toml`;
+  * `ChaitinReadme`: `ChaitinFileTest/Readme.lean`, the check of the numbers, the command lines
+    and the versions stated in `README.md`, `docs/` and the docstrings of `Chaitin/`;
+  * `ChaitinChallengeCopies`: `ChaitinFileTest/Challenge.lean`, the check that the challenge's
+    copies of U2 declare what the project declares;
+  * `ChaitinModules`: `ChaitinFileTest/Modules.lean`, the check that every module belongs to a
+    library or the executable.
+* `Challenge`: `Challenge.lean` and `Challenge/`, the headline statements over Mathlib alone, and
+  `comparator.json`, the configuration of `lake comparator`; not in the default build, as its
+  proofs are `sorry`.
+* `ComparatorTest`: `ComparatorTest.lean`, which runs the comparator on the challenge and on the
+  cases of the library `ComparatorCases` (`ComparatorCases/`), which it must reject; not in the
+  default build: `lake build ComparatorTest`.
+* `ChaitinDeep`: the slow kernel-checked certificates at depth 44 in `Certificates/Deep/`, not
+  in the default build.
+* `ChaitinChunks`: the chunked certificates that `omega u2-chunks-best` writes on demand in
+  `Certificates/Chunks/` (ignored by git; the one in the tree is the test
+  `ChaitinTest.Chunks.B32T32D0`), not in the default build:
+  `lake build Certificates.Chunks.B<R>T<t>D<td>.Total`.
 * `docs/`: how results are trusted, the results, their history, and in `docs/runs/` the
   recorded `omega` runs.
-* `Main.lean`: the `omega` executable.
 
 ## References
 
@@ -194,6 +213,6 @@ lake build ChaitinDeep                  # the kernel-checked certificates at dep
 * **Mathlib.** The mathlib Community, *The Lean Mathematical Library*, Proceedings of the 9th ACM
   SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020), 367–381,
   [doi:10.1145/3372885.3373824](https://doi.org/10.1145/3372885.3373824);
-  <https://github.com/leanprover-community/mathlib4> (here `v4.36.0`). The universality proofs
+  <https://github.com/leanprover-community/mathlib4> (at the `rev` in `lakefile.toml`). The universality proofs
   build on `Turing.PartrecToTM2` (`Mathlib.Computability.TuringMachine.ToPartrec`) and
   `Turing.TM2` (`Mathlib.Computability.TuringMachine.StackTuringMachine`).

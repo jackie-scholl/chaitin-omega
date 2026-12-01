@@ -51,4 +51,27 @@ is the chunked certificate `omega2_bounds_B72T72D0` above.
 
 ## The machine U: `archive/u-final`
 
-The earlier machine `U` of Calude, Dinneen & Shu 2002 and its results.
+The earlier machine `U` of Calude, Dinneen & Shu 2002 and its results. `archive/u-final` and
+`archive/explorers-v1` are the same commit: the last one with both `U` and the earlier
+explorers.
+
+## Rejected and archived work
+
+Work that was measured or started and then not merged. Each tag keeps it as it was; none of it is
+proved, and none of it is used by a result.
+
+* `archive/eq-pot`: a sharper upper potential inside `=` (`lookPot`, summing the completions of
+  the `=` to its end), as the `u2-compare` variant `eqlook`. Unproved. Rejected on the measure:
+  +0.21, +0.06 and +0.04 precision at depths 72, 76 and 80, for 1.6, 1.2 and 1.4 times the time.
+* `archive/see-eq`: a lower bound through an unfinished `=` (`seeLo`), as the `u2-compare` knob
+  `see`. Unproved. Rejected on the measure: +1.0 precision for 10 to 43 times the time.
+* `archive/deciders-u`: `cfgDeadAt`, which follows known register values so that a jump to a
+  known label has one target, with its soundness proofs, for the deprecated machine `U`. Not
+  merged: the gap shrank from 15479.214 to 15479.201 (in units of `2^-49`), no bit changed, and
+  it would have put the deep certificates out of date.
+* `archive/d3-measure`: `omega gap-split`, which split the gap by parser state, and a command
+  that measured unproved candidate deciders (an abstract run of the finished body, a bound on
+  labels) without using them in a certificate.
+* `archive/u2-data-pot`: an untested start on a data potential for U2 (`DataPot`).
+* `archive/stash-review-domain`: a stash of import changes left from the work that made `Count`
+  use the abstract values of `Dead` (merged on `main`); nothing measured.

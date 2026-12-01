@@ -78,7 +78,7 @@ root = "Main"
 [[lean_lib]]
 name = "ChaitinTest"
 globs = ["ChaitinTest.+"]
-needs = ["ChaitinCoreTests", "ChaitinReadme", "ChaitinChallengeCopies"]
+needs = ["ChaitinCoreTests", "ChaitinReadme", "ChaitinChallengeCopies", "ChaitinModules"]
 
 # The check of the computational core, which reads the roots of `ChaitinCore` above: a library
 # of its own, so that a change to this file reruns it without rebuilding the other tests.
@@ -93,8 +93,10 @@ roots = ["ChaitinFileTest.Core"]
 needs = ["lakefile"]
 
 # The check that `README.md` and `docs/` state the certificates in the tree and the recorded runs
-# in `docs/runs/`. A library of its own, so that a change to one of these files reruns it without
-# rebuilding the other tests.
+# in `docs/runs/`, that the command lines in them and in the comments of `Chaitin/` fit the command
+# table of `omega`, and that they name the versions of `lean-toolchain` and `lakefile.toml`. A
+# library of its own, so that a change to one of these files reruns it without rebuilding the
+# other tests.
 [[input_file]]
 name = "readme"
 path = "README.md"
@@ -105,10 +107,28 @@ name = "docs"
 path = "docs"
 text = true
 
+[[input_file]]
+name = "leanToolchain"
+path = "lean-toolchain"
+text = true
+
+[[input_dir]]
+name = "chaitinSources"
+path = "Chaitin"
+text = true
+filter = {extension = ["lean"]}
+
 [[lean_lib]]
 name = "ChaitinReadme"
 roots = ["ChaitinFileTest.Readme"]
-needs = ["readme", "docs"]
+needs = ["readme", "docs", "leanToolchain", "lakefile", "chaitinSources"]
+
+# The check that every module that git tracks is built by a library or executable of this file,
+# which it reads.
+[[lean_lib]]
+name = "ChaitinModules"
+roots = ["ChaitinFileTest.Modules"]
+needs = ["lakefile"]
 
 # The check that the challenge's copies `Challenge/Core.lean` and `Challenge/Paper.lean` declare
 # what the project declares, which elaborates them from their text. A library of its own, so that

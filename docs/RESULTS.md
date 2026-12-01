@@ -29,7 +29,7 @@ constants have no leading zeros, and the data must be read exactly.
 
 ## Halting counts and Table 2
 
-`lake exe omega u2-table N` prints the halting counts per length next to Table 2, and the
+`lake exe omega u2-table maxBits` prints the halting counts per length next to Table 2, and the
 partial sums `Ω^k_{U2}`. It is a proved-program run of `countU2`:
 
 * `countU2_halts` (`Chaitin/U2/CountCorrect.lean`) proves that when `countU2` reports no
@@ -231,6 +231,13 @@ The runs at depths 60 to 72, with the default settings (`t = R`, `td = 0`, fuel 
 
 These runs use the lower bound on open text. The same depths without it, from older code, are in
 [`HISTORY.md`](HISTORY.md).
+
+Each record names the commit its `omega` was built from. CI does not rerun these: they are too
+deep for it. It reruns `u2-run 40` on every push and compares the whole output with
+[`u2-run-40.txt`](runs/u2-run-40.txt), with the running time and the Lean version removed, so a
+change to the explorer, the job value or the frontier that moves any number there fails CI.
+Such a change also moves the deeper runs: their records are stale until they are rerun and
+refreshed, commit included.
 
 **The cache.** The run keeps its plan (the frontier and the cut) and each finished slice's tally
 in a cache, `DIR` (default `.lake/omega-cache`; `--cache none` turns it off). There is one file

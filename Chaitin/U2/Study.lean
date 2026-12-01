@@ -22,8 +22,9 @@ hands to its observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
   sampled job standing for `every` jobs).
 
 Only the jobs whose index is `seed` modulo `every` run (all with `every = 1`), so that deep depths
-can be sampled; the totals are then scaled by `every`. `u2-study-time R [target]` times the jobs
-of `u2JobVal` itself. Untrusted: nothing here is a proof.
+can be sampled; the totals are then scaled by `every`.
+`u2-study-time R [cfg] [every] [seed] [target]` times the jobs of `u2JobVal` itself, or of a
+`u2-compare` configuration `cfg`. Untrusted: nothing here is a proof.
 -/
 
 @[expose] public section
