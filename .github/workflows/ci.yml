@@ -27,8 +27,8 @@ jobs:
 
       # `lake build`: the default targets (`Chaitin`, `ChaitinCert`, `Certificates`, `Statements`
       # and `omega`), then `lake test`: the library `ChaitinTest` with the tests, which needs
-      # `ChaitinCoreTests` and `ChaitinReadme`. `sorry` and the linters only warn, so `--wfail`
-      # makes the step fail on any warning.
+      # the checks of `ChaitinFileTest/` (the libraries in its `needs` in `lakefile.toml`).
+      # `sorry` and the linters only warn, so `--wfail` makes the step fail on any warning.
       - name: build and test
         run: |
           lake build --wfail

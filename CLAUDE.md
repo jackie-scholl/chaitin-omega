@@ -65,10 +65,9 @@ proved slice valuation (`ParRun.lean`); the certificate text of `u2-chunks-best`
   uncommitted work in it.
 - No `sorry` in committed code. Run `#print axioms` on new headline theorems. `native_decide` is
   fine for certificates; prefer `decide` for small facts.
-- Keep the computational core free of Mathlib: U2's `Syntax`, `Machine`, `ClosedSearch`, `Count`,
-  `RelDead`, `Dead`, `DeadFast`, `Tally`, `Explore`, `Potential`, `Jobs`, `TextDead`,
-  `DataBound`, `LowPot` and `Best` (library `ChaitinCore`). `ChaitinFileTest/Core.lean` checks
-  this: a new core module starts with `module` and goes in the `ChaitinCore` roots in
+- Keep the computational core free of Mathlib: the modules of the `ChaitinCore` roots in
+  `lakefile.toml` (U2's `Syntax`, `Machine`, `Best` and the others). `ChaitinFileTest/Core.lean`
+  checks this: a new core module starts with `module` and goes in the `ChaitinCore` roots in
   `lakefile.toml` and in the imports of that test.
 - Any change to the semantics in U2's `Syntax.lean` or `Machine.lean` must keep its tests
   (`ChaitinTest/U2/Basic.lean`) passing (via `lake test`), must update the "decisions" list in

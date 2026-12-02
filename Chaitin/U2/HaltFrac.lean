@@ -4,9 +4,13 @@ public import Chaitin.Cli
 public import Chaitin.U2.Best
 
 /-!
+# `omega u2-hfrac`: the halting mass below the complete texts
+
 `omega u2-hfrac L extra` prints, per text length up to `L` symbols, the mass of the complete
 texts and the interval on the halting mass below them (data walked `extra` bits by
-`exploreDataS`, with the data-mode bounds). Untrusted CLI code: it is not used by any proof.
+`exploreDataS`, with the data-mode bounds). Its charger is `u2Charger`, without the `sureCheck`
+of the default charger `u2ChargerAt R`, which needs a depth `R`. Untrusted CLI code: it is not
+used by any proof.
 -/
 
 @[expose] public section
@@ -20,7 +24,7 @@ def ratio (x y : Nat) : String := if y == 0 then "-" else fmtF (x.toFloat / y.to
 
 /-- Walk the text for `b` more symbols, `n` so far; at each complete text add its count and the
 bounds on its halting mass to entry `n + 1` of `acc`. -/
-partial def hwalk (dead : DeadCheck) (extra : Nat)
+def hwalk (dead : DeadCheck) (extra : Nat)
     (acc : IO.Ref (Array (Nat × Nat × Nat))) : Nat → Nat → PState → IO Unit
   | 0, _, _ => pure ()
   | b + 1, n, s => do

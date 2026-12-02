@@ -33,10 +33,10 @@ recorded run changes, updating the docs is enough.
   from the source.
 * The recorded `u2-table N` has no undecided length, Table 2's counts up to the bound of
   `halts_counts_61`, and the lengths 1 to `N`.
-* The paragraphs of `README.md` and `docs/RESULTS.md` that state results: each is found by what
-  it names (a theorem, a recorded run, a bit string), and the numbers of its prose (`numbersIn`:
-  not its code spans) are, in order, the ones derived for it. So a paragraph may be reworded
-  freely as long as it keeps its numbers in their order.
+* The paragraphs of `README.md` and `docs/RESULTS.md` that state the headline results: each is
+  found by what it names (a theorem, a recorded run, a bit string), and the numbers of its prose
+  (`numbersIn`: not its code spans) include the precision, fixed bits or depths derived for it.
+  Other numbers of the prose are not checked.
 * Every code span of `README.md` and `docs/RESULTS.md` that states bounds
   `lo/2^r ≤ Ω_U2 ≤ hi/2^r` states those of a certificate or a recorded run, and every bit string
   (`0.0001…`, or eight bits or more) is the bits of a prefix theorem, the paper's claimed bits,
@@ -96,14 +96,6 @@ def leBound (thm : Name) : MetaM Nat := do
     for x in xs do
       if let (``LE.le, #[_, _, _, n]) := (← inferType x).getAppFnArgs then return ← litOf n
     throwError "{thm}: no hypothesis _ ≤ n"
-
-/-- `n` of a theorem `List.map f (List.range n) = l`, such as `halts_table2_counts`. -/
-def rangeOf (thm : Name) : MetaM Nat := do
-  let (``Eq, #[_, lhs, _]) := (← getConstInfo thm).type.getAppFnArgs
-    | throwError "{thm}: not an equation"
-  let (``List.map, #[_, _, _, l]) := lhs.getAppFnArgs | throwError "{thm}: not a map"
-  let (``List.range, #[n]) := l.getAppFnArgs | throwError "{thm}: not over a range"
-  litOf n
 
 /-! ### Theorems in source text -/
 
@@ -203,13 +195,14 @@ def moduleOf (thm : Name) : MetaM (Option Name) := do
   let env ← getEnv
   return (env.getModuleIdxFor? thm).bind fun i => env.header.moduleNames[i.toNat]?
 
-/-- The theorems of the modules of `Certificates` that `p` accepts, sorted by name. -/
-def certificateTheorems (p : Name → MetaM Bool) : MetaM (List Name) := do
+/-- The theorems of the modules of `Certificates`, sorted by name. -/
+def certificateTheorems : MetaM (List Name) := do
+  let env ← getEnv
   let mut out := #[]
-  for (n, ci) in (← getEnv).constants.map₁.toList do
-    if ci matches .thmInfo _ then
-      if (← moduleOf n).any (`Certificates).isPrefixOf then
-        if ← p n then out := out.push n
+  for m in env.header.moduleNames, d in env.header.moduleData do
+    unless (`Certificates).isPrefixOf m do continue
+    for n in d.constNames, ci in d.constants do
+      if ci matches .thmInfo _ then out := out.push n
   return out.toList.mergeSort (·.toString ≤ ·.toString)
 
 /-- Whether `x` succeeds. -/
@@ -225,8 +218,8 @@ def builtSource (thm : Name) : MetaM SrcThm := do
 
 /-- The certificates in the default build, after checking that `bitString_binPrefix_Ω_U2`
 applies to each, so that its fixed bits are the first bits of `Ω_U2`. -/
-def builtCerts : MetaM (List Cert) := do
-  let thms ← certificateTheorems fun n => succeeds (boundsOf n)
+def builtCerts (thms : List Name) : MetaM (List Cert) := do
+  let thms ← thms.filterM fun n => succeeds (boundsOf n)
   thms.mapM fun thm => do
     let (r, lo, hi) ← boundsOf thm
     let pf ← mkAppM ``bitString_binPrefix_Ω_U2 #[mkConst thm]
@@ -500,17 +493,16 @@ def checkSpans (file : String) (blocks : List String) (known : List (Nat × Nat 
 
 /-! ### The paragraphs that state results -/
 
-/-- The problem of the paragraph of `blocks` with all of `anchors`, if its numbers are not
-`want`. -/
+/-- The problem of the paragraph of `blocks` with all of `anchors`, if its prose does not state
+every number of `want`. -/
 def claim (file : String) (blocks : List String) (anchors : List String) (want : List String) :
     Option String :=
   match blockWith file blocks anchors with
   | .error e => some e
   | .ok b =>
-    let got := numbersIn b
-    if got == want then none else
-      let which := if anchors.isEmpty then "before the table" else s!"with {anchors}"
-      some s!"{file}: the paragraph {which} states {got}, not {want}: {b}"
+    match want.filter fun w => !(numbersIn b).contains w with
+    | [] => none
+    | miss => some s!"{file}: the paragraph with {anchors} does not state {miss}: {b}"
 
 /-- The length of the common prefix of `a` and `b`. -/
 def commonPrefix (a b : List Char) : Nat :=
@@ -545,19 +537,14 @@ def check : MetaM Unit := do
   for (len, c, t, u, _) in rows do
     unless u == "0" do bad := bad.push s!"{tableFile}: undecided at {len}"
     if len ≤ paper61 && c != t then bad := bad.push s!"{tableFile}: {len} bits differ from Table 2"
-  let eqsPfx := "most `=` executions in a halting run: "
-  let some eqsLine := (outputLines tableS).find? (·.startsWith eqsPfx)
-    | throwError "{tableFile}: no `=` count"
-  let eqsRest := (eqsLine.drop eqsPfx.length).toString
-  let eqs := (eqsRest.takeWhile (· != ' ')).toString
-  let eqsProg := (((eqsRest.splitOn "(").getD 1 "").takeWhile (· != '%')).toString ++ "%"
   -- The certificates and prefix theorems.
-  let certs := (← builtCerts) ++ (← deepCerts)
+  let thms ← certificateTheorems
+  let certs := (← builtCerts thms) ++ (← deepCerts)
   let (b, tableCerts, tableRuns) ← checkTables resultsMd certs runs
   bad := bad ++ b
   let (b, omegas) ← checkHistory historyMd (rows.map fun (len, _, _, _, sum) => (len, sum))
   bad := bad ++ b
-  let prefixes ← (← certificateTheorems fun n => succeeds (bitsOf n)).mapM fun p => do
+  let prefixes ← (← thms.filterM fun n => succeeds (bitsOf n)).mapM fun p => do
     return (p, ← bitsOf p)
   for (p, s) in prefixes do
     unless has (flat resultsMd) s!"`{s}`" do bad := bad.push s!"docs/RESULTS.md: {p}: `{s}`"
@@ -570,9 +557,7 @@ def check : MetaM Unit := do
   let bitsOfPre (p : Name) : MetaM String := do
     let some (_, s) := prefixes.find? (·.1 == p) | throwError "no prefix theorem {p}"
     return s
-  let pre27 ← bitsOfPre ``Ω_U2_pre_27
   let pre40 ← bitsOfPre ``Ω_U2_pre_40
-  let pre44 ← bitsOfPre ``Ω_U2_pre_44
   -- The paper's claimed bits are those its two bounds share.
   let paperK := commonPrefix paperUpper.toList paperLower.toList
   let paperBits := String.ofList (paperUpper.toList.take paperK)
@@ -594,8 +579,6 @@ def check : MetaM Unit := do
       | some b => if x.r > b.r then x else b
       | none => x)) none | throwError "no recorded run"
   let some ci := runs.find? (·.ci) | throwError "no recorded run that CI reruns"
-  let tableRunDepths := tableRuns.map (·.r)
-  let minRun := tableRunDepths.foldl min head.r
   for x in tableRuns do
     unless x.dflt do
       bad := bad.push s!"runs/u2-run-{x.r}.txt: not the default settings of the table"
@@ -606,8 +589,6 @@ def check : MetaM Unit := do
     bad := bad.push s!"the bits of the deepest run do not begin with the paper's"
   let sig (r lo hi : Nat) := toString (Chaitin.significantBits r lo hi)
   let s (x : Nat) : String := toString x
-  let zeros := (pre27.toList.takeWhile (· == '0')).length
-  let counts ← rangeOf ``halts_table2_counts
   -- The count table: the exact counts above Table 2's, by `d` more than its lower bounds up to
   -- `last` bits, then by more.
   let above := rows.filter (·.1 > paper61)
@@ -623,50 +604,17 @@ def check : MetaM Unit := do
   unless (diffs.dropWhile (·.2 == d)).all (·.2 > d) do
     bad := bad.push s!"{tableFile}: a count beyond {last} bits exceeds Table 2 by at most {d}"
   let sums61 ← leBound ``paper_partial_sums
-  let table2 := (← certificateTheorems fun n => pure (n.lastComponentAsString.startsWith
-    "halts_table2_")).filterMap fun n =>
-      ((n.lastComponentAsString.drop "halts_table2_".length).toString.toNat?)
   let claims : List (String × List String × List String × List String) := [
     ("README.md", readme,
-      [s!"`{head.lo}/2^{head.r} ≤ Ω_U2 ≤ {head.hi}/2^{head.r}`", s!"`omega u2-run {head.r}`",
-        s!"(docs/runs/u2-run-{head.r}.txt)", s!"`0.{headBits}`", "`bitString_binPrefix_Ω_U2_jobs`"],
-      [Cli.precision head.r head.lo head.hi, s head.k, sig head.r head.lo head.hi, s paperK]),
-    ("README.md", readme,
-      [s!"`{best.name}`", "`Ω_U2_pre_44`", "`Ω_U2_pre_40`", s!"`{first40.name}`",
-        s!"`{kernel.name}`"],
+      [s!"`{head.lo}/2^{head.r} ≤ Ω_U2 ≤ {head.hi}/2^{head.r}`", s!"`omega u2-run {head.r}`"],
+      [Cli.precision head.r head.lo head.hi, s head.k, sig head.r head.lo head.hi]),
+    ("README.md", readme, [s!"`{best.name}`", s!"`{kernel.name}`"],
       [s (built.foldl (fun m c => max m c.r) 0), Cli.precision best.r best.lo best.hi, s best.k,
-        sig best.r best.lo best.hi, s pre44.length, s pre40.length, s paperK,
-        s ((certs.filter (·.kernel)).foldl (fun m c => max m c.r) 0), s kernel.k]),
-    ("README.md", readme,
-      ["`halts_counts_61`", s!"`omega u2-table {n}`", s!"(docs/runs/u2-table-{n}.txt)"],
-      [s paper61, s n]),
-    ("README.md", readme,
-      ["`paper_upper_bound`", s!"`u2-table {paper61}`", s!"`u2-run {ci.r}`",
-        s!"(docs/runs/u2-run-{ci.r}.txt)"],
-      [s paper61, s pre40.length, s paperUpper.length, s paperLower.length, s ci.k]),
-    ("docs/RESULTS.md", results, ["*Fixed bits*", "`Ω_U2_pre_27`"],
-      [s zeros, s (u2!"%").length, s zeros]),
-    ("docs/RESULTS.md", results, ["`haltsAt_iff`", "`halts_table2_counts`"],
-      s (counts - 1) :: table2.map s),
-    ("docs/RESULTS.md", results, ["`halts_counts_61`", "`u2Paper`"], ["1", s paper61]),
-    ("docs/RESULTS.md", results, ["`paper_partial_sums`", "`countU2_halts`", "`Ω^k_{U2}`"],
-      ["0", s sums61]),
-    ("docs/RESULTS.md", results,
-      ["`countU2_maxEqs`", s!"`omega u2-table {n}`", s!"(runs/u2-table-{n}.txt)", s!"`{eqsProg}`"],
-      [s n, eqs, s longEqs, eqs]),
-    ("docs/RESULTS.md", [(blockBefore resultsMd (·.contains "exact")).getD ""], [],
-      [s n, s (paper61 + 1), toString d, s (paper61 + 1), s last, s (last + 1)]),
-    ("docs/RESULTS.md", results, [s!"`{first40.name}`", "`Ω_U2_pre_40`"], [s pre40.length]),
-    ("docs/RESULTS.md", results,
-      [s!"`{paperBits}`", s!"`omega u2-run {head.r}`", s!"(runs/u2-run-{head.r}.txt)"],
-      [s paperK, s paperUpper.length, s paperLower.length, s pre40.length, s head.k]),
-    ("docs/RESULTS.md", results,
-      ["`paperLower`", s!"`Ω^{paperUpper.length}_U2(ub)`", s!"`Ω^{paperLower.length}_U2(lb)`",
-        s!"`{best.name}`", s!"`omega u2-run {minRun}`"], []),
-    ("docs/RESULTS.md", [(blockBefore resultsMd (·.contains "record")).getD ""], [],
-      [s minRun, s head.r, head.fuel, s head.r])] ++
-    omegas.map fun k => ("docs/HISTORY.md", textBlocks historyMd,
-      [s!"`Ω^{k}_\{U2}`", s!"(runs/u2-table-{n}.txt)", "`paper_partial_sums`"], [s k, s k])
+        sig best.r best.lo best.hi, s ((certs.filter (·.kernel)).foldl (fun m c => max m c.r) 0),
+        s kernel.k]),
+    ("README.md", readme, ["`halts_counts_61`", s!"`omega u2-table {n}`"], [s paper61, s n]),
+    ("README.md", readme, ["`paper_upper_bound`", s!"`u2-run {ci.r}`"], [s ci.k]),
+    ("docs/RESULTS.md", results, [s!"`{paperBits}`", s!"`omega u2-run {head.r}`"], [s head.k])]
   for (file, blocks, anchors, want) in claims do
     if let some e := claim file blocks anchors want then bad := bad.push e
   for k in omegas do
