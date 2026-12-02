@@ -63,7 +63,8 @@
     "Chaitin.AIT.IsOptimal.exists_computable_tendsto_haltingProb",
     "Chaitin.U2.exists_partrec_halts_binPrefix_Ω_U2",
     "Chaitin.U2.exists_computableIn_halts_binBit_Ω_U2",
-    "Chaitin.U2.exists_computable_tendsto_Ω_U2"
+    "Chaitin.U2.exists_computable_tendsto_Ω_U2",
+    "Chaitin.U2.not_exists_computable_modulus_Ω_U2"
   ],
   "definition_names": [
     "Chaitin.U2.u2Bounds",

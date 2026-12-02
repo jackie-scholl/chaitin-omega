@@ -456,6 +456,12 @@ theorem exists_computable_tendsto_Ω_U2 :
     ∃ a : ℕ → ℕ, Computable a ∧ Monotone (fun s => (a s : ℝ≥0∞) / 2 ^ s) ∧
       Filter.Tendsto (fun s => (a s : ℝ≥0∞) / 2 ^ s) Filter.atTop (nhds Ω_U2) := sorry
 
+/-- No computable `m` puts computable lower bounds `a (m n) / 2^{m n}` of `Ω_U2` within `2^{-n}`
+of it. -/
+theorem not_exists_computable_modulus_Ω_U2 :
+    ¬ ∃ a m : ℕ → ℕ, Computable a ∧ Computable m ∧ (∀ s, (a s : ℝ≥0∞) / 2 ^ s ≤ Ω_U2) ∧
+      ∀ n, Ω_U2 ≤ (a (m n) : ℝ≥0∞) / 2 ^ m n + 2⁻¹ ^ n := sorry
+
 end Chaitin.U2
 
 /-! ## Some statements unfolded

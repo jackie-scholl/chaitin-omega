@@ -126,8 +126,9 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
   `Ω_U2_pos`, `binBit_Ω_U2_not_computable`, `Ω_U2_irrational`, `Ω_U2_ne_dyadic`,
   `eq_binBit_Ω_U2_of_bitsValue`, `finite_of_re_binBit_Ω_U2` and, for any random sequence,
   `MLRandom.finite_of_re`;
-* halting from the bits of `Ω_U2`, and `Ω_U2` left-c.e.: `exists_partrec_halts_binPrefix_Ω_U2`,
-  `exists_computableIn_halts_binBit_Ω_U2`, `exists_computable_tendsto_Ω_U2`;
+* halting from the bits of `Ω_U2`, and `Ω_U2` left-c.e. without a computable modulus:
+  `exists_partrec_halts_binPrefix_Ω_U2`, `exists_computableIn_halts_binBit_Ω_U2`,
+  `exists_computable_tendsto_Ω_U2`, `not_exists_computable_modulus_Ω_U2`;
 * the machine-independent theorems for any optimal machine: `IsOptimal.haltingProb_lt_one`,
   `IsOptimal.exists_le_K_binPrefix_add`, `IsOptimal.mlRandom_iff_K`,
   `IsOptimal.haltingProb_mlRandom`, `IsOptimal.exists_partrec_halts_binPrefix`,

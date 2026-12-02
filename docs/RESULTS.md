@@ -444,5 +444,10 @@ The corollaries are in `Chaitin/Computability/RandomFacts.lean`, and for U2 in
 * `Ω_U2` is left-c.e.: the mass of the words found halting by stage `s` is a computable
   increasing sequence of dyadic rationals that converges to it (`exists_computable_tendsto_Ω_U2`,
   from `IsOptimal.exists_computable_tendsto_haltingProb`).
+* There is no computable modulus of convergence: for computable lower bounds `a s / 2^s` of
+  `Ω_U2`, no computable `m` gives `Ω_U2 ≤ a (m n) / 2^{m n} + 2^{-n}` for every `n`
+  (`not_exists_computable_modulus_Ω_U2`). Such an `m` would fix every bit of `Ω_U2` at some
+  precision, as `Ω_U2` is not dyadic, and these bits would be an infinite c.e. set of correct
+  facts.
 
 All use only `propext`, `Classical.choice` and `Quot.sound`.

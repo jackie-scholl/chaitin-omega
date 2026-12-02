@@ -36,7 +36,8 @@ which it computes 43 bits of its Ω), is not formalized: only U2 and its results
   than `n` (`exists_partrec_halts_binPrefix_Ω_U2`), so halting on U2 is computable from them
   (`exists_computableIn_halts_binBit_Ω_U2`).
 * **`Ω_U2` is left-c.e.**: a computable increasing sequence of dyadic rationals converges to it
-  (`exists_computable_tendsto_Ω_U2`).
+  (`exists_computable_tendsto_Ω_U2`), but no computable modulus says how fast
+  (`not_exists_computable_modulus_Ω_U2`).
 
 To audit the statements, read `Challenge.lean` and the modules in `Challenge/`. They import
 Mathlib and nothing of the project, define what the statements use from scratch, and state each

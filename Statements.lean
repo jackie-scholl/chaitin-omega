@@ -169,6 +169,8 @@ info: 'Chaitin.U2.exists_partrec_halts_binPrefix_Ω_U2' depends on axioms: [prop
 info: 'Chaitin.U2.exists_computableIn_halts_binBit_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.exists_computable_tendsto_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.not_exists_computable_modulus_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #eval show CommandElabM Unit from do
