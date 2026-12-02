@@ -6,14 +6,20 @@ public import Chaitin.U2.Cli
 # `omega u2-compare`: two job values on one random sample
 
 `u2-compare R A B [samples] [seed] [budget] [full] [threads]` runs one seeded stratified random sample of
-the jobs at depth `R` (the frontier and strata of `u2-estimate-best`) under two configurations
-`A` and `B` of the job value, and estimates with 95% intervals the total gap under each, the
-precision difference `B − A`, the CPU-time ratio `B / A` and the difference of `lo`. Both
-configurations run on the same jobs, so the differences and ratios are estimated from the paired
-values per job, which cancels most of the sampling noise. Sampling stops when `budget` seconds
-have passed since the start. With `full = 1` (depth at most 62) it then runs every job under both
-and checks the intervals against the exact totals. The frontier and the strata depend only on
-`R` and `A` (unless the time limit stops the refinement), and the sample on the seed too. The
+the jobs at depth `R` under two configurations `A` and `B` of the job value, and estimates with
+95% intervals the total gap under each, the precision difference `B − A`, the CPU-time ratio
+`B / A` and the difference of `lo`. Both configurations run on the same jobs, so the differences
+and ratios are estimated from the paired values per job, which cancels most of the sampling
+noise. Sampling stops when `budget` seconds have passed since the start. With `full = 1` (depth
+at most 62) it then runs every job under both and checks the intervals against the exact totals.
+
+The frontier is refined by `refineFrontier`, as in `u2-estimate-best`, but from a proxy that runs
+each job under both `A` and `B` at depth `R − shift`, where `shift` is `min 8 R` up to depth 72
+and `R − 64` above (the proxy stays at depth 64), and that measures a job by the nodes both runs
+visit, not by their time, so that the frontier does not depend on the load. The sample takes up to 8
+strata of similar total weight, where a job weighs the sum of its shares of the proxy's nodes and
+of the proxy's gaps under `A` and under `B`. The frontier and the strata depend only on `R`, `A`
+and `B` (unless the time limit stops the refinement), and the sample on the seed too. The
 times are wall-clock times per run on `threads` threads (0: all), so they include the slowdown of
 a run when every core is busy, which grows with the load. Each run values its own copy of its job
 (`freshJob`). Untrusted: nothing here is a proof.

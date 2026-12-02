@@ -6,10 +6,10 @@ import Chaitin.U2.Cli
 The estimators of `Chaitin.U2.Estimate` are exact on a full sample: a stratum sampled whole has
 its total and no variance. At depth 32, where every job runs quickly, the estimate of
 `u2-estimate-best 32` with a sample larger than its frontier samples every job, and then its `lo`
-is that of `omega u2-run 32`, `269526895 / 2^32` (the bounds of
-`ChaitinTest.Chunks.Ω_U2_bounds_B32T32D0` are `269526895 / 2^32` and `269526898 / 2^32`), with no
-spread. Its gap, `(hiS - loS) / potD` before the endpoints are rounded outward, is the `2` below
-the `3` of the bounds. This runs the phases of `u2EstimateWith` one by one, without its exits.
+is that of `omega u2-run 32`, `269526896 / 2^32` (the bounds of
+`ChaitinTest.Chunks.Ω_U2_bounds_B32T32D0` are `269526896 / 2^32` and `269526898 / 2^32`), with no
+spread. Its gap, `(hiS - loS) / potD` before the endpoints are rounded outward, is the `1` below
+the `2` of the bounds. This runs the phases of `u2EstimateWith` one by one, without its exits.
 -/
 
 namespace Chaitin.U2.EstimateTests
