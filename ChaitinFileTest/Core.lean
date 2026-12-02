@@ -18,6 +18,7 @@ import Chaitin.U2.SureHalt
 import Chaitin.U2.EqClose
 import Chaitin.Computability.Bits
 import Chaitin.Cli
+import Chaitin.U2.ChunkGen
 import Chaitin.U2.Run
 import Chaitin.U2.ParRun
 import Chaitin.U2.Frontier
@@ -44,10 +45,11 @@ namespace Chaitin.U2.CoreTests
 
 open Lean
 
-/-- The modules that `omega u2-run` runs besides the core: the commands, their helpers and the
-parallel run of the proved bounds function. -/
+/-- The modules that `omega u2-run` runs besides the core: the commands, their helpers, the
+settings of a run (`ChunkGen.ChunkCert`) and the parallel run of the proved bounds function. -/
 def runModules : List Name :=
-  [`Chaitin.Computability.Bits, `Chaitin.Cli, `Chaitin.U2.Run, `Chaitin.U2.ParRun, `Chaitin.U2.Frontier, `Chaitin.U2.Cli]
+  [`Chaitin.Computability.Bits, `Chaitin.Cli, `Chaitin.U2.ChunkGen, `Chaitin.U2.Run,
+    `Chaitin.U2.ParRun, `Chaitin.U2.Frontier, `Chaitin.U2.Cli]
 
 /-- The modules of `ChaitinCore`: the imports of this module from `Chaitin`, other than
 `runModules`. -/

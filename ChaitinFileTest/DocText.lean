@@ -89,13 +89,6 @@ def mdBlocks (s : String) : List (Option (List String) × String) := Id.run do
 def textBlocks (s : String) : List String :=
   (mdBlocks s).filterMap fun (h, b) => if h.isNone then some b else none
 
-/-- The text block just before the first table whose header `p` accepts. -/
-def blockBefore (s : String) (p : List String → Bool) : Option String := do
-  let bs := mdBlocks s
-  let i ← bs.findIdx? fun (h, _) => h.any p
-  let (none, b) ← bs[i - 1]? | none
-  return b
-
 /-- The code spans of a flattened text. -/
 def codeSpans (b : String) : List String :=
   let parts := b.splitOn "`"

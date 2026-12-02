@@ -12,8 +12,8 @@ them) with the walk of the job value `u2JobVal` itself, counting every event it 
 observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
 `Chaitin.U2.u2JobO_tally`), and prints:
 
-* the gap split into open text (upper charge `2^b · pot`, lower charge `2^b · potL`), data leaves
-  and undecided runs, which `Tally` cannot do since it merges the lower charges of open text into
+* the gap split into open text (upper charge `2^b · u2EqPot`, lower charge `2^b · potL`), data
+  leaves and undecided runs, which `Tally` cannot do since it merges the lower charges of open text into
   `dlo`;
 * the open text by bits left, parser mode, registers, finished instructions and the reason the
   lower charge is `0` (the leaves inside `=` split by whether it is);
@@ -37,7 +37,8 @@ open Chaitin.Cli Chaitin.U2
 open Chaitin.U2.Gap (u pathText)
 
 /-- An entry of a table of the open text: its leaves, their upper and lower charges, and their
-`2^n · (q · pot / potD)`. -/
+`2^n · (q · u2Pot / potD)`, with the potential `u2Pot` without the bound inside `=` of the upper
+charge (`u2EqPot`). -/
 structure DimEntry where
   /-- The leaves. -/
   leaves : Nat := 0
@@ -45,7 +46,7 @@ structure DimEntry where
   hi : Nat := 0
   /-- Their lower charge. -/
   lo : Nat := 0
-  /-- Their `2^n · (q · pot / potD)`. -/
+  /-- Their `2^n · (q · u2Pot / potD)`. -/
   qt : Nat := 0
   deriving Inhabited
 
@@ -352,7 +353,7 @@ charge, their difference (the gap of this part) and its share of the total open 
 def printDim (st : Stats) (dname : String) (d : Array DimEntry) (name : Nat → String)
     (every : Nat) : IO Unit := do
   let gapT := u (st.w.text - st.textLo)
-  IO.println s!"open text by {dname}: leaves, upper, lower, gap (upper − lower), share of the open text gap, q·pot/potD"
+  IO.println s!"open text by {dname}: leaves, upper, lower, gap (upper − lower), share of the open text gap, q·u2Pot/potD"
   for i in [0:d.size] do
     let e := d[i]!
     if e.leaves > 0 then

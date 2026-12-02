@@ -7,7 +7,8 @@ them. -/
 
 @[expose] public section
 
-/-- The command table of `omega`, which `ChaitinFileTest/Readme.lean` checks the docs against. -/
+/-- The command table of `omega`, which `ChaitinFileTest/CommandLines.lean` checks the docs
+against. -/
 def omegaCommands : List Chaitin.Cli.Command := Chaitin.U2.Commands.all
 
 def main (args : List String) : IO UInt32 :=
