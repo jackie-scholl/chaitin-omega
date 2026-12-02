@@ -201,29 +201,33 @@ run_cmd do
     let (some q, true) ← obtainPlan m c false | throwError "the plan is not in the cache"
     unless q.splits == p.splits && q.cuts == p.cuts && q.share == p.share && q.costs == p.costs do
       throwError "the plan from the cache differs"
-    let (.done x, 0, 3) ← runSlices m c p false | throwError "a slice came from an empty cache"
+    let k := RunCall.of m p
+    unless k.text == "u2JobsFrom 1000 (u2Thresh 32 32) (u2Thresh 32 0) 32 \
+        (u2ChunkSplits 1000 32 32 0 3) 0" do
+      throwError "u2-run 32 prints the call {k.text}"
+    let (.done x, 0, 3) ← runSlices k c false | throwError "a slice came from an empty cache"
     unless some x == u2RunSliced 1000 (u2Thresh 32 32) (u2Thresh 32 0) 32 splits cuts.toList
           (fun _ _ => none) &&
         x.weights == u2JobsFrom 1000 (u2Thresh 32 32) (u2Thresh 32 0) 32 splits 0 &&
         (x.lo potD, x.hi potD) == (269526896, 269526898) do
       throwError "u2-run 32 gives {repr x}"
-    let (.done y, 3, 0) ← runSlices m c p false | throwError "not every slice came from the cache"
+    let (.done y, 3, 0) ← runSlices k c false | throwError "not every slice came from the cache"
     let some c := c | throwError "no cache"
     let njobs := (u2Jobs splits 32).length
     let rm (i : Nat) :=
       IO.FS.removeFile (slicePath c 32 (sliceKey m splits njobs cuts[i]!.1 cuts[i]!.2))
     rm 1
-    let (.done z, 2, 1) ← runSlices m c p false | throwError "not two slices from the cache"
+    let (.done z, 2, 1) ← runSlices k c false | throwError "not two slices from the cache"
     rm 0
     rm 2
-    let (.stopped 2 3, 1, 1) ← runSlices m c p false (some 0)
+    let (.stopped 2 3, 1, 1) ← runSlices k c false (some 0)
       | throwError "the budget did not stop the run"
-    let (.done w, 2, 1) ← runSlices m c p false (some 0) | throwError "the rerun did not finish"
+    let (.done w, 2, 1) ← runSlices k c false (some 0) | throwError "the rerun did not finish"
     -- With every slice missing, a spent budget still computes one, and the rerun the other two.
     for i in [0:3] do rm i
-    let (.stopped 1 3, 0, 1) ← runSlices m c p false (some 0)
+    let (.stopped 1 3, 0, 1) ← runSlices k c false (some 0)
       | throwError "the budget did not stop the run"
-    let (.done v, 1, 2) ← runSlices m c p false | throwError "the rerun did not finish"
+    let (.done v, 1, 2) ← runSlices k c false | throwError "the rerun did not finish"
     unless v == x do throwError "the budgeted runs give {repr v}"
     unless y == x && z == x && w == x do
       throwError "the cached runs give {repr y}, {repr z}, {repr w}"
@@ -233,8 +237,17 @@ run_cmd do
     let some (v :: _) := (t1.splitOn "\n").tail? | throwError "no value line in {p1}"
     let some (h :: r) := natsOf v | throwError "no tally in {p1}"
     IO.FS.writeFile p1 (t1.replace v (" ".intercalate (((h + 1000) :: r).map toString)))
-    let (.done z, 2, 1) ← runSlices m c p false | throwError "the changed slice was used"
+    let (.done z, 2, 1) ← runSlices k c false | throwError "the changed slice was used"
     unless z == x && (← IO.FS.readFile p1) == t1 do throwError "the changed slice gives {repr z}"
+    -- A slice that cannot be stored (its file is a directory) fails the run, but only after the
+    -- slices running with it are done and stored.
+    for i in [0:3] do rm i
+    IO.FS.createDirAll (p1 / "x")
+    unless (← (runSlices k c false).toBaseIO) matches .error _ do
+      throwError "a slice that was not stored did not fail the run"
+    IO.FS.removeDirAll p1
+    let (.done z, 2, 1) ← runSlices k c false | throwError "the slices done were not stored"
+    unless z == x do throwError "the run after a failed store gives {repr z}"
     -- A plan cut short (a split line dropped, with or without a new check line), or with a cut
     -- past the last job, is computed again.
     let pp := planPath c m
@@ -259,6 +272,38 @@ run_cmd do
     -- With `slices = 0`, the frontier does not depend on the timing: the share is always 32.
     unless p0.share == 32 && p0.splits == u2ChunkSplits 1000 32 32 0 32 do
       throwError "the plan for slices = 0 has the share {p0.share}"
+  finally
+    IO.FS.removeDirAll dir
+
+/-- The run's sum of slice values, each its `u2SliceValue`, is the call of `Ω_U2_bounds_sliced`. -/
+example (fuel E Ed R : Nat) (splits : List (List Nat)) (cuts : List (Nat × Nat)) :
+    u2RunSlicedOf (u2Jobs splits R) cuts
+        (cuts.map fun c => u2SliceValue fuel E Ed R splits c.1 c.2) =
+      u2RunSliced fuel E Ed R splits cuts (fun _ _ => none) :=
+  u2RunSlicedOf_computed (by simp) (by simp)
+
+/-- A slice value given by the cache takes the place of its `u2SliceValue`. -/
+example (fuel E Ed R : Nat) (splits : List (List Nat)) (y : Tally) :
+    u2RunSlicedOf (u2Jobs splits R) [(0, 2), (2, 3)] [y, u2SliceValue fuel E Ed R splits 2 3] =
+      u2RunSliced fuel E Ed R splits [(0, 2), (2, 3)]
+        (fun a _ => if a = 0 then some y else none) :=
+  u2RunSlicedOf_eq rfl fun i _ hc => by
+    match i, hc with
+    | 0, _ | 1, _ => rfl
+
+/- The exit codes of `omega`: 2 for bad arguments, 3 for `u2-run` stopped by its budget, which a
+rerun finishes with 0. -/
+open Lean Elab Command in
+run_cmd do
+  let dir ← IO.FS.createTempDir
+  try
+    let run (args : List String) : IO UInt32 := dispatch "omega" commands args
+    let args := ["u2-run", "32", "32", "0", "1000", "3", s!"--cache={dir}"]
+    unless (← run ["u2-run"]) == 2 && (← run ["u2-run", "32", "--seconds"]) == 2 do
+      throwError "bad arguments do not exit with 2"
+    unless (← run (args ++ ["--seconds=0"])) == 3 do
+      throwError "u2-run stopped by its budget does not exit with 3"
+    unless (← run (args ++ ["--seconds=1000"])) == 0 do throwError "the rerun does not exit with 0"
   finally
     IO.FS.removeDirAll dir
 

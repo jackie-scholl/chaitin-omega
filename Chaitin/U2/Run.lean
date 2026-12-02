@@ -23,9 +23,10 @@ computed again. Each file is written through a temporary file of its own process
 the same cache do not collide. Untrusted: what is read from the cache is what a file says, and
 `u2-run` says so when it uses any.
 
-The run (`runSlices`) computes `u2RunSliced` (`Chaitin.U2.ParRun`) on the plan, with the slices
-read from the cache as its cached values: the thunks of `u2SliceThunks`, forced `inFlight` at a
-time and each stored as soon as it is done, summed by `u2RunSlicedOf`.
+The run (`runSlices`) computes `u2RunSliced` (`Chaitin.U2.ParRun`) on the call `RunCall` of the
+settings and the plan, with the slices read from the cache as its cached values: the missing
+slices' `u2SliceValueOf`, `inFlight` at a time and each stored as soon as it is done, summed by
+`u2RunSlicedOf`, which is `u2RunSliced` by `u2RunSlicedOf_eq`.
 -/
 
 @[expose] public section
@@ -184,10 +185,12 @@ def warnCache (p : System.FilePath) (why : String) : IO Unit := do
   IO.eprintln s!"warning: the cache file {p} {why}; computing it again"
 
 /-- The lines of the file at `p` after the line `key`, if it is a whole file of that key; a damaged
-file is reported (`warnCache`) and treated as missing. -/
+or unreadable file is reported (`warnCache`) and treated as missing. -/
 def readKeyed (p : System.FilePath) (key : String) : IO (Option String) := do
   unless ← p.pathExists do return none
-  match parseKeyed key (← IO.FS.readFile p) with
+  let s ← try IO.FS.readFile p
+    catch e => warnCache p s!"cannot be read ({e})"; return none
+  match parseKeyed key s with
   | .ok body => return some body
   | .other => return none
   | .damaged => warnCache p "is cut short or changed (its check line does not match)"; return none
@@ -303,9 +306,30 @@ def cachedSlices (m : ChunkCert) (c : Cache) (splits : List (List Nat)) (njobs :
 
 /-! ### The run -/
 
+/-- A run: the call `u2RunSliced fuel (u2Thresh R t) (u2Thresh R td) R splits cuts` of the
+settings and a plan. `runSlices` computes with these fields and `RunCall.text` prints them, so the
+printed call is the one computed. -/
+structure RunCall extends ChunkCert where
+  /-- The share of the plan's frontier: `splits` is `u2ChunkSplits fuel R t td share` when the
+  plan was computed here (`measuredFrontier`). -/
+  share : Nat
+  /-- The frontier. -/
+  splits : List (List Nat)
+  /-- The slices `(start, count)`. -/
+  cuts : List (Nat × Nat)
+
+/-- The run of the settings `m` on the plan `p`. -/
+def RunCall.of (m : ChunkCert) (p : Plan) : RunCall :=
+  { m with share := p.share, splits := p.splits, cuts := p.cuts.toList }
+
+/-- The call of `u2JobsFrom` whose bounds `Ω_U2_bounds_jobs` gives, with the weights of the run's
+`u2RunSliced` (`u2RunSliced_eq`), as `omega u2-run` prints it. -/
+def RunCall.text (k : RunCall) : String :=
+  s!"u2JobsFrom {k.fuel} (u2Thresh {k.R} {k.t}) (u2Thresh {k.R} {k.td}) {k.R} (u2ChunkSplits {k.fuel} {k.R} {k.t} {k.td} {k.share}) 0"
+
 /-- How a run of `runSlices` ended. -/
 inductive RunEnd where
-  /-- Every slice is done: the value of `u2RunSliced` on the plan. -/
+  /-- Every slice is done: the value of `u2RunSliced` on the run's call. -/
   | done (x : Tally)
   /-- The time budget ran out with slices missing; those done are in the cache. -/
   | stopped (done total : Nat)
@@ -314,63 +338,68 @@ inductive RunEnd where
 jobs of the next ones keep the other threads busy. -/
 def inFlight : Nat := 3
 
-/-- The value of the plan `p`: `u2RunSliced` on its splits and cut, with the slices of the cache
-as its cached values (`u2RunSliced_eq`), and how many of them the cache gave, and how many were
-computed here. It lists the jobs once, and forces the thunks of `u2SliceThunks` in the order of the
-cut, each on a thread of its own and `inFlight` at a time, whose jobs share the thread pool; each
-slice is stored in the cache as soon as it is done, and then the same thunks are summed by
-`u2RunSlicedOf`: that is `u2RunSliced` unfolded. With `deadline` (monotonic ms), it starts no slice
-after it, except the first one missing, so that each run makes progress; it then waits for the
-slices it started and stops (`RunEnd.stopped`) without summing. `progress` prints the slices
-done. -/
-def runSlices (m : ChunkCert) (cache : Option Cache) (p : Plan) (progress : Bool)
+/-- The value of the run `k`, and how many slices the cache gave and how many were computed here.
+The IO only schedules and caches; the value is pure. Slice `i`, the cut `k.cuts[i]`, has the value
+`vals[i]`: the one read from the cache, or else `u2SliceValueOf` of its range, computed in a task
+of its own, `inFlight` at a time, whose jobs share the thread pool, and stored in the cache as soon
+as it is done. The value is `u2RunSlicedOf` of the jobs, the cut and `vals`: by `u2RunSlicedOf_eq`
+that is `u2RunSliced` with the cache's values as its cached ones, and with no cache, by
+`u2RunSlicedOf_computed`, `u2RunSliced … (fun _ _ => none)` of `Ω_U2_bounds_sliced`.
+
+With `deadline` (monotonic ms), it starts no slice after it, except one when it has started none,
+so that each run makes progress; the slices still running then, at most `inFlight`, are finished
+and stored, and it stops (`RunEnd.stopped`) without summing. If storing a slice fails, it starts no
+more slices, finishes and stores the ones running, and then throws the first error. `progress`
+prints the slices done. -/
+def runSlices (k : RunCall) (cache : Option Cache) (progress : Bool)
     (deadline : Option Nat := none) : IO (RunEnd × Nat × Nat) := do
-  let cuts := p.cuts.toList
-  let jobs := u2Jobs p.splits m.R
+  let E := u2Thresh k.R k.t
+  let Ed := u2Thresh k.R k.td
+  let jobs := u2Jobs k.splits k.R
   let njobs := jobs.length
-  unless Tiles cuts 0 njobs do throw (IO.userError "the slices do not cut the jobs")
+  let cuts := k.cuts.toArray
+  unless Tiles k.cuts 0 njobs do throw (IO.userError "the slices do not cut the jobs")
   let read ← match cache with
-    | some c => cachedSlices m c p.splits njobs p.cuts
-    | none => pure (p.cuts.map fun _ => none)
-  let tab : Std.HashMap (Nat × Nat) Tally :=
-    (p.cuts.zip read).foldl (fun t (c, v) => match v with | some x => t.insert c x | none => t) {}
-  let ts := u2SliceThunks m.fuel (u2Thresh m.R m.t) (u2Thresh m.R m.td) jobs cuts
-    fun a n => tab[(a, n)]?
-  let tsA := ts.toArray
+    | some c => cachedSlices k.toChunkCert c k.splits njobs cuts
+    | none => pure (cuts.map fun _ => none)
   let cached := (read.filter (·.isSome)).size
-  let total := p.cuts.size
+  let total := cuts.size
   if progress && cached > 0 then
     IO.println s!"{cached} of {total} slices from the cache"
     (← IO.getStdout).flush
+  let mut vals := read
   let mut todo := (List.range total).filter fun i => read[i]!.isNone
-  let mut running : List (Nat × Task (Except IO.Error Tally)) := []
+  let mut running : List (Nat × Task Tally) := []
   let mut started := 0
-  let mut done := cached
+  let mut err : Option IO.Error := none
   repeat
-    while running.length < inFlight do
+    while running.length < inFlight && err.isNone do
       let i :: rest := todo | break
       if let some d := deadline then
         if started > 0 && (← IO.monoMsNow) ≥ d then break
-      let t ← IO.asTask (prio := .dedicated) do
-        let (x, _) ← timed (·.halt == 0) fun _ => tsA[i]!.get
-        return x
+      let (a, n) := cuts[i]!
+      let t := Task.spawn (prio := .dedicated) fun _ => u2SliceValueOf k.fuel E Ed jobs a n
       running := running ++ [(i, t)]
       todo := rest
       started := started + 1
-    let e :: es := running | break
-    let (i, r) ← IO.waitAny ((e :: es).map fun (i, t) => t.map (sync := true) fun r => (i, r))
+    let r :: rs := running | break
+    let (i, x) ← IO.waitAny ((r :: rs).map fun (i, t) => t.map (sync := true) fun x => (i, x))
       (by simp)
-    let x ← IO.ofExcept r
     running := running.filter (·.1 != i)
-    let (a, n) := p.cuts[i]!
-    if let some c := cache then writeSlice c m.R (sliceKey m p.splits njobs a n) x
-    done := done + 1
+    vals := vals.set! i (some x)
+    if let some c := cache then
+      let (a, n) := cuts[i]!
+      try writeSlice c k.R (sliceKey k.toChunkCert k.splits njobs a n) x
+      catch e =>
+        IO.eprintln s!"error: slice {i} is done but not stored in the cache: {e}"
+        if err.isNone then err := some e
     if progress then
-      IO.println s!"  slice {i} done: {done} of {total}"
+      IO.println s!"  slice {i} done: {(vals.filter (·.isSome)).size} of {total}"
       (← IO.getStdout).flush
-  unless todo.isEmpty do return (.stopped done total, cached, done - cached)
-  let some x := u2RunSlicedOf jobs cuts ts
+  if let some e := err then throw e
+  let some vs := vals.mapM id | return (.stopped (vals.filter (·.isSome)).size total, cached, started)
+  let some x := u2RunSlicedOf jobs k.cuts vs.toList
     | throw (IO.userError "the slices do not cut the jobs")
-  return (.done x, cached, done - cached)
+  return (.done x, cached, started)
 
 end Chaitin.U2.Run
