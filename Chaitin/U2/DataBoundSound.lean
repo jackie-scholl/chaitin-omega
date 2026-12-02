@@ -159,8 +159,9 @@ theorem DGraph.node_cases {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = 
 theorem DGraph.edgeOk_cases {G : DGraph} {b : DConf} {j : Nat} (h : G.edgeOk b j = true) :
     G.nodes.size ≤ j ∨ G.nodes[j]? = some b := by
   unfold DGraph.edgeOk at h
-  simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-  exact h
+  split at h
+  · next c hc => exact .inr (by rw [hc, beq_iff_eq.mp h])
+  · next hc => exact .inl (by simpa using hc)
 
 theorem DGraph.edgesOk_mem {G : DGraph} : ∀ {L : List DConf} {js : List Nat},
     G.edgesOk L js = true → ∀ {b}, b ∈ L → ∃ j ∈ js, G.edgeOk b j = true

@@ -16,7 +16,13 @@ hash-set search `closedFromH`, in the same order and without the second check
 
 namespace Chaitin.U2
 
-deriving instance Hashable for DConf
+/-- A hash of the label and the codes of the values, in one loop (the derived instance calls
+`DVal`'s for each value). -/
+instance : Hashable DConf where
+  hash a := a.regs.foldl (init := a.pc.toUInt64) fun h v =>
+    mixHash h (match v with
+      | .exact n => n.toUInt64 <<< 1
+      | .ge n => (n.toUInt64 <<< 1) ||| 1)
 
 /-- `closedFrom` over a hash set, without the second check. Inlined, so that a module that calls
 it specializes `closedFromH` at its own `succ`: under the module system a module exports the
