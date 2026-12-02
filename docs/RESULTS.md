@@ -12,7 +12,7 @@ theorems, and the numbers from runs against the recorded outputs.
   headline measure: it moves with every improvement, while the count of fixed bits jumps.
 * *Fixed bits*: the leading bits that `lo` and `hi` share (`Chaitin.sharedBits`, printed by
   `Chaitin.fixedBits`); they are the first bits of `Ω_U2` (`bitString_binPrefix_Ω_U2`).
-  `Ω_U2` starts with 3 zeros (`%` has 4 bits; `Ω_U2_pre_20`), so the *significant* bits are the
+  `Ω_U2` starts with 3 zeros (`%` has 4 bits; `Ω_U2_pre_27`), so the *significant* bits are the
   fixed bits after them, 3 fewer.
 
 ## The machine U2
@@ -224,7 +224,7 @@ into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of `Ω_U2`. `bitStr
 `bitString_binPrefix_Ω_U2_jobs` to the output of `u2JobsFrom` that `omega u2-run` prints.
 `Examples` applies it three times:
 
-* to the kernel-checked `Ω_U2_bounds_plain_36`, giving `Ω_U2_pre_20`, `00010000000100001010`;
+* to the kernel-checked `Ω_U2_bounds_kernel_36`, giving `Ω_U2_pre_27`, `000100000001000010100111011`;
 * to `Ω_U2_bounds_44`, the smallest certificate that fixes 40 bits, giving `Ω_U2_pre_40`;
 * to `Ω_U2_bounds_56`, giving `Ω_U2_pre_44`, `00010000000100001010011101110000111110100101`.
 

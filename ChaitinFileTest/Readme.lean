@@ -570,7 +570,7 @@ def check : MetaM Unit := do
   let bitsOfPre (p : Name) : MetaM String := do
     let some (_, s) := prefixes.find? (·.1 == p) | throwError "no prefix theorem {p}"
     return s
-  let pre20 ← bitsOfPre ``Ω_U2_pre_20
+  let pre27 ← bitsOfPre ``Ω_U2_pre_27
   let pre40 ← bitsOfPre ``Ω_U2_pre_40
   let pre44 ← bitsOfPre ``Ω_U2_pre_44
   -- The paper's claimed bits are those its two bounds share.
@@ -606,7 +606,7 @@ def check : MetaM Unit := do
     bad := bad.push s!"the bits of the deepest run do not begin with the paper's"
   let sig (r lo hi : Nat) := toString (Chaitin.significantBits r lo hi)
   let s (x : Nat) : String := toString x
-  let zeros := (pre20.toList.takeWhile (· == '0')).length
+  let zeros := (pre27.toList.takeWhile (· == '0')).length
   let counts ← rangeOf ``halts_table2_counts
   -- The count table: the exact counts above Table 2's, by `d` more than its lower bounds up to
   -- `last` bits, then by more.
@@ -644,7 +644,7 @@ def check : MetaM Unit := do
       ["`paper_upper_bound`", s!"`u2-table {paper61}`", s!"`u2-run {ci.r}`",
         s!"(docs/runs/u2-run-{ci.r}.txt)"],
       [s paper61, s pre40.length, s paperUpper.length, s paperLower.length, s ci.k]),
-    ("docs/RESULTS.md", results, ["*Fixed bits*", "`Ω_U2_pre_20`"],
+    ("docs/RESULTS.md", results, ["*Fixed bits*", "`Ω_U2_pre_27`"],
       [s zeros, s (u2!"%").length, s zeros]),
     ("docs/RESULTS.md", results, ["`haltsAt_iff`", "`halts_table2_counts`"],
       s (counts - 1) :: table2.map s),

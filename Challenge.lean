@@ -116,8 +116,8 @@ theorem Ω_U2_bounds_56 :
 theorem Ω_U2_bounds_plain_36 :
     (4312430100 : ℝ≥0∞) / 2 ^ 36 ≤ Ω_U2 ∧ Ω_U2 ≤ 4312433510 / 2 ^ 36 := sorry
 
-/-- The first 20 bits of `Ω_U2`, by a certificate checked by the kernel alone. -/
-theorem Ω_U2_pre_20 : binPrefix Ω_U2 20 = numeral 20 0b00010000000100001010 := sorry
+/-- The first 27 bits of `Ω_U2`, by a certificate checked by the kernel alone. -/
+theorem Ω_U2_pre_27 : binPrefix Ω_U2 27 = numeral 27 0b000100000001000010100111011 := sorry
 
 /-- The first 44 bits of `Ω_U2`. -/
 theorem Ω_U2_pre_44 :
