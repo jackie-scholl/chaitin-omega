@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -50,8 +51,10 @@ jobs:
       # per module: `leanchecker` given two modules that import Mathlib segfaults. It reads each
       # argument as a module prefix, so a module that prefixes others (`Chaitin`, `Certificates`)
       # would check them together and is left out. The modules of `ChaitinDeep` and
-      # `ChaitinChunks` are not built by default, so they are left out too.
+      # `ChaitinChunks` are not built by default, so they are left out too. It is the slowest step,
+      # so it runs on pushes to `main` and on manual runs, not on pull requests.
       - name: leanchecker
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           git ls-files 'Chaitin/*.lean' 'Certificates/*.lean' 'ChaitinTest/*.lean' \
               'ChaitinFileTest/*.lean' Statements.lean \
