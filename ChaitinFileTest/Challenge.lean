@@ -7,14 +7,16 @@ import Chaitin.U2.Jobs
 import Chaitin.U2.ParRun
 import Chaitin.U2.Paper
 import Chaitin.Cli
+import Chaitin.Computability.Bits
 
 /-!
 # The challenge's copies of the machine and the paper's data
 
 `Challenge/Core.lean` copies the machine (`Chaitin/U2/Syntax.lean`, `Machine.lean`) and the types
-of the computed results (`Tally`, `Count`, `Jobs`, `ParRun`), and `Challenge/Paper.lean` copies
-`Chaitin/U2/Paper.lean`. Both import nothing. This module elaborates each copy from its text in a
-fresh environment while it is built (the library `ChaitinChallengeCopies` depends on both files)
+of the computed results (`Tally`, `Count`, `Jobs`, `ParRun`), `Challenge/Paper.lean` copies
+`Chaitin/U2/Paper.lean`, and `Challenge/Bits.lean` copies `Chaitin/Computability/Bits.lean`. They
+import nothing. This module elaborates each copy from its text in a
+fresh environment while it is built (the library `ChaitinChallengeCopies` depends on these files)
 and checks every declaration of the copy against the project's declaration of the same name: the
 same kind, type and universe parameters, the same value for a definition (with the same
 reducibility hints), and the same constructors for an inductive type. A theorem's proof is not
@@ -84,7 +86,7 @@ unsafe def check (env : Environment) (root rel : System.FilePath) (mod : Name)
     (expected : List Name) : IO (Array String) := do
   let copy ← elabFile (root / rel) mod
   let mine := env.constants.fold (init := ({} : Std.HashMap Name ConstantInfo)) fun m n ci =>
-    if (`Chaitin.U2).isPrefixOf (norm n) then m.insert (norm n) ci else m
+    if (`Chaitin).isPrefixOf (norm n) then m.insert (norm n) ci else m
   let mut bad := #[]
   let mut seen : Array Name := #[]
   for (n, ci) in copy.constants.map₂.toList do
@@ -110,5 +112,7 @@ run_cmd do
       ``Chaitin.U2.Job, ``Chaitin.U2.Tiles]
   let paper ← unsafe check env root "Challenge/Paper.lean" `Challenge.Paper
     [``Chaitin.U2.u2Paper, ``Chaitin.U2.paperLines, ``Chaitin.U2.binValue]
-  let bad := core ++ paper
+  let bits ← unsafe check env root "Challenge/Bits.lean" `Challenge.Bits
+    [``Chaitin.bitString, ``Chaitin.sharedBits, ``Chaitin.fixedBits]
+  let bad := core ++ paper ++ bits
   unless bad.isEmpty do throwError "the challenge's copies differ:\n{"\n".intercalate bad.toList}"

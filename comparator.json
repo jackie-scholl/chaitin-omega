@@ -8,6 +8,7 @@
     "Chaitin.U2.haltingProb_Uf",
     "Chaitin.U2.Ω_U2_bounds",
     "Chaitin.U2.Ω_U2_bounds_56",
+    "Chaitin.U2.Ω_U2_bounds_run_40",
     "Chaitin.U2.Ω_U2_bounds_plain_36",
     "Chaitin.U2.Ω_U2_pre_27",
     "Chaitin.U2.Ω_U2_pre_44",
@@ -18,6 +19,8 @@
     "Chaitin.U2.u2JobsFrom_tiles",
     "Chaitin.U2.u2RunSliced_eq",
     "Chaitin.U2.Ω_U2_bounds_sliced",
+    "Chaitin.U2.bitString_binPrefix_Ω_U2",
+    "Chaitin.U2.bitString_binPrefix_Ω_U2_jobs",
     "Chaitin.U2.halts_table2_counts",
     "Chaitin.U2.halts_table2_20",
     "Chaitin.U2.halts_table2_24",
@@ -36,6 +39,8 @@
     "Chaitin.AIT.IsOptimal.mlRandom_iff_K",
     "Chaitin.AIT.IsOptimal.haltingProb_mlRandom",
     "Chaitin.U2.Uf_isOptimal",
+    "Chaitin.U2.Universal.turing_universal",
+    "Chaitin.U2.Universal.ait_universal",
     "Chaitin.U2.Universal.turing_universal_iff",
     "Chaitin.U2.Universal.ait_universal_iff",
     "Chaitin.U2.Universal.acceptable",
@@ -74,6 +79,8 @@
     "Chaitin.U2.u2ChunkSum",
     "Chaitin.U2.u2SliceValue",
     "Chaitin.U2.u2RunSliced",
+    "Chaitin.U2.u2Thresh",
+    "Chaitin.U2.u2ChunkSplits",
     "Chaitin.U2.countU2",
     "Chaitin.U2.aDead"
   ],
@@ -83,6 +90,8 @@
     "Classical.choice",
     "Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1",
     "Chaitin.U2.Ω_U2_bounds_44._native.native_decide.ax_1_1",
+    "Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_1",
+    "Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_2",
     "Chaitin.U2.countU2_61._native.native_decide.ax_1_1"
   ]
 }

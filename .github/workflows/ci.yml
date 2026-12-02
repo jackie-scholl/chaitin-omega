@@ -35,7 +35,7 @@ jobs:
           lake test --wfail
 
       # The compiled `omega` binary runs the proved bounds function and prints the bounds that
-      # `Chaitin.U2.CliTests.Ω_U2_bounds_run_40` (in `ChaitinTest/U2/Cli.lean`) proves. Its whole
+      # `Chaitin.U2.Ω_U2_bounds_run_40` (in `Certificates/Run40.lean`) proves. Its whole
       # output must be the recorded `docs/runs/u2-run-40.txt` (the lines after the `#` header),
       # with the running time and the Lean version removed from both.
       - name: omega u2-run 40
