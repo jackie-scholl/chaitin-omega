@@ -100,6 +100,9 @@ def cfg (s : String) : Option Compare.Variant := (parseVariant s).toOption
 #guard ((cfg "default").map fun c => (c.eq.depth, c.eq.min)) == some (4, 3)
 #guard ((cfg "eqlook=2,eqmin=5").map fun c => (c.eq.depth, c.eq.min)) == some (2, 5)
 #guard ((cfg "noeq").map (·.eq.depth)) == some 0
+#guard ((cfg "default").map (·.potLook)) == some 0
+#guard ((cfg "eqclose").map (·.potLook)) == some 3
+#guard ((cfg "eqclose=4").map (·.potLook)) == some 4
 #guard (cfg "eqmode=1").isNone
 #guard (cfg "nolo").isNone
 #guard (cfg "dcap=x").isNone
@@ -118,6 +121,13 @@ example : (u2Jobs (refineUniform 36 100 []) 36).map (({} : Compare.Variant).val 
 example : (u2Jobs (refineUniform 40 300 []) 40).map (({} : Compare.Variant).val 40) =
     (u2Jobs (refineUniform 40 300 []) 40).map
       (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0)) := by
+  native_decide
+
+-- `eqclose` is the job value with `u2EqParts`.
+example : (u2Jobs (refineUniform 36 100 []) 36).map
+      (((parseVariant "eqclose").toOption.getD {}).val 36) =
+    (u2Jobs (refineUniform 36 100 []) 36).map
+      (jobValS u2EqParts slTable dbDefault eqDefault 1000 (u2Thresh 36 36) (u2Thresh 36 0)) := by
   native_decide
 
 -- The lower bound inside `=` only raises `lo`: `noeq` has the same `hi`.

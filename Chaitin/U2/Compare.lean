@@ -1,6 +1,7 @@
 module
 
 public import Chaitin.U2.Cli
+public import Chaitin.U2.EqClose
 
 /-!
 # `omega u2-compare`: two job values on one random sample
@@ -77,6 +78,10 @@ structure Variant where
   expand : Expand := .width
   /-- The lower bound inside `=` at the open leaves (`EqLook.leafLo`). -/
   eq : EqLook := eqDefault
+  /-- The potential: `u2Pot`, or `eqPot` over it. -/
+  pot : PState → Nat := u2Pot
+  /-- The symbols `pot` looks ahead at `=R1,X` (`eqPot`), for `Variant.show`. -/
+  potLook : Nat := 0
 
 /-- The named configurations: name, what it changes, and the change. -/
 def variants : List (String × String × (Variant → Variant)) := [
@@ -94,7 +99,9 @@ def variants : List (String × String × (Variant → Variant)) := [
     fun c => { c with expand := .pot }),
   ("norel", "no relational dead check aDead where deadFrom fails",
     fun c => { c with rel := false }),
-  ("noeq", "no lower bound inside = (eqlook=0)", fun c => { c with eq.depth := 0 })]
+  ("noeq", "no lower bound inside = (eqlook=0)", fun c => { c with eq.depth := 0 }),
+  ("eqclose", "the potential u2EqPot: 3 symbols ahead at =R1,X, closed = text-dead adds 0",
+    fun c => { c with pot := u2EqPot, potLook := 3 })]
 
 /-- The knobs `key=value`. -/
 def knobs : List (String × String × (Variant → Nat → Variant)) := [
@@ -114,7 +121,9 @@ def knobs : List (String × String × (Variant → Nat → Variant)) := [
   ("eqlook", "lower bound inside = over its completions of at most this many symbols (0: off)",
     fun c v => { c with eq.depth := v }),
   ("eqmin", "eqlook: only at open leaves of upper charge at least E / 2^eqmin",
-    fun c v => { c with eq.min := v })]
+    fun c v => { c with eq.min := v }),
+  ("eqclose", "the potential eqPot: this many symbols ahead at =R1,X (0: u2Pot)",
+    fun c v => { c with pot := eqPot (textDead textCap textBudget) u2Pot v, potLook := v })]
 
 /-- The variant named by `s`: its named variants and knobs applied in order to the default. -/
 def parseVariant (s : String) : Except String Variant := do
@@ -135,7 +144,7 @@ def parseVariant (s : String) : Except String Variant := do
 /-- The settings of `c`, in one line. -/
 def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap}{if c.dretry then s!" then {deadRetryCap}" else ""} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, expansion by {match c.expand with | .pot => "pot" | .width => "width"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}" else "off"}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap}{if c.dretry then s!" then {deadRetryCap}" else ""} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, expansion by {match c.expand with | .pot => "pot" | .width => "width"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}" else "off"}, potential {if c.potLook > 0 then s!"eqPot over {c.potLook} symbols" else "u2Pot"}"
 
 /-- The dead check of `c`: `deadWith` with its knobs. -/
 def Variant.deadCheck (c : Variant) : DeadCheck :=
@@ -148,7 +157,7 @@ def Variant.textCheck (c : Variant) : TextCheck :=
 
 /-- The parts of the explorer under `c` with the charger `ch`. -/
 def Variant.parts {α : Type} (c : Variant) (ch : Charger α) : Parts α :=
-  ⟨c.deadCheck, c.textCheck, ch, u2Pot, if c.low then potLoWith slTable c.db else fun _ => 0,
+  ⟨c.deadCheck, c.textCheck, ch, c.pot, if c.low then potLoWith slTable c.db else fun _ => 0,
     c.expand⟩
 
 /-- The job value of `c` with the charger `ch`: `jobValQ`, or with the lower potential 0. -/
