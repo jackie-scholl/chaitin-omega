@@ -102,19 +102,30 @@ def DGraph.kindOk (P : Program) (T : Nat) (G : DGraph) (a : DConf) (k : GKind) :
 /-- Every node's kind is `bstep` of the node, with the right indices. -/
 def DGraph.ok (P : Program) (T : Nat) (G : DGraph) : Bool :=
   G.kinds.size == G.nodes.size &&
-    (List.range G.nodes.size).all fun i =>
+    G.nodes.size.all fun i _ =>
       match G.nodes[i]?, G.kinds[i]? with
       | some a, some k => G.kindOk P T a k
       | _, _ => false
 
-/-- The index of `b`, adding it if it is new and there is room for it, with one lookup. -/
+/-- The initial capacity of the index of `bBuild`, which holds most graphs. -/
+def bCapacity : Nat := 32
+
+/-- The index of `nodes`, with room for `budget` of them. -/
+def bRegrow (budget : Nat) (nodes : Array DConf) : Std.HashMap DConf Nat :=
+  (nodes.foldl (init := ((Std.HashMap.emptyWithCapacity budget : Std.HashMap DConf Nat), 0))
+    fun (m, i) a => (m.insert a i, i + 1)).1
+
+/-- The index of `b`, adding it if it is new and there is room for it, with one lookup. An index
+that would grow past `bCapacity` is made at once with room for `budget` nodes. -/
 @[inline] def bIntern (budget : Nat) (b : DConf) (nodes : Array DConf)
     (idx : Std.HashMap DConf Nat) : Nat × Array DConf × Std.HashMap DConf Nat :=
   let n := nodes.size
   if n < budget then
     match idx.getThenInsertIfNew? b n with
     | (some j, idx) => (j, nodes, idx)
-    | (none, idx) => (n, nodes.push b, idx)
+    | (none, idx) =>
+      let nodes := nodes.push b
+      (n, nodes, if n + 1 = bCapacity * 3 / 2 then bRegrow budget nodes else idx)
   else (idx.getD b budget, nodes, idx)
 
 /-- `bIntern` of each configuration of the list in turn, with their indices. -/
@@ -145,9 +156,6 @@ def bBuildGo (P : Program) (T budget : Nat) :
       | .choice L fl =>
         let (js, nodes, idx) := bInternAll budget L nodes idx
         bBuildGo P T budget f nodes (kinds.push (.choice js fl)) idx
-
-/-- The initial capacity of the index of `bBuild`, so that it rarely grows. -/
-def bCapacity : Nat := 32
 
 /-- The graph of up to `budget` nodes reachable from `a0`, and the index of each node. -/
 def bBuild (P : Program) (T budget : Nat) (a0 : DConf) : DGraph × Std.HashMap DConf Nat :=

@@ -111,13 +111,14 @@ theorem DGraph.ok_at {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true)
     {a : DConf} (ha : G.nodes[i]? = some a) :
     ∃ k, G.kinds[i]? = some k ∧ G.kindOk P T a k = true := by
   unfold DGraph.ok at hG
-  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hG
+  simp only [Bool.and_eq_true, beq_iff_eq, Nat.all_eq_finRange_all, List.all_eq_true,
+    List.mem_finRange, true_implies] at hG
   obtain ⟨hsz, hall⟩ := hG
   have hi : i < G.nodes.size := by
     rcases Nat.lt_or_ge i G.nodes.size with h | h
     · exact h
     · simp [Array.getElem?_eq_none h] at ha
-  have := hall i hi
+  have := hall ⟨i, hi⟩
   rw [ha] at this
   cases hk : G.kinds[i]? with
   | none => rw [hk] at this; cases this
