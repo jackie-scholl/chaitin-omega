@@ -1,6 +1,6 @@
 # Command: lake exe omega u2-table 75   (from the repository root)
 # Theorems: countU2_halts and countU2_exactBelow (Chaitin.U2) for the counts, countU2_maxEqs for the most `=` executions
-# Lean 4.36.0, Mathlib v4.36.0, omega built from commit 44cd640
+# Lean 4.36.0, Mathlib v4.36.0, omega built from commit 423164c
 # Output:
 
 bits  halting  Table2  unknown(fuel 10000)  Ω^k_U2
