@@ -430,6 +430,12 @@ The corollaries are in `Chaitin/Computability/RandomFacts.lean`, and for U2 in
   dyadic (`Ω_U2_ne_dyadic`).
 * `binBit Ω_U2` is its only binary expansion (`bitsValue_binBit_Ω_U2`,
   `eq_binBit_Ω_U2_of_bitsValue`).
+* Only finitely many bits of a random sequence are c.e. facts: if `x` is random, every c.e. set
+  `W ⊆ ℕ × Bool` of correct facts (`x i = b` for `(i, b) ∈ W`) is finite
+  (`MLRandom.finite_of_re`, so `finite_of_re_binBit_Ω_U2`). Otherwise level `k` of a test is
+  the set of sequences that agree with the first `k` facts listed, of measure `2^{-k}`. This is
+  the paper's Theorem 3 (§2): if ZFC is arithmetically sound, it determines only finitely many
+  bits of an Omega number, since the bit values it proves form such a set.
 * The first `n` bits of `Ω_U2` decide halting on every word shorter than `n`
   (`exists_partrec_halts_binPrefix_Ω_U2`, from `IsOptimal.exists_partrec_halts_binPrefix`), so
   halting on U2 is computable from the bits of `Ω_U2` (`exists_computableIn_halts_binBit_Ω_U2`,

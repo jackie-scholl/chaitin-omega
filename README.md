@@ -27,7 +27,9 @@ without a proof of non-halting.
   computable function of the length bounds halting times (`not_computable_halting_time_bound`).
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.mlRandom_binBit_Ω_U2`; Martin-Löf 1966). On the
   way it satisfies Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_binPrefix_Ω_U2_add`; Chaitin
-  1975), and it is irrational (`Ω_U2_irrational`).
+  1975), and it is irrational (`Ω_U2_irrational`). As in the paper's Theorem 3 (a sound ZFC
+  determines only finitely many bits of `Ω`), every c.e. set of correct facts about its bits is
+  finite (`finite_of_re_binBit_Ω_U2`, from `MLRandom.finite_of_re`).
 * **The bits of `Ω_U2` decide halting**: its first `n` bits decide halting on every word shorter
   than `n` (`exists_partrec_halts_binPrefix_Ω_U2`), so halting on U2 is computable from them
   (`exists_computableIn_halts_binBit_Ω_U2`).

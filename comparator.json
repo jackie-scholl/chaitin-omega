@@ -52,6 +52,8 @@
     "Chaitin.U2.Ω_U2_irrational",
     "Chaitin.U2.Ω_U2_ne_dyadic",
     "Chaitin.U2.eq_binBit_Ω_U2_of_bitsValue",
+    "Chaitin.Random.MLRandom.finite_of_re",
+    "Chaitin.U2.finite_of_re_binBit_Ω_U2",
     "Chaitin.Random.coverMeasure_eq",
     "Chaitin.AIT.exists_kraftChaitin_machine",
     "Chaitin.AIT.exists_kraftChaitin_machine_re",

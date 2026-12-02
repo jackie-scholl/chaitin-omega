@@ -282,6 +282,17 @@ theorem aDead_sound {P : Program} {budget pc : Nat} {regs : Array Nat}
 
 end Chaitin.U2
 
+/-! ## Bit facts about random sequences -/
+
+namespace Chaitin.Random
+
+/-- Every c.e. set of correct facts `(i, x i)` about the bits of a Martin-Löf random `x` is
+finite. -/
+theorem MLRandom.finite_of_re {x : ℕ → Bool} (hx : MLRandom x) {W : Set (ℕ × Bool)}
+    (hre : REPred fun p => p ∈ W) (hW : ∀ p ∈ W, x p.1 = p.2) : W.Finite := sorry
+
+end Chaitin.Random
+
 /-! ## Optimal machines -/
 
 namespace Chaitin.AIT
@@ -419,6 +430,10 @@ theorem Ω_U2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k := sorr
 /-- `binBit Ω_U2` is the only bit sequence whose binary value is `Ω_U2`. -/
 theorem eq_binBit_Ω_U2_of_bitsValue {b : ℕ → Bool} (h : bitsValue b = Ω_U2) : b = binBit Ω_U2 :=
   sorry
+
+/-- Every c.e. set of correct facts `(i, binBit Ω_U2 i)` about the bits of `Ω_U2` is finite. -/
+theorem finite_of_re_binBit_Ω_U2 {W : Set (ℕ × Bool)} (hre : REPred fun p => p ∈ W)
+    (hW : ∀ p ∈ W, binBit Ω_U2 p.1 = p.2) : W.Finite := sorry
 
 /-- The first `n` bits of `Ω_U2` decide halting on every word shorter than `n`. -/
 theorem exists_partrec_halts_binPrefix_Ω_U2 :

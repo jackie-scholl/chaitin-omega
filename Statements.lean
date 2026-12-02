@@ -146,6 +146,10 @@ info: 'Chaitin.U2.Ω_U2_ne_dyadic' depends on axioms: [propext, Classical.choice
 ---
 info: 'Chaitin.U2.eq_binBit_Ω_U2_of_bitsValue' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
+info: 'Chaitin.Random.MLRandom.finite_of_re' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.finite_of_re_binBit_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
 info: 'Chaitin.Random.coverMeasure_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.AIT.exists_kraftChaitin_machine' depends on axioms: [propext, Classical.choice, Quot.sound]
