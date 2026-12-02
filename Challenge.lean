@@ -4,6 +4,7 @@ public import Mathlib.Computability.RecursiveIn
 public import Mathlib.Data.Set.Card
 public import Mathlib.NumberTheory.Real.Irrational
 public import Challenge.Binary
+public import Challenge.Bits
 public import Challenge.Core
 public import Challenge.KraftChaitin
 public import Challenge.Paper
@@ -15,8 +16,9 @@ public import Challenge.Theory
 This file and the modules of `Challenge/` import Mathlib and nothing of the project. They define,
 from scratch and under the project's names, everything the headline theorems state: the machine
 U2 (`Challenge/Core.lean`, copied from `Chaitin/U2/Syntax.lean` and `Chaitin/U2/Machine.lean`),
-the data of the paper (`Challenge/Paper.lean`, copied from `Chaitin/U2/Paper.lean`), words and
-their weights, binary digits, machines as partial functions, prefix complexity, optimal
+the data of the paper (`Challenge/Paper.lean`, copied from `Chaitin/U2/Paper.lean`), the fixed
+bits that `omega` prints (`Challenge/Bits.lean`, copied from `Chaitin/Computability/Bits.lean`),
+words and their weights, binary digits, machines as partial functions, prefix complexity, optimal
 machines, Martin-Löf tests and the fair-coin measure (`Challenge/Theory.lean`,
 `Challenge/Binary.lean`, `Challenge/KraftChaitin.lean`), and here `Ω_U2` and U2 as a partial
 function. Then they state each headline theorem with `sorry`, and the last section of this file
@@ -34,16 +36,16 @@ proof uses no axiom outside the list there. See `docs/TRUST.md`.
 
 Three kinds of declarations here are not definitions to compare:
 * the functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,
-  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `countU2`, `aDead`) are
-  holes, `sorry` here, listed in `definition_names`: the comparator checks only their types.
-  The theorems about them hold for the project's definitions, whatever these are;
-  `Ω_U2_bounds_56`, the prefixes, `halts_counts_61`, `paper_partial_sums` and
-  `paper_upper_bound` do not mention them.
+  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `u2Thresh`,
+  `u2ChunkSplits`, `countU2`, `aDead`) are holes, `sorry` here, listed in `definition_names`: the
+  comparator checks only their types. The theorems about them hold for the project's
+  definitions, whatever these are; `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40`, the prefixes,
+  `halts_counts_61`, `paper_partial_sums` and `paper_upper_bound` do not mention them.
 * the theorem that a definition uses (`HaltsWith.unique`, inside `Uf`) is stated with `sorry`
   and listed in `theorem_names`, so only its statement is compared.
 * the axioms that `native_decide` adds to `Ω_U2_bounds_56`, to `Ω_U2_bounds_44` (which
-  `Ω_U2_pre_40` uses) and to `countU2_61` (which `halts_counts_61` and `paper_partial_sums` use)
-  are stated here and listed in
+  `Ω_U2_pre_40` uses), to `Ω_U2_bounds_run_40` and to `countU2_61` (which `halts_counts_61` and
+  `paper_partial_sums` use) are stated here and listed in
   `permitted_axioms`, so the project's axioms must state exactly these; `#u2_recheck`
   evaluates them again (`ChaitinTest/U2/Recheck.lean` does so for `countU2_61`).
 -/
@@ -187,6 +189,40 @@ theorem Ω_U2_bounds_sliced {fuel E Ed R : Nat} {splits : List (List Nat)}
     (h : u2RunSliced fuel E Ed R splits cuts (fun _ _ => none) = some x)
     (hlo : x.weights.lo potD = lo) (hhi : x.weights.hi potD = hi) :
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := sorry
+
+/-- The threshold of the explorer at depth `R` for `t`: a hole. -/
+def u2Thresh (R t : Nat) : Nat := sorry
+
+/-- The frontier that `omega u2-run` splits the text tree at: a hole. -/
+def u2ChunkSplits (fuel R t td share : Nat) : List (List Nat) := sorry
+
+/-- The statement of the first axiom that `native_decide` adds to `Ω_U2_bounds_run_40`: the lower
+bound of the call that `omega u2-run 40` prints, with a raw literal as above. -/
+axiom Ω_U2_bounds_run_40._native.native_decide.ax_1_1 :
+  decide ((u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (u2ChunkSplits 1000 40 40 0 32)
+    0).lo potD = nat_lit 68998885623) = true
+
+/-- The statement of the second axiom that `native_decide` adds to `Ω_U2_bounds_run_40`: the upper
+bound of the same call. -/
+axiom Ω_U2_bounds_run_40._native.native_decide.ax_1_2 :
+  decide ((u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (u2ChunkSplits 1000 40 40 0 32)
+    0).hi potD = nat_lit 68998885642) = true
+
+/-- The bounds of the call that `omega u2-run 40` prints, which CI reruns. -/
+theorem Ω_U2_bounds_run_40 :
+    (68998885623 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 := sorry
+
+/-- The bits that `omega` prints as fixed by bounds are the first bits of `Ω_U2`. -/
+theorem bitString_binPrefix_Ω_U2 {r lo hi : ℕ}
+    (h : (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ hi / 2 ^ r) :
+    bitString (binPrefix Ω_U2 (sharedBits r lo hi)) = fixedBits r lo hi := sorry
+
+/-- The bits that `omega u2-run` prints as fixed by the output of `u2JobsFrom` are the first bits
+of `Ω_U2`. -/
+theorem bitString_binPrefix_Ω_U2_jobs {fuel E Ed R : ℕ} {splits : List (List ℕ)} {t : Weights}
+    (h : u2JobsFrom fuel E Ed R splits 0 = t) :
+    bitString (binPrefix Ω_U2 (sharedBits R (t.lo potD) (t.hi potD))) =
+      fixedBits R (t.lo potD) (t.hi potD) := sorry
 
 /-! ## Halting counts -/
 
@@ -362,6 +398,15 @@ end Chaitin.U2
 namespace Chaitin.U2.Universal
 
 open Chaitin.U2
+
+/-- U2 is a universal Turing machine: every partial computable function is computed by a U2
+text. -/
+theorem turing_universal (g : ℕ →. ℕ) (hg : Partrec g) : ∃ t : Text, evalNat t = g := sorry
+
+/-- U2 is universal for prefix-free machines: every partial computable function with a prefix-free
+domain is U2 after a fixed text. -/
+theorem ait_universal (C : Word →. ℕ) (hC : Partrec C) (hpf : IsPrefixFree {x | (C x).Dom}) :
+    ∃ σ : Text, ∀ x : Word, Uf (σ.toBits ++ x) = C x := sorry
 
 /-- U2 is a universal Turing machine: the functions computed by U2 texts are exactly the
 partial computable functions. -/

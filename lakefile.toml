@@ -133,13 +133,6 @@ path = "Certificates/Deep"
 text = true
 filter = {extension = ["lean"]}
 
-# The theorem that the record of `u2-run 40` names as proving its call (its `# Theorem:` line):
-# `ChaitinReadme` reads its statement from the source.
-[[input_file]]
-name = "cliTests"
-path = "ChaitinTest/U2/Cli.lean"
-text = true
-
 [[lean_lib]]
 name = "ChaitinDocText"
 roots = ["ChaitinFileTest.DocText"]
@@ -148,7 +141,7 @@ roots = ["ChaitinFileTest.DocText"]
 name = "ChaitinReadme"
 leanOptions = {weak.linter.hashCommand = false}
 roots = ["ChaitinFileTest.Readme"]
-needs = ["readme", "docs", "deepCertificates", "cliTests"]
+needs = ["readme", "docs", "deepCertificates"]
 
 [[lean_lib]]
 name = "ChaitinVersions"
@@ -169,9 +162,9 @@ name = "ChaitinModules"
 roots = ["ChaitinFileTest.Modules"]
 needs = ["lakefile"]
 
-# The check that the challenge's copies `Challenge/Core.lean` and `Challenge/Paper.lean` declare
-# what the project declares, which elaborates them from their text. A library of its own, so that
-# a change to one of them reruns it.
+# The check that the challenge's copies `Challenge/Core.lean`, `Challenge/Paper.lean` and
+# `Challenge/Bits.lean` declare what the project declares, which elaborates them from their text.
+# A library of its own, so that a change to one of them reruns it.
 [[input_file]]
 name = "challengeCore"
 path = "Challenge/Core.lean"
@@ -182,10 +175,15 @@ name = "challengePaper"
 path = "Challenge/Paper.lean"
 text = true
 
+[[input_file]]
+name = "challengeBits"
+path = "Challenge/Bits.lean"
+text = true
+
 [[lean_lib]]
 name = "ChaitinChallengeCopies"
 roots = ["ChaitinFileTest.Challenge"]
-needs = ["challengeCore", "challengePaper"]
+needs = ["challengeCore", "challengePaper", "challengeBits"]
 
 # The challenge of `lake comparator`: the headline statements and every definition they use,
 # restated from scratch over Mathlib alone, with `sorry` for each proof. Not built by default.

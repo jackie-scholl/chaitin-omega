@@ -29,7 +29,7 @@ recorded run changes, updating the docs is enough.
 * Each recorded `u2-run R` is the output of its `# Command:` line: its gap and precision lines are
   those of its bounds, its call of `u2JobsFrom` that of the command's arguments with the defaults
   of `omega`'s command table, and it has no timing. A theorem that its `# Theorem:` line names in
-  a file (`Ω_U2_bounds_run_40` in `ChaitinTest/U2/Cli.lean`) states its bounds on that call, read
+  a file (`Ω_U2_bounds_run_40` in `Certificates/Run40.lean`) states its bounds on that call, read
   from the source.
 * The recorded `u2-table N` has no undecided length, Table 2's counts up to the bound of
   `halts_counts_61`, and the lengths 1 to `N`.
@@ -51,7 +51,7 @@ command lines of `omega` in `CommandLines.lean`.
 Line breaks and indentation of the docs are ignored. The check reads the recorded files and does
 not run `omega`. A changed certificate or recorded run without a docs update fails `lake test`,
 and so does a docs edit that breaks a row or a stated number (the library `ChaitinReadme` depends
-on `README.md`, `docs/`, `Certificates/Deep/` and `ChaitinTest/U2/Cli.lean`).
+on `README.md`, `docs/` and `Certificates/Deep/`, and imports `Certificates`).
 -/
 
 namespace Chaitin.U2.ReadmeTests

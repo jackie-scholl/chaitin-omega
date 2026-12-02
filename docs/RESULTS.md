@@ -279,6 +279,8 @@ Each record names the commit its `omega` was built from. CI does not rerun these
 deep for it. It reruns `u2-run 40` on every push and compares the whole output with
 [`u2-run-40.txt`](runs/u2-run-40.txt), with the running time and the Lean version removed, so a
 change to the explorer, the job value or the frontier that moves any number there fails CI.
+`Ω_U2_bounds_run_40` (`Certificates/Run40.lean`, checked by `lake comparator`) proves those bounds
+on the call that the run prints.
 Such a change also moves the deeper runs: their records are stale until they are rerun and
 refreshed, commit included.
 

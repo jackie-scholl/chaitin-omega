@@ -53,7 +53,8 @@ with `parMap` and sums them with `List.sum`.
   so that no value is shared between threads.
 
 The call that a run prints names `u2Thresh` and `u2ChunkSplits` of `Chaitin.U2`, so it
-elaborates as printed (`ChaitinTest/U2/Cli.lean` proves the one of `u2-run 40`). The output also
+elaborates as printed (`Ω_U2_bounds_run_40`, in `Certificates/Run40.lean`, proves the one of
+`u2-run 40`). The output also
 gives the Lean version. `lake comparator` checks the statements of `u2RunValue_eq`,
 `u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq` and `Ω_U2_bounds_sliced`.
 
@@ -101,16 +102,20 @@ An axiom named like a `u2_slice%` one could be written by hand. `#u2_recheck <th
 A statement elaborated inside the project could be changed by a notation, macro, elaborator or
 instance of the project. `Challenge.lean` cannot: it and `Challenge/` import Mathlib and nothing
 of the project. `Challenge/Core.lean`, the machine, imports nothing at all, as `ChaitinCore`
-imports no Mathlib.
+imports no Mathlib, and neither does `Challenge/Bits.lean`, the fixed bits that `omega` prints.
 
 They copy the definitions that the headline statements use, under the project's names: the
 machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halts`, `Ω_U2`,
 `binBit`, `binPrefix`, `numeral`, `Uf`, `K`, `haltingProb`, `MLTest`, `coverMeasure`, `cantor`,
-`encIn`, `Text.toBits`, …. Then they state the headline theorems with `sorry`:
+`encIn`, `Text.toBits`, `bitString`, `sharedBits`, `fixedBits`, …. Then they state the headline
+theorems with `sorry`:
 
-* the bounds: `Ω_U2_bounds_56`, `Ω_U2_bounds_plain_36`, the soundness theorems `Ω_U2_bounds` and
+* the bounds: `Ω_U2_bounds_56`, `Ω_U2_bounds_plain_36`, `Ω_U2_bounds_run_40` (the bounds of the
+  call that `omega u2-run 40` prints, which CI reruns), the soundness theorems `Ω_U2_bounds` and
   `Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq`
   and `Ω_U2_bounds_sliced`;
+* the fixed bits that `omega` prints: `bitString_binPrefix_Ω_U2` for any bounds, and
+  `bitString_binPrefix_Ω_U2_jobs` for the output of `u2JobsFrom`;
 * the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_27`;
 * Table 2 and the counts of `countU2` (`countU2_halts`, `countU2_exactBelow`, `countU2_maxEqs`,
   `aDead_sound`), Table 2 and the partial sums of §6 up to 61 bits (`halts_counts_61`,
@@ -118,8 +123,8 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
   paper's data copied from `Chaitin/U2/Paper.lean`;
 * `halts_prefixFree` and `Ω_U2_le_half`;
 * the machine as a function: `dom_Uf`, `mem_Uf`, `haltingProb_Uf`;
-* universality: `turing_universal_iff`, `ait_universal_iff`, `acceptable`, `K_invariance`,
-  `Uf_isOptimal`;
+* universality: `turing_universal`, `ait_universal`, `turing_universal_iff`,
+  `ait_universal_iff`, `acceptable`, `K_invariance`, `Uf_isOptimal`;
 * halting: `halts_re`, `halting_problem`, `not_computable_halting_time_bound`;
 * randomness: `exists_le_K_binPrefix_Ω_U2_add`, `mlRandom_binBit_Ω_U2`,
   `mlRandom_binBit_Ω_U2_cantor`, `mlRandom_iff_K`, `coverMeasure_eq`, and the corollaries
@@ -151,9 +156,10 @@ its own process, it checks:
 * that every constant the statements use, recursively, is the same declaration (name, universe
   parameters, type and value) in both, down to Mathlib and Lean's core;
 * that the proofs use only the axioms `propext`, `Classical.choice`, `Quot.sound` and the
-  `native_decide` axioms of `Ω_U2_bounds_56`, `Ω_U2_bounds_44` (for `Ω_U2_pre_40`) and
-  `countU2_61`, whose statements `Challenge.lean` gives:
-  `decide (u2Bounds 1000 56 0 0 = (…, …)) = true`, the same at depth 44, and
+  `native_decide` axioms of `Ω_U2_bounds_56`, `Ω_U2_bounds_44` (for `Ω_U2_pre_40`),
+  `Ω_U2_bounds_run_40` and `countU2_61`, whose statements `Challenge.lean` gives:
+  `decide (u2Bounds 1000 56 0 0 = (…, …)) = true`, the same at depth 44,
+  `decide ((u2JobsFrom 1000 (u2Thresh 40 40) … 0).lo potD = …) = true` and the same for `hi`, and
   `decide (… countU2 61 10000 …) = true`;
 * that the kernel accepts the project's export.
 
@@ -163,8 +169,8 @@ A forged axiom, of that name but another statement or of another name, is reject
 the cases of `ComparatorCases/`: a bound off by one, an `Ω_U2` summed over other words, a forged
 axiom and an axiom not permitted. It must reject each of them. `Statements.lean`, in the default
 build, runs `#print axioms` on each theorem that `comparator.json` lists, read from the file, and
-pins the output. `lake test` checks the two copies that import nothing, `Challenge/Core.lean` and
-`Challenge/Paper.lean`, without the comparator: `ChaitinFileTest/Challenge.lean` elaborates each
+pins the output. `lake test` checks the copies that import nothing, `Challenge/Core.lean`,
+`Challenge/Paper.lean` and `Challenge/Bits.lean`, without the comparator: `ChaitinFileTest/Challenge.lean` elaborates each
 from its text and fails unless every declaration in it has the type and value of the project's.
 
 ## What the comparator does not check
@@ -173,12 +179,13 @@ from its text and fails unless every declaration in it has the type and value of
   read: the machine against Calude and Dinneen's description, the rest against the textbook
   notions.
 * The functions that the bounds and counts are computed with (`u2Bounds`, `u2JobsFrom`,
-  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `countU2`, `aDead`).
-  They are holes of
+  `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `u2Thresh`,
+  `u2ChunkSplits`, `countU2`, `aDead`). They are holes of
   the challenge, checked by type only, so the theorems about them hold whatever they compute.
-  `Ω_U2_bounds_56` and the prefixes do not mention them.
+  `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40` and the prefixes do not mention them.
 * The theorem that `Uf` uses, `HaltsWith.unique`, which is checked by statement only.
 * The evaluations behind the `native_decide` axioms, which only `#u2_recheck` redoes.
 * Mathlib and Lean themselves.
 * Without the sandbox, that building the project did not tamper with the exports.
-* Theorems outside `comparator.json`, such as the chunked certificates.
+* Theorems outside `comparator.json`, such as the chunked certificates and the certificates of
+  `ChaitinDeep` (`Ω_U2_bounds_plain_44_dead`), which are outside the default build.

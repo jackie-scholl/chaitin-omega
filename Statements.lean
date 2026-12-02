@@ -1,5 +1,6 @@
 import Certificates.Examples
 import Certificates.Paper
+import Certificates.Run40
 import Chaitin.U2.ParRun
 import Chaitin.U2.BestSound
 import Chaitin.U2.CountSound
@@ -21,7 +22,7 @@ themselves, and their unfolded forms, are in `Challenge.lean`.
 Below, `#print axioms` runs on each theorem of `comparator.json`, read from the file while this
 module is built (the library `Statements` depends on `comparator.json`), and its output is
 pinned: the standard three (`propext`, `Classical.choice`, `Quot.sound`), plus, for a computed
-certificate, the one axiom that its `native_decide` call adds. A theorem added to or removed from
+certificate, the axioms that its `native_decide` calls add. A theorem added to or removed from
 `comparator.json`, or a change of its axioms, fails the build until the pin is updated.
 -/
 
@@ -42,6 +43,12 @@ info: 'Chaitin.U2.Ω_U2_bounds_56' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1]
+---
+info: 'Chaitin.U2.Ω_U2_bounds_run_40' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_1,
+ Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_2]
 ---
 info: 'Chaitin.U2.Ω_U2_bounds_plain_36' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
@@ -68,6 +75,10 @@ info: 'Chaitin.U2.u2JobsFrom_tiles' depends on axioms: [propext, Classical.choic
 info: 'Chaitin.U2.u2RunSliced_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.Ω_U2_bounds_sliced' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.bitString_binPrefix_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.bitString_binPrefix_Ω_U2_jobs' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.halts_table2_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
@@ -113,6 +124,10 @@ info: 'Chaitin.AIT.IsOptimal.mlRandom_iff_K' depends on axioms: [propext, Classi
 info: 'Chaitin.AIT.IsOptimal.haltingProb_mlRandom' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.Uf_isOptimal' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.Universal.turing_universal' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.Universal.ait_universal' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.Universal.turing_universal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---

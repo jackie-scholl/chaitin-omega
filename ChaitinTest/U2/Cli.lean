@@ -2,13 +2,15 @@ import Chaitin.U2.Cli
 import Chaitin.U2.Compare
 import Chaitin.U2.BestSound
 import ChaitinTest.Chunks.B32T32D0.Total
+import Certificates.Run40
 
 /-!
 Tests of `omega`'s argument parser and of the certificate text of `u2-chunks-best`: the parsers
 read back what the templates write, and the test certificate `ChaitinTest.Chunks.B32T32D0`
 (written by `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks`, built by
 `ChaitinTest`) is what `ChunkGen`'s templates write, with the bounds of `omega u2-run 32`. Also the
-call that `omega u2-run 40` prints, as a theorem, and runs of `u2-run` with its cache.
+bounds that `omega u2-run 40` prints (`Ω_U2_bounds_run_40`, in `Certificates/Run40.lean`), and runs
+of `u2-run` with its cache.
 -/
 
 open scoped ENNReal
@@ -153,22 +155,9 @@ end Compare
 
 /-! ### `u2-run` -/
 
-/-- The call that `omega u2-run 40` prints, with its bounds. -/
-theorem Ω_U2_bounds_run_40 :
-    (68998885623 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
-  Ω_U2_bounds_jobs
-    (t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (u2ChunkSplits 1000 40 40 0 32) 0) rfl
-    (by native_decide) (by native_decide)
-
-/--
-info: 'Chaitin.U2.CliTests.Ω_U2_bounds_run_40' depends on axioms: [propext,
- Classical.choice,
- Quot.sound,
- Ω_U2_bounds_run_40._native.native_decide.ax_1_1,
- Ω_U2_bounds_run_40._native.native_decide.ax_1_2]
--/
-#guard_msgs in
-#print axioms Ω_U2_bounds_run_40
+-- The bounds that `omega u2-run 40` prints, proved on its call in `Certificates/Run40.lean`.
+example : (68998885623 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
+  Ω_U2_bounds_run_40
 
 /-! A cache file is whole only with its check line: one cut short or changed is damaged. -/
 
