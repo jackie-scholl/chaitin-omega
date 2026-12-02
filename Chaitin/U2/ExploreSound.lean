@@ -322,7 +322,8 @@ theorem Tally.hiS_sum (D : Nat) (l : List Tally) : l.sum.hiS D = (l.map (Tally.h
 theorem cast_foldr {α : Type} (l : List α) (f : α → Nat) :
     (((l.foldr (init := 0) fun c acc => f c + acc) : Nat) : ℝ≥0∞) =
       (l.map fun c => (f c : ℝ≥0∞)).sum := by
-  simp [foldr_add_eq_sum, Nat.cast_list_sum, Function.comp_def]
+  rw [← List.foldr_map, ← List.sum_eq_foldr]
+  simp [Nat.cast_list_sum, Function.comp_def]
 
 /-- The bounds a tally gives on the mass below `p`, in units of `2^{-n} / D`. -/
 def Tally.Bounds (D : Nat) (t : Tally) (p : Word) (n : Nat) : Prop :=
@@ -412,9 +413,9 @@ theorem bounds_codes {D : Nat} {p : Word} {s : PState} (ho : OpenText p s) {n : 
     (hzl : z.loS D = 0) (hzh : z.hiS D = 0) (X : Code → Tally)
     (hX : ∀ c, (X c).Bounds D (p ++ c.toBits) n) :
     ((List.finRange 16).foldr (init := z) fun c acc => X c + acc).Bounds D p n := by
-  rw [foldr_add_eq_sum, Tally.Bounds, Tally.loS_add, Tally.hiS_add, hzl, hzh, Nat.add_zero,
-    Nat.add_zero, tailOf_eq_codes ho, Tally.loS_sum, Tally.hiS_sum, List.map_map, List.map_map,
-    ← List.sum_map_mul_left]
+  rw [← List.foldr_map, ← zero_add z, List.foldr_assoc, ← List.sum_eq_foldr, Tally.Bounds,
+    Tally.loS_add, Tally.hiS_add, hzl, hzh, Nat.add_zero, Nat.add_zero, tailOf_eq_codes ho,
+    Tally.loS_sum, Tally.hiS_sum, List.map_map, List.map_map, ← List.sum_map_mul_left]
   exact Brackets.sum _ fun c _ => hX c
 
 /-- **The walk of the text bounds the mass below its root**, valued by an additive `v` in

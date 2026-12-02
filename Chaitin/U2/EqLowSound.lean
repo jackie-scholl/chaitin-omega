@@ -5,10 +5,8 @@ public import Chaitin.U2.LowPotSound
 /-!
 # Soundness of the lower bound inside `=`
 
-* `loInv_iterW`: the lower iteration with values at `%` (`DGraph.loIterW`) keeps
-  `lo ≤ potD · hmass P` for any program `P` of which every node is a node of its graph, or a `%`
-  node whose value bounds `potD · hmass P` there (`DGraph.WOk`);
-* `eqQ_sound`: the graph of `B % %` is such a graph for `B (=r,x,t) %`, so `eqQ` bounds its mass;
+* `eqQ_sound`: the graph of `B % %` is a graph of `B (=r,x,t) %` with values at `%`
+  (`DGraph.WOk`), so `eqQ` bounds its mass by `loInv_iterW`;
 * `potLoEq_sound`: the mass below a parser state is the mean of the mass below its children, and a
   child that finishes the instruction is bounded by `slTable` (`slTable_loSoundN`);
 * `potLoE_sound`, `leafLo_sound`: the bound at an open leaf.
@@ -19,121 +17,6 @@ public import Chaitin.U2.LowPotSound
 open scoped ENNReal
 
 namespace Chaitin.U2
-
-/-! ## The lower iteration with values at `%` -/
-
-/-- What `DGraph.kindOk` says about a node: `%`, a read with both successors, or a choice whose
-successors are those of `bstep`. -/
-theorem DGraph.kindOk_cases {P : Program} {T : Nat} {G : DGraph} {a : DConf} {k : GKind}
-    (hko : G.kindOk P T a k = true) :
-    (k = .halt ∧ P.body[a.pc]? = some .halt) ∨
-    (∃ j0 j1 r, k = .read j0 j1 ∧ P.body[a.pc]? = some (.read r) ∧
-      G.edgeOk (a.put r (.exact 0)).adv j0 = true ∧ G.edgeOk (a.put r (.exact 1)).adv j1 = true) ∨
-    (∃ js f L, k = .choice js f ∧ bstep P T a = .choice L f ∧ G.edgesOk L js = true) := by
-  unfold DGraph.kindOk at hko
-  cases hbs : bstep P T a with
-  | halt =>
-    rw [hbs] at hko
-    cases k <;> simp only [Bool.false_eq_true] at hko
-    exact .inl ⟨rfl, bstep_halt hbs⟩
-  | read a0 a1 =>
-    rw [hbs] at hko
-    cases k with
-    | read j0 j1 =>
-      simp only [Bool.and_eq_true] at hko
-      obtain ⟨r, hr, rfl, rfl⟩ := bstep_read hbs
-      exact .inr (.inl ⟨j0, j1, r, rfl, hr, hko⟩)
-    | _ => simp at hko
-  | choice L f =>
-    rw [hbs] at hko
-    cases k with
-    | choice js f' =>
-      simp only [Bool.and_eq_true, beq_iff_eq] at hko
-      obtain ⟨rfl, hko⟩ := hko
-      exact .inr (.inr ⟨js, f, L, rfl, rfl, hko⟩)
-    | _ => simp at hko
-
-/-- Every node of `G` is a node of the graph of `P`, with a value `w i ≤ potD` if it is `%`, or a
-`%` node whose value `w i` bounds `potD · hmass P` at every configuration it describes. -/
-def DGraph.WOk (P : Program) (T : Nat) (G : DGraph) (w : Nat → Nat) : Prop :=
-  ∀ i a, G.nodes[i]? = some a → ∃ k, G.kinds[i]? = some k ∧
-    ((G.kindOk P T a k = true ∧ w i ≤ potD) ∨
-      (k = .halt ∧ ∀ c, a.Rel c → (w i : ℝ≥0∞) ≤ potD * hmass P c))
-
-private theorem minL_le' : ∀ {l : List Nat} {y : Nat}, y ∈ l → minL l ≤ y
-  | [x], y, h => by simp at h; simp [minL, h]
-  | x :: z :: l, y, h => by
-    simp only [minL]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Nat.min_le_left _ _
-    · exact (Nat.min_le_right _ _).trans (minL_le' h)
-
-private theorem natCast_half_le' (x : Nat) : ((x / 2 : Nat) : ℝ≥0∞) ≤ 2⁻¹ * x := by
-  have h : 2 * (x / 2) ≤ x := Nat.mul_div_le x 2
-  calc ((x / 2 : Nat) : ℝ≥0∞) = 2⁻¹ * (2 * (x / 2 : Nat)) := by
-        rw [← mul_assoc, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_mul]
-    _ ≤ 2⁻¹ * x := by gcongr; exact_mod_cast h
-
-theorem loAtW_le {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w)
-    {v : Array Nat} (hI : LoInv P G v) {i : Nat} {a : DConf} (ha : G.nodes[i]? = some a)
-    {c : Config} (hac : a.Rel c) : (G.loAtW w v i : ℝ≥0∞) ≤ potD * hmass P c := by
-  have hS := stepOf_halts P
-  obtain ⟨k, hk, hko | ⟨rfl, hw⟩⟩ := hW i a ha
-  · unfold DGraph.loAtW
-    rw [hk]
-    rcases DGraph.kindOk_cases hko.1 with ⟨rfl, hb⟩ | ⟨j0, j1, r, rfl, hr, he0, he1⟩ |
-        ⟨js, f, L, rfl, hbs, hes⟩ <;> simp only
-    · rw [hmass, hmassOf_halt hS (hac.pc ▸ hb), mul_one]
-      exact_mod_cast hko.2
-    · rw [hmass, hmassOf_read hS (hac.pc ▸ hr)]
-      have h0 := lo_succ hI he0 (bstep_read_rel hac r 0)
-      have h1 := lo_succ hI he1 (bstep_read_rel hac r 1)
-      refine (natCast_half_le' _).trans ?_
-      rw [mul_left_comm, mul_add]
-      gcongr
-      push_cast
-      exact add_le_add h0 h1
-    · split
-      · simp
-      · next hf =>
-        rcases bstep_choice hS hac hbs with ⟨hf', -⟩ | ⟨c', a', ha', hr', hm⟩
-        · exact absurd hf' hf
-        · obtain ⟨j', hj', he⟩ := G.edgesOk_mem hes ha'
-          rw [hmass, hm, DGraph.minAt_eq]
-          refine le_trans ?_ (lo_succ hI he hr')
-          exact_mod_cast minL_le' (List.mem_map_of_mem hj')
-  · unfold DGraph.loAtW
-    rw [hk]
-    exact hw c hac
-
-theorem loInv_setW {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w)
-    {v : Array Nat} (hI : LoInv P G v) (i : Nat) :
-    LoInv P G (v.setIfInBounds i (G.loAtW w v i)) := by
-  refine ⟨by simpa using hI.1, fun j a c ha hac => ?_⟩
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds]
-  by_cases hij : i = j
-  · subst hij
-    by_cases hlt : i < v.size
-    · simpa [hlt] using loAtW_le hW hI ha hac
-    · simp [hlt]
-  · simpa [hij, Array.getD_eq_getD_getElem?] using hI.2 j a c ha hac
-
-theorem loInv_sweepW {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w) :
-    ∀ n v ch, LoInv P G v → LoInv P G (G.loSweepW w n v ch).1
-  | 0, _, _, h => h
-  | n + 1, _, _, h => loInv_sweepW hW n _ _ (loInv_setW hW h n)
-
-theorem loInv_iterW {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w) :
-    ∀ n v, LoInv P G v → LoInv P G (G.loIterW w n v)
-  | 0, _, h => h
-  | n + 1, v, h => by
-    have hs := loInv_sweepW hW G.nodes.size v false h
-    simp only [DGraph.loIterW]
-    generalize G.loSweepW w G.nodes.size v false = r at hs ⊢
-    obtain ⟨v', b⟩ := r
-    cases b
-    · exact hs
-    · exact loInv_iterW hW n v' hs
 
 /-! ## The graph of `B % %` for `B (=r,x,t) %` -/
 
