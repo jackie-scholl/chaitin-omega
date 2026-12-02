@@ -48,6 +48,54 @@ def lookPot (dead : PState → Bool) (pot : PState → Nat) : Nat → PState →
       let sum := ((List.finRange 16).map (lookChild (s.closeDead dead) s (lookPot dead pot k))).sum
       min p ((sum + 15) / 16)
 
+/-- `lookChild`, telling a finished program by its mode (`lookChildF_eq`). -/
+def lookChildF (cl : Bool) (s : PState) (f : PState → Nat) (c : Code) : Nat :=
+  if cl && c.closes then 0
+  else
+    match feed s c with
+    | none => 0
+    | some s' =>
+      match s'.mode with
+      | .data _ => potD
+      | _ => f s'
+
+theorem lookChildF_eq (cl : Bool) (s : PState) (f : PState → Nat) (c : Code) :
+    lookChildF cl s f c = lookChild cl s f c := by
+  unfold lookChildF lookChild
+  split
+  · rfl
+  · cases feed s c with
+    | none => rfl
+    | some s' => cases h : s'.mode <;> simp [PState.finish, h]
+
+/-- `lookPot` summing the children by `sumCodes`, without a list (`lookPot_eq_fast`). -/
+def lookPotF (dead : PState → Bool) (pot : PState → Nat) : Nat → PState → Nat
+  | 0, s => pot s
+  | k + 1, s =>
+    let p := pot s
+    if p = 0 then 0
+    else
+      let sum := sumCodes (lookChildF (s.closeDead dead) s (lookPotF dead pot k))
+      min p ((sum + 15) / 16)
+
+theorem sum_map_finRange (f : Code → Nat) :
+    ((List.finRange 16).map f).sum = sumCodes f := by
+  unfold sumCodes
+  induction (List.finRange 16) with
+  | nil => rfl
+  | cons c l ih => simp [ih]
+
+@[csimp] theorem lookPot_eq_fast : @lookPot = @lookPotF := by
+  funext dead pot k s
+  induction k generalizing s with
+  | zero => rfl
+  | succ k ih =>
+    have e : lookChildF (s.closeDead dead) s (lookPotF dead pot k) =
+        lookChild (s.closeDead dead) s (lookPot dead pot k) := by
+      funext c
+      rw [lookChildF_eq, show lookPotF dead pot k = lookPot dead pot k from (funext ih).symm]
+    rw [lookPot, lookPotF, sum_map_finRange, e]
+
 /-- The parser is reading the second operand of `=`, and has read some of it: `=R1,X`. -/
 def PState.inEqX (s : PState) : Bool :=
   match s.mode with

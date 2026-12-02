@@ -128,6 +128,25 @@ def dataLo (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat :=
     (G.loIter prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
   else 0
 
+/-- `dataLo` with one `bstep` per node (`dataLo_eq_fast`). -/
+def dataLoF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat :=
+  let a0 := DConf.ofConcrete prm.cap pc regs
+  let (G, _, st) := bBuildS P prm.cap prm.budget a0
+  if G.nodes[0]? == some a0 && G.okS st then
+    (G.loIter prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
+  else 0
+
+@[csimp] theorem dataLo_eq_fast : @dataLo = @dataLoF := by
+  funext P prm pc regs
+  obtain ⟨h1, h2⟩ := bBuildS_spec P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs)
+  unfold dataLo dataLoF
+  simp only []
+  rw [← h1]
+  generalize bBuildS P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs) = r at h2
+  obtain ⟨G, idx, st⟩ := r
+  simp only at h2 ⊢
+  rw [h2]
+
 /-- Whether an instruction is a conditional jump `=`. -/
 def Instr.isEq : Instr → Bool
   | .eq _ _ _ => true
@@ -261,6 +280,30 @@ def eqGraph (prm : DBParams) (B : List Instr) : Option DGraph :=
     if G.nodes[0]? == some a0 && G.ok Q prm.cap then some G else none
   else none
 
+/-- `eqGraph` with one `bstep` per node (`eqGraph_eq_fast`). -/
+def eqGraphF (prm : DBParams) (B : List Instr) : Option DGraph :=
+  let Q := progQ2 B
+  if B.all fun i => i.regsBelow Q.nregs && i != .halt then
+    let a0 := DConf.ofConcrete prm.cap 0 (Array.replicate Q.nregs 0)
+    let (G, _, st) := bBuildS Q prm.cap prm.budget a0
+    if G.nodes[0]? == some a0 && G.okS st then some G else none
+  else none
+
+@[csimp] theorem eqGraph_eq_fast : @eqGraph = @eqGraphF := by
+  funext prm B
+  unfold eqGraph eqGraphF
+  simp only []
+  split
+  · obtain ⟨h1, h2⟩ := bBuildS_spec (progQ2 B) prm.cap prm.budget
+      (DConf.ofConcrete prm.cap 0 (Array.replicate (progQ2 B).nregs 0))
+    rw [← h1]
+    generalize bBuildS (progQ2 B) prm.cap prm.budget
+      (DConf.ofConcrete prm.cap 0 (Array.replicate (progQ2 B).nregs 0)) = r at h2
+    obtain ⟨G, idx, st⟩ := r
+    simp only at h2 ⊢
+    rw [h2]
+  · rfl
+
 /-- At a `%` node `a` of the graph of `B % %` (`len = |B|`), every run of `B (=r,x,t) %` from a
 configuration that `a` describes halts: it is at the last `%`, or at the `=` where the test
 certainly fails or the target is certainly the label `len + 1` of the last `%`. -/
@@ -341,6 +384,301 @@ def potLoEq (F : Array Nat) (qf : List Instr → Nat) : Nat → PState → Nat
         | none => 0
         | some s' => potLoEq F qf d s') / 16
 
+/-! ## Compiled code of the bound inside `=`
+
+Compiled code runs `potLoEqF` for `potLoEq` (`potLoEq_eq_fast`): the closing symbols summed at
+once (`closeSum`), without big numbers, and the other symbols one by one. And it runs `potLoEF`
+for `potLoE` (`potLoE_eq_fast`): `eqQ` at the finished codes `(=r,x,t) :: B` of a leaf depends on
+`(r, x, t)` only through which `%` nodes at the label `|B|` pass (`eqPass`), so the leaf keeps a
+memo of the value of each such pattern met (`eqQM`), threaded through `potLoEqM`. -/
+
+/-- `q * f / potD` (`mulDivD_eq`) without products past `2^48` for `q, f ≤ potD`. -/
+def mulDivD (q f : Nat) : Nat := (q * (f >>> 16) + (q * (f % 65536)) >>> 16) >>> 16
+
+theorem mulDivD_eq (q f : Nat) : mulDivD q f = q * f / potD := by
+  have hp : potD = 65536 * 65536 := rfl
+  have hf : q * f = 65536 * (q * (f / 65536)) + q * (f % 65536) := by
+    conv => lhs; rw [← Nat.div_add_mod f 65536]
+    rw [Nat.mul_add, Nat.mul_left_comm]
+  simp only [mulDivD, Nat.shiftRight_eq_div_pow, hp, ← Nat.div_div_eq_div_mul, hf,
+    Nat.mul_add_div (by decide : 0 < 65536)]
+
+/-- `slAt` at the start of an instruction `op` other than `=`, with `n` registers. -/
+def slOpen (F : Array Nat) (n : Nat) (op : Op) : Nat :=
+  if n ≤ 8 then F.getD (n * modesPerRegs + (1 + op.idx * 3 * toksPerSlot)) 0 else 0
+
+theorem slAt_open (F : Array Nat) (B : List Instr) (n : Nat) {op : Op} (h : op ≠ .eq) :
+    slAt F ⟨B, n, .ops op [] .none⟩ = slOpen F n op := by
+  cases op <;> simp_all [slAt, slOpen, PState.kidx, Mode.idx, Tok.idx] <;> split <;> simp_all <;> omega
+
+/-- The sum over `closers` in `potLoEq`, after finishing the instruction with `n` registers and
+`q` the value of `qf` there. -/
+def closeSum (F : Array Nat) (q n : Nat) : Nat :=
+  mulDivD q (slOpen F n .add) + mulDivD q (slOpen F n .set) + mulDivD q (slOpen F n .read) + q
+
+/-- `potLoEq`, summing the closing symbols with `closeSum` (`potLoEq_eq_fast`). -/
+def potLoEqF (F : Array Nat) (qf : List Instr → Nat) : Nat → PState → Nat
+  | 0, _ => 0
+  | d + 1, s =>
+    if d + 1 < s.toClose then 0 else
+    let cl := match s.close with
+      | some s0 => closeSum F (qf s0.done) s0.nregs
+      | none => 0
+    match d with
+    | 0 => cl / 16
+    | d + 1 =>
+      let k (c : Code) : Nat := match feed s c with
+        | none => 0
+        | some s' => potLoEqF F qf (d + 1) s'
+      (cl + (k 0 + k 1 + k 2 + k 3 + k 4 + k 5 + k 6 + k 7 + k 9 + k 14 + k 15)) / 16
+
+/-- `sumCodes` written out. -/
+theorem sumCodes_expand (f : Code → Nat) : sumCodes f = f 0 + f 1 + f 2 + f 3 + f 4 + f 5 + f 6 +
+    f 7 + f 8 + f 9 + f 10 + f 11 + f 12 + f 13 + f 14 + f 15 := by
+  simp [sumCodes, List.finRange_succ, Nat.add_assoc]
+
+@[csimp] theorem potLoEq_eq_fast : @potLoEq = @potLoEqF := by
+  funext F qf d s
+  induction d generalizing s with
+  | zero => rfl
+  | succ d ih =>
+    rw [potLoEq, potLoEqF]
+    split
+    · rfl
+    · have hD : potD ≠ 0 := by decide
+      have hm : ∀ q f, (if f = 0 then 0 else q * f / potD) = mulDivD q f := by
+        intro q f; rw [mulDivD_eq]; split <;> simp_all
+      have hd : ∀ B n b, slAt F ⟨B, n, .data b⟩ = potD := fun _ _ _ => rfl
+      have he : ∀ B n a t, slAt F ⟨B, n, .ops .eq a t⟩ = 0 := fun _ _ _ _ => rfl
+      have ho : opOf 8 = some .add ∧ opOf 10 = some .eq ∧ opOf 11 = some .set ∧
+          opOf 12 = some .read := ⟨rfl, rfl, rfl, rfl⟩
+      have ht : ∀ (f : Unit → Nat), (Thunk.mk f).get = f () := fun _ => rfl
+      simp only [sumCodes_expand]
+      rw [show potLoEq F qf d = potLoEqF F qf d from funext ih]
+      cases s.close <;> rcases d with _ | d <;>
+        simp +decide [PState.start, ho, ht, closeSum, hm, hd, he, hD,
+          slAt_open F _ _ (by decide : Op.add ≠ .eq), slAt_open F _ _ (by decide : Op.set ≠ .eq),
+          slAt_open F _ _ (by decide : Op.read ≠ .eq), Nat.mul_div_cancel _ (Nat.pos_of_ne_zero hD)]
+      all_goals omega
+/-- The `%` nodes of `G` at the label `len`: the nodes where `eqPass` can fail. -/
+def eqPivots (G : DGraph) (len : Nat) : List DConf := (G.nodes.filter (·.pc == len)).toList
+
+/-- `eqW` where the nodes of `pl` at the label `len` pass as `pl` says. -/
+def eqWL (G : DGraph) (len : Nat) (pl : List (DConf × Bool)) (k : Nat) : Nat :=
+  match G.nodes[k]? with
+  | some a => if a.pc != len || (pl.lookup a).getD false then potD else 0
+  | none => 0
+
+/-- `eqQ` where the nodes `piv` pass as `L` says (`eqVal_eq`). -/
+def eqVal (prm : DBParams) (G : DGraph) (len : Nat) (piv : List DConf) (L : List Bool) : Nat :=
+  (G.loIterW (eqWL G len (piv.zip L)) prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
+
+/-- The number with the binary digits `L`, lowest first. -/
+def bitsNat : List Bool → Nat
+  | [] => 0
+  | b :: L => 2 * bitsNat L + b.toNat
+
+/-- The lowest `m` binary digits of `p`. -/
+def natBits : Nat → Nat → List Bool
+  | 0, _ => []
+  | m + 1, p => (p % 2 == 1) :: natBits m (p / 2)
+
+/-- `bitsNat` of which nodes of `piv` pass (`patBits_eq`). -/
+def patBits (len r : Nat) (x : Arg) (t : Nat) : List DConf → Nat
+  | [] => 0
+  | a :: l => 2 * patBits len r x t l + (eqPass len r x t a).toNat
+
+theorem patBits_eq (len r : Nat) (x : Arg) (t : Nat) :
+    ∀ piv, patBits len r x t piv = bitsNat (piv.map (eqPass len r x t))
+  | [] => rfl
+  | a :: l => by simp [patBits, bitsNat, patBits_eq len r x t l]
+
+theorem natBits_bitsNat : ∀ L : List Bool, natBits L.length (bitsNat L) = L
+  | [] => rfl
+  | b :: L => by
+    cases b <;> simp [natBits, bitsNat, natBits_bitsNat L,
+      Nat.mul_add_div (by decide : 0 < 2)]
+
+/-- What `eqQ` needs at a leaf: the graph and its nodes where `eqPass` can fail. -/
+structure EqTab where
+  /-- The graph. -/
+  G : DGraph
+  /-- `eqPivots` of the graph. -/
+  piv : List DConf
+
+/-- The `EqTab` of the graph `G` and the label `len`. -/
+def eqTab (G : DGraph) (len : Nat) : EqTab := ⟨G, eqPivots G len⟩
+
+/-- `eqQ` at a leaf whose finished code has length `len`, with the memo `m` of the values of the
+patterns (`patBits`) met so far, and the memo after it (`eqQM_ok`). -/
+def eqQM (prm : DBParams) (len : Nat) (tb : Thunk (Option EqTab)) (B : List Instr)
+    (m : List (Nat × Nat)) : Nat × List (Nat × Nat) :=
+  match B with
+  | .eq r x t :: B =>
+    match tb.get with
+    | some T =>
+      if B.length = len then
+        let p := patBits len r x t T.piv
+        match m.lookup p with
+        | some v => (v, m)
+        | none =>
+          let v := eqVal prm T.G len T.piv (T.piv.map (eqPass len r x t))
+          (v, (p, v) :: m)
+      else (eqQ prm (some T.G) (.eq r x t :: B), m)
+    | none => (0, m)
+  | _ => (0, m)
+
+theorem lookup_zip_map {α β : Type} [BEq α] [LawfulBEq α] (f : α → β) {a : α} :
+    ∀ {l : List α}, a ∈ l → (l.zip (l.map f)).lookup a = some (f a)
+  | b :: l, h => by
+    by_cases hab : a = b
+    · subst hab; simp
+    · have : a ∈ l := by simpa [hab] using h
+      simp [List.lookup, beq_false_of_ne hab, lookup_zip_map f this]
+
+theorem eqVal_eq (prm : DBParams) (G : DGraph) (r : Nat) (x : Arg) (t : Nat) (B : List Instr) :
+    eqVal prm G B.length (eqPivots G B.length) ((eqPivots G B.length).map (eqPass B.length r x t)) =
+      eqQ prm (some G) (.eq r x t :: B) := by
+  simp only [eqVal, eqQ]
+  congr 2
+  funext k
+  rw [eqWL, eqW]
+  cases h : G.nodes[k]? with
+  | none => rfl
+  | some a =>
+    by_cases hpc : a.pc = B.length
+    · have ha : a ∈ eqPivots G B.length := by
+        simp [eqPivots, hpc, Array.mem_of_getElem? h]
+      simp [hpc, lookup_zip_map _ ha]
+    · simp [hpc, eqPass]
+
+theorem map_eqPass_of_patBits {len r r' t t' : Nat} {x x' : Arg} {piv : List DConf}
+    (h : patBits len r x t piv = patBits len r' x' t' piv) :
+    piv.map (eqPass len r x t) = piv.map (eqPass len r' x' t') := by
+  have h1 := natBits_bitsNat (piv.map (eqPass len r x t))
+  have h2 := natBits_bitsNat (piv.map (eqPass len r' x' t'))
+  rw [List.length_map] at h1 h2
+  rw [patBits_eq, patBits_eq] at h
+  rw [← h1, ← h2, h]
+
+/-- The memo `m` holds values of `eqQ` at the patterns of `tb`. -/
+def EqMemoOk (prm : DBParams) (len : Nat) (tb : Thunk (Option EqTab)) (m : List (Nat × Nat)) :
+    Prop :=
+  ∀ T, tb.get = some T → ∀ p v, m.lookup p = some v → ∀ r x t, patBits len r x t T.piv = p →
+    v = eqVal prm T.G len T.piv (T.piv.map (eqPass len r x t))
+
+theorem eqQM_ok (prm : DBParams) (len : Nat) (g : Option DGraph) (B : List Instr)
+    {m : List (Nat × Nat)} (hm : EqMemoOk prm len (Thunk.mk fun _ => g.map (eqTab · len)) m) :
+    (eqQM prm len (Thunk.mk fun _ => g.map (eqTab · len)) B m).1 = eqQ prm g B ∧
+      EqMemoOk prm len (Thunk.mk fun _ => g.map (eqTab · len))
+        (eqQM prm len (Thunk.mk fun _ => g.map (eqTab · len)) B m).2 := by
+  rcases B with _ | ⟨_ | _ | _ | _ | _, B⟩
+  all_goals try exact ⟨rfl, hm⟩
+  rename_i r x t
+  cases g with
+  | none => exact ⟨rfl, hm⟩
+  | some G =>
+    simp only [eqQM, Thunk.get, Option.map_some]
+    split
+    · next hB =>
+      subst hB
+      rw [← eqVal_eq]
+      split
+      · next v hv =>
+        exact ⟨hm _ rfl _ _ hv r x t rfl, hm⟩
+      · refine ⟨rfl, ?_⟩
+        intro T hT p v hv r' x' t' hp
+        simp only [Thunk.get, Option.some.injEq] at hT
+        subst hT
+        simp only [List.lookup] at hv
+        split at hv
+        · next he =>
+          simp only [Option.some.injEq] at hv
+          subst hv
+          rw [beq_iff_eq] at he
+          simp only [eqTab] at hp ⊢
+          rw [map_eqPass_of_patBits (hp.trans he)]
+        · exact hm _ rfl _ _ hv r' x' t' hp
+    · exact ⟨rfl, hm⟩
+
+/-- `potLoEqF` with a state: `qm` gives `qf` and the next state (`potLoEqM_spec`). -/
+def potLoEqM {σ : Type} (F : Array Nat) (qm : List Instr → σ → Nat × σ) :
+    Nat → PState → σ → Nat × σ
+  | 0, _, m => (0, m)
+  | d + 1, s, m =>
+    if d + 1 < s.toClose then (0, m) else
+    let r := match s.close with
+      | some s0 => let r := qm s0.done m; (closeSum F r.1 s0.nregs, r.2)
+      | none => (0, m)
+    match d with
+    | 0 => (r.1 / 16, r.2)
+    | d + 1 =>
+      let k := ([0, 1, 2, 3, 4, 5, 6, 7, 9, 14, 15] : List Code).foldl (init := r) fun acc c =>
+        match feed s c with
+        | none => acc
+        | some s' => let v := potLoEqM F qm (d + 1) s' acc.2; (acc.1 + v.1, v.2)
+      (k.1 / 16, k.2)
+
+theorem potLoEqM_spec {σ : Type} (F : Array Nat) {qf : List Instr → Nat}
+    {qm : List Instr → σ → Nat × σ} {I : σ → Prop}
+    (hq : ∀ B m, I m → (qm B m).1 = qf B ∧ I (qm B m).2) :
+    ∀ d s m, I m → (potLoEqM F qm d s m).1 = potLoEqF F qf d s ∧ I (potLoEqM F qm d s m).2 := by
+  intro d
+  induction d with
+  | zero => intro _ _ hm; exact ⟨rfl, hm⟩
+  | succ d ih =>
+    intro s m hm
+    rw [potLoEqM, potLoEqF]
+    split
+    · exact ⟨rfl, hm⟩
+    · have hr : ∀ (r : Nat × σ), r = (match s.close with
+          | some s0 => let r := qm s0.done m; (closeSum F r.1 s0.nregs, r.2)
+          | none => (0, m)) →
+          r.1 = (match s.close with
+            | some s0 => closeSum F (qf s0.done) s0.nregs
+            | none => 0) ∧ I r.2 := by
+        intro r hr
+        subst hr
+        cases s.close with
+        | none => exact ⟨rfl, hm⟩
+        | some s0 => exact ⟨by simp [(hq s0.done m hm).1], (hq s0.done m hm).2⟩
+      obtain ⟨hr1, hr2⟩ := hr _ rfl
+      rcases d with _ | d
+      · exact ⟨by simp only [hr1], hr2⟩
+      · have hf : ∀ (L : List Code) (acc : Nat × σ), I acc.2 →
+            (L.foldl (fun acc c =>
+              match feed s c with
+              | none => acc
+              | some s' => let v := potLoEqM F qm (d + 1) s' acc.2; (acc.1 + v.1, v.2)) acc).1 =
+              acc.1 + (L.map fun c => match feed s c with
+                | none => 0
+                | some s' => potLoEqF F qf (d + 1) s').sum ∧
+            I (L.foldl (fun acc c =>
+              match feed s c with
+              | none => acc
+              | some s' => let v := potLoEqM F qm (d + 1) s' acc.2; (acc.1 + v.1, v.2)) acc).2 := by
+          intro L
+          induction L with
+          | nil => intro acc h; exact ⟨by simp, h⟩
+          | cons c L ihL =>
+            intro acc h
+            simp only [List.foldl_cons, List.map_cons, List.sum_cons]
+            cases feed s c with
+            | none =>
+              obtain ⟨h1, h2⟩ := ihL acc h
+              exact ⟨by simp only [h1]; omega, h2⟩
+            | some s' =>
+              obtain ⟨e1, e2⟩ := ih s' acc.2 h
+              obtain ⟨h1, h2⟩ := ihL (acc.1 + (potLoEqM F qm (d + 1) s' acc.2).1,
+                (potLoEqM F qm (d + 1) s' acc.2).2) e2
+              dsimp only
+              exact ⟨by rw [h1, e1]; omega, h2⟩
+        obtain ⟨h1, h2⟩ := hf _ _ hr2
+        refine ⟨?_, h2⟩
+        simp only [h1, hr1, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+        congr 1
+        omega
+
 /-- The lower bound at open text with parser state `s`, in units of `2^{-|p|} / potD`: inside `=`
 (for `d > 0`) `potLoEq` with `eqQ` and the graph `g` of `s.done`, elsewhere `potLoQ F s q`. -/
 def potLoE (F : Array Nat) (prm : DBParams) (d : Nat) (g : Thunk (Option DGraph)) (s : PState)
@@ -349,6 +687,28 @@ def potLoE (F : Array Nat) (prm : DBParams) (d : Nat) (g : Thunk (Option DGraph)
   | d + 1, .ops .eq _ _ =>
     if regsNeeded s.done ≤ s.nregs then potLoEq F (fun B => eqQ prm g.get B) (d + 1) s else 0
   | _, _ => potLoQ F s q
+
+/-- `potLoE` keeping a memo of `eqQ` at the leaf (`potLoE_eq_fast`). -/
+def potLoEF (F : Array Nat) (prm : DBParams) (d : Nat) (g : Thunk (Option DGraph)) (s : PState)
+    (q : Nat) : Nat :=
+  match d, s.mode with
+  | d + 1, .ops .eq _ _ =>
+    if regsNeeded s.done ≤ s.nregs then
+      let len := s.done.length
+      (potLoEqM F (eqQM prm len (Thunk.mk fun _ => g.get.map (eqTab · len))) (d + 1) s []).1
+    else 0
+  | _, _ => potLoQ F s q
+
+@[csimp] theorem potLoE_eq_fast : @potLoE = @potLoEF := by
+  funext F prm d g s q
+  unfold potLoE potLoEF
+  split
+  · split
+    · rw [potLoEq_eq_fast]
+      exact ((potLoEqM_spec F (fun B m hm => eqQM_ok prm _ g.get B hm) _ s []
+        (fun _ _ _ _ h => by simp at h)).1).symm
+    · rfl
+  · rfl
 
 /-- The settings of the bound inside `=` at the open leaves of the combined explorer. -/
 structure EqLook where
