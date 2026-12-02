@@ -273,33 +273,6 @@ def eqW (G : DGraph) (len r : Nat) (x : Arg) (t : Nat) (k : Nat) : Nat :=
   | some a => if eqPass len r x t a then potD else 0
   | none => 0
 
-/-- `DGraph.loAtF` with the value `w i` at a `%` node `i`. -/
-def DGraph.loAtW (G : DGraph) (w : Nat → Nat) (v : Array Nat) (i : Nat) : Nat :=
-  match G.kinds[i]? with
-  | some .halt => w i
-  | some (.read j0 j1) => (v.getD j0 0 + v.getD j1 0) / 2
-  | some (.choice js f) => if f then 0 else DGraph.minAt v js
-  | none => 0
-
-/-- Update nodes `i - 1, …, 0` in place by `loAtW`, also telling whether an entry changed (or
-`ch` held). -/
-def DGraph.loSweepW (G : DGraph) (w : Nat → Nat) : Nat → Array Nat → Bool → Array Nat × Bool
-  | 0, v, ch => (v, ch)
-  | i + 1, v, ch =>
-    let x := G.loAtW w v i
-    let ch := ch || match v[i]? with
-      | some y => y != x
-      | none => false
-    G.loSweepW w i (v.setIfInBounds i x) ch
-
-/-- At most `n` sweeps, stopping after one that changes nothing. -/
-def DGraph.loIterW (G : DGraph) (w : Nat → Nat) : Nat → Array Nat → Array Nat
-  | 0, v => v
-  | n + 1, v =>
-    match G.loSweepW w G.nodes.size v false with
-    | (v', true) => G.loIterW w n v'
-    | (v', false) => v'
-
 /-- A lower bound on `potD` times the halting mass of `B (=r,x,t) %` with the registers of `B`,
 from `G = eqGraph prm B` (`Chaitin.U2.eqQ_sound`); `0` for the other instructions. -/
 def eqQ (prm : DBParams) (G : Option DGraph) : List Instr → Nat
