@@ -361,7 +361,8 @@ theorem exploreData_build {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger
   rw [exploreData, exploreData, h]
   rfl
 
-theorem exploreDataM_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = chargerTable prm)
+theorem exploreDataM_eq {K : Parts BTable} {prm : DBParams}
+    (hch : K.ch.build = (chargerTable prm).build)
     (fuel Ed : Nat) {m : Option Memo} (hm : ∀ mm, m = some mm → mm.q.get = qOfTab prm mm.key.1)
     (P : Program) (b : Nat) (d : List Bool) :
     exploreDataM K fuel Ed m P b d = exploreDataS K.dead potD K.ch Ed P fuel b d := by
@@ -380,7 +381,7 @@ theorem exploreDataM_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = charge
         obtain ⟨ho, rfl⟩ := qOfTab_snd hq
         obtain ⟨_, _, _, _, hb⟩ := brentS_of_outcome_eof ho
         have := exploreData_build K.dead potD K.ch Ed (progQ mm.key.1) b hb
-        rw [hch] at this ⊢
+        rw [hch] at this
         exact this
     · rfl
   · rfl
@@ -419,8 +420,9 @@ theorem leafLo_thunk (e : EqLook) (F : Array Nat) (prm : DBParams) (E n hi : Nat
 
 /-- **Sharing among siblings changes nothing**: `exploreTextS` is `exploreTextQ`, for a text
 check that depends only on the finished code and the registers at an instruction boundary and
-the charger `chargerTable`. -/
-theorem exploreTextS_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = chargerTable prm)
+a charger that builds its states as `chargerTable` does. -/
+theorem exploreTextS_eq {K : Parts BTable} {prm : DBParams}
+    (hch : K.ch.build = (chargerTable prm).build)
     (hchk : K.chk.Keyed) (fuel : Nat) (F : Array Nat) (e : EqLook) (E Ed : Nat) :
     ∀ (b : Nat) (qc : List Instr × Nat) (g : Thunk (Option DGraph)) (s : PState),
       qc = (s.done, qOf prm s.done) → g.get = eqGraph prm s.done →
@@ -515,7 +517,8 @@ theorem jobValQ_sound {α : Type} (K : Kit α) {F : Array Nat}
         ⟨hp, PState.finish_eq_none_iff.mp hfin⟩
 
 /-- `jobValS` is `jobValQ`, as `exploreTextS_eq`. -/
-theorem jobValS_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = chargerTable prm)
+theorem jobValS_eq {K : Parts BTable} {prm : DBParams}
+    (hch : K.ch.build = (chargerTable prm).build)
     (hchk : K.chk.Keyed) (F : Array Nat) (e : EqLook) (fuel E Ed : Nat) (j : Job) :
     jobValS K F prm e fuel E Ed j = jobValQ K F prm e fuel E Ed j := by
   unfold jobValS jobValQ

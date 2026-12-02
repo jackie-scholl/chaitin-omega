@@ -47,7 +47,7 @@ name = "ChaitinCore"
 roots = ["Chaitin.U2.Syntax", "Chaitin.U2.Machine", "Chaitin.U2.ClosedSearch", "Chaitin.U2.Count",
   "Chaitin.U2.RelDead", "Chaitin.U2.Dead", "Chaitin.U2.DeadFast", "Chaitin.U2.Tally", "Chaitin.U2.Explore",
   "Chaitin.U2.Potential", "Chaitin.U2.Jobs", "Chaitin.U2.TextDead", "Chaitin.U2.DataBound",
-  "Chaitin.U2.LowPot", "Chaitin.U2.Best"]
+  "Chaitin.U2.LowPot", "Chaitin.U2.Best", "Chaitin.U2.SureHalt"]
 precompileModules = true
 
 # The commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator that evaluates a

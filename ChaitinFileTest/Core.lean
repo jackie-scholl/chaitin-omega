@@ -14,6 +14,7 @@ import Chaitin.U2.TextDead
 import Chaitin.U2.DataBound
 import Chaitin.U2.LowPot
 import Chaitin.U2.Best
+import Chaitin.U2.SureHalt
 import Chaitin.Cli
 import Chaitin.U2.Run
 import Chaitin.U2.ParRun

@@ -77,6 +77,11 @@ used by a result.
   the `=` to its end), as the `u2-compare` variant `eqlook` of that tag (not the knob of that
   name on `main`, the proved lower bound inside `=`). Unproved. Rejected on the measure:
   +0.21, +0.06 and +0.04 precision at depths 72, 76 and 80, for 1.6, 1.2 and 1.4 times the time.
+* `archive/eq-max`: an expanded text node that keeps its own lower charge where its children's
+  lower charges sum to less (`exploreTextSM`), as the `u2-compare` variants `eqmax` (inside `=`)
+  and `maxall` of that tag. Unproved. Rejected on the measure: no change at `t = R` (depths 72
+  and 80) or `t = R + 4` (depth 76) for 1.3 to 1.4 times the time; at `t = R + 2` (depth 76)
+  +0.07 precision for 1.26 times the time, where `eqmin=5` gives +0.08 for 1.10.
 * `archive/see-eq`: a lower bound through an unfinished `=` (`seeLo`), as the `u2-compare` knob
   `see`. Unproved. Rejected on the measure: +1.0 precision for 10 to 43 times the time.
 * `archive/deciders-u`: `cfgDeadAt`, which follows known register values so that a jump to a
