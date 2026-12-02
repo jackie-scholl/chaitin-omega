@@ -15,6 +15,7 @@ import Chaitin.U2.DataBound
 import Chaitin.U2.LowPot
 import Chaitin.U2.Best
 import Chaitin.U2.SureHalt
+import Chaitin.U2.EqClose
 import Chaitin.Computability.Bits
 import Chaitin.Cli
 import Chaitin.U2.Run

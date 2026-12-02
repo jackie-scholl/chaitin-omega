@@ -1,6 +1,6 @@
 module
 
-public import Chaitin.U2.Best
+public import Chaitin.U2.LowPot
 
 /-!
 # A sharper potential inside an unfinished `=`
@@ -15,7 +15,8 @@ look-ahead with one symbol less, and takes the smaller of that sum (over 16, rou
 `pot s`. A child that ends the instruction in progress (an opcode or `%`, `Code.closes`) adds
 nothing where `dead` holds at the closed instruction (`PState.closeDead`), and a child that
 finishes the program is charged its full weight `potD`. `eqPot dead pot` looks 3 symbols ahead
-at `=R1,X` (`,`, `R3`, and the symbol that closes the `=`) and is `pot` elsewhere.
+at `=R1,X` (`,`, `R3`, and the symbol that closes the `=`) and is `pot` elsewhere. The default
+parts of the combined explorer use it over `u2Pot` (`Chaitin.U2.u2EqPot`).
 Soundness: `Chaitin.U2.lookPot_sound`, `Chaitin.U2.eqPot_sound`.
 -/
 
@@ -106,21 +107,5 @@ def PState.inEqX (s : PState) : Bool :=
 /-- `lookPot` with `k` symbols at `=R1,X` (`PState.inEqX`), and `pot` elsewhere. -/
 def eqPot (dead : PState → Bool) (pot : PState → Nat) (k : Nat) (s : PState) : Nat :=
   lookPot dead pot (if s.inEqX then k else 0) s
-
-/-- `eqPot` with 3 symbols, `textDead` at the text check's cap and budget, over `u2Pot`. -/
-def u2EqPot : PState → Nat := eqPot (textDead textCap textBudget) u2Pot 3
-
-/-- `u2Parts` with the potential `u2EqPot`. -/
-def u2EqParts : Parts BTable := { u2Parts with pot := u2EqPot }
-
-/-- `u2Tally` with the parts `u2EqParts`. -/
-def u2EqTally (fuel R E Ed : Nat) : Tally :=
-  exploreTextS u2EqParts fuel slTable dbDefault eqDefault E Ed R ([], qOf dbDefault [])
-    (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
-
-/-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.Ω_U2_bounds_eqPot`). -/
-def u2EqBounds (fuel R E Ed : Nat) : Nat × Nat :=
-  let t := u2EqTally fuel R E Ed
-  (t.lo potD, t.hi potD)
 
 end Chaitin.U2

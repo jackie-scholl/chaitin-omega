@@ -14,23 +14,23 @@ open Chaitin.U2 Chaitin.U2.Study
 
 /-- The weights that `sJob` counts for the job `j`, as `u2-study R` runs it. -/
 def studyWeights (R : Nat) (j : Job) : Weights :=
-  let env : Env := { fuel := 1000, E := u2Thresh R R, Ed := u2Thresh R 0, extra := 0, msample := 1 }
+  let env : Env := { R, fuel := 1000, E := u2Thresh R R, Ed := u2Thresh R 0, extra := 0, msample := 1 }
   (sJob env (freshJob j) {}).w
 
 #guard (u2Jobs (refineUniform 36 4096 []) 36).all fun j =>
   studyWeights 36 j == (u2JobVal 1000 (u2Thresh 36 36) (u2Thresh 36 0) j).weights
 
-/- Summed, they give the bounds of `u2JobsFrom` on these jobs: the `hi` of `Ω_U2_bounds_36`, and a
-`lo` one below its `4312430351`, since the bound inside `=` at a split leaf is not the sum of the
-bounds at its children. -/
+/- Summed, they give the bounds of `u2JobsFrom` on these jobs, each one below those of
+`Ω_U2_bounds_36`, `4312430351` and `4312430353`, which walks every word: `lo` since the bound
+inside `=` at a split leaf is not the sum of the bounds at its children. -/
 #guard
   let w := ((u2Jobs (refineUniform 36 4096 []) 36).map (studyWeights 36)).sum
-  (w.lo potD, w.hi potD) == (4312430350, 4312430353)
+  (w.lo potD, w.hi potD) == (4312430350, 4312430352)
 
 -- The leaves inside `=` with a lower charge of 0 are in entry 1 of `Stats.why`, the others in
 -- entry 6.
 #guard (u2Jobs (refineUniform 36 4096 []) 36).all fun j =>
-  let env : Env := { fuel := 1000, E := u2Thresh 36 36, Ed := u2Thresh 36 0, extra := 0, msample := 1 }
+  let env : Env := { R := 36, fuel := 1000, E := u2Thresh 36 36, Ed := u2Thresh 36 0, extra := 0, msample := 1 }
   let st := sJob env (freshJob j) {}
   st.why[1]!.lo == 0 && (st.why[6]!.leaves == 0 || st.why[6]!.lo > 0)
 

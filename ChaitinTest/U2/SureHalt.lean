@@ -1,4 +1,5 @@
 import Chaitin.U2.SureHaltSound
+import Chaitin.U2.Best
 import ChaitinTest.Helpers
 
 /-!
@@ -49,5 +50,17 @@ def sureAt (gate : Bool) (P : Program) (n : Nat) : Option (Nat × Nat) :=
 
 /- The text of `!a=a,0,b%` has 9 symbols. -/
 #guard (progOf u2!"!a=a,0,b%").textBits == 36
+
+/- The default charger at depth `R` tries `sureCheck` where the text leaves 32 of the `R` bits:
+for `!a=a,0,b%` from depth 68 on. -/
+#guard sureGate 68 (progOf u2!"!a=a,0,b%") && !sureGate 67 (progOf u2!"!a=a,0,b%")
+
+/-- The charge of `u2ChargerAt R` at the start of `P` with `n` registers. -/
+def chargeAt (R : Nat) (P : Program) (n : Nat) : Option (Nat × Nat) :=
+  let c : Config := ⟨0, Array.replicate n 0, []⟩
+  ((u2ChargerAt R).charge P ((u2ChargerAt R).build P c) c).2
+
+#guard chargeAt 68 (progOf u2!"!a=a,0,b%") 2 == some (potD, potD)
+#guard chargeAt 67 (progOf u2!"!a=a,0,b%") 2 == some (potD - 1, potD)
 
 end Chaitin.U2.SureHaltTests

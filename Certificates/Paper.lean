@@ -56,7 +56,7 @@ theorem paper_partial_sums {k : ℕ} (hk : k ≤ 61) :
 /-- **The upper bound of §6**: `Ω_U2` is at most the paper's `Ω^85_U2(ub)`. -/
 theorem paper_upper_bound : Ω_U2.toReal ≤ binValue paperUpper.toList := by
   have hq : binValue paperUpper.toList = 2427682465598577471340664 / 2 ^ 85 := by decide +kernel
-  have h : Ω_U2.toReal ≤ ((4521910968410092 : ℝ≥0∞) / 2 ^ 56).toReal :=
+  have h : Ω_U2.toReal ≤ ((4521910968410062 : ℝ≥0∞) / 2 ^ 56).toReal :=
     ENNReal.toReal_mono (ENNReal.div_ne_top (by simp) (by simp)) Ω_U2_bounds_56.2
   refine h.trans ?_
   rw [hq, ENNReal.toReal_div]

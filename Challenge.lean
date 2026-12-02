@@ -106,11 +106,11 @@ theorem Ω_U2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo, 
 `u2Bounds 1000 56 0 0`, with the raw literals that the elaboration of `Ω_U2_bounds 1000 56 0 0 _ _`
 leaves in the pair. -/
 axiom Ω_U2_bounds_56._native.native_decide.ax_1_1 :
-  decide (u2Bounds 1000 56 0 0 = (nat_lit 4521910968408782, nat_lit 4521910968410092)) = true
+  decide (u2Bounds 1000 56 0 0 = (nat_lit 4521910968408782, nat_lit 4521910968410062)) = true
 
 /-- Every word of at most 56 bits: the deepest certificate of the default build. -/
 theorem Ω_U2_bounds_56 :
-    (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410092 / 2 ^ 56 := sorry
+    (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410062 / 2 ^ 56 := sorry
 
 /-- A certificate checked by the kernel alone. -/
 theorem Ω_U2_bounds_plain_36 :
@@ -481,7 +481,7 @@ example :
     (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤
         ∑' w : List Bool, (if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0) ∧
       ∑' w : List Bool, (if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0) ≤
-        (4521910968410092 : ℝ≥0∞) / 2 ^ 56 :=
+        (4521910968410062 : ℝ≥0∞) / 2 ^ 56 :=
   Ω_U2_bounds_56
 
 /-- `Ω_U2_pre_44`: the first 44 bits of `Ω_U2`, bit `n` being `⌊2^{n+1} Ω_U2⌋ mod 2`. -/

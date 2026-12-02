@@ -3,6 +3,8 @@ module
 public import Chaitin.U2.Jobs
 public import Chaitin.U2.RelDead
 public import Chaitin.U2.LowPot
+public import Chaitin.U2.EqClose
+public import Chaitin.U2.SureHalt
 
 /-!
 # One explorer with every bound
@@ -27,7 +29,8 @@ well. A data node is expanded only when its interval is wider than one unit
 
 An open text leaf `s` with `b` bits left is charged `2^b · pot s` from above and
 `2^b · potL s` from below, both in units of `1 / potD`; the lower charge goes to `dlo`, with the
-lower charges of the data leaves. The potential `pot` is `u2Pot` by default, and the lower
+lower charges of the data leaves. The potential `pot` is `u2EqPot` by default (`u2Pot`, looking
+ahead inside an unfinished `=`: `Chaitin.U2.EqClose`), and the lower
 potential `potL` is `potLo` of `Chaitin.U2.LowPot`, whose `qOf` depends only on the finished code
 `s.done`: `exploreTextQ` keeps it down the tree. At an open leaf inside `=` whose upper charge is
 at least `E / 2^min`, the lower charge is the bound over the completions of the `=`
@@ -37,8 +40,9 @@ Soundness: `Chaitin.U2.Ω_U2_bounds_with`, `Chaitin.U2.Ω_U2_bounds`.
 
 The explorers take their parts bundled (`Parts`: dead check, text check, charger, the two
 potentials and the expansion rule; `Chaitin.U2.Kit` adds the soundness of the first five). The
-default parts are `u2Parts` (`u2Dead`, `textCheck`, `dataBound` with `dbDefault`, `u2Pot`,
-`potLo`, `Expand.width`), the default tally `u2Tally`, and
+default parts at depth `R` are `u2Parts R` (`u2Dead`, `textCheck`, `dataBound` with `dbDefault`
+and `sureCheck` where the text leaves at least 32 bits (`u2ChargerAt R`), `u2EqPot`, `potLo`,
+`Expand.width`), the default tally `u2Tally`, and
 `u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of `Chaitin.U2.Jobs` with them, for chunked
 certificates.
 -/
@@ -75,6 +79,13 @@ def chargerTable (prm : DBParams) : Charger BTable where
     | none =>
       let tb' := mkTable P prm c.pc c.regs
       (tb', tb'.findC c.pc c.regs)
+
+/-- `chargerTable prm`, with `sureCharge` on its charges. -/
+def chargerSure (prm : DBParams) (gate : Program → Bool) (slack : Nat) : Charger BTable where
+  build := (chargerTable prm).build
+  charge P tb c :=
+    let r := (chargerTable prm).charge P tb c
+    (r.1, r.2.map (sureCharge P prm gate slack c))
 
 /-- The state at `c`: the one so far, or a new one. -/
 def Charger.state {α : Type} (ch : Charger α) (P : Program) (x : Option α) (c : Config) : α :=
@@ -280,29 +291,43 @@ retry and the relational check `aDead`, which keeps exact differences between re
 closes loops that move two registers in step. -/
 def u2Dead : DeadCheck := deadWith deadCap deadBudget true true deadCap deadBudget
 
-/-- The default charger: `dataBound` with `dbDefault`, one table per program. -/
+/-- `dataBound` with `dbDefault`, one table per program. -/
 def u2Charger : Charger BTable := chargerTable dbDefault
 
-/-- The potential of the certificates. -/
+/-- Whether the text of `P` leaves at least 32 of `R` bits (`Program.textBits`): below it, a
+data leaf one unit of `1 / potD` wide can still be `2^{-R}` wide. -/
+def sureGate (R : Nat) (P : Program) : Bool := decide (P.textBits + 32 ≤ R)
+
+/-- The default charger at depth `R`: `u2Charger`, with the charge `(potD, potD)` where its lower
+end is `potD − 1`, `sureGate R` holds and `sureCheck` proves that the run halts with probability
+`1`. -/
+def u2ChargerAt (R : Nat) : Charger BTable := chargerSure dbDefault (sureGate R) 1
+
+/-- The potential of the table `mkPotTable`. -/
 def u2Pot : PState → Nat :=
   let tb := mkPotTable potRounds
   tb.potIf tb.ok
 
-/-- The default parts: `u2Dead`, `textCheck`, `u2Charger`, `u2Pot`, `potLo`, expanding by the
-width of the charges. -/
-def u2Parts : Parts BTable where
+/-- The potential of the certificates: `u2Pot`, looking 3 symbols ahead inside an unfinished `=`
+(`eqPot`), where a symbol that closes it adds nothing if the closed text is dead by `textDead` at
+the text check's cap and budget. -/
+def u2EqPot : PState → Nat := eqPot (textDead textCap textBudget) u2Pot 3
+
+/-- The default parts at depth `R`: `u2Dead`, `textCheck`, `u2ChargerAt R`, `u2EqPot`, `potLo`,
+expanding by the width of the charges. -/
+def u2Parts (R : Nat) : Parts BTable where
   dead := u2Dead
   chk := textCheck
-  ch := u2Charger
-  pot := u2Pot
+  ch := u2ChargerAt R
+  pot := u2EqPot
   potL := potLo
   expand := .width
 
-/-- The default tally: `u2TallyWith u2Parts` with the bound inside `=` at the open leaves
+/-- The default tally: `u2TallyWith (u2Parts R)` with the bound inside `=` at the open leaves
 (`eqDefault`), with `qOf` cached and shared among siblings (`Chaitin.U2.exploreTextQ_sound`,
 `Chaitin.U2.exploreTextS_eq`). -/
 def u2Tally (fuel R E Ed : Nat) : Tally :=
-  exploreTextS u2Parts fuel slTable dbDefault eqDefault E Ed R ([], qOf dbDefault [])
+  exploreTextS (u2Parts R) fuel slTable dbDefault eqDefault E Ed R ([], qOf dbDefault [])
     (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
 
 /-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.Ω_U2_bounds`). -/
@@ -334,9 +359,13 @@ def jobValS (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook) (fu
     else exploreTextS K fuel F prm e E Ed j.bits (j.state.done, qOf prm j.state.done)
       (Thunk.mk fun _ => eqGraph prm j.state.done) j.state
 
-/-- The tally of a job with the default instance of the combined explorer. -/
+/-- The depth of the words of a job of `u2Jobs splits R`: `R`, the bits of its path of symbols
+and its bits left. -/
+def Job.depth (j : Job) : Nat := 4 * j.path.length + j.bits
+
+/-- The tally of a job with the default instance of the combined explorer, at its depth. -/
 def u2JobVal (fuel E Ed : Nat) (j : Job) : Tally :=
-  jobValS u2Parts slTable dbDefault eqDefault fuel E Ed j
+  jobValS (u2Parts j.depth) slTable dbDefault eqDefault fuel E Ed j
 
 /-- The weights of the jobs `a` to `a + n - 1`: what a slice certificate states. -/
 def u2ChunkSum (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : Weights :=

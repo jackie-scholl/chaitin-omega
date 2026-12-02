@@ -43,19 +43,19 @@ theorem Ω_U2_bounds_44 :
 /-- Every word of at most 48 bits with the combined explorer. Fixes 40 bits (37 significant):
 `0.0001000000010000101001110111000011111010`. -/
 theorem Ω_U2_bounds_48 :
-    (17663714720319 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714720434 / 2 ^ 48 :=
+    (17663714720319 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714720430 / 2 ^ 48 :=
   Ω_U2_bounds 1000 48 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 52 bits with the combined explorer. Fixes 42 bits (39 significant):
 `0.000100000001000010100111011100001111101001`. -/
 theorem Ω_U2_bounds_52 :
-    (282619435525543 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525667 / 2 ^ 52 :=
+    (282619435525543 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525665 / 2 ^ 52 :=
   Ω_U2_bounds 1000 52 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 56 bits with the combined explorer. Fixes 45 bits (42 significant):
 `0.000100000001000010100111011100001111101001011`. -/
 theorem Ω_U2_bounds_56 :
-    (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410092 / 2 ^ 56 :=
+    (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410062 / 2 ^ 56 :=
   Ω_U2_bounds 1000 56 0 0 _ _ (by native_decide)
 
 /-! The fixed bits as theorems about `binPrefix Ω_U2`, the first bits of Ω_U2

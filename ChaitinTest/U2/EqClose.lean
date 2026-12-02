@@ -1,4 +1,5 @@
 import Chaitin.U2.EqCloseSound
+import Chaitin.U2.Best
 import ChaitinTest.Helpers
 
 /-!
@@ -19,11 +20,12 @@ Registers are `a = 0`, `b = 1`, …; `potD = 2^32`.
   can name, the closed text is dead, and no name of two letters is allowed yet. `u2EqPot` is 0,
   where `u2Pot` is not.
 * Outside `=R1,X`, `u2EqPot` is `u2Pot`.
+* At depth 40, `u2Bounds` (whose potential is `u2EqPot`) has the upper bound `68998885630`,
+  where with `u2Pot` it is `68998885642`.
 -/
 
 namespace Chaitin.U2.EqCloseTests
 
-open scoped ENNReal
 open Chaitin.U2 Chaitin.U2.Tests
 
 #guard lookPot (fun _ => false) (fun _ => 160) 1 (stateOf "!a!") == 20
@@ -37,21 +39,14 @@ example : u2EqPot (stateOf "&a,b&b,c!c!d=e,f") = 0 ∧ u2Pot (stateOf "&a,b&b,c!
 
 example : u2EqPot (stateOf "!a&b,1") = u2Pot (stateOf "!a&b,1") := rfl
 
-/-- The explorer of `u2Tally` with `u2EqPot` at depth 40; `u2Bounds` gives `68998885642` above. -/
-theorem Ω_U2_bounds_eqPot_40 :
-    (68998885622 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885630 / 2 ^ 40 :=
-  Ω_U2_bounds_eqPot 1000 40 (u2Thresh 40 40) (u2Thresh 40 0) _ _ (by native_decide)
-
-example : u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0) = (68998885622, 68998885642) := by
+example : u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0) = (68998885622, 68998885630) := by
   native_decide
 
-/--
-info: 'Chaitin.U2.EqCloseTests.Ω_U2_bounds_eqPot_40' depends on axioms: [propext,
- Classical.choice,
- Quot.sound,
- Ω_U2_bounds_eqPot_40._native.native_decide.ax_1_1]
--/
-#guard_msgs in
-#print axioms Ω_U2_bounds_eqPot_40
+example :
+    let t := exploreTextS { u2Parts 40 with pot := u2Pot } 1000 slTable dbDefault eqDefault
+      (u2Thresh 40 40) (u2Thresh 40 0) 40 ([], qOf dbDefault [])
+      (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
+    (t.lo potD, t.hi potD) = (68998885622, 68998885642) := by
+  native_decide
 
 end Chaitin.U2.EqCloseTests

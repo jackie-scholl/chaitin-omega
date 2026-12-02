@@ -1,6 +1,6 @@
 module
 
-public import Chaitin.U2.Best
+public import Chaitin.U2.DataBound
 
 /-!
 # Runs that halt with probability 1
@@ -14,8 +14,8 @@ a read with one successor in it, and a choice that cannot fail with every succes
 that is every node and no successor is unknown, the chance of never halting from any node is at
 most `1 − 2^{-k}` times itself, so it is `0`.
 
-`chargerSure prm slack` is `chargerTable prm` with the charge `(potD, potD)` where `sureCheck`
-holds, tried only where the lower end is within `slack` of `potD`.
+`sureCharge` gives the charge `(potD, potD)` where `sureCheck` holds, tried only where the lower
+end is within `slack` of `potD`; `Chaitin.U2.chargerSure` is `chargerTable` with it.
 -/
 
 @[expose] public section
@@ -79,12 +79,5 @@ def sureCharge (P : Program) (prm : DBParams) (gate : Program → Bool) (slack :
     (q : Nat × Nat) : Nat × Nat :=
   if gate P ∧ q.1 < potD ∧ potD ≤ q.1 + slack ∧ sureCheck P prm c.pc c.regs then (potD, potD)
   else q
-
-/-- `chargerTable prm`, with `sureCharge` on its charges. -/
-def chargerSure (prm : DBParams) (gate : Program → Bool) (slack : Nat) : Charger BTable where
-  build := (chargerTable prm).build
-  charge P tb c :=
-    let r := (chargerTable prm).charge P tb c
-    (r.1, r.2.map (sureCharge P prm gate slack c))
 
 end Chaitin.U2

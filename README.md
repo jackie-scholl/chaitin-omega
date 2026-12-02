@@ -14,7 +14,7 @@ which it computes 43 bits of its Ω), is not formalized: only U2 and its results
   of the interval in bits. The interval fixes the first 53 bits (50 significant):
   `0.00010000000100001010011101110000111110100101101111001`, which are the first bits of `Ω_U2`
   by `bitString_binPrefix_Ω_U2_jobs`. They begin with all 40 bits the paper claims.
-* **Certificates** (Lean theorems) go to depth 56: `Ω_U2_bounds_56` has precision 45.64 and
+* **Certificates** (Lean theorems) go to depth 56: `Ω_U2_bounds_56` has precision 45.68 and
   fixes 45 bits (42 significant). `Ω_U2_pre_44` states the first 44 as a theorem about
   `binPrefix Ω_U2 44`, and `Ω_U2_pre_40` states that the first 40 are the 40 the paper claims
   (from `Ω_U2_bounds_44`).

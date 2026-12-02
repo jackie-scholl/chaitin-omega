@@ -250,4 +250,12 @@ theorem tailOf_le_pot (tb : PotTable) {p : Word} {s : PState} (ho : OpenText p s
   · gcongr
     exact tailOf_le_weight halts_prefixFree p
 
+/-- `pot` bounds the mass below open text from above, in units of `1 / potD` of its weight. -/
+def Pot.UpperSound (pot : PState → Nat) : Prop :=
+  ∀ p s, OpenText p s → tailOf Halts p * potD ≤ weight p * pot s
+
+/-- `potL` bounds the mass below open text from below, in units of `1 / potD` of its weight. -/
+def Pot.LowerSound (potL : PState → Nat) : Prop :=
+  ∀ p s, OpenText p s → weight p * potL s ≤ tailOf Halts p * potD
+
 end Chaitin.U2
