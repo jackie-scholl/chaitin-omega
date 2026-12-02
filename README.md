@@ -148,7 +148,8 @@ every module in the tree belongs to one of them.
   `Estimate` and `Gap`), nor those of `ChaitinCert`: they are in `Chaitin/U2/` but built through
   `omega` and `ChaitinCert`. The proved run, `ParRun`, is in `Chaitin`.
   `Chaitin/Cli.lean` (the argument parser, number formatting and a worker pool with a deadline)
-  is imported by both.
+  is imported by both; the fixed bits it prints are those of `Chaitin/Computability/Bits.lean`,
+  in `Chaitin`.
 * `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
   and `u2_total%`) and the generator of their text (`SliceCmd`, `TotalCmd`, `ChunkGen`).
 * `Certificates` (root `Certificates.lean`): the certificates in `Certificates/`

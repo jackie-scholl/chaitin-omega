@@ -15,6 +15,7 @@ import Chaitin.U2.DataBound
 import Chaitin.U2.LowPot
 import Chaitin.U2.Best
 import Chaitin.U2.SureHalt
+import Chaitin.Computability.Bits
 import Chaitin.Cli
 import Chaitin.U2.Run
 import Chaitin.U2.ParRun
@@ -45,7 +46,7 @@ open Lean
 /-- The modules that `omega u2-run` runs besides the core: the commands, their helpers and the
 parallel run of the proved bounds function. -/
 def runModules : List Name :=
-  [`Chaitin.Cli, `Chaitin.U2.Run, `Chaitin.U2.ParRun, `Chaitin.U2.Frontier, `Chaitin.U2.Cli]
+  [`Chaitin.Computability.Bits, `Chaitin.Cli, `Chaitin.U2.Run, `Chaitin.U2.ParRun, `Chaitin.U2.Frontier, `Chaitin.U2.Cli]
 
 /-- The modules of `ChaitinCore`: the imports of this module from `Chaitin`, other than
 `runModules`. -/

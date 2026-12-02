@@ -53,6 +53,7 @@ public import Chaitin.U2.Universal.Acceptable
 public import Chaitin.U2.Universal.Halting
 public import Chaitin.Computability.Random
 public import Chaitin.Computability.Binary
+public import Chaitin.Computability.Bits
 public import Chaitin.Computability.Measure
 public import Chaitin.Computability.Primrec
 public import Chaitin.Computability.ChaitinBound

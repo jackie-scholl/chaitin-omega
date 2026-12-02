@@ -1,22 +1,22 @@
 module
 
-public import Chaitin.Cli
+public import Chaitin.Computability.Bits
 public import Chaitin.U2.Digits
 public import Chaitin.U2.BestSound
 
 /-!
 # The fixed bits that `omega` prints
 
-`omega` prints the bits that bounds `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` fix as `Chaitin.Cli.fixedBits r lo
-hi`, the first `Chaitin.Cli.sharedBits r lo hi` bits of `lo / 2^r`. `bitString_binPrefix_Ω_U2`
-proves that they are the first bits of `Ω_U2`, and `bitString_binPrefix_Ω_U2_jobs` that this holds
-for the output of the proved bounds function `u2JobsFrom`, whose run `omega u2-run` prints.
+`omega` prints the bits that bounds `lo / 2^r ≤ Ω_U2 ≤ hi / 2^r` fix as
+`Chaitin.fixedBits r lo hi`, the first `Chaitin.sharedBits r lo hi` bits of `lo / 2^r`.
+`bitString_binPrefix_Ω_U2` proves that they are the first bits of `Ω_U2`, and
+`bitString_binPrefix_Ω_U2_jobs` that this holds for the output of the proved bounds function
+`u2JobsFrom`, whose run `omega u2-run` prints.
 -/
 
 @[expose] public section
 
 open scoped ENNReal
-open Chaitin.Cli
 
 namespace Chaitin.U2
 

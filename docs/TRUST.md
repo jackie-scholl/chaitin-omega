@@ -20,10 +20,10 @@ Lean proves, for every depth and setting, that the bounds functions (`u2Bounds`,
 
 Both kinds trust the Lean compiler and runtime. `ChaitinFileTest/Core.lean` checks two things.
 In U2's computational core (`ChaitinCore`) and in the modules a run goes through
-(`Chaitin/U2/Run.lean`, `ParRun.lean`, `Frontier.lean`, `Cli.lean` and `Chaitin/Cli.lean`), no
-declaration is `partial`, `opaque` or `unsafe` or has `implemented_by` or `extern`. Every core
-module that calls the dead check imports the proved `@[csimp]` lemmas that replace it with faster
-code.
+(`Chaitin/U2/Run.lean`, `ParRun.lean`, `Frontier.lean`, `Cli.lean`, `Chaitin/Cli.lean` and
+`Chaitin/Computability/Bits.lean`), no declaration is `partial`, `opaque` or `unsafe` or has
+`implemented_by` or `extern`. Every core module that calls the dead check imports the proved
+`@[csimp]` lemmas that replace it with faster code.
 
 ## How a run computes its bounds
 

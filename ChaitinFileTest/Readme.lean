@@ -19,7 +19,7 @@ the docs state:
 * each recorded `u2-run R`: that the file is the run's output (its precision line is the one the
   bounds give, with the default settings and no timing), that its lower bound is at least
   `paperLower`, that `docs/RESULTS.md` has its row, and
-  for depth 72 that `README.md` states its bounds, precision and fixed bits (`Cli.fixedBits`, the
+  for depth 72 that `README.md` states its bounds, precision and fixed bits (`fixedBits`, the
   first bits of `Ω_U2` by `bitString_binPrefix_Ω_U2_jobs`), and that those bits begin with those
   of `Ω_U2_pre_40`;
 * the recorded `u2-table 75`: no undecided length, Table 2 up to 61 bits, the rows of the exact
@@ -71,19 +71,19 @@ def boundsOf (thm : Name) : MetaM (Nat × Nat × Nat) := do
   | _ => throwError "{thm}: not a conjunction"
 
 /-- The cells `| lo/2^r | hi/2^r | gap | precision | fixed bits |` of bounds, with the precision
-and fixed bits as `omega` prints them (`Chaitin.Cli.precision`, `Chaitin.Cli.sharedBits`). -/
+and fixed bits as `omega` prints them (`Chaitin.Cli.precision`, `Chaitin.sharedBits`). -/
 def cells (r lo hi : Nat) : String :=
   s!"| `{lo}/2^{r}` | `{hi}/2^{r}` | {hi - lo} | {Cli.precision r lo hi} | \
-    {Cli.sharedBits r lo hi} |"
+    {sharedBits r lo hi} |"
 
 /-- The cells of a certificate's table row, after checking that `bitString_binPrefix_Ω_U2`
 applies to the certificate, so that its fixed bits are the first bits of `Ω_U2`. -/
 def row (thm : Name) : MetaM String := do
   let (r, lo, hi) ← boundsOf thm
   let pf ← mkAppM ``bitString_binPrefix_Ω_U2 #[mkConst thm]
-  let want ← mkEq (← mkAppM ``Cli.bitString #[← mkAppM ``binPrefix #[mkConst ``Ω_U2,
-    ← mkAppM ``Cli.sharedBits #[toExpr r, toExpr lo, toExpr hi]]])
-    (← mkAppM ``Cli.fixedBits #[toExpr r, toExpr lo, toExpr hi])
+  let want ← mkEq (← mkAppM ``bitString #[← mkAppM ``binPrefix #[mkConst ``Ω_U2,
+    ← mkAppM ``sharedBits #[toExpr r, toExpr lo, toExpr hi]]])
+    (← mkAppM ``fixedBits #[toExpr r, toExpr lo, toExpr hi])
   unless ← isDefEq (← inferType pf) want do
     throwError "{thm}: bitString_binPrefix_Ω_U2 gives {← inferType pf}"
   return cells r lo hi
@@ -146,8 +146,8 @@ def checkRun (r : Nat) (readme results : String) (missing : Array String) :
       | _, _ => throwError "{file}: not numbers: {l}"
     | _ => throwError "{file}: not a bounds line: {l}"
   let mut missing := missing
-  let k := Cli.sharedBits r lo hi
-  let bits := Cli.fixedBits r lo hi
+  let k := sharedBits r lo hi
+  let bits := fixedBits r lo hi
   let inFile := [s!"# Command: lake exe omega u2-run {r} --cache none ",
     s!"\n  gap {hi - lo} / 2^{r}: ", "\n" ++ Cli.sharedLine r lo hi ++ "\n",
     s!"\n  by Ω_U2_bounds_jobs (in Chaitin.U2) on u2JobsFrom 1000 (u2Thresh {r} {r}) \
@@ -164,7 +164,7 @@ def checkRun (r : Nat) (readme results : String) (missing : Array String) :
     unless pre40.isPrefixOf bits do
       missing := missing.push s!"{file}: bits not those of Ω_U2_pre_40"
     for t in [s!"`{lo}/2^{r} ≤ Ω_U2 ≤ {hi}/2^{r}`", s!"precision {Cli.precision r lo hi}",
-        s!"the first {k} bits ({Cli.significantBits r lo hi} significant): `0.{bits}`",
+        s!"the first {k} bits ({significantBits r lo hi} significant): `0.{bits}`",
         "`bitString_binPrefix_Ω_U2_jobs`"] do
       unless has readme t do missing := missing.push s!"README.md: {t}"
     let t := s!"The {k} bits fixed by the interval of `omega u2-run {r}`"
@@ -195,7 +195,7 @@ def checkTable (results history : String) (missing : Array String) : MetaM (Arra
           missing := missing.push s!"{file}: {len} bits are not as docs/RESULTS.md says"
       if len == 56 then
         let lo := 4521910968356973
-        unless sum == "0." ++ Cli.binString lo (2 ^ 56) 56 && has history s!"`{lo}/2^56`" do
+        unless sum == "0." ++ binString lo (2 ^ 56) 56 && has history s!"`{lo}/2^56`" do
           missing := missing.push s!"docs/HISTORY.md: the depth-56 lower bound is not Ω^56"
     | _ => pure ()
   unless lengths == 75 do missing := missing.push s!"{file}: {lengths} lengths, not 75"
@@ -224,7 +224,7 @@ def check : MetaM Unit := do
     unless has results s do missing := missing.push s!"{thm}: {s}"
   let (r, lo, hi) ← boundsOf ``Ω_U2_bounds_56
   let t := s!"`Ω_U2_bounds_56` has precision {Cli.precision r lo hi} and fixes \
-    {Cli.sharedBits r lo hi} bits ({Cli.significantBits r lo hi} significant)"
+    {sharedBits r lo hi} bits ({significantBits r lo hi} significant)"
   unless has readme t do missing := missing.push s!"README.md: {t}"
   unless (lo : Rat) / 2 ^ r < binValue paperLower.toList ∧
       (hi : Rat) / 2 ^ r ≤ binValue paperUpper.toList do

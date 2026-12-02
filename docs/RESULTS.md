@@ -10,8 +10,8 @@ theorems, and the numbers from runs against the recorded outputs.
 * *Depth `r`*: every program text of up to `r` bits is explored.
 * *Precision*: `-log2(hi - lo)` of the bounds, the width of the interval in bits. It is the
   headline measure: it moves with every improvement, while the count of fixed bits jumps.
-* *Fixed bits*: the leading bits that `lo` and `hi` share (`Chaitin.Cli.sharedBits`, printed by
-  `Chaitin.Cli.fixedBits`); they are the first bits of `Ω_U2` (`bitString_binPrefix_Ω_U2`).
+* *Fixed bits*: the leading bits that `lo` and `hi` share (`Chaitin.sharedBits`, printed by
+  `Chaitin.fixedBits`); they are the first bits of `Ω_U2` (`bitString_binPrefix_Ω_U2`).
   `Ω_U2` starts with 3 zeros (`%` has 4 bits; `Ω_U2_pre_20`), so the *significant* bits are the
   fixed bits after them, 3 fewer.
 
