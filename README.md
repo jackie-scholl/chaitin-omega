@@ -76,7 +76,9 @@ lake comparator --inadvisably-no-sandbox  # the statements against Challenge.lea
 ```
 
 `lake build` checks `halts_counts_61` (Table 2 up to 61 bits), `paper_partial_sums` (the partial
-sums of §6) and `Ω_U2_pre_40` (the paper's 40 bits). `u2-table 61` prints the same counts as a
+sums of §6), `Ω_U2_pre_40` (the paper's 40 bits) and `paper_upper_bound` (its final upper bound,
+at 85 bits; its lower bound at 84 bits is below the lower bound of the recorded runs, see
+[`docs/RESULTS.md`](docs/RESULTS.md#fixed-bits)). `u2-table 61` prints the same counts as a
 proved-program run, and `u2-run 40` prints bounds whose 31 fixed bits match the paper's; its
 output is [`docs/runs/u2-run-40.txt`](docs/runs/u2-run-40.txt). On Linux, `lake comparator`
 runs sandboxed by bubblewrap and needs no flag. It reads `comparator.json` from the current

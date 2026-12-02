@@ -8,7 +8,9 @@ C. S. Calude, M. J. Dinneen, *Exact Approximations of Omega Numbers*, CDMTCS Res
 `paperLines` the partial sums `Ω^k_U2 = Σ_{‖w‖ ≤ k, U2(w) halts} 2^{-‖w‖}` of §6 (pages 13–14)
 for `k = 0, …, 61`, each printed as `0.` followed by exactly `k` binary digits. Since `Ω^k_U2` is
 a multiple of `2^{-k}` below 1, its `k` digits are exact: there is no truncation or rounding.
-`Certificates.Paper` proves both against `Halts` up to 61 bits. Like the computational core, this
+`Certificates.Paper` proves both against `Halts` up to 61 bits. `paperUpper` and `paperLower` are
+the final bounds of §6 (page 17); `Certificates.Paper` proves the upper one
+(`paper_upper_bound`). Like the computational core, this
 module imports nothing, so that the challenge's copy (`Challenge/Paper.lean`) elaborates to the
 same terms.
 -/
@@ -91,6 +93,14 @@ def paperLines : List String := [
   "00010000000100001010011101110000111110011111111001010111111",
   "000100000001000010100111011100001111101000001110000001001011",
   "0001000000010000101001110111000011111010001010111001010001001"]
+
+/-- The 85 digits after `0.` of the upper bound `Ω^85_U2(ub)` printed at the end of §6. -/
+def paperUpper : String :=
+  "0001000000010000101001110111000011111010100001111001000000001011000110100000001111000"
+
+/-- The 84 digits after `0.` of the lower bound `Ω^84_U2(lb)` printed at the end of §6. -/
+def paperLower : String :=
+  "000100000001000010100111011100001111101001011010110101101100001011011000011110010000"
 
 /-- Line `k` of §6 as a list of digits. -/
 def paperLine (k : Nat) : List Char := (paperLines.getD k "").toList

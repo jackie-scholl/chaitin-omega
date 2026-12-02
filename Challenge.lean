@@ -37,7 +37,8 @@ Three kinds of declarations here are not definitions to compare:
   `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `countU2`, `aDead`) are
   holes, `sorry` here, listed in `definition_names`: the comparator checks only their types.
   The theorems about them hold for the project's definitions, whatever these are;
-  `Ω_U2_bounds_56`, the prefixes, `halts_counts_61` and `paper_partial_sums` do not mention them.
+  `Ω_U2_bounds_56`, the prefixes, `halts_counts_61`, `paper_partial_sums` and
+  `paper_upper_bound` do not mention them.
 * the theorem that a definition uses (`HaltsWith.unique`, inside `Uf`) is stated with `sorry`
   and listed in `theorem_names`, so only its statement is compared.
 * the axioms that `native_decide` adds to `Ω_U2_bounds_56` and to `countU2_61` (which
@@ -233,6 +234,9 @@ theorem paper_partial_sums {k : ℕ} (hk : k ≤ 61) :
       binValue (paperLine k) =
         ∑ L ∈ Finset.range (k + 1), ({w : Word | w.length = L ∧ Halts w}.ncard : ℚ) / 2 ^ L :=
   sorry
+
+/-- `Ω_U2` is at most the upper bound `Ω^85_U2(ub)` printed at the end of §6. -/
+theorem paper_upper_bound : Ω_U2.toReal ≤ binValue paperUpper.toList := sorry
 
 /-- `1` if the instruction at `c` is `=`. -/
 def eqAt (P : Program) (c : Config) : Nat :=

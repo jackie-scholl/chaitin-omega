@@ -86,6 +86,11 @@ info: 'Chaitin.U2.paper_partial_sums' depends on axioms: [propext,
  Quot.sound,
  Chaitin.U2.countU2_61._native.native_decide.ax_1_1]
 ---
+info: 'Chaitin.U2.paper_upper_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1]
+---
 info: 'Chaitin.U2.countU2_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.countU2_exactBelow' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -24,6 +24,7 @@
     "Chaitin.U2.halts_table2_28",
     "Chaitin.U2.halts_counts_61",
     "Chaitin.U2.paper_partial_sums",
+    "Chaitin.U2.paper_upper_bound",
     "Chaitin.U2.countU2_halts",
     "Chaitin.U2.countU2_exactBelow",
     "Chaitin.U2.countU2_maxEqs",

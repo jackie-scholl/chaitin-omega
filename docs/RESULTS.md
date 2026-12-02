@@ -213,6 +213,14 @@ bound at 85 bits and lower bound at 84, without a proof of non-halting). `Ω_U2_
 that the first 40 bits of `Ω_U2` are exactly these. The 53 bits fixed by the interval of
 `omega u2-run 72` ([`runs/u2-run-72.txt`](runs/u2-run-72.txt)) begin with them too.
 
+The paper's two bounds are `paperUpper` and `paperLower` in `Chaitin/U2/Paper.lean`, as printed.
+Its upper bound `Ω^85_U2(ub)` is above the upper bound of `Ω_U2_bounds_56`, so
+`paper_upper_bound` (`Certificates/Paper.lean`) proves `Ω_U2 ≤ Ω^85_U2(ub)`. Its lower bound
+`Ω^84_U2(lb)` is above the lower bound of `Ω_U2_bounds_56`, so no certificate here proves it. It
+is a fact of the runs: the lower bound of every recorded run in the table below, from
+`omega u2-run 60` on, is above it, so `Ω_U2_bounds_jobs` on those runs gives
+`Ω^84_U2(lb) ≤ Ω_U2`.
+
 ## Proved-program runs
 
 `omega u2-run R [t] [td] [fuel] [slices] [--cache DIR] [--seconds S]` evaluates

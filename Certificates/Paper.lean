@@ -1,5 +1,6 @@
 import Chaitin.U2.CountSound
 import Chaitin.U2.Paper
+import Certificates.Examples
 
 /-!
 # Table 2 and the partial sums of §6 of Calude & Dinneen (2007), up to 61 bits
@@ -8,7 +9,13 @@ import Chaitin.U2.Paper
 count of Table 2 (`u2Paper`), and `paper_partial_sums` that each line of §6 (`paperLines`), read
 as a binary fraction, is the sum of `2^{-|w|}` over the halting words of at most `k` bits. Both
 rest on one `native_decide` evaluation of `countU2 61 10000` (`countU2_61`), by `countU2_halts`.
+
+`paper_upper_bound` proves the upper bound `Ω^85_U2(ub)` that ends §6 (`paperUpper`), from
+`Ω_U2_bounds_56`, whose upper bound is below it. The paper's lower bound `Ω^84_U2(lb)`
+(`paperLower`) is above the lower bound of `Ω_U2_bounds_56`, so it is not proved here.
 -/
+
+open scoped ENNReal
 
 namespace Chaitin.U2
 
@@ -46,6 +53,15 @@ theorem paper_partial_sums {k : ℕ} (hk : k ≤ 61) :
   rw [Finset.mem_range] at hL
   rw [halts_counts_61 (by omega)]
 
+/-- **The upper bound of §6**: `Ω_U2` is at most the paper's `Ω^85_U2(ub)`. -/
+theorem paper_upper_bound : Ω_U2.toReal ≤ binValue paperUpper.toList := by
+  have hq : binValue paperUpper.toList = 2427682465598577471340664 / 2 ^ 85 := by decide +kernel
+  have h : Ω_U2.toReal ≤ ((4521910968410092 : ℝ≥0∞) / 2 ^ 56).toReal :=
+    ENNReal.toReal_mono (ENNReal.div_ne_top (by simp) (by simp)) Ω_U2_bounds_56.2
+  refine h.trans ?_
+  rw [hq, ENNReal.toReal_div]
+  norm_num
+
 /--
 info: 'Chaitin.U2.halts_counts_61' depends on axioms: [propext,
  Classical.choice,
@@ -63,5 +79,14 @@ info: 'Chaitin.U2.paper_partial_sums' depends on axioms: [propext,
 -/
 #guard_msgs in
 #print axioms paper_partial_sums
+
+/--
+info: 'Chaitin.U2.paper_upper_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Ω_U2_bounds_56._native.native_decide.ax_1_1]
+-/
+#guard_msgs in
+#print axioms paper_upper_bound
 
 end Chaitin.U2

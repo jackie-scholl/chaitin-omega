@@ -113,8 +113,9 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
   and `Ω_U2_bounds_sliced`;
 * the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_20`;
 * Table 2 and the counts of `countU2` (`countU2_halts`, `countU2_exactBelow`, `countU2_maxEqs`,
-  `aDead_sound`), and Table 2 and the partial sums of §6 up to 61 bits (`halts_counts_61`,
-  `paper_partial_sums`), against the paper's data copied from `Chaitin/U2/Paper.lean`;
+  `aDead_sound`), Table 2 and the partial sums of §6 up to 61 bits (`halts_counts_61`,
+  `paper_partial_sums`), and the final upper bound of §6 (`paper_upper_bound`), against the
+  paper's data copied from `Chaitin/U2/Paper.lean`;
 * `halts_prefixFree` and `Ω_U2_le_half`;
 * the machine as a function: `dom_Uf`, `mem_Uf`, `haltingProb_Uf`;
 * universality: `turing_universal_iff`, `ait_universal_iff`, `acceptable`, `K_invariance`,
