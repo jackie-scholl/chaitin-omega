@@ -6,13 +6,13 @@ see [References](#references)). They got 40 bits of `Ω_U2` from all programs of
 without a proof of non-halting. The paper's other machine, U16 of its §5 (data in base 16, for
 which it computes 43 bits of its Ω), is not formalized: only U2 and its results (§6) are reproduced here.
 
-* **Bounds on `Ω_U2` to precision 54.66**:
-  `296347957225654443358/2^72 ≤ Ω_U2 ≤ 296347957225654609479/2^72`.
-  They come from `omega u2-run 72`, the compiled run of a function whose output Lean proves to
+* **Bounds on `Ω_U2` to precision 60.11**:
+  `75865077049767550130681/2^80 ≤ Ω_U2 ≤ 75865077049767551104273/2^80`.
+  They come from `omega u2-run 80`, the compiled run of a function whose output Lean proves to
   bound `Ω_U2` (`Ω_U2_bounds_jobs`); the run is recorded in
-  [`docs/runs/u2-run-72.txt`](docs/runs/u2-run-72.txt). Precision is `-log2(hi - lo)`, the width
-  of the interval in bits. The interval fixes the first 53 bits (50 significant):
-  `0.00010000000100001010011101110000111110100101101111001`, which are the first bits of `Ω_U2`
+  [`docs/runs/u2-run-80.txt`](docs/runs/u2-run-80.txt). Precision is `-log2(hi - lo)`, the width
+  of the interval in bits. The interval fixes the first 58 bits (55 significant):
+  `0.0001000000010000101001110111000011111010010110111100101010`, which are the first bits of `Ω_U2`
   by `bitString_binPrefix_Ω_U2_jobs`. They begin with all 40 bits the paper claims.
 * **Certificates** (Lean theorems) go to depth 56: `Ω_U2_bounds_56` has precision 45.68 and
   fixes 45 bits (42 significant). `Ω_U2_pre_44` states the first 44 as a theorem about
@@ -116,7 +116,7 @@ lake exe omega u2-compare 76 default nolow  # one optimization against the defau
 Deep commands; estimate them with `u2-estimate-best R t td` first:
 
 ```
-lake exe omega u2-run 72                # the headline bounds
+lake exe omega u2-run 80                # the headline bounds
 lake exe omega u2-best 68               # the combined explorer at depth 68
 lake exe omega u2-chunks-best 72 72 0 . # a chunked certificate, then
                                         #   lake build Certificates.Chunks.B72T72D0.Total

@@ -145,7 +145,7 @@ in `KernelExamples`, and `Ω_U2_bounds_plain_44` and `Ω_U2_bounds_plain_44_dead
 ### The combined explorer
 
 The combined explorer (`exploreText` in `Chaitin/U2/Best.lean`, sound by `Ω_U2_bounds` in
-`Chaitin/U2/BestSound.lean`) adds four bounds to the plain one. Each module's docstring explains
+`Chaitin/U2/BestSound.lean`) adds six bounds to the plain one. Each module's docstring explains
 its bound.
 
 * *A potential on open text* (`Chaitin/U2/Potential.lean`, `tailOf_le_pot`). A table with one
@@ -175,6 +175,19 @@ its bound.
   is charged from below by its completions of up to 4 symbols (`eqDefault`): where the `=` is finished, the straight-line bound after it, with the
   halting mass of `B (=r,x,t) %` bounded by the lower iteration of `dataBound` on one graph per
   finished code `B`, that of `B % %` (`eqGraph`), whose first `%` stands for the `=`.
+* *An upper bound inside `=`* (`Chaitin/U2/EqClose.lean`, `eqPot_sound` in
+  `Chaitin/U2/EqCloseSound.lean`). At an open leaf `=R1,X`, the `=` cannot close before `,R3`,
+  and it is often a jump to a small label inside the finished code, so that for most `R3` the
+  closed text is dead. The potential `u2EqPot` looks 3 symbols ahead there: it charges each child
+  its own look-ahead, a child that closes the `=` nothing where the text check's `textDead` holds
+  at the closed instruction, and takes the smaller of their sum and `u2Pot`.
+* *Runs that halt with probability 1* (`Chaitin/U2/SureHalt.lean`, `sureCheck_sound` in
+  `Chaitin/U2/SureHaltSound.lean`). The lower iteration of `dataBound` rounds down, so where the
+  halting mass is exactly 1, as for a program that reads until it gets a `1`, it stops one unit
+  short. `sureCheck` proves the mass 1 instead, when every node of the data-mode graph is in the
+  attractor of `%`. The charger `u2ChargerAt R` tries it where the lower end is one unit short and
+  the text leaves at least 32 of the `R` bits (`sureGate`), and then charges the full weight from
+  below too.
 
 The children of a text node that finish the same instruction share one text check, one `qOf`
 and the data table of `%` (`exploreTextS`). This gives the same tally as computing them per
@@ -182,8 +195,8 @@ child (`exploreTextS_eq`).
 
 `Ω_U2_bounds_with` gives bounds for any `Kit`: explorer `Parts` (a dead check, text check, leaf
 charger, upper and lower potential, and which open text to expand) with their soundness.
-`Ω_U2_bounds` is the default `u2Bounds fuel R E Ed`, and `Ω_U2_bounds_jobs` the same for its job
-values `u2JobVal` over any frontier of the text tree.
+`Ω_U2_bounds` is the default `u2Bounds fuel R E Ed` (the parts `u2Parts R`, the kit `u2Kit R`),
+and `Ω_U2_bounds_jobs` the same for its job values `u2JobVal` over any frontier of the text tree.
 
 Two thresholds stop the walk: text whose charges differ by less than `2^{-t}` (the width
 `pot − potL`, `Expand.width`), and data whose charges differ by less than `2^{-td}`
@@ -217,8 +230,8 @@ into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of `Ω_U2`. `bitStr
 
 The paper claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper
 bound at 85 bits and lower bound at 84, without a proof of non-halting). `Ω_U2_pre_40` proves
-that the first 40 bits of `Ω_U2` are exactly these. The 53 bits fixed by the interval of
-`omega u2-run 72` ([`runs/u2-run-72.txt`](runs/u2-run-72.txt)) begin with them too.
+that the first 40 bits of `Ω_U2` are exactly these. The 58 bits fixed by the interval of
+`omega u2-run 80` ([`runs/u2-run-80.txt`](runs/u2-run-80.txt)) begin with them too.
 
 The paper's two bounds are `paperUpper` and `paperLower` in `Chaitin/U2/Paper.lean`, as printed.
 Its upper bound `Ω^85_U2(ub)` is above the upper bound of `Ω_U2_bounds_56`, so
@@ -237,24 +250,30 @@ compiled binary, with the jobs in parallel. It prints its bounds and the call th
 `u2-chunks-best R t td` with `slices` (`u2ChunkSplits`, `Chaitin/U2/Frontier.lean`), and keeps
 them in its cache (`Chaitin/U2/Run.lean`).
 
-Without the bound inside `=`, any frontier gives the same bounds: a child on which the text check
-holds gives no job (`frontier`), as the explorer drops it. With it, any frontier gives the same
-upper bound, and the lower bound can move by a few units: an open leaf inside `=` that a job
-splits gets the bounds of its children instead of its own. `ChaitinTest/U2/Cli.lean` checks both
-at depth 40 against `u2-best 40`.
+A child on which the text check holds gives no job (`frontier`), as the explorer drops it, so a
+frontier gives the bounds of the explorer except at the open leaves inside `=`: an open leaf
+inside `=` that a job splits gets the bounds of its children instead of its own. Below, that is
+the bound inside `=` (`EqLook.leafLo`), which can move the lower bound by a few units; above, the
+look-ahead of `u2EqPot`, which looks ahead only at `=R1,X`, so that the children of a split leaf
+there get `u2Pot`. At depth 40 the frontier of `u2-run 40` gives the upper bound of the explorer
+without the look-ahead. `ChaitinTest/U2/Cli.lean` checks a uniform frontier at depth 40 against
+`u2-best 40`.
 
-The runs at depths 60 to 72, with the default settings (`t = R`, `td = 0`, fuel 1000), by
-`Ω_U2_bounds_jobs`. Depth 72 gives the headline bounds:
+The runs at depths 60 to 80, with the default settings (`t = R`, `td = 0`, fuel 1000), by
+`Ω_U2_bounds_jobs`. Depth 80 gives the headline bounds:
 
 | depth | lower bound | upper bound | gap | precision | fixed bits | record |
 |---|---|---|---|---|---|---|
-| 60 | `72350575494543700/2^60` | `72350575494545776/2^60` | 2076 | 48.98 | 45 | [`u2-run-60.txt`](runs/u2-run-60.txt) |
-| 64 | `1157609207912708325/2^64` | `1157609207912722305/2^64` | 13980 | 50.23 | 49 | [`u2-run-64.txt`](runs/u2-run-64.txt) |
-| 68 | `18521747326603396082/2^68` | `18521747326603421285/2^68` | 25203 | 53.38 | 53 | [`u2-run-68.txt`](runs/u2-run-68.txt) |
-| 72 | `296347957225654443358/2^72` | `296347957225654609479/2^72` | 166121 | 54.66 | 53 | [`u2-run-72.txt`](runs/u2-run-72.txt) |
+| 60 | `72350575494543672/2^60` | `72350575494545356/2^60` | 1684 | 49.28 | 49 | [`u2-run-60.txt`](runs/u2-run-60.txt) |
+| 64 | `1157609207912708302/2^64` | `1157609207912714442/2^64` | 6140 | 51.42 | 49 | [`u2-run-64.txt`](runs/u2-run-64.txt) |
+| 68 | `18521747326603396028/2^68` | `18521747326603416027/2^68` | 19999 | 53.71 | 53 | [`u2-run-68.txt`](runs/u2-run-68.txt) |
+| 72 | `296347957225654443114/2^72` | `296347957225654514522/2^72` | 71408 | 55.88 | 54 | [`u2-run-72.txt`](runs/u2-run-72.txt) |
+| 76 | `4741567315610471799199/2^76` | `4741567315610472044078/2^76` | 244879 | 58.10 | 57 | [`u2-run-76.txt`](runs/u2-run-76.txt) |
+| 80 | `75865077049767550130681/2^80` | `75865077049767551104273/2^80` | 973592 | 60.11 | 58 | [`u2-run-80.txt`](runs/u2-run-80.txt) |
 
-These runs use the lower bounds on open text, inside `=` too. The same depths without them, from
-older code, are in [`HISTORY.md`](HISTORY.md).
+These runs use the lower bounds on open text, inside `=` too, the upper bound inside `=` and
+`sureCheck`. The same depths without some of them, from older code, are in
+[`HISTORY.md`](HISTORY.md).
 
 Each record names the commit its `omega` was built from. CI does not rerun these: they are too
 deep for it. It reruns `u2-run 40` on every push and compares the whole output with
@@ -319,7 +338,9 @@ not a result.
   `u2-chunks-best R t td` would cost and give, from a stratified random sample of its jobs.
 * `omega u2-compare R A B [samples] [seed] [budget] [full] [threads]` compares two
   configurations of the job value on paired samples, to judge an optimization at a depth too
-  deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
+  deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`). `old` is
+  the job value before the upper bound inside `=` and `sureCheck`, `noeqclose` and `nosure` the
+  default without one of them.
 * `omega u2-hfrac L extra` measures how much of the mass of the complete texts of each length is
   real halting mass.
 * `omega u2-study R …` counts the events of the job value on the jobs of `u2-run R` and splits

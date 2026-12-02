@@ -1,0 +1,19 @@
+# Command: lake exe omega u2-run 80 --cache none   (from the repository root)
+# Theorem: Ω_U2_bounds_jobs (Chaitin.U2), named in the last line of the output
+# Lean 4.36.0, Mathlib v4.36.0, omega built from commit aca19c4 (the upper bound inside `=` and `sureCheck`)
+# Output, with the running time removed:
+
+4252 jobs in 8 slices
+  slice 2 done: 1 of 8
+  slice 1 done: 2 of 8
+  slice 0 done: 3 of 8
+  slice 3 done: 4 of 8
+  slice 4 done: 5 of 8
+  slice 5 done: 6 of 8
+  slice 6 done: 7 of 8
+  slice 7 done: 8 of 8
+75865077049767550130681 / 2^80 ≤ Ω_U2 ≤ 75865077049767551104273 / 2^80
+  gap 973592 / 2^80: open text and data leaves 973591 (open text above 33653643182), undecided after 1000 steps 0
+  nodes: text 50369516, data 7146909
+  precision -log2(hi - lo) = 60.11; the endpoints share 58 leading bits, 55 significant: 0.0001000000010000101001110111000011111010010110111100101010
+  by Ω_U2_bounds_jobs (in Chaitin.U2) on u2JobsFrom 1000 (u2Thresh 80 80) (u2Thresh 80 0) 80 (u2ChunkSplits 1000 80 80 0 32) 0, with Lean 4.36.0

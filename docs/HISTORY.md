@@ -50,17 +50,30 @@ The same depths with the lower bound, from the code on `main`, are the runs in
 runs, so the difference is not the lower bound's effect alone. Depth 72 without the lower bound
 is the chunked certificate `omega2_bounds_B72T72D0` above.
 
+## Runs before the upper bound inside `=` and `sureCheck`: commit d757ebf
+
+The recorded `u2-run` at depths 60 to 72 with the potential `u2Pot` and the charger `u2Charger`,
+before the upper bound inside `=` (`u2EqPot`) and `sureCheck` (`u2ChargerAt`) joined the default
+explorer. `omega u2-compare R default old` compares the two explorers on sampled jobs.
+
+| `R` | lower bound | upper bound | gap | precision | fixed bits |
+|---|---|---|---|---|---|
+| 60 | `72350575494543700/2^60` | `72350575494545776/2^60` | 2076 | 48.98 | 45 |
+| 64 | `1157609207912708325/2^64` | `1157609207912722305/2^64` | 13980 | 50.23 | 49 |
+| 68 | `18521747326603396082/2^68` | `18521747326603421285/2^68` | 25203 | 53.38 | 53 |
+| 72 | `296347957225654443358/2^72` | `296347957225654609479/2^72` | 166121 | 54.66 | 53 |
+
 ## Runs without the lower bound inside `=`: commit 077fce9
 
 The recorded `u2-run` at depths 60 to 72 before the lower bound inside `=` (`EqLook.leafLo`), with
-the same frontiers and upper bounds as the runs in [`RESULTS.md`](RESULTS.md#proved-program-runs):
+the same frontiers and upper bounds as the runs at commit d757ebf above:
 
-| `R` | lower bound | gap | precision | fixed bits |
-|---|---|---|---|---|
-| 60 | `72350575494541943/2^60` | 3833 | 48.10 | 45 |
-| 64 | `1157609207912699172/2^64` | 23133 | 49.50 | 49 |
-| 68 | `18521747326603377813/2^68` | 43472 | 52.59 | 52 |
-| 72 | `296347957225654340029/2^72` | 269450 | 53.96 | 53 |
+| `R` | lower bound | upper bound | gap | precision | fixed bits |
+|---|---|---|---|---|---|
+| 60 | `72350575494541943/2^60` | `72350575494545776/2^60` | 3833 | 48.10 | 45 |
+| 64 | `1157609207912699172/2^64` | `1157609207912722305/2^64` | 23133 | 49.50 | 49 |
+| 68 | `18521747326603377813/2^68` | `18521747326603421285/2^68` | 43472 | 52.59 | 52 |
+| 72 | `296347957225654340029/2^72` | `296347957225654609479/2^72` | 269450 | 53.96 | 53 |
 
 ## The machine U: `archive/u-final`
 
