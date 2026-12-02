@@ -1,5 +1,6 @@
 import Certificates
 import Chaitin.Cli
+import Chaitin.U2.Cli
 import Chaitin.U2.FixedBits
 import ChaitinFileTest.DocText
 
@@ -18,17 +19,24 @@ the docs state:
   `Ω_U2`, one of `ChaitinDeep` (outside the default build) from its source text;
 * that `docs/RESULTS.md` names every certificate, links every recorded run, and states the bits
   of every `binPrefix Ω_U2` theorem;
-* that the lower bound of `Ω_U2_bounds_56` is below the paper's final lower bound `paperLower`
-  and its upper bound below the paper's `paperUpper`, as `docs/RESULTS.md` says;
-* each recorded `u2-run R` (the depths from the names of the files): that the file is the run's
-  output (its precision line is the one the bounds give, with the default settings and no
-  timing); that the lower bound of each run in the table of `docs/RESULTS.md` is at least
-  `paperLower`; for the deepest run that `README.md` states its bounds, precision and fixed bits
-  (`Cli.fixedBits`, the first bits of `Ω_U2` by `bitString_binPrefix_Ω_U2_jobs`), and that those
-  bits begin with those of `Ω_U2_pre_40`;
-* the recorded `u2-table 75`: no undecided length, Table 2 up to 61 bits, the rows of the exact
-  counts from 62 bits, and the most `=` executions;
-* the recorded `u2-run 40`, which CI reruns and compares: its command and bounds, with no timing.
+* that the lower bound of the best certificate of the default build (`Ω_U2_bounds_56`) is below
+  the paper's final lower bound `paperLower` and its upper bound below the paper's
+  `paperUpper`, as `docs/RESULTS.md` says;
+* each recorded `u2-run R` (the depths from the names of the files): that the file is the
+  output of its `# Command:` line (its gap and precision lines are those of the bounds, its call
+  of `u2JobsFrom` that of the command's arguments with the defaults of `omega`'s command table,
+  and it has no timing); that a theorem its `# Theorem:` line names in a file (`Ω_U2_bounds_run_40`
+  in `ChaitinTest/U2/Cli.lean`) states its bounds on that call, read from the source; that the
+  lower bound of each run in the table of `docs/RESULTS.md` is at least `paperLower`; for the
+  deepest run that `README.md` states its bounds, precision and fixed bits (`Cli.fixedBits`, the
+  first bits of `Ω_U2` by `bitString_binPrefix_Ω_U2_jobs`), and that those bits begin with those
+  of `Ω_U2_pre_40`;
+* the recorded `u2-table N`: no undecided length, Table 2 up to the bound of `halts_counts_61`,
+  the rows of the exact counts above it and how they exceed Table 2's lower bounds, and the most
+  `=` executions;
+* the tables of `docs/HISTORY.md`, whose bounds are at archive tags: the gap, precision and
+  fixed bits of each row, against the recorded run at its depth for a row without an upper
+  bound, and the lower bound that the text calls `Ω^k_{U2}` against the recorded `u2-table`.
 
 The versions of Lean and Mathlib that the docs name are checked in `Versions.lean`, and their
 command lines of `omega` in `CommandLines.lean`.
@@ -36,7 +44,7 @@ command lines of `omega` in `CommandLines.lean`.
 Line breaks and indentation of the docs are ignored. The check reads the recorded files and does
 not run `omega`. A changed certificate or recorded run without a docs update fails `lake test`,
 and so does a docs edit that breaks a row (the library `ChaitinReadme` depends on `README.md`,
-`docs/` and `Certificates/Deep/`).
+`docs/`, `Certificates/Deep/` and `ChaitinTest/U2/Cli.lean`).
 -/
 
 namespace Chaitin.U2.ReadmeTests
@@ -267,23 +275,57 @@ def checkTables (results : String) (certs : List Cert) : MetaM (Array String) :=
       bad := bad.push s!"docs/RESULTS.md: no link to runs/u2-run-{r}.txt"
   return bad
 
+/-- The settings of a recorded `u2-run`, from the arguments of its `# Command:` line with the
+defaults of the command table (`Chaitin.U2.Cli.commands`): the depth, the call of `u2JobsFrom`
+that it prints, and the arguments it was given after the depth. -/
+def runSettings (file s : String) : MetaM (Nat × String × List String) := do
+  let some l := (s.splitOn "\n").findSome? (·.dropPrefix? "# Command: lake exe omega u2-run ")
+    | throwError "{file}: no command `lake exe omega u2-run`"
+  let args := words ((l.toString.splitOn "  (").headD "")
+  let some c := Chaitin.U2.Cli.commands.find? (·.names.contains "u2-run")
+    | throwError "no command u2-run"
+  let a ← match Chaitin.Cli.parseArgs c args with
+    | .ok a => pure a
+    | .error e => throwError "{file}: {e}"
+  let [R, t, td, fuel, slices, cache, _] := a.vals.toList | throwError "{file}: {a.vals}"
+  unless cache == "none" do throwError "{file}: a run from the cache {cache}"
+  let share := if slices == "0" then toString Chaitin.U2.Run.autoShare else slices
+  return (a.nat 0, s!"u2JobsFrom {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} \
+    (u2ChunkSplits {fuel} {R} {t} {td} {share}) 0", (args.drop 1).filter (!·.startsWith "-"))
+
+/-- The theorem `X` and the file `F` of a phrase `X in F.lean` of the `# Theorem:` line of a
+recorded run, if it has one. -/
+def runTheorem (s : String) : Option (String × String) := do
+  let l ← (s.splitOn "\n").find? (·.startsWith "# Theorem:")
+  let ws := words l
+  let i ← (List.range ws.length).find? fun i =>
+    ws[i + 1]? == some "in" && (ws[i + 2]?.getD "").endsWith ".lean"
+  return (← ws[i]?, ← ws[i + 2]?)
+
 /-- Checks a recorded `u2-run r` against the docs, adding what is missing to `missing`. -/
 def checkRun (r : Nat) (readme results : String) (missing : Array String) :
     MetaM (Array String) := do
   let file := s!"docs/runs/u2-run-{r}.txt"
   let s ← readRel file
   let (r', lo, hi) ← runBounds file
-  unless r' == r do throwError "{file}: depth {r'}"
+  let (rc, call, _) ← runSettings file s
+  unless r' == r && rc == r do throwError "{file}: depth {r'}, command depth {rc}"
   let mut missing := missing
   let k := Cli.sharedBits r lo hi
   let bits := Cli.fixedBits r lo hi
-  let inFile := [s!"# Command: lake exe omega u2-run {r} --cache none ",
-    s!"\n  gap {hi - lo} / 2^{r}: ", "\n" ++ Cli.sharedLine r lo hi ++ "\n",
-    s!"\n  by Ω_U2_bounds_jobs (in Chaitin.U2) on u2JobsFrom 1000 (u2Thresh {r} {r}) \
-      (u2Thresh {r} 0) {r} (u2ChunkSplits 1000 {r} {r} 0 32) 0, with Lean "]
+  let inFile := [s!"\n  gap {hi - lo} / 2^{r}: ", "\n" ++ Cli.sharedLine r lo hi ++ "\n",
+    s!"\n  by Ω_U2_bounds_jobs (in Chaitin.U2) on {call}, with Lean "]
   for t in inFile do
     unless has s t do missing := missing.push s!"{file} lacks: {t}"
   if has s " ms)" then missing := missing.push s!"{file} has a timing"
+  if let some (thm, src) := runTheorem s then
+    match (sourceTheorems (← readRel src)).find? (·.1 == thm) with
+    | some (_, st, pf) =>
+      unless boundsText st == some (r, lo, hi) do
+        missing := missing.push s!"{src}: {thm} does not state the bounds of {file}"
+      unless has (flat pf) s!"(t := {call})" do
+        missing := missing.push s!"{src}: {thm} is not on the call of {file}: {call}"
+    | none => missing := missing.push s!"{src}: no theorem {thm}, which {file} names"
   if r == (← runDepths).foldl max 0 then
     let pre40 ← bitsOf ``Ω_U2_pre_40
     unless pre40.isPrefixOf bits do
@@ -296,84 +338,151 @@ def checkRun (r : Nat) (readme results : String) (missing : Array String) :
     unless has results t do missing := missing.push s!"docs/RESULTS.md: {t}"
   return missing
 
-/-- Checks the recorded `u2-table 75` against the docs. -/
-def checkTable (results history : String) (missing : Array String) : MetaM (Array String) := do
-  let file := "docs/runs/u2-table-75.txt"
-  let s ← readRel file
-  let mut missing := missing
-  unless has s "# Command: lake exe omega u2-table 75 " do
-    missing := missing.push s!"{file}: not the output of u2-table 75"
-  let mut lengths := 0
-  for l in outputLines s do
+/-! ### The recorded `u2-table` -/
+
+/-- The bound `n` of the first hypothesis `_ ≤ n` of the theorem `thm`, such as `61` of
+`halts_counts_61 : ∀ {L}, L ≤ 61 → …`. -/
+def leBound (thm : Name) : MetaM Nat := do
+  forallTelescope (← getConstInfo thm).type fun xs _ => do
+    for x in xs do
+      if let (``LE.le, #[_, _, _, n]) := (← inferType x).getAppFnArgs then return ← litOf n
+    throwError "{thm}: no hypothesis _ ≤ n"
+
+/-- The depth `N` of the recorded `docs/runs/u2-table-<N>.txt`. -/
+def tableDepth : MetaM Nat := do
+  let ns := (← filesIn "docs/runs").filterMap fun f =>
+    (strip f "u2-table-" ".txt").bind String.toNat?
+  let [n] := ns | throwError "docs/runs: not one record of u2-table: {ns}"
+  return n
+
+/-- The rows `(bits, count, Table 2, unknown, Ω^k)` of the recorded `u2-table`. -/
+def tableRows (file s : String) : MetaM (List (Nat × Nat × Nat × String × String)) := do
+  (outputLines s).filterMapM fun l => do
     match words l with
     | [len, c, t, u, sum] =>
-      let some len := len.toNat? | continue
+      let some len := len.toNat? | return none
       let (some c, some t) := (c.toNat?, t.toNat?) | throwError "{file}: {l}"
-      lengths := lengths + 1
-      unless u == "0" do missing := missing.push s!"{file}: undecided at {len}"
-      if len ≤ 61 then
-        unless c == t do missing := missing.push s!"{file}: {len} bits differ from Table 2"
-      else
-        let rowS := s!"| {len} | {c} | {t} |"
-        unless has results rowS do missing := missing.push s!"docs/RESULTS.md: {rowS}"
-        unless (if len ≤ 67 then c == t + 9 else c > t) do
-          missing := missing.push s!"{file}: {len} bits are not as docs/RESULTS.md says"
-      if len == 56 then
-        let lo := 4521910968356973
-        unless sum == "0." ++ Cli.binString lo (2 ^ 56) 56 && has history s!"`{lo}/2^56`" do
-          missing := missing.push s!"docs/HISTORY.md: the depth-56 lower bound is not Ω^56"
-    | _ => pure ()
-  unless lengths == 75 do missing := missing.push s!"{file}: {lengths} lengths, not 75"
-  unless has s "\nevery count below 76 bits is exact\n" do
+      return some (len, c, t, u, sum)
+    | _ => return none
+
+/-- Checks the recorded `u2-table` against the docs. -/
+def checkTable (results : String) (missing : Array String) : MetaM (Array String) := do
+  let n ← tableDepth
+  let file := s!"docs/runs/u2-table-{n}.txt"
+  let s ← readRel file
+  let mut missing := missing
+  unless has s s!"# Command: lake exe omega u2-table {n} " do
+    missing := missing.push s!"{file}: not the output of u2-table {n}"
+  let rows ← tableRows file s
+  let paper ← leBound ``halts_counts_61
+  for (len, c, t, u, _) in rows do
+    unless u == "0" do missing := missing.push s!"{file}: undecided at {len}"
+    if len ≤ paper then
+      unless c == t do missing := missing.push s!"{file}: {len} bits differ from Table 2"
+    else
+      let rowS := s!"| {len} | {c} | {t} |"
+      unless has results rowS do missing := missing.push s!"docs/RESULTS.md: {rowS}"
+  unless rows.map (·.1) == (List.range n).map (· + 1) do
+    missing := missing.push s!"{file}: not the lengths 1 to {n}"
+  -- Above Table 2's exact counts, ours exceed its lower bounds by `d` up to `last`, then by more.
+  let diffs := (rows.filter (·.1 > paper)).map fun (len, c, t, _) => (len, (c : Int) - t)
+  let d := (diffs.head?.map (·.2)).getD 0
+  let last := ((diffs.takeWhile (·.2 == d)).getLast?.map (·.1)).getD paper
+  unless (diffs.dropWhile (·.2 == d)).all (·.2 > d) do
+    missing := missing.push s!"{file}: a count beyond {last} bits exceeds Table 2 by at most {d}"
+  for t in [s!"From {paper + 1} bits the paper gives lower bounds",
+      s!"plus {d} at each of {paper + 1}–{last} bits, and larger from {last + 1} bits"] do
+    unless has results t do missing := missing.push s!"docs/RESULTS.md: {t}"
+  unless has s s!"\nevery count below {n + 1} bits is exact\n" do
     missing := missing.push s!"{file}: not every count is exact"
-  unless has results "Every count up to 75 bits is exact" do
-    missing := missing.push "docs/RESULTS.md: Every count up to 75 bits is exact"
+  unless has results s!"Every count up to {n} bits is exact" do
+    missing := missing.push s!"docs/RESULTS.md: Every count up to {n} bits is exact"
   let pfx := "most `=` executions in a halting run: "
   let some l := (outputLines s).find? (·.startsWith pfx) | throwError "{file}: no `=` count"
-  let n := ((l.drop pfx.length).takeWhile (· != ' ')).toString
-  for t in [s!"executes `=` more than {n} times", s!"which executes `=` {n} times"] do
+  let e := ((l.drop pfx.length).takeWhile (· != ' ')).toString
+  for t in [s!"executes `=` more than {e} times", s!"which executes `=` {e} times"] do
     unless has results t do missing := missing.push s!"docs/RESULTS.md: {t}"
   return missing
+
+/-! ### The tables of `docs/HISTORY.md`
+
+Their bounds are at archive tags, so only their own numbers are checked: the gap, precision and
+fixed bits of each row with both bounds; the gap, precision and fixed bits of a row with only a
+lower bound against the upper bound of the recorded run at its depth (they have "the same upper
+bounds"); and the lower bound of the row at depth `k` against the partial sum of the recorded
+`u2-table` where the text names `Ω^k_{U2}`. -/
+
+/-- `(lo, r)` of a cell `` `lo/2^r` ``. -/
+def fracCell (c : String) : Option (Nat × Nat) := do
+  let [lo, r] := ((← strip c "`" "`").splitOn "/2^") | none
+  return (← lo.toNat?, ← r.toNat?)
+
+/-- The depth of a row: its column `depth` or `` `R` ``. -/
+def depthCell (h row : List String) : Option Nat :=
+  ((cell h row "depth").orElse fun _ => cell h row "`R`").bind String.toNat?
+
+/-- The problems of the tables of `docs/HISTORY.md`. -/
+def checkHistory (history : String) : MetaM (Array String) := do
+  let n ← tableDepth
+  let sums := (← tableRows "u2-table" (← readRel s!"docs/runs/u2-table-{n}.txt")).map
+    fun (len, _, _, _, sum) => (len, sum)
+  let named := (flat history).splitOn "`Ω^" |>.drop 1 |>.filterMap fun p =>
+    (strip ((p.splitOn "`").headD "") "" "_{U2}").bind String.toNat?
+  let mut bad := #[]
+  let mut seen := #[]
+  for (h, rows) in tables history do
+    unless h.contains "lower bound" do continue
+    for row in rows do
+      let where_ := s!"docs/HISTORY.md: | {" | ".intercalate row} |"
+      let some r := depthCell h row | bad := bad.push s!"{where_}: no depth"; continue
+      let some (lo, r') := (cell h row "lower bound").bind fracCell
+        | bad := bad.push s!"{where_}: no lower bound"; continue
+      let hi ← match (cell h row "upper bound").bind fracCell with
+        | some (hi, _) => pure hi
+        | none => do let (_, _, hi) ← runBounds s!"docs/runs/u2-run-{r}.txt"; pure hi
+      unless r' == r do bad := bad.push s!"{where_}: depth {r}, bounds at {r'}"
+      for e in badCells h row (boundsCells r lo hi) do bad := bad.push s!"{where_}: {e}"
+      if named.contains r then
+        seen := seen.push r
+        unless sums.lookup r == some ("0." ++ Cli.binString lo (2 ^ r) r) do
+          bad := bad.push s!"{where_}: the lower bound is not Ω^{r}_U2 of the recorded u2-table"
+  for k in named do
+    unless seen.contains k do bad := bad.push s!"docs/HISTORY.md: no row at depth {k} for Ω^{k}"
+  return bad
+
+/-- The best certificate of the default build: the one with the smallest gap. -/
+def bestCert (certs : List Cert) : MetaM Cert := do
+  let better (c b : Cert) := (c.hi - c.lo) * 2 ^ b.r < (b.hi - b.lo) * 2 ^ c.r
+  let some c := (certs.filter (·.built)).foldl
+      (fun b c => some (match b with | some b => if better c b then c else b | none => c)) none
+    | throwError "no certificate"
+  return c
 
 /-- Fails unless the docs state every expected string. -/
 def check : MetaM Unit := do
   let readme := flat (← readRel "README.md")
   let resultsMd ← readRel "docs/RESULTS.md"
   let results := flat resultsMd
-  let history := flat (← readRel "docs/HISTORY.md")
-  let mut missing ← checkTables resultsMd ((← builtCerts) ++ (← deepCerts))
+  let certs := (← builtCerts) ++ (← deepCerts)
+  let mut missing ← checkTables resultsMd certs
+  missing := missing ++ (← checkHistory (← readRel "docs/HISTORY.md"))
   for thm in ← certificateTheorems fun n => succeeds (bitsOf n) do
     let s := "`" ++ (← bitsOf thm) ++ "`"
     unless has results s do missing := missing.push s!"{thm}: {s}"
-  let (r, lo, hi) ← boundsOf ``Ω_U2_bounds_56
-  let t := s!"`Ω_U2_bounds_56` has precision {Cli.precision r lo hi} and fixes \
+  let best ← bestCert certs
+  let (r, lo, hi) := (best.r, best.lo, best.hi)
+  let t := s!"`{best.name}` has precision {Cli.precision r lo hi} and fixes \
     {Cli.sharedBits r lo hi} bits ({Cli.significantBits r lo hi} significant)"
   unless has readme t do missing := missing.push s!"README.md: {t}"
   unless (lo : Rat) / 2 ^ r < binValue paperLower.toList ∧
       (hi : Rat) / 2 ^ r ≤ binValue paperUpper.toList do
-    missing := missing.push "Ω_U2_bounds_56: not lo < paperLower and hi ≤ paperUpper"
+    missing := missing.push s!"{best.name}: not lo < paperLower and hi ≤ paperUpper"
   for r in ← runDepths do
     missing ← checkRun r readme results missing
-  missing ← checkTable results history missing
+  missing ← checkTable results missing
   unless missing.isEmpty do
     throwError "the docs do not state:\n{"\n".intercalate missing.toList}"
 
 #eval check
-
-/-! ### The recorded `u2-run 40`, which CI reruns -/
-
-/-- The record of `u2-run 40` is the output of the command, without a timing, and with its
-bounds. CI reruns the command and compares its output with the record. -/
-def checkRun40 : MetaM Unit := do
-  let file := "docs/runs/u2-run-40.txt"
-  let s ← readRel file
-  for t in ["# Command: lake exe omega u2-run 40 --cache none ",
-      "\n68998885623 / 2^40 ≤ Ω_U2 ≤ 68998885642 / 2^40\n",
-      "\n  by Ω_U2_bounds_jobs (in Chaitin.U2) on u2JobsFrom 1000 (u2Thresh 40 40) \
-        (u2Thresh 40 0) 40 (u2ChunkSplits 1000 40 40 0 32) 0, with Lean "] do
-    unless has s t do throwError "{file} lacks: {t}"
-  if has s " ms)" then throwError "{file} has a timing"
-
-#eval checkRun40
 
 end Chaitin.U2.ReadmeTests

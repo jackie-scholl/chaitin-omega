@@ -133,6 +133,13 @@ path = "Certificates/Deep"
 text = true
 filter = {extension = ["lean"]}
 
+# The theorem that the record of `u2-run 40` names as proving its call (its `# Theorem:` line):
+# `ChaitinReadme` reads its statement from the source.
+[[input_file]]
+name = "cliTests"
+path = "ChaitinTest/U2/Cli.lean"
+text = true
+
 [[lean_lib]]
 name = "ChaitinDocText"
 roots = ["ChaitinFileTest.DocText"]
@@ -141,7 +148,7 @@ roots = ["ChaitinFileTest.DocText"]
 name = "ChaitinReadme"
 leanOptions = {weak.linter.hashCommand = false}
 roots = ["ChaitinFileTest.Readme"]
-needs = ["readme", "docs", "deepCertificates"]
+needs = ["readme", "docs", "deepCertificates", "cliTests"]
 
 [[lean_lib]]
 name = "ChaitinVersions"
