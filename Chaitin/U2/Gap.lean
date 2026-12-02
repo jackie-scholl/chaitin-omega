@@ -319,13 +319,11 @@ def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : 
   return if okRun && okSum then 0 else 1
 
 /-- The command of this module. -/
-def command : Command :=
+def commands : List Command := [
   { names := ["u2-gap"]
-    params := [{ name := "R" }, { name := "t", dflt := "R" }, { name := "td", dflt := "0" },
-      { name := "top", dflt := "30" }, { name := "file", kind := .str, dflt := "" }]
-    flags := [{ name := "slices", dflt := "0" },
-      { name := "cache", kind := .str, dflt := Run.defaultCache }]
+    params := [req "R", opt "t" "R", opt "td" "0", opt "top" "30", opt "file" "" .str]
+    flags := [opt "slices" "0", opt "cache" Run.defaultCache .str]
     help := "the leaves of u2-run R t td (its frontier for --slices and --cache) by their width (their share of the gap), the top ones, by kind and by program, optionally all as TSV (untrusted)"
-    run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.str 4) (a.nat 5) (a.str 6) }
+    run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.str 4) (a.nat 5) (a.str 6) }]
 
 end Chaitin.U2.Gap

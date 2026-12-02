@@ -6,11 +6,11 @@ testDriver = "ChaitinTest"
 # `lake lint` runs Batteries' environment linters (`simpNF`, `unusedArguments`, `docBlame`, …),
 # which `linter.mathlibStandardSet` does not run, on the library, on the commands of the chunked
 # certificates (`Chaitin.U2.TotalCmd` imports `SliceCmd`) and on the `omega` commands
-# (`Chaitin.U2.Study` imports them all). Each module given lints every declaration under its
+# (`Chaitin.U2.Commands` imports them all). Each module given lints every declaration under its
 # root, `Chaitin`, that it imports. The tests and certificates are left out: `docBlame` on their
 # helpers is noise, and the chunk certificate is generated.
 lintDriver = "batteries/runLinter"
-lintDriverArgs = ["Chaitin", "Chaitin.U2.TotalCmd", "Chaitin.U2.Study"]
+lintDriverArgs = ["Chaitin", "Chaitin.U2.TotalCmd", "Chaitin.U2.Commands"]
 
 [leanOptions]
 pp.unicode.fun = true

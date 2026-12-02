@@ -31,7 +31,7 @@ partial def hwalk (dead : DeadCheck) (extra : Nat)
         match s'.finish with
         | some (P, d) =>
           let t := exploreDataS dead potD u2Charger 0 P 1000 extra d
-          acc.modify fun a => a.modify (n + 1) fun (k, lo, hi) => (k + 1, lo + (potD * t.halt + t.dlo), hi + (potD * (t.halt + t.undec) + t.text + t.dhi))
+          acc.modify fun a => a.modify (n + 1) fun (k, lo, hi) => (k + 1, lo + t.loS potD, hi + t.hiS potD)
         | none => hwalk dead extra acc b (n + 1) s'
 
 /-- `u2-hfrac`: prints, per text length up to `L`, the complete texts and the bounds on the
@@ -52,5 +52,11 @@ def u2HaltFrac (L extra : Nat) : IO Unit := do
     clo := clo + lo.toFloat / u * w
     chi := chi + hi.toFloat / u * w
     IO.println s!"  {pad 3 (toString n)} {pad 10 (toString k)}  {ratio lo (k * potD * 2 ^ extra)}..{ratio hi (k * potD * 2 ^ extra)}   cumulative text mass {cm}, halting in [{clo}, {chi}]"
+
+/-- The command of this module. -/
+def commands : List Command := [
+  { names := ["u2-hfrac"], params := [opt "L" "12", opt "extra" "16"]
+    help := "halting mass below the complete texts of each length (untrusted)"
+    run := fun a => ok (u2HaltFrac (a.nat 0) (a.nat 1)) }]
 
 end Chaitin.U2.HaltFrac

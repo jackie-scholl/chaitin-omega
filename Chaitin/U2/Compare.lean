@@ -1,6 +1,6 @@
 module
 
-public import Chaitin.U2.Cli
+public import Chaitin.U2.Estimate
 public import Chaitin.U2.EqClose
 public import Chaitin.U2.SureHalt
 
@@ -15,8 +15,8 @@ and ratios are estimated from the paired values per job, which cancels most of t
 noise. Sampling stops when `budget` seconds have passed since the start. With `full = 1` (depth
 at most 62) it then runs every job under both and checks the intervals against the exact totals.
 
-The frontier is refined by `refineFrontier`, as in `u2-estimate-best`, but from a proxy that runs
-each job under both `A` and `B` at depth `R − shift`, where `shift` is `min 8 R` up to depth 72
+It samples as `u2-estimate-best` does (`Chaitin.U2.Estimate`). The frontier is that of
+`proxyFrontier`, from a proxy that runs each job under both `A` and `B` at depth `R − shift`, where `shift` is `min 8 R` up to depth 72
 and `R − 64` above (the proxy stays at depth 64), and that measures a job by the nodes both runs
 visit, not by their time, so that the frontier does not depend on the load. The sample takes up to 8
 strata of similar total weight, where a job weighs the sum of its shares of the proxy's nodes and
@@ -36,7 +36,7 @@ A configuration is a comma-separated list of names from `variants` and `key=valu
 
 namespace Chaitin.U2.Compare
 
-open Chaitin.Cli Chaitin.U2.Cli Chaitin.U2.Estimate Chaitin.U2.Run
+open Chaitin.Cli Chaitin.U2.Estimate Chaitin.U2.Run
 
 /-- A variant of the job value: its knobs. `t = none` stands for `R`. -/
 structure Variant where
@@ -195,21 +195,9 @@ def Variant.val (c : Variant) (R : Nat) (j : Job) : Tally :=
 
 /-! ### Estimates -/
 
-/-- The gap `hi − lo` of a job in units of `2^{-R}`, before rounding. -/
-def gapF (x : Tally) : Float :=
-  x.undec.toFloat + Float.ofInt ((x.text + x.dhi : Nat) - (x.dlo : Int)) / potD.toFloat
-
 /-- `lo` of `y` minus `lo` of `x`, in units of `2^{-R}`, before rounding. -/
 def loDiff (x y : Tally) : Float :=
-  Float.ofInt (((y.halt * potD + y.dlo : Nat) : Int) - (x.halt * potD + x.dlo : Nat)) /
-    potD.toFloat
-
-/-- `x` with `d` decimals and its sign. -/
-def fmtS (x : Float) (d : Nat) : String := if x < 0 then "-" ++ fmtF (-x) d else fmtF x d
-
-/-- `v` with `d` decimals and its 95% interval, for the standard error `s`. -/
-def fmtCI (v s : Float) (d : Nat) : String :=
-  s!"{fmtS v d} (95%: {fmtS (v - 1.96 * s) d} to {fmtS (v + 1.96 * s) d})"
+  Float.ofInt ((y.loS potD : Int) - x.loS potD) / potD.toFloat
 
 /-- `R − log2 g` with `g`'s interval, `∞` where the interval reaches 0. -/
 def precCI (R : Nat) (g s : Float) : String :=
@@ -278,8 +266,7 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
       IO.eprintln s!"u2-compare: {e}; configurations: {", ".intercalate (variants.map (·.1))}; knobs: {", ".intercalate (knobs.map (·.1))}"
       return 2
   let budget := 1000 * min 140 (max 10 budgetS)
-  let workers := if threads == 0 then max 1 (System.Platform.Internal.getHardwareConcurrency ()).toNat
-    else threads
+  let workers ← if threads == 0 then hwThreads else pure threads
   -- The proxy runs both configurations, so it stops at depth 64, below `u2-estimate-best`'s 68.
   let shift := if R ≤ 72 then min 8 R else R - 64
   let tStart ← IO.monoMsNow
@@ -290,20 +277,12 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   -- The frontier of `u2-estimate-best`, measured under `A` and `B` at depth `R − shift` by the
   -- nodes visited (not the time), so that it does not depend on the load.
   let stragglers ← IO.mkRef false
-  let force (x : Tally) := x.halt + x.text == 0
-  let measure (todo : Array Job) : IO (Option (Array (Nat × Tally × Tally))) := do
-    let items := todo.flatMap fun j => #[(j.dropBits shift, false), (j.dropBits shift, true)]
-    let (out, going) ← pool workers items (fun (j, w) => (if w then cb else ca).val (R - shift) (freshJob j))
-      force (tStart + budget / 4) (tStart + budget / 3)
-    unless going.isEmpty do stragglers.set true
-    let some xs := out.mapM id | return none
-    return some ((Array.range todo.size).map fun i =>
-      let a := xs[2 * i]!.2
-      let b := xs[2 * i + 1]!.2
-      (a.tnodes + a.dnodes + b.tnodes + b.dnodes, a, b))
-  let more (round : Nat) : IO Bool := do
-    return round < 8 && (← IO.monoMsNow) - tStart ≤ budget / 4
-  let some (splits, jobs, px) ← refineFrontier R 64 measure more (fun _ _ _ => pure ())
+  let nodes (rs : Array (Nat × Tally)) : Nat × Tally × Tally :=
+    let a := rs[0]!.2
+    let b := rs[1]!.2
+    (a.tnodes + a.dnodes + b.tnodes + b.dnodes, a, b)
+  let some (splits, jobs, px) ← proxyFrontier R shift workers
+      #[ca.val (R - shift), cb.val (R - shift)] nodes tStart (budget / 4) (budget / 3) stragglers
     | IO.eprintln s!"the first proxy round at depth {R - shift} did not finish within {budget / 3000} s: depth {R} is too deep to compare"
       IO.Process.exit 1
   let tProxy ← IO.monoMsNow
@@ -319,37 +298,24 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   let sA := share fun j => scale[j]! * gapF px[j]!.2.1
   let sB := share fun j => scale[j]! * gapF px[j]!.2.2
   let wt := (Array.range jobs.size).map fun j => (1e12 * (sN j + sA j + sB j)).round.toUInt64.toNat
-  let order := (Array.range jobs.size).qsort fun a b => wt[a]! < wt[b]!
-  let strata := (cutSlices (order.map (wt[·]!)) 8).filter (·.2 > 0)
+  let st := Strata.of wt
+  let strata := st.strata
   let alloc := allocate (strata.map (·.2)) samples
-  let quota := alloc.foldl max 0
-  let mut g := mkStdGen seed
-  let mut picks : Array (Array Nat) := #[]
-  for (a, m) in strata do
-    let (p, g') := shuffle (order.extract a (a + m)) g
-    g := g'
-    picks := picks.push (p.extract 0 alloc[picks.size]!)
   -- One job per stratum in turn, each under `A` then `B`, so that a cut keeps the pairs.
-  let mut queue : Array (Nat × Nat × Bool) := #[]
-  for i in [0:quota] do
-    for h in (List.range picks.size).reverse do
-      if let some j := (picks[h]!)[i]? then
-        queue := queue.push (h, j, false) |>.push (h, j, true)
+  let queue := st.queue alloc seed
   let deadline := tStart + budget
   let hard := min (deadline + 25000) (tStart + 170000)
-  let (out, going) ← pool workers queue (fun (_, j, w) => (if w then cb else ca).val R (freshJob jobs[j]!))
-    force deadline hard
+  let (out, going) ← runSample workers jobs #[ca.val R, cb.val R] queue deadline hard
   let tSample ← IO.monoMsNow
-  let now ← IO.monoNanosNow
-  let cens : Std.HashMap Nat Nat := going.foldl (fun m (i, t0) => m.insert i (now - t0)) {}
+  let cens : Std.HashMap Nat Nat := going.foldl (fun m (i, ns) => m.insert i ns) {}
   let mut tSmp : Array (Nat × Nat) := #[]
   let mut tA : Array Float := #[]
   let mut tB : Array Float := #[]
   let mut vSmp : Array (Nat × Nat) := #[]
   let mut vA : Array Tally := #[]
   let mut vB : Array Tally := #[]
-  for k in [0:queue.size / 2] do
-    let (h, j, _) := queue[2 * k]!
+  for k in [0:queue.size] do
+    let (h, j) := queue[k]!
     let ra := out[2 * k]!
     let rb := out[2 * k + 1]!
     if let (some na, some nb) := ((ra.map (·.1)).orElse fun _ => cens[2 * k]?,
@@ -361,8 +327,8 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
       vSmp := vSmp.push (h, j)
       vA := vA.push xa
       vB := vB.push xb
-  let cut := tSmp.size < queue.size / 2
-  IO.println s!"sampled {vSmp.size} of {queue.size / 2} queued jobs under both (in {strata.size} strata, {(alloc.zip strata).filter (fun (n, _, m) => n ≥ m) |>.size} of them whole), seed {seed}, on {workers} threads in {tSample - tProxy} ms{if cut then s!"; the {budget / 1000} s budget cut the sample short" else ""}"
+  let cut := tSmp.size < queue.size
+  IO.println s!"sampled {vSmp.size} of {queue.size} queued jobs under both (in {strata.size} strata, {(alloc.zip strata).filter (fun (n, _, m) => n ≥ m) |>.size} of them whole), seed {seed}, on {workers} threads in {tSample - tProxy} ms{if cut then s!"; the {budget / 1000} s budget cut the sample short" else ""}"
   unless going.isEmpty do
     let nA := going.filter (fun (i, _) => i % 2 == 0) |>.size
     IO.println s!"  {going.size} runs were still going at the end ({nA} under A, {going.size - nA} under B): they count at their elapsed time, a lower bound, in the CPU times, and their jobs are left out of the other estimates"
@@ -401,9 +367,8 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
       IO.println "full: only at depth ≤ 62"
     else
       let tFull ← IO.monoMsNow
-      let all := (Array.range jobs.size).flatMap fun j => #[(j, false), (j, true)]
-      let (o2, g2) ← pool workers all (fun (j, w) => (if w then cb else ca).val R (freshJob jobs[j]!)) force
-        (tStart + 170000) (tStart + 175000)
+      let (o2, g2) ← runSample workers jobs #[ca.val R, cb.val R]
+        ((Array.range jobs.size).map (0, ·)) (tStart + 170000) (tStart + 175000)
       let some r2 := o2.mapM id
         | IO.println s!"full: cut short at 175 s with {g2.size} runs still going; no exact totals"
           IO.Process.exit 1
@@ -428,16 +393,13 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   if !going.isEmpty || (← stragglers.get) then IO.Process.exit (if going.isEmpty then 0 else 1)
   return 0
 
-/-- The table entry of `u2-compare`. -/
-def compareCommand : Command :=
+/-- The command of this module. -/
+def commands : List Command := [
   { names := ["u2-compare"]
     params := [req "R", req "A" .str, req "B" .str, opt "samples" "256", opt "seed" "2026",
       opt "budget" "120", opt "full" "0", opt "threads" "0"]
     help := s!"run one random sample of the jobs at depth R under configurations A and B (untrusted); a configuration is a comma-separated list of {", ".intercalate (variants.map (·.1))} and knobs key=value ({", ".intercalate (knobs.map (·.1))}); budget in seconds; full = 1 (R ≤ 62) checks against the exact totals"
     run := fun a => compare (a.nat 0) (a.str 1) (a.str 2) (a.nat 3) (a.nat 4) (a.nat 5) (a.nat 6)
-      (a.nat 7) }
-
-/-- The commands of this module, which `omega` (`Main.lean`) adds to those of `Chaitin.U2.Cli`. -/
-def commands : List Command := [compareCommand]
+      (a.nat 7) }]
 
 end Chaitin.U2.Compare

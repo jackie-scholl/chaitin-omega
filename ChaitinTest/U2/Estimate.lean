@@ -1,4 +1,4 @@
-import Chaitin.U2.Cli
+import Chaitin.U2.Estimate
 
 /-!
 # Tests of `omega u2-estimate-best`
@@ -9,12 +9,12 @@ its total and no variance. At depth 32, where every job runs quickly, the estima
 is that of `omega u2-run 32`, `269526896 / 2^32` (the bounds of
 `ChaitinTest.Chunks.Ω_U2_bounds_B32T32D0` are `269526896 / 2^32` and `269526898 / 2^32`), with no
 spread. Its gap, `(hiS - loS) / potD` before the endpoints are rounded outward, is the `1` below
-the `2` of the bounds. This runs the phases of `u2EstimateWith` one by one, without its exits.
+the `2` of the bounds. This runs the phases of `u2EstimateBest` one by one, without its exits.
 -/
 
 namespace Chaitin.U2.EstimateTests
 
-open Chaitin.Cli Chaitin.U2.Estimate Chaitin.U2.Cli Chaitin.U2.Run
+open Chaitin.Cli Chaitin.U2.Estimate Chaitin.U2.Run
 
 /-! ### The estimators -/
 
@@ -57,7 +57,7 @@ def estimate32 (samples : Nat) : IO String := do
   let tProxy ← IO.monoMsNow
   let (out, smp) ← IO.FS.withIsolatedStreams do
     let smp ← estimateSample jv jobs px samples 4 tStart tProxy
-    estimateReport 32 32 8 1000 1 4 jobs px smp
+    estimateReport 32 8 1000 1 4 jobs px smp
     return smp
   unless smp.going.isEmpty && smp.done.size == jobs.size do
     throw (IO.userError s!"sampled {smp.done.size} of {jobs.size} jobs, {smp.going.size} going")
