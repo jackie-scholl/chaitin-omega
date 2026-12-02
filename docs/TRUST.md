@@ -43,9 +43,14 @@ with `parMap` and sums them with `List.sum`.
 * `u2RunSliced_eq` puts these together: when every value the cache gives is its slice's
   `u2ChunkSum`, the weights of `u2RunSliced` are `u2JobsFrom … 0`, and `Ω_U2_bounds_sliced`
   bounds `Ω_U2` by what `u2RunSliced` returns with no cached value.
-* The run computes `u2RunSliced` unfolded: it lists the jobs once, builds the thunks
-  `u2SliceThunks`, forces a few of them at a time, each on a thread of its own, so as to store
-  each finished slice in the cache, and sums the same thunks with `u2RunSlicedOf`. Its frontier is `u2ChunkSplits` unfolded, `u2ChunkSplitsOf` of
+* `u2RunSlicedOf_eq` proves that slice values computed in any order, each the cache's value of
+  its slice or else its `u2SliceValueOf`, and summed with `u2RunSlicedOf`, are `u2RunSliced`;
+  `u2RunSlicedOf_computed` is the case with no cache, where they are `u2RunSliced` with no cached
+  value.
+* The run computes `u2RunSliced` unfolded: it lists the jobs once, keeps the values that the
+  cache gives, computes each missing slice's `u2SliceValueOf` in a task, a few at a time, each on
+  a thread of its own, so as to store each finished slice in the cache, and sums the values with
+  `u2RunSlicedOf`. Its frontier is `u2ChunkSplits` unfolded, `u2ChunkSplitsOf` of
   `u2ChunkFrontier` (`Chaitin/U2/Frontier.lean`), computed once; the cut, from measured costs,
   is untrusted but checked by `Tiles`. So the only untrusted input to a printed result is the
   cache: the plan (frontier and cut) and the slice values read from it.
@@ -54,9 +59,9 @@ with `parMap` and sums them with `List.sum`.
 
 The call that a run prints names `u2Thresh` and `u2ChunkSplits` of `Chaitin.U2`, so it
 elaborates as printed (`Ω_U2_bounds_run_40`, in `Certificates/Run40.lean`, proves the one of
-`u2-run 40`). The output also
-gives the Lean version. `lake comparator` checks the statements of `u2RunValue_eq`,
-`u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq` and `Ω_U2_bounds_sliced`.
+`u2-run 40`). The output also gives the Lean version. `lake comparator` checks the statements of
+`u2RunValue_eq`, `u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq` and
+`Ω_U2_bounds_sliced`.
 
 ## The run cache
 
