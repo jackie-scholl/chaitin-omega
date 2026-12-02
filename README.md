@@ -3,7 +3,8 @@
 Lean 4 + Mathlib proofs about the halting probability `Ω_U2` of the register machine U2 of
 Calude & Dinneen, *Exact Approximations of Omega Numbers* (IJBC 17(6), 2007; CDMTCS report 293;
 see [References](#references)). They got 40 bits of `Ω_U2` from all programs of up to 84 bits,
-without a proof of non-halting.
+without a proof of non-halting. The paper's other machine, U16 of its §5 (data in base 16, for
+which it computes 43 bits of its Ω), is not formalized: only U2 and its results (§6) are reproduced here.
 
 * **Bounds on `Ω_U2` to precision 54.66**:
   `296347957225654443358/2^72 ≤ Ω_U2 ≤ 296347957225654609479/2^72`.
