@@ -125,6 +125,14 @@ path = "Chaitin"
 text = true
 filter = {extension = ["lean"]}
 
+# The certificates of `ChaitinDeep`, outside the default build: `ChaitinReadme` reads their
+# statements from the source.
+[[input_dir]]
+name = "deepCertificates"
+path = "Certificates/Deep"
+text = true
+filter = {extension = ["lean"]}
+
 [[lean_lib]]
 name = "ChaitinDocText"
 roots = ["ChaitinFileTest.DocText"]
@@ -133,7 +141,7 @@ roots = ["ChaitinFileTest.DocText"]
 name = "ChaitinReadme"
 leanOptions = {weak.linter.hashCommand = false}
 roots = ["ChaitinFileTest.Readme"]
-needs = ["readme", "docs"]
+needs = ["readme", "docs", "deepCertificates"]
 
 [[lean_lib]]
 name = "ChaitinVersions"
