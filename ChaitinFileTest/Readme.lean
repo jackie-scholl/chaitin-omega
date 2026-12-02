@@ -1,7 +1,7 @@
 import Certificates
 import Chaitin.Cli
 import Chaitin.U2.FixedBits
-import Main
+import ChaitinFileTest.DocText
 
 /-!
 # The docs state the certified bounds and the recorded runs
@@ -24,10 +24,10 @@ the docs state:
   of `Ω_U2_pre_40`;
 * the recorded `u2-table 75`: no undecided length, Table 2 up to 61 bits, the rows of the exact
   counts from 62 bits, and the most `=` executions;
-* the recorded `u2-run 40`, which CI reruns and compares: its command and bounds, with no timing;
-* that the docs name no other Lean or Mathlib version than `lean-toolchain` and `lakefile.toml`;
-* that every command line of `omega` in the docs and in the comments of `Chaitin/` fits the
-  command table of `Main.lean`.
+* the recorded `u2-run 40`, which CI reruns and compares: its command and bounds, with no timing.
+
+The versions of Lean and Mathlib that the docs name are checked in `Versions.lean`, and their
+command lines of `omega` in `CommandLines.lean`.
 
 Line breaks and indentation of the docs are ignored. The check reads the recorded files and does
 not run `omega`. A changed certificate or recorded run without a docs update fails `lake test`,
@@ -37,7 +37,7 @@ and so does a docs edit that breaks a row (the library `ChaitinReadme` depends o
 
 namespace Chaitin.U2.ReadmeTests
 
-open Lean Meta
+open Lean Meta Chaitin.DocText
 
 /-- The value of a numeric literal `OfNat.ofNat _ n _`. -/
 def litOf (e : Expr) : MetaM Nat := do
@@ -114,19 +114,6 @@ def prefixes : List Name := [``Ω_U2_pre_20, ``Ω_U2_pre_40, ``Ω_U2_pre_44]
 
 /-- The depths of the recorded runs `docs/runs/u2-run-<R>.txt`. -/
 def runDepths : List Nat := [60, 64, 68, 72]
-
-/-- The words of `s`, split at spaces and line breaks. -/
-def words (s : String) : List String :=
-  ((s.splitOn "\n").flatMap (·.splitOn " ")).filter (· ≠ "")
-
-/-- `s` with its line breaks and runs of spaces replaced by single spaces. -/
-def flat (s : String) : String := " ".intercalate (words s)
-
-def has (s t : String) : Bool := (s.splitOn t).length > 1
-
-/-- The file at `rel` from the repository root. -/
-def readRel (rel : System.FilePath) : MetaM String := do
-  IO.FS.readFile ((← Cli.repoRoot (← getFileName)) / rel)
 
 /-- The lines of a recorded run after its header (the lines starting with `#`). -/
 def outputLines (s : String) : List String :=
@@ -256,230 +243,5 @@ def checkRun40 : MetaM Unit := do
   if has s " ms)" then throwError "{file} has a timing"
 
 #eval checkRun40
-
-/-! ### The versions of Lean and Mathlib
-
-The docs name no other Lean or Mathlib version than those of `lean-toolchain` and of the `rev` of
-Mathlib in `lakefile.toml`, which `lake update` bumps. The recorded runs in `docs/runs/` keep the
-versions they were run with, and `docs/HISTORY.md` those of its tags, so they are not read here. -/
-
-/-- The Lean version of `lean-toolchain` (`4.36.0` of `leanprover/lean4:v4.36.0`). -/
-def toolchainVersion : MetaM String := do
-  let s := (← readRel "lean-toolchain").trimAscii.toString
-  let some v := (s.splitOn ":v")[1]? | throwError "lean-toolchain: {s}"
-  return v
-
-/-- The `rev` of the requirement `mathlib` in `lakefile.toml`. -/
-def mathlibRev : MetaM String := do
-  let toml ← readRel "lakefile.toml"
-  let some req := (toml.splitOn "[[require]]").find? (has · "name = \"mathlib\"")
-    | throwError "lakefile.toml: no mathlib"
-  let some rest := (req.splitOn "rev = \"")[1]? | throwError "lakefile.toml: no rev for mathlib"
-  return ((rest.splitOn "\"").headD "")
-
-/-- `w` without the punctuation that may follow it in prose. -/
-def trimWord (w : String) : String :=
-  (w.toList.reverse.dropWhile (",.;:)`'\"".contains ·)).reverse |> String.ofList
-
-/-- Whether `w` is a version number such as `4.36` or `4.36.0`. -/
-def isVersion (w : String) : Bool :=
-  w.length ≥ 3 && w.front.isDigit && w.contains '.' && w.all fun c => c.isDigit || c == '.'
-
-/-- The versions that `s` gives Lean (`Lean 4.36`) and Mathlib (`Mathlib v4.36.0`). -/
-def versionsIn (s : String) : List (String × String) :=
-  let ws := words s
-  (ws.zip (ws.drop 1)).filterMap fun (a, b) =>
-    let b := trimWord b
-    if a == "Lean" && isVersion b then some ("Lean", b)
-    else if a == "Mathlib" && b.startsWith "v" && isVersion (b.drop 1).toString then
-      some ("Mathlib", b)
-    else none
-
-/-- Fails if a doc names a Lean or Mathlib version other than the ones the build uses. -/
-def checkVersions : MetaM Unit := do
-  let lean ← toolchainVersion
-  unless Lean.versionString == lean do
-    throwError "lean-toolchain gives {lean}, but this is Lean {Lean.versionString}"
-  let mathlib ← mathlibRev
-  let short := ".".intercalate ((lean.splitOn ".").take 2)
-  let mut bad := #[]
-  for f in ["README.md", "docs/RESULTS.md", "docs/TRUST.md"] do
-    for (what, v) in versionsIn (← readRel f) do
-      let ok := if what == "Lean" then v == lean || v == short else v == mathlib
-      unless ok do bad := bad.push s!"{f}: {what} {v}"
-  unless bad.isEmpty do
-    throwError "versions other than Lean {lean} and Mathlib {mathlib}:\n\
-      {"\n".intercalate bad.toList}"
-
-#eval checkVersions
-
-#guard versionsIn "with Lean 4.35, and Mathlib v4.35.0." ==
-  [("Lean", "4.35"), ("Mathlib", "v4.35.0")]
-#guard versionsIn "the Lean 4 compiler" == []
-
-/-! ### The command lines in the docs
-
-Each command line of `omega` in `README.md`, `docs/` (but `docs/HISTORY.md`, whose commands are
-those of its tags), the `# Command:` lines of the recorded runs and the comments and docstrings
-of `Chaitin/` must fit the command table `omegaCommands` of `Main.lean`, from which `omega help`
-prints the usage. A command line is a code span (or a line of a code block, without its `#`
-comment) that starts with a command name, or has one after `omega`. Its arguments must be, in
-order, those of the table: the parameter's name (bracketed, as `[t]` or `[t=R]`, only when it is
-optional), a placeholder `<…>` or `{…}`, or a value (a number for a numeric parameter); an option
-`--name value`, `--name=value` or `[--name …]` must be one of the command's. A `…` ends the
-arguments checked. After `omega`, a command line with arguments gives every required one. -/
-
-/-- The words of a command line, with each bracketed group `[--cache DIR]` as one word. -/
-def argWords (s : String) : List String := Id.run do
-  let mut out : Array String := #[]
-  let mut cur : Option String := none
-  for w in words s do
-    match cur with
-    | some c =>
-      if w.endsWith "]" then
-        out := out.push (c ++ " " ++ w)
-        cur := none
-      else cur := some (c ++ " " ++ w)
-    | none =>
-      if w.startsWith "[" && !w.endsWith "]" then cur := some w else out := out.push w
-  if let some c := cur then out := out.push c
-  return out.toList
-
-/-- Whether `w` looks like a command name of `omega`: `u2-` and letters and dashes. -/
-def isCommandWord (w : String) : Bool :=
-  w.startsWith "u2-" && w.length > 3 && (w.drop 3).all fun c => c.isLower || c == '-'
-
-/-- The problems of the command line `line`, or `none` when it is not a command line. -/
-def checkLine (cmds : List Chaitin.Cli.Command) (line : String) : Option String := do
-  let ws := argWords line
-  let (name, args, full) ← match ws.findIdx? (fun w => w == "omega" || w.endsWith "/omega") with
-    | some i => match ws.drop (i + 1) with
-      | n :: as => if n == "help" then none else some (n, as, true)
-      | [] => none
-    | none => match ws with
-      | n :: as =>
-        if isCommandWord n || cmds.any (·.names.contains n) then some (n, as, false) else none
-      | [] => none
-  let some c := cmds.find? (·.names.contains name) | return s!"unknown command {name}"
-  let bad (msg : String) := some s!"{msg} (usage: {c.synopsis})"
-  let mut pos := 0
-  let mut open_ := false
-  let mut flagValue := false
-  for a in args do
-    if flagValue then
-      flagValue := false
-      continue
-    if a == "…" || a == "..." then
-      open_ := true
-      break
-    let bracketed := a.startsWith "[" && a.endsWith "]"
-    let inner := if bracketed then ((a.drop 1).dropEnd 1).toString else a
-    if inner.startsWith "--" then
-      let key := ((inner.drop 2).takeWhile fun ch => ch != '=' && ch != ' ').toString
-      unless c.flags.any (·.name == key) do return (bad s!"no option --{key}").get!
-      -- `--name value`: the next word is the value.
-      flagValue := !bracketed && !inner.contains '='
-      continue
-    let some p := c.params[pos]? | return (bad s!"too many arguments at {a}").get!
-    pos := pos + 1
-    if bracketed then
-      let (nm, d) := match inner.splitOn "=" with
-        | [nm] => (nm, none)
-        | nm :: d => (nm, some ("=".intercalate d))
-        | [] => ("", none)
-      unless nm == p.name && p.dflt.isSome && (d.isNone || d == p.dflt) do
-        return (bad s!"{a} is not the optional argument {p.show}").get!
-    else
-      let ok := inner == p.name || inner.startsWith "<" || inner.startsWith "{" ||
-        match p.kind with
-        | .nat => inner.toNat?.isSome
-        | .str => true
-      unless ok do return (bad s!"{a} is not a value of {p.name}").get!
-  -- A command line after `omega` gives every required argument; a mention such as
-  -- `u2-chunks-best R t td` may name only the ones that matter.
-  if full && !open_ && !args.isEmpty then
-    if let some p := (c.params.drop pos).find? (·.dflt.isNone) then
-      return (bad s!"no argument {p.name}").get!
-  none
-
-/-- The code spans of a Markdown text, and the lines of its code blocks without `#` comments. -/
-def mdSpans (s : String) : List String := Id.run do
-  let mut out : Array String := #[]
-  let mut prose : Array String := #[]
-  let mut inBlock := false
-  for l in s.splitOn "\n" do
-    if l.trimAscii.toString.startsWith "```" then
-      inBlock := !inBlock
-      prose := prose.push ""
-    else if inBlock then
-      out := out.push ((l.splitOn "#").headD "")
-    else prose := prose.push l
-  let parts := ("\n".intercalate prose.toList).splitOn "`"
-  for i in [0:parts.length] do
-    if i % 2 == 1 then out := out.push parts[i]!
-  return out.toList
-
-/-- The texts of the comments of a Lean file, `/- … -/` and `-- …`. Approximate: it does not skip
-strings, which is enough for the sources here. -/
-def leanComments (s : String) : List String := Id.run do
-  let mut out : Array String := #[]
-  let blocks := s.splitOn "/-"
-  for b in blocks.drop 1 do
-    out := out.push ((b.splitOn "-/").headD "")
-  for l in s.splitOn "\n" do
-    if let some c := (l.splitOn "-- ")[1]? then out := out.push c
-  return out.toList
-
-/-- The code spans of the comments of a Lean file. -/
-def leanSpans (s : String) : List String :=
-  (leanComments s).flatMap fun c =>
-    let parts := c.splitOn "`"
-    (List.range parts.length).filterMap fun i => if i % 2 == 1 then parts[i]? else none
-
-/-- The `.lean` files under `dir` (relative to the repository root). -/
-partial def leanFiles (root dir : System.FilePath) : IO (Array System.FilePath) := do
-  let mut out := #[]
-  for e in ← (root / dir).readDir do
-    let rel := dir / e.fileName
-    if ← e.path.isDir then out := out ++ (← leanFiles root rel)
-    else if e.fileName.endsWith ".lean" then out := out.push rel
-  return out
-
-/-- Fails unless every command line of the docs fits the command table. -/
-def checkCommandLines : MetaM Unit := do
-  let root ← Cli.repoRoot (← getFileName)
-  let cmds := omegaCommands
-  let mut srcs : Array (String × List String) := #[]
-  for f in ["README.md", "docs/RESULTS.md", "docs/TRUST.md"] do
-    srcs := srcs.push (f, mdSpans (← readRel f))
-  for e in ← (root / "docs" / "runs").readDir do
-    let s ← IO.FS.readFile e.path
-    let ls := (s.splitOn "\n").filterMap fun l =>
-      (l.dropPrefix? "# Command: ").map fun r => ((r.toString.splitOn "  (").headD "")
-    srcs := srcs.push (s!"docs/runs/{e.fileName}", ls)
-  for f in (← leanFiles root "Chaitin").qsort (·.toString < ·.toString) do
-    srcs := srcs.push (f.toString, leanSpans (← IO.FS.readFile (root / f)))
-  let mut bad := #[]
-  let mut nLines : Nat := 0
-  for (f, spans) in srcs do
-    for sp in spans do
-      if let some e := checkLine cmds sp then bad := bad.push s!"{f}: `{flat sp}`: {e}"
-      if (checkLine cmds sp).isNone && (argWords sp).length > 1 then nLines := nLines + 1
-  unless bad.isEmpty do
-    throwError "command lines that do not fit the table of omega:\n{"\n".intercalate bad.toList}"
-  unless nLines > 20 do throwError "only {nLines} command lines found"
-
-#eval checkCommandLines
-
--- The check rejects lines that do not fit the table.
-#guard (checkLine omegaCommands "u2-study-time R [target]").isSome
-#guard (checkLine omegaCommands "omega u2-run 40 --threads 4").isSome
-#guard (checkLine omegaCommands "lake exe omega u2-table N").isSome
-#guard (checkLine omegaCommands "omega u2-chunks-best 72 72").isSome
-#guard (checkLine omegaCommands "omega u2-nothing 4").isSome
-#guard (checkLine omegaCommands "u2-run R [t] [td] [fuel] [slices] [--cache DIR] [--seconds S]")
-  |>.isNone
-#guard (checkLine omegaCommands "lake exe omega u2-chunks-best 72 72 0 .").isNone
-#guard (checkLine omegaCommands "the explorer").isNone
 
 end Chaitin.U2.ReadmeTests
