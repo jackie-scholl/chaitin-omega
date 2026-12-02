@@ -33,7 +33,7 @@ list of the command tables that each command module exports (`Cli.lean`, `Estima
 goes through the frontier (`Chaitin/U2/Frontier.lean`), the plan and cache (`Run.lean`) and the
 proved slice valuation (`ParRun.lean`); the certificate text of `u2-chunks-best` is in
 `Chaitin/U2/ChunkGen.lean`. After changing that text, rerun
-`omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks` from the repository root, or
+`omega u2-chunks-best 32 --slices 3 --module ChaitinTest.Chunks` from the repository root, or
 `ChaitinTest/U2/Cli.lean` fails.
 
 - Build everything: `lake build` (the library, `ChaitinCert`, the certificates, `Statements` and

@@ -168,11 +168,13 @@ def checkCommandLines : MetaM Unit := do
 #guard (checkLine omegaCommands "u2-study-time R [target]").isSome
 #guard (checkLine omegaCommands "omega u2-run 40 --threads 4").isSome
 #guard (checkLine omegaCommands "lake exe omega u2-table N").isSome
-#guard (checkLine omegaCommands "omega u2-chunks-best 72 72").isSome
+#guard (checkLine omegaCommands "omega u2-chunks-best 72 72 0 .").isSome
+#guard (checkLine omegaCommands "omega u2-compare 76 default").isSome
+#guard (checkLine omegaCommands "u2-run R [t] [td] [fuel] [slices]").isSome
 #guard (checkLine omegaCommands "omega u2-nothing 4").isSome
-#guard (checkLine omegaCommands "u2-run R [t] [td] [fuel] [slices] [--cache DIR] [--seconds S]")
+#guard (checkLine omegaCommands "u2-run R [t] [td] [fuel] [--slices k] [--cache DIR] [--seconds S]")
   |>.isNone
-#guard (checkLine omegaCommands "lake exe omega u2-chunks-best 72 72 0 .").isNone
+#guard (checkLine omegaCommands "lake exe omega u2-chunks-best 72 --root .").isNone
 #guard (checkLine omegaCommands "the explorer").isNone
 
 end Chaitin.CommandLineTests

@@ -17,14 +17,14 @@ arguments.
 * `u2-best R [t] [td] [fuel]` prints the bounds of the combined
   explorer (`Chaitin.U2.u2Tally`, `Ω_U2_bounds`) with depth at most `R`: a text prefix
   stops when its open mass is below `2^{-t}`, a data prefix when it is below `2^{-td}`.
-* `u2-run R [t] [td] [fuel] [slices] [--cache DIR] [--seconds S]` runs the proved bounds function
+* `u2-run R [t] [td] [fuel] [--slices k] [--cache DIR] [--seconds S]` runs the proved bounds function
   `u2RunSliced` on the frontier and slices of `u2-chunks-best`, with its jobs evaluated in parallel
   (`Ω_U2_bounds_jobs` and `u2RunSliced_eq` in `Chaitin.U2.ParRun`), keeping the plan and each
   finished slice in a cache (`Chaitin.U2.Run`), and with a budget stops early to resume later.
-* `u2-chunks-best R t td root [slices] [fuel] [module]` writes a chunked certificate for the job
-  value `u2JobVal` (`Chaitin.U2.ChunkGen`) without computing it, for `lake build` to compute
-  once (`Chaitin.U2.SliceCmd`); `u2-estimate-best R [t] [td] [samples]
-  [threads] [fuel]` (`Chaitin.U2.Estimate`) estimates its cost and result from sampled runs
+* `u2-chunks-best R [t] [td] [fuel] [--slices k] [--root DIR] [--module M]` writes a chunked
+  certificate for the job value `u2JobVal` (`Chaitin.U2.ChunkGen`) without computing it, for
+  `lake build` to compute once (`Chaitin.U2.SliceCmd`); `u2-estimate-best R [t] [td] [fuel]
+  [--samples n]` (`Chaitin.U2.Estimate`) estimates its cost and result from sampled runs
   (untrusted).
 
 The diagnostic commands (untrusted) are in their own modules: `u2-hfrac` in `Chaitin.U2.HaltFrac`,
@@ -169,16 +169,16 @@ def commands : List Command := [
     help := "bounds of the combined explorer, depth ≤ R, text stopping below 2^-t, data below 2^-td"
     run := fun a => ok (u2BestCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3)) },
   { names := ["u2-run"]
-    params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000", opt "slices" "0"]
-    flags := [opt "cache" defaultCache .str, opt "seconds" "none" .str]
+    params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000"]
+    flags := [opt "slices" "0", opt "cache" defaultCache .str, opt "seconds" "none" .str]
     help := s!"the proved bounds function u2RunSliced on the slices of u2-chunks-best, in parallel; the plan and finished slices go to the cache (`none`: no cache), and a rerun computes only the missing ones; with --seconds S it starts no slice after S seconds (but one, if it has started none), finishes the up to {inFlight} still running, and exits with {exitStopped}"
     run := fun a => u2RunCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.str 5) (a.str 6) },
   { names := ["u2-chunks-best"]
-    params := [req "R", req "t", req "td", req "root" .str, opt "slices" "0", opt "fuel" "1000",
+    params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000"]
+    flags := [opt "slices" "0", opt "cache" defaultCache .str, opt "root" "." .str,
       opt "module" "Certificates.Chunks" .str]
-    flags := [opt "cache" defaultCache .str]
-    help := "write the chunked certificate <module>.B<R>T<t>D<td> under `root`, slices of about a minute when slices = 0; lake build <module>.B<R>T<t>D<td>.Total computes it"
+    help := "write the chunked certificate <module>.B<R>T<t>D<td> under the directory root, slices of about a minute when --slices is 0; lake build <module>.B<R>T<t>D<td>.Total computes it"
     run := fun a =>
-      chunksWith ⟨a.str 6, a.nat 5, a.nat 0, a.nat 1, a.nat 2, a.nat 4⟩ (a.str 3) (a.str 7) }]
+      chunksWith ⟨a.str 7, a.nat 3, a.nat 0, a.nat 1, a.nat 2, a.nat 4⟩ (a.str 6) (a.str 5) }]
 
 end Chaitin.U2.Cli

@@ -5,7 +5,7 @@ public import Chaitin.U2.Run
 /-!
 # `omega u2-estimate-best` and the sampler it shares with `u2-compare`
 
-`u2-estimate-best R [t] [td] [samples] [threads] [fuel]` estimates the cost and the result of the
+`u2-estimate-best R [t] [td] [fuel] [--samples n]` estimates the cost and the result of the
 chunked certificate of `u2-chunks-best R t td` from sampled runs. It and `u2-compare`
 (`Chaitin.U2.Compare`) sample alike: they build a frontier as `u2-chunks-best` builds its own,
 from a proxy that values every job a few text bits short (`proxyFrontier`), sort the jobs into up
@@ -201,7 +201,7 @@ def estimateSample (jv : Job → Tally) (jobs : Array Job) (px : Array (Nat × T
 
 /-- Print the estimates of `u2-estimate-best R` from the sample `smp`: the CPU and wall time, the
 gap, `lo` and the bits fixed, scaled up from the sample to all jobs, and the times by stratum. -/
-def estimateReport (R shift fuel threads workers : Nat) (jobs : Array Job)
+def estimateReport (R shift fuel workers : Nat) (jobs : Array Job)
     (px : Array (Nat × Tally)) (smp : Sample) : IO Unit := do
   let order := smp.order
   let strata := smp.strata
@@ -241,9 +241,9 @@ def estimateReport (R shift fuel threads workers : Nat) (jobs : Array Job)
   let cpu := es[0]!
   let cpuS := cpu.val / 1e9
   let maxJob := (res ++ censored).foldl (fun m (_, _, ns, _) => max m ns) 0
-  let wall := max (cpuS / threads.toFloat) (maxJob.toFloat / 1e9)
+  let wall := max (cpuS / workers.toFloat) (maxJob.toFloat / 1e9)
   IO.println s!"estimated CPU time: {if unfinished > 0 then "at least " else ""}{ci cpu 1e9 1} s, summed over the jobs as timed on {workers} threads"
-  IO.println s!"estimated wall time on {threads} threads: {if unfinished > 0 then "at least " else ""}{fmtF wall 2} s (CPU / threads with perfect balance, or the largest sampled job, {fmtF (maxJob.toFloat / 1e9) 2} s, if longer)"
+  IO.println s!"estimated wall time on {workers} threads: {if unfinished > 0 then "at least " else ""}{fmtF wall 2} s (CPU / threads with perfect balance, or the largest sampled job, {fmtF (maxJob.toFloat / 1e9) 2} s, if longer)"
   let gap := es[4]!
   IO.println s!"estimated gap: {ci gap 1 0} / 2^{R}"
   IO.println s!"  open text and data leaves {fmtF es[2]!.val 0}, undecided after {fuel} steps {fmtF es[3]!.val 0}"
@@ -266,7 +266,7 @@ def estimateReport (R shift fuel threads workers : Nat) (jobs : Array Job)
     let cs := (censored.filter (·.1 == h)).map (·.2.2.1)
     let still := if cs.isEmpty then "" else s!"; {cs.size} still going after {ms (cs.foldl min cs[0]!)} ms or more"
     IO.println s!"  {h}: {m} jobs, proxy {ms (pxs.foldl min pxs[0]!)}–{ms (pxs.foldl max 0)} ms; sampled {ts.size}, mean {ms mean} ms, max {ms (ts.foldl max 0)} ms{still}"
-  IO.println s!"a full certificate (lake build of its slices, each computed once): about {fmtF wall 0} s on {threads} threads, which {if wall < 180 then "looks like it fits" else "does not fit"} in 3 minutes; one thread at most about {fmtF cpuS 0} s (a thread running alone is faster than one of {workers}); slices of about a minute: {max 1 (cpuS / sliceSecs).ceil.toUInt64.toNat}"
+  IO.println s!"a full certificate (lake build of its slices, each computed once): about {fmtF wall 0} s on {workers} threads, which {if wall < 180 then "looks like it fits" else "does not fit"} in 3 minutes; one thread at most about {fmtF cpuS 0} s (a thread running alone is faster than one of {workers}); slices of about a minute: {max 1 (cpuS / sliceSecs).ceil.toUInt64.toNat}"
 
 /-- `u2-estimate-best`: estimate the cost and the result of the chunked certificate of
 `u2-chunks-best R t td` (the job value `u2JobVal`, a `Tally` in units of `2^{-R}` and
@@ -276,13 +276,11 @@ every stratum at the full depth (`estimateSample`), and scale the sampled times 
 all jobs (`estimateReport`). Every phase stops starting runs at its deadline, and the command stops
 waiting for runs within 3 minutes: it exits with 1 when a run was still going at the end.
 Untrusted: nothing here is a proof. -/
-def u2EstimateBest (R t td samples threads fuel : Nat) : IO UInt32 := do
+def u2EstimateBest (R t td fuel samples : Nat) : IO UInt32 := do
   let jv := u2JobVal fuel (u2Thresh R t) (u2Thresh R td)
-  let hw ← hwThreads
-  let threads := if threads == 0 then hw else threads
+  let workers ← hwThreads
   let shift := max (min 8 R) (R - 68)
   let tStart ← IO.monoMsNow
-  let workers := hw
   IO.println s!"u2-estimate-best R {R} t {t} td {td} fuel {fuel}: an untrusted estimate from sampled runs, not a proof"
   let stragglers ← IO.mkRef false
   let some (splits, jobs, px) ← estimateFrontier jv R shift workers tStart stragglers
@@ -295,7 +293,7 @@ def u2EstimateBest (R t td samples threads fuel : Nat) : IO UInt32 := do
     IO.println "  the last refinement round did not finish in time and was dropped"
   (← IO.getStdout).flush
   let smp ← estimateSample jv jobs px samples workers tStart tProxy
-  estimateReport R shift fuel threads workers jobs px smp
+  estimateReport R shift fuel workers jobs px smp
   IO.println s!"done in {(← IO.monoMsNow) - tStart} ms"
   (← IO.getStdout).flush
   if smp.going.size > 0 then
@@ -308,9 +306,9 @@ def u2EstimateBest (R t td samples threads fuel : Nat) : IO UInt32 := do
 /-- The command of this module. -/
 def commands : List Command := [
   { names := ["u2-estimate-best"]
-    params := [req "R", opt "t" "R", opt "td" "0", opt "samples" "256", opt "threads" "0",
-      opt "fuel" "1000"]
+    params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000"]
+    flags := [opt "samples" "256"]
     help := "estimate the cost and gap of u2-chunks-best R t td (untrusted, within 3 minutes)"
-    run := fun a => u2EstimateBest (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.nat 5) }]
+    run := fun a => u2EstimateBest (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) }]
 
 end Chaitin.U2.Estimate

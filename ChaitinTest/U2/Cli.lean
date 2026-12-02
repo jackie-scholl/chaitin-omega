@@ -7,7 +7,7 @@ import Certificates.Run40
 /-!
 Tests of `omega`'s argument parser and of the certificate text of `u2-chunks-best`: the parsers
 read back what the templates write, and the test certificate `ChaitinTest.Chunks.B32T32D0`
-(written by `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks`, built by
+(written by `omega u2-chunks-best 32 --slices 3 --module ChaitinTest.Chunks`, built by
 `ChaitinTest`) is what `ChunkGen`'s templates write, with the bounds of `omega u2-run 32`. Also the
 bounds that `omega u2-run 40` prints (`Ω_U2_bounds_run_40`, in `Certificates/Run40.lean`), and runs
 of `u2-run` with its cache.
@@ -41,11 +41,21 @@ def parsed (name : String) (args : List String) : Option (List String) :=
 #guard parsed "u2-run" ["76", "--threads", "4"] == none
 #guard parsed "u2-run" ["76x"] == none
 #guard parsed "u2-run" [] == none
+#guard parsed "u2-run" ["76", "--slices", "3"] ==
+  some ["76", "76", "0", "1000", "3", ".lake/omega-cache", "none"]
+#guard parsed "u2-run" ["76", "--slices", "x"] == none
+-- The old positional `slices` is an error, not a silent change.
+#guard parsed "u2-run" ["32", "32", "0", "1000", "3"] == none
 #guard parsed "u2-run" ["1", "2", "3", "4", "5", "6"] == none
 #guard parsed "u2-best" ["48"] == some ["48", "48", "0", "1000"]
-#guard parsed "u2-chunks-best" ["32", "32", "0", "."] ==
-  some ["32", "32", "0", ".", "0", "1000", "Certificates.Chunks", ".lake/omega-cache"]
-#guard parsed "u2-chunks-best" ["32", "32", "0"] == none
+#guard parsed "u2-chunks-best" ["32"] ==
+  some ["32", "32", "0", "1000", "0", ".lake/omega-cache", ".", "Certificates.Chunks"]
+#guard parsed "u2-chunks-best" ["32", "--slices", "3", "--module", "ChaitinTest.Chunks"] ==
+  some ["32", "32", "0", "1000", "3", ".lake/omega-cache", ".", "ChaitinTest.Chunks"]
+-- The old form `R t td root slices fuel module` is an error.
+#guard parsed "u2-chunks-best" ["32", "32", "0", "."] == none
+#guard parsed "u2-chunks-best" ["32", "32", "0", ".", "3", "1000", "ChaitinTest.Chunks"] == none
+#guard parsed "u2-chunks-best" [] == none
 #guard parsed "u2-table" [] == some ["50", "10000"]
 
 /-! ### Certificate text -/
@@ -78,7 +88,7 @@ run_cmd do
   for (p, s) in certFiles mode splits cuts do
     unless (← rd p) == s do
       throwError "{p} differs from what \
-        `omega u2-chunks-best 32 32 0 . 3 1000 ChaitinTest.Chunks` writes"
+        `omega u2-chunks-best 32 --slices 3 --module ChaitinTest.Chunks` writes"
 
 -- Its frontier is `u2ChunkSplits` for the share 3.
 #guard ChaitinTest.Chunks.B32T32D0.splits == u2ChunkSplits 1000 32 32 0 3
@@ -168,7 +178,7 @@ example : (68998885623 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 6899888564
 #guard parseKeyed "k" "k\n1 2\n" matches .damaged
 #guard natsOf "1 22 3" == some [1, 22, 3] && natsOf "1 x2" == none && natsOf "1  2" == none
 
-/- With a cache, `u2-run 32 32 0 1000 3` has the plan of the test certificate, whose value is
+/- With a cache, `u2-run 32 --slices 3` has the plan of the test certificate, whose value is
 `u2RunSliced` with no cached slice, and a rerun with every slice in the cache, or with one missing
 (an interrupted run), gives the same tally, whose weights are `u2JobsFrom … 0` and whose bounds are
 the certificate's. A run with a spent budget computes one slice and stops, and the rerun finishes.
@@ -287,8 +297,9 @@ run_cmd do
   let dir ← IO.FS.createTempDir
   try
     let run (args : List String) : IO UInt32 := dispatch "omega" commands args
-    let args := ["u2-run", "32", "32", "0", "1000", "3", s!"--cache={dir}"]
-    unless (← run ["u2-run"]) == 2 && (← run ["u2-run", "32", "--seconds"]) == 2 do
+    let args := ["u2-run", "32", "32", "0", "1000", "--slices", "3", s!"--cache={dir}"]
+    unless (← run ["u2-run"]) == 2 && (← run ["u2-run", "32", "--seconds"]) == 2 &&
+        (← run ["u2-run", "32", "32", "0", "1000", "3"]) == 2 do
       throwError "bad arguments do not exit with 2"
     unless (← run (args ++ ["--seconds=0"])) == 3 do
       throwError "u2-run stopped by its budget does not exit with 3"
