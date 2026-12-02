@@ -2,18 +2,24 @@ import Chaitin.U2.BestSound
 import Chaitin.U2.Digits
 import Chaitin.U2.FixedBits
 import Chaitin.U2.HaltsAt
-import Certificates.KernelExamples
+import Chaitin.U2.Paper
 
 /-!
 # Certified bounds on Ω_U2
 
-Every word of at most `r` bits. The plain certificates at depths 20 to 36, checked by the kernel,
-are in `Certificates.KernelExamples`. `Ω_U2_bounds_28`, `Ω_U2_bounds_36` and the certificates
+Every word of at most `r` bits. The certificates checked by the kernel are in
+`Certificates.KernelPlain` (the plain ones, at depths 20 to 36) and `Certificates.KernelExamples`
+(`Ω_U2_bounds_kernel_36`). `Ω_U2_bounds_28`, `Ω_U2_bounds_36` and the certificates
 from 44 bits on use
 the combined explorer with both thresholds `0`, so that every word of at most `R` bits is walked
 (`Ω_U2_bounds`), and `native_decide`; the deeper certificates are in `Certificates/Deep/`, and
 `omega u2-chunks-best` writes chunked ones (`ChaitinTest/Chunks/` holds a small one). Ω_U2
 starts with 3 zeros (`%` alone has 4 bits), so the significant bits are the fixed bits after them.
+
+`paper_upper_bound` proves the upper bound `Ω^85_U2(ub)` that ends §6 of Calude & Dinneen (2007)
+(`paperUpper`), from `Ω_U2_bounds_56`, whose upper bound is below it. The paper's lower bound
+`Ω^84_U2(lb)` (`paperLower`) is above the lower bound of `Ω_U2_bounds_56`, so it is not proved
+here.
 -/
 
 open scoped ENNReal
@@ -58,12 +64,17 @@ theorem Ω_U2_bounds_56 :
     (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410062 / 2 ^ 56 :=
   Ω_U2_bounds 1000 56 0 0 _ _ (by native_decide)
 
-/-! The fixed bits as theorems about `binPrefix Ω_U2`, the first bits of Ω_U2
-(`binPrefix_Ω_U2_of_bounds`). -/
+/-- **The upper bound of §6**: `Ω_U2` is at most the paper's `Ω^85_U2(ub)`. -/
+theorem paper_upper_bound : Ω_U2.toReal ≤ binValue paperUpper.toList := by
+  have hq : binValue paperUpper.toList = 2427682465598577471340664 / 2 ^ 85 := by decide +kernel
+  have h : Ω_U2.toReal ≤ ((4521910968410062 : ℝ≥0∞) / 2 ^ 56).toReal :=
+    ENNReal.toReal_mono (ENNReal.div_ne_top (by simp) (by simp)) Ω_U2_bounds_56.2
+  refine h.trans ?_
+  rw [hq, ENNReal.toReal_div]
+  norm_num
 
-/-- The 27 bits fixed by `Ω_U2_bounds_kernel_36`, a kernel-checked certificate. -/
-theorem Ω_U2_pre_27 : binPrefix Ω_U2 27 = numeral 27 0b000100000001000010100111011 :=
-  binPrefix_Ω_U2_of_bounds (by decide) Ω_U2_bounds_kernel_36 (by decide) (by decide)
+/-! The fixed bits as theorems about `binPrefix Ω_U2`, the first bits of Ω_U2
+(`binPrefix_Ω_U2_of_bounds`); `Ω_U2_pre_27` is in `Certificates.KernelExamples`. -/
 
 /-- The 44 bits fixed by `Ω_U2_bounds_56`. -/
 theorem Ω_U2_pre_44 :
@@ -183,12 +194,6 @@ info: 'Chaitin.U2.bitString_binPrefix_Ω_U2_jobs' depends on axioms: [propext, C
 #print axioms bitString_binPrefix_Ω_U2_jobs
 
 /--
-info: 'Chaitin.U2.Ω_U2_pre_27' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Ω_U2_pre_27
-
-/--
 info: 'Chaitin.U2.Ω_U2_bounds_28' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
@@ -259,5 +264,14 @@ info: 'Chaitin.U2.Ω_U2_pre_40' depends on axioms: [propext,
 -/
 #guard_msgs in
 #print axioms Ω_U2_pre_40
+
+/--
+info: 'Chaitin.U2.paper_upper_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Ω_U2_bounds_56._native.native_decide.ax_1_1]
+-/
+#guard_msgs in
+#print axioms paper_upper_bound
 
 end Chaitin.U2
