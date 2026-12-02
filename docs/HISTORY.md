@@ -107,3 +107,10 @@ used by a result.
 * `archive/u2-data-pot`: an untested start on a data potential for U2 (`DataPot`).
 * `archive/stash-review-domain`: a stash of import changes left from the work that made `Count`
   use the abstract values of `Dead` (merged on `main`); nothing measured.
+* No tag, not written: running a slice's jobs by the plan's measured costs (`Plan.costs`) instead
+  of heaviest first by `Job.weight` (`runOrder`). Rejected on the measure: replaying each job's
+  measured time on 16 threads, the `u2-run` of depths 76 and 80 takes 1.06 and 1.10 times as long
+  with that order; heaviest first is within 1.001 and 1.016 of an ideal split.
+* No tag, not written: a fast path for `sureCheck` (`bBuildS` and `okS`, as `mkTable_eq_fast`).
+  Rejected on the measure: `u2-compare 80 default nosure` gives a time ratio of 1.018 (95%: 1.004
+  to 1.032) without `sureCheck` at all, so it costs too little to speed up.
