@@ -109,6 +109,10 @@ def Tally.loS (D : Nat) (t : Tally) : Nat := D * t.halt + t.dlo
 /-- The upper bound, in units of `2^{-n} / D`. -/
 def Tally.hiS (D : Nat) (t : Tally) : Nat := D * (t.halt + t.undec) + t.text + t.dhi
 
+/-- The width `text + dhi − dlo` of the charges of the open text and the data leaves, in units of
+`2^{-n} / D`: with `D · undec`, the gap `hiS − loS` before rounding. -/
+def Tally.chargeWidth (t : Tally) : Nat := t.text + t.dhi - t.dlo
+
 theorem Tally.loS_add (D : Nat) (a b : Tally) : (a + b).loS D = a.loS D + b.loS D := by
   change D * (a.halt + b.halt) + (a.dlo + b.dlo) = D * a.halt + a.dlo + (D * b.halt + b.dlo)
   rw [Nat.mul_add]

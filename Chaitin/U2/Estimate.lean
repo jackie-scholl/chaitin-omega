@@ -80,6 +80,9 @@ def fmtCI (v s : Float) (d : Nat) (unit : Float := 1) (fmt : Float → Nat → S
     String :=
   s!"{fmt (v / unit) d} (95%: {fmt ((v - 1.96 * s) / unit) d} to {fmt ((v + 1.96 * s) / unit) d})"
 
+/-- The gap `hi − lo` of a job's tally in units of `2^{-R}`, before rounding. -/
+def gapF (x : Tally) : Float := x.undec.toFloat + x.chargeWidth.toFloat / potD.toFloat
+
 /-! ### The sampler -/
 
 /-- What `pool` evaluates to force a run's tally. -/
@@ -210,18 +213,15 @@ def estimateReport (R shift fuel threads workers : Nat) (jobs : Array Job)
   let lo0S := (Array.range jobs.size).foldl (fun a i => a + scale[i]! * px[i]!.2.loS potD) 0
   let lo0 := lo0S / potD
   -- The quantities: full-depth `y` against the proxy `x`, per job.
-  -- The width of the charges of the open text and the data leaves, in units of `1 / potD`.
-  let wid (t : Tally) : Nat := t.text + t.dhi - t.dlo
   let potF := potD.toFloat
-  let gapOf (t : Tally) : Float := t.undec.toFloat + (wid t).toFloat / potF
   let qs : Array (String × Bool × (Nat → Nat → Tally → Float) × (Nat → Float)) := #[
     ("time", true, fun _ ns _ => ns.toFloat, fun j => px[j]!.1.toFloat),
     ("lo", false, fun j _ t =>
       Float.ofInt ((t.loS potD : Int) - (scale[j]! * px[j]!.2.loS potD : Nat)) / potF, fun _ => 0),
-    ("charges", true, fun _ _ t => (wid t).toFloat / potF,
-      fun j => (scale[j]! * wid px[j]!.2).toFloat / potF),
+    ("charges", true, fun _ _ t => t.chargeWidth.toFloat / potF,
+      fun j => (scale[j]! * px[j]!.2.chargeWidth).toFloat / potF),
     ("undec", true, fun _ _ t => t.undec.toFloat, fun j => (scale[j]! * px[j]!.2.undec).toFloat),
-    ("gap", true, fun _ _ t => gapOf t, fun j => scale[j]!.toFloat * gapOf px[j]!.2)]
+    ("gap", true, fun _ _ t => gapF t, fun j => scale[j]!.toFloat * gapF px[j]!.2)]
   let est (rs : Array SampleRun)
       (q : String × Bool × (Nat → Nat → Tally → Float) × (Nat → Float)) : Est := Id.run do
     let (_, ratio, fy, fx) := q

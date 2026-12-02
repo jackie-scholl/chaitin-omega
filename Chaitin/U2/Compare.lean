@@ -195,14 +195,9 @@ def Variant.val (c : Variant) (R : Nat) (j : Job) : Tally :=
 
 /-! ### Estimates -/
 
-/-- The gap `hi − lo` of a job in units of `2^{-R}`, before rounding. -/
-def gapF (x : Tally) : Float :=
-  x.undec.toFloat + Float.ofInt ((x.text + x.dhi : Nat) - (x.dlo : Int)) / potD.toFloat
-
 /-- `lo` of `y` minus `lo` of `x`, in units of `2^{-R}`, before rounding. -/
 def loDiff (x y : Tally) : Float :=
-  Float.ofInt (((y.halt * potD + y.dlo : Nat) : Int) - (x.halt * potD + x.dlo : Nat)) /
-    potD.toFloat
+  Float.ofInt ((y.loS potD : Int) - x.loS potD) / potD.toFloat
 
 /-- `R − log2 g` with `g`'s interval, `∞` where the interval reaches 0. -/
 def precCI (R : Nat) (g s : Float) : String :=

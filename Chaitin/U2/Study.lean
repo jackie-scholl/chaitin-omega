@@ -189,8 +189,8 @@ def sLeaf (env : Env) (n q : Nat) (s : PState) (lo hi : Nat) : SM Unit := do
       bump 35
       let t := exploreTextQ u2Parts env.fuel slTable dbDefault eqDefault 0 0
         (n + env.extra) (s.done, q) s
-      let mlo := potD * t.halt + t.dlo
-      let mhi := potD * (t.halt + t.undec) + t.text + t.dhi
+      let mlo := t.loS potD
+      let mhi := t.hiS potD
       for base in [mModeBase + 5 * modeIdx s.mode, mWhyBase + 5 * why] do
         bump base
         bump (base + 1) (2 ^ env.extra * hi)

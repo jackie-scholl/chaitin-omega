@@ -31,7 +31,7 @@ partial def hwalk (dead : DeadCheck) (extra : Nat)
         match s'.finish with
         | some (P, d) =>
           let t := exploreDataS dead potD u2Charger 0 P 1000 extra d
-          acc.modify fun a => a.modify (n + 1) fun (k, lo, hi) => (k + 1, lo + (potD * t.halt + t.dlo), hi + (potD * (t.halt + t.undec) + t.text + t.dhi))
+          acc.modify fun a => a.modify (n + 1) fun (k, lo, hi) => (k + 1, lo + t.loS potD, hi + t.hiS potD)
         | none => hwalk dead extra acc b (n + 1) s'
 
 /-- `u2-hfrac`: prints, per text length up to `L`, the complete texts and the bounds on the

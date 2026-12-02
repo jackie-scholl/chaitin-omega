@@ -66,7 +66,7 @@ def printTally (R fuel : Nat) (x : Tally) (ms : Nat) : IO Unit := do
   let hi := x.hi potD
   IO.println s!"{lo} / 2^{R} ≤ Ω_U2 ≤ {hi} / 2^{R}   ({ms} ms)"
   let up (n : Nat) := (n + potD - 1) / potD
-  IO.println s!"  gap {hi - lo} / 2^{R}: open text and data leaves {up (x.text + x.dhi - x.dlo)} (open text above {up x.text}), undecided after {fuel} steps {x.undec}"
+  IO.println s!"  gap {hi - lo} / 2^{R}: open text and data leaves {up x.chargeWidth} (open text above {up x.text}), undecided after {fuel} steps {x.undec}"
   IO.println s!"  nodes: text {x.tnodes}, data {x.dnodes}"
   IO.println (sharedLine R lo hi)
 
