@@ -156,11 +156,22 @@ info: 'Chaitin.U2.CliTests.Ω_U2_bounds_run_40' depends on axioms: [propext,
 #guard_msgs in
 #print axioms Ω_U2_bounds_run_40
 
+/-! A cache file is whole only with its check line: one cut short or changed is damaged. -/
+
+#guard parseKeyed "k" (keyedText "k" "1 2\n") matches .ok "1 2\n"
+#guard parseKeyed "k" (keyedText "j" "1 2\n") matches .other
+#guard parseKeyed "k" ((keyedText "k" "1 2\n").replace "1 2" "1 3") matches .damaged
+#guard parseKeyed "k" ((keyedText "k" "1\n2\n").replace "2\n" "") matches .damaged
+#guard parseKeyed "k" "k\n1 2\n" matches .damaged
+#guard natsOf "1 22 3" == some [1, 22, 3] && natsOf "1 x2" == none && natsOf "1  2" == none
+
 /- With a cache, `u2-run 32 32 0 1000 3` has the plan of the test certificate, whose value is
 `u2RunSliced` with no cached slice, and a rerun with every slice in the cache, or with one missing
 (an interrupted run), gives the same tally, whose weights are `u2JobsFrom … 0` and whose bounds are
 the certificate's. A run with a spent budget computes one slice and stops, and the rerun finishes.
-The plan is kept in the cache, and read back the same. -/
+The plan is kept in the cache, and read back the same. A slice file whose value was changed, a plan
+cut short, and a plan whose frontier, costs or cut do not fit are each treated as missing and
+computed again. -/
 open Lean Elab Command in
 run_cmd do
   let root ← repoRoot (← getFileName)
@@ -196,6 +207,30 @@ run_cmd do
     let (.done w, 2, 1) ← runSlices m c p false (some 0) | throwError "the rerun did not finish"
     unless y == x && z == x && w == x do
       throwError "the cached runs give {repr y}, {repr z}, {repr w}"
+    -- A slice file with 1000 added to its `halt` is damaged: the slice is computed again.
+    let p1 := slicePath c 32 (sliceKey m splits njobs cuts[1]!.1 cuts[1]!.2)
+    let t1 ← IO.FS.readFile p1
+    let some (v :: _) := (t1.splitOn "\n").tail? | throwError "no value line in {p1}"
+    let some (h :: r) := natsOf v | throwError "no tally in {p1}"
+    IO.FS.writeFile p1 (t1.replace v (" ".intercalate (((h + 1000) :: r).map toString)))
+    let (.done z, 2, 1) ← runSlices m c p false | throwError "the changed slice was used"
+    unless z == x && (← IO.FS.readFile p1) == t1 do throwError "the changed slice gives {repr z}"
+    -- A plan cut short (a split line dropped, with or without a new check line), or with a cut
+    -- past the last job, is computed again.
+    let pp := planPath c m
+    let plan ← IO.FS.readFile pp
+    let ls := plan.splitOn "\n"
+    let some sl := ls.find? (·.startsWith "split ") | throwError "no split line in {pp}"
+    let cut := ls.filter (· != sl)
+    let body (l : List String) := String.join ((l.drop 1).dropLast.dropLast.map (· ++ "\n"))
+    let past := cuts.toList.dropLast ++ [(cuts.back!.1, cuts.back!.2 + 5)]
+    let cuts' := s!"cuts {" ".intercalate ((past.flatMap fun (a, n) => [a, n]).map toString)}"
+    for bad in ["\n".intercalate cut, keyedText (planKey m) (body cut),
+        keyedText (planKey m) (body (ls.map fun l => if l.startsWith "cuts " then cuts' else l))] do
+      IO.FS.writeFile pp bad
+      let (some q, false) ← obtainPlan m c false | throwError "the bad plan was used"
+      unless q.splits == p.splits && q.cuts == p.cuts && (← IO.FS.readFile pp) == plan do
+        throwError "the plan computed again differs"
     let m0 := { m with slices := 0 }
     let (some p0, false) ← obtainPlan m0 c false | throwError "no plan"
     let (some p1, true) ← obtainPlan m0 c false | throwError "the plan is not in the cache"

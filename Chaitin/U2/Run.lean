@@ -15,8 +15,12 @@ a rerun has the same plan without measuring the frontier again.
 The cache is a directory of small text files: the plan, and one file per finished slice holding
 its `Tally` under a key line that names everything the value depends on: the fuel, the thresholds
 `E` and `Ed`, the depth, the frontier (its length and hash), the number of jobs, the slice's range,
-and the code (the subdirectory `codeId`). Untrusted: what is read from the cache is what a file
-says, and `u2-run` says so when it uses any.
+and the code (the subdirectory `codeId`). Each file ends with a check line, a hash of the rest
+(`checkLine`), and the plan also states its frontier's length and hash and its number of jobs: a
+file that fails these checks, cut short or changed, is treated as missing, with a warning, and
+computed again. Each file is written through a temporary file of its own process, so that runs on
+the same cache do not collide. Untrusted: what is read from the cache is what a file says, and
+`u2-run` says so when it uses any.
 
 The run (`runSlices`) computes `u2RunSliced` (`Chaitin.U2.ParRun`) on the plan, with the slices
 read from the cache as its cached values: the thunks of `u2SliceThunks`, forced one by one and each
@@ -147,19 +151,61 @@ def openCache (spec : String) (code : Option String := none) : IO (Option Cache)
   IO.FS.createDirAll dir
   return some { dir }
 
-/-- Writes `s` to `p` through a temporary file, so that an interrupted write leaves no partial
-file. -/
-def writeAtomic (p : System.FilePath) (s : String) : IO Unit := do
-  let tmp : System.FilePath := ⟨p.toString ++ ".tmp"⟩
-  IO.FS.writeFile tmp s
-  IO.FS.rename tmp p
+/-- The last line of a cache file whose other lines are `s`: a hash of them. -/
+def checkLine (s : String) : String := s!"check {hexOf (hash s).toNat}"
 
-/-- The text of the file at `p` after the line `key`, if it exists and starts with that line. -/
+/-- The text of a cache file: the line `key`, the lines `body` (each ending with a newline), and
+the check line of both. -/
+def keyedText (key body : String) : String :=
+  let s := s!"{key}\n{body}"
+  s ++ checkLine s ++ "\n"
+
+/-- How the text of a cache file reads for the key `key`. -/
+inductive Keyed where
+  /-- A whole file of this key: its lines after the key line, before the check line. -/
+  | ok (body : String)
+  /-- A whole file of another key. -/
+  | other
+  /-- A file whose last line is not the check line of the others: cut short or changed. -/
+  | damaged
+
+/-- How the text `s` reads for the key `key` (`keyedText` inverted). -/
+def parseKeyed (key s : String) : Keyed := Id.run do
+  let ls := s.splitOn "\n"
+  unless ls.getLast? == some "" do return .damaged
+  let ls := ls.dropLast
+  let some c := ls.getLast? | return .damaged
+  let ls := ls.dropLast
+  unless c == checkLine (String.join (ls.map (· ++ "\n"))) do return .damaged
+  match ls with
+  | k :: body => return if k == key then .ok (String.join (body.map (· ++ "\n"))) else .other
+  | [] => return .damaged
+
+/-- Prints that the cache file `p` is not used. -/
+def warnCache (p : System.FilePath) (why : String) : IO Unit := do
+  IO.eprintln s!"warning: the cache file {p} {why}; computing it again"
+
+/-- The lines of the file at `p` after the line `key`, if it is a whole file of that key; a damaged
+file is reported (`warnCache`) and treated as missing. -/
 def readKeyed (p : System.FilePath) (key : String) : IO (Option String) := do
   unless ← p.pathExists do return none
-  match (← IO.FS.readFile p).splitOn "\n" with
-  | k :: rest => return if k == key then some ("\n".intercalate rest) else none
-  | [] => return none
+  match parseKeyed key (← IO.FS.readFile p) with
+  | .ok body => return some body
+  | .other => return none
+  | .damaged => warnCache p "is cut short or changed (its check line does not match)"; return none
+
+/-- Writes the cache file of the key `key` and the lines `body` to `p`, through a temporary file
+named after this process and the time, so that an interrupted write leaves no partial file and
+concurrent runs on the same cache do not collide. A failed rename is not an error when `p` is
+already a whole file of this key, which another run wrote. -/
+def writeKeyed (p : System.FilePath) (key body : String) : IO Unit := do
+  let tmp : System.FilePath := ⟨s!"{p}.{← IO.Process.getPID}-{← IO.monoNanosNow}.tmp"⟩
+  IO.FS.writeFile tmp (keyedText key body)
+  try IO.FS.rename tmp p
+  catch e =>
+    try IO.FS.removeFile tmp catch _ => pure ()
+    let whole ← try pure (parseKeyed key (← IO.FS.readFile p) matches .ok _) catch _ => pure false
+    unless whole do throw e
 
 /-- The key line of the plan of the settings `m`. -/
 def planKey (m : ChunkCert) : String :=
@@ -169,28 +215,46 @@ def planKey (m : ChunkCert) : String :=
 def planPath (c : Cache) (m : ChunkCert) : System.FilePath :=
   c.dir / s!"plan-R{m.R}T{m.t}D{m.td}F{m.fuel}S{m.slices}.txt"
 
-/-- The text of the plan `p` in its cache file, after the key line. -/
+/-- The length and hash of the frontier `splits`, as the plan and the slice keys state them. -/
+def splitsId (splits : List (List Nat)) : String := s!"{splits.length} {hexOf (hash splits).toNat}"
+
+/-- The text of the plan `p` in its cache file, after the key line: also the length and hash of
+its frontier and its number of jobs, which `parsePlan` and `checkPlan` check. -/
 def planText (p : Plan) : String :=
   let nums (l : List Nat) := " ".intercalate (l.map toString)
-  s!"share {p.share}\ncuts {nums (p.cuts.toList.flatMap fun (a, n) => [a, n])}\ncosts {nums p.costs.toList}\n" ++
+  s!"share {p.share}\nsplits {splitsId p.splits}\njobs {p.costs.size}\ncuts {nums (p.cuts.toList.flatMap fun (a, n) => [a, n])}\ncosts {nums p.costs.toList}\n" ++
     String.join (p.splits.map fun q => s!"split {nums q}\n")
+
+/-- The numbers of `s`, separated by single spaces, if that is all it holds. -/
+def natsOf (s : String) : Option (List Nat) :=
+  if s.isEmpty then some [] else (s.splitOn " ").mapM String.toNat?
 
 /-- The numbers `a₀ n₀ a₁ n₁ …` as pairs `(a₀, n₀), (a₁, n₁), …`. -/
 def pairsOf : List Nat → List (Nat × Nat)
   | a :: n :: r => (a, n) :: pairsOf r
   | _ => []
 
-/-- The plan of the text `s` that `planText` wrote. -/
+/-- The plan of the text `s` that `planText` wrote, if its frontier has the length and hash that
+it states, and its costs the number of jobs. -/
 def parsePlan (s : String) : Option Plan := do
   let ls := s.splitOn "\n"
-  let field (k : String) : Option (List Nat) :=
-    (ls.findSome? fun l => (l.dropPrefix? (k ++ " ")).map (·.toString)).map numsOf
+  let line (k : String) : Option String :=
+    ls.findSome? fun l => (l.dropPrefix? (k ++ " ")).map (·.toString)
+  let field (k : String) : Option (List Nat) := (line k).bind natsOf
   let [share] ← field "share" | none
+  let [njobs] ← field "jobs" | none
   let cs ← field "cuts"
   let costs ← field "costs"
-  let splits := ls.filterMap fun l =>
-    if l == "split" then some [] else (l.dropPrefix? "split ").map fun r => numsOf r.toString
+  let splits ← (ls.filter fun l => l == "split" || l.startsWith "split ").mapM fun l =>
+    if l == "split" then some [] else (l.dropPrefix? "split ").bind fun r => natsOf r.toString
+  guard (line "splits" == some (splitsId splits) && costs.length == njobs && cs.length % 2 == 0)
   return { share, splits, costs := costs.toArray, cuts := (pairsOf cs).toArray }
+
+/-- Whether the plan `p` fits the settings `m`: one cost per job of its frontier, and a cut of
+those jobs (`Tiles`). -/
+def checkPlan (m : ChunkCert) (p : Plan) : Bool :=
+  let njobs := (u2Jobs p.splits m.R).length
+  p.costs.size == njobs && Tiles p.cuts.toList 0 njobs
 
 /-- The plan of `m`: the one the cache keeps, or else `planSlices`, then kept in the cache, so
 that a rerun neither measures the frontier again nor cuts it differently. Also whether the cache
@@ -199,18 +263,22 @@ def obtainPlan (m : ChunkCert) (cache : Option Cache) (verbose : Bool := true) :
     IO (Option Plan × Bool) := do
   let some c := cache | return (← planSlices m verbose, false)
   if let some s ← readKeyed (planPath c m) (planKey m) then
-    if let some p := parsePlan s then
-      if verbose then
-        IO.println s!"the plan from the cache: the frontier for the share {p.share}, {p.cuts.size} slices"
-      return (some p, true)
+    match parsePlan s with
+    | some p =>
+      if checkPlan m p then
+        if verbose then
+          IO.println s!"the plan from the cache: the frontier for the share {p.share}, {p.cuts.size} slices"
+        return (some p, true)
+      warnCache (planPath c m) "has costs or a cut that do not match the jobs of its frontier"
+    | none => warnCache (planPath c m) "does not state its frontier's length, hash and jobs"
   let p ← planSlices m verbose
   if let some p := p then
-    writeAtomic (planPath c m) s!"{planKey m}\n{planText p}"
+    writeKeyed (planPath c m) (planKey m) (planText p)
   return (p, false)
 
 /-- The key line of the slice `(a, n)` of the jobs of `splits` with the settings `m`. -/
 def sliceKey (m : ChunkCert) (splits : List (List Nat)) (njobs a n : Nat) : String :=
-  s!"u2 slice fuel {m.fuel} E {u2Thresh m.R m.t} Ed {u2Thresh m.R m.td} R {m.R} splits {splits.length} {hexOf (hash splits).toNat} jobs {njobs} range {a} {n}"
+  s!"u2 slice fuel {m.fuel} E {u2Thresh m.R m.t} Ed {u2Thresh m.R m.td} R {m.R} splits {splitsId splits} jobs {njobs} range {a} {n}"
 
 /-- The file of the slice with the key `key`. -/
 def slicePath (c : Cache) (R : Nat) (key : String) : System.FilePath :=
@@ -218,15 +286,16 @@ def slicePath (c : Cache) (R : Nat) (key : String) : System.FilePath :=
 
 /-- The tally of the slice with the key `key` in the cache, if it holds one. -/
 def readSlice (c : Cache) (R : Nat) (key : String) : IO (Option Tally) := do
-  let some s ← readKeyed (slicePath c R key) key | return none
-  match numsOf s with
-  | [h, u, x, l, d, tn, dn] => return some ⟨h, u, x, l, d, tn, dn⟩
-  | _ => return none
+  let p := slicePath c R key
+  let some s ← readKeyed p key | return none
+  match natsOf (s.dropSuffix "\n").toString with
+  | some [h, u, x, l, d, tn, dn] => return some ⟨h, u, x, l, d, tn, dn⟩
+  | _ => warnCache p "does not hold a tally"; return none
 
 /-- Stores the tally `x` of the slice with the key `key`. -/
 def writeSlice (c : Cache) (R : Nat) (key : String) (x : Tally) : IO Unit :=
-  writeAtomic (slicePath c R key)
-    s!"{key}\n{x.halt} {x.undec} {x.text} {x.dlo} {x.dhi} {x.tnodes} {x.dnodes}\n"
+  writeKeyed (slicePath c R key) key
+    s!"{x.halt} {x.undec} {x.text} {x.dlo} {x.dhi} {x.tnodes} {x.dnodes}\n"
 
 /-- The tallies of the slices of the cut `cuts` of the `njobs` jobs of `splits` that the cache
 holds. -/
