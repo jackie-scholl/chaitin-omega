@@ -9,7 +9,10 @@ its total and no variance. At depth 32, where every job runs quickly, the estima
 is that of `omega u2-run 32`, `269526896 / 2^32` (the bounds of
 `ChaitinTest.Chunks.Ω_U2_bounds_B32T32D0` are `269526896 / 2^32` and `269526898 / 2^32`), with no
 spread. Its gap, `(hiS - loS) / potD` before the endpoints are rounded outward, is the `1` below
-the `2` of the bounds. This runs the phases of `u2EstimateBest` one by one, without its exits.
+the `2` of the bounds. This runs the phases of `u2EstimateBest` one by one, without its exits,
+and with a deterministic proxy: `estimateFrontier` costs a job by its time, so its frontier, the
+strata and the float sums over them depend on the machine's load, while this one costs a job by
+the nodes it visits and runs its 8 rounds without a deadline.
 -/
 
 namespace Chaitin.U2.EstimateTests
@@ -45,13 +48,16 @@ open Chaitin.Cli Chaitin.U2.Estimate Chaitin.U2.Run
 
 /-! ### `u2-estimate-best 32` with every job sampled -/
 
-/-- The output of the phases of `u2EstimateBest 32 32 0 samples 1 1000`, or an error when a phase
-was cut short. -/
+/-- The output of the phases of `u2EstimateBest 32 32 0 samples 1 1000` on the frontier of the
+node-count proxy, or an error when a phase was cut short. -/
 def estimate32 (samples : Nat) : IO String := do
   let jv := u2JobVal 1000 (u2Thresh 32 32) (u2Thresh 32 0)
   let tStart ← IO.monoMsNow
   let stragglers ← IO.mkRef false
-  let some (_, jobs, px) ← estimateFrontier jv 32 8 4 tStart stragglers
+  let nodes (xs : Array (Nat × Tally)) : Nat × Tally :=
+    let x := xs[0]!.2
+    (x.tnodes + x.dnodes, x)
+  let some (_, jobs, px) ← proxyFrontier 32 8 4 #[jv] nodes tStart 1000000000 1000000000 stragglers
     | throw (IO.userError "the proxy round did not finish")
   if ← stragglers.get then throw (IO.userError "a refinement round was cut short")
   let tProxy ← IO.monoMsNow
