@@ -1,5 +1,6 @@
 module
 
+public import Mathlib.Analysis.Real.OfDigits
 public import Mathlib.NumberTheory.Real.Irrational
 public import Chaitin.Computability.LevinSchnorr
 public import Chaitin.Computability.Measure
@@ -19,8 +20,10 @@ import Mathlib.Analysis.SpecificLimits.Basic
   the bits of a rational `a / b` are `⌊2ⁿ a / b⌋ mod 2`, which is computable. So it is not
   dyadic (`IsOptimal.haltingProb_ne_dyadic`), and `2ⁿ Ω` is never a whole number
   (`IsOptimal.binFloor_lt`).
-* Binary expansions: `bitsValue b = ∑ bₙ 2^{-(n+1)}`. The floor expansion `binBit x` is one
-  for `x < 1` (`bitsValue_binBit`), and the only one when no `2ⁿ x` is a whole number
+* Binary expansions: `bitsValue b = ∑ bₙ 2^{-(n+1)}`. They are Mathlib's base-2 digits:
+  `binBit x` is `Real.digits x.toReal 2` (`binBit_eq_digits`) and `bitsValue` is
+  `Real.ofDigits` (`bitsValue_eq_ofDigits`), so `Real.ofDigits_digits` makes `binBit x` an
+  expansion of `x < 1` (`bitsValue_binBit`). It is the only one when no `2ⁿ x` is a whole number
   (`eq_binBit_of_bitsValue`), as for the halting probability of an optimal machine
   (`IsOptimal.eq_binBit_of_bitsValue`).
 -/
@@ -122,28 +125,30 @@ theorem bitsValue_bounds (b : ℕ → Bool) (n : ℕ) :
   calc _ ≤ (2⁻¹ : ℝ≥0∞) ^ n * 2 ^ n := by gcongr; exact tsum_bits_tail_le b n
     _ = 1 := by rw [mul_comm]; exact two_pow_mul_inv_two_pow _
 
-private theorem le_add_inv_two_pow {a b : ℝ≥0∞} {n : ℕ} (h : a * 2 ^ n ≤ b * 2 ^ n + 1) :
-    a ≤ b + 2⁻¹ ^ n :=
-  calc a = a * 2 ^ n * 2⁻¹ ^ n := by rw [mul_assoc, two_pow_mul_inv_two_pow, mul_one]
-    _ ≤ (b * 2 ^ n + 1) * 2⁻¹ ^ n := by gcongr
-    _ = b + 2⁻¹ ^ n := by rw [add_mul, mul_assoc, two_pow_mul_inv_two_pow, mul_one, one_mul]
+/-- `binBit x` is Mathlib's base-2 expansion of `x`, `Real.digits x.toReal 2`. -/
+theorem binBit_eq_digits (x : ℝ≥0∞) (n : ℕ) :
+    binBit x n = decide (Real.digits x.toReal 2 n = 1) := by
+  simp only [binBit, binFloor, Real.digits, Nat.cast_ofNat, Fin.ext_iff, Fin.val_ofNat]
+  rfl
 
-private theorem le_of_forall_le_add_inv_two_pow {a b : ℝ≥0∞} (h : ∀ n : ℕ, a ≤ b + 2⁻¹ ^ n) :
-    a ≤ b := by
-  refine ENNReal.le_of_forall_pos_le_add fun ε hε _ => ?_
-  obtain ⟨n, hn⟩ := ENNReal.exists_inv_two_pow_lt (a := ε) (by exact_mod_cast hε.ne')
-  exact (h n).trans (by gcongr)
+/-- `bitsValue b` is Mathlib's `Real.ofDigits` of the base-2 digits `b`. -/
+theorem bitsValue_eq_ofDigits (b : ℕ → Bool) :
+    bitsValue b = ENNReal.ofReal (Real.ofDigits (b := 2) fun n => if b n then 1 else 0) := by
+  rw [Real.ofDigits, ENNReal.ofReal_tsum_of_nonneg (fun _ => Real.ofDigitsTerm_nonneg)
+    Real.summable_ofDigitsTerm, bitsValue]
+  congr 1; funext n
+  cases h : b n <;> simp [h, Real.ofDigitsTerm, ENNReal.ofReal_inv_of_pos, ENNReal.ofReal_pow,
+    ENNReal.inv_pow]
 
-/-- `binBit x` is a binary expansion of `x ∈ [0, 1)`. -/
+/-- `binBit x` is a binary expansion of `x ∈ [0, 1)`: `Real.ofDigits_digits`. -/
 theorem bitsValue_binBit {x : ℝ≥0∞} (hx : x < 1) : bitsValue (binBit x) = x := by
-  have hx' := ne_top_of_lt hx
-  refine le_antisymm (le_of_forall_le_add_inv_two_pow fun n => le_add_inv_two_pow ?_)
-    (le_of_forall_le_add_inv_two_pow fun n => le_add_inv_two_pow ?_)
-  · calc _ ≤ (bitsVal (binPrefix x n) : ℝ≥0∞) + 1 := (bitsValue_bounds _ n).2
-      _ ≤ x * 2 ^ n + 1 := by gcongr; rw [bitsVal_binPrefix hx]; exact binFloor_le hx' n
-  · calc _ ≤ (bitsVal (binPrefix x n) : ℝ≥0∞) + 1 := by
-          rw [bitsVal_binPrefix hx]; exact (lt_binFloor hx' n).le
-      _ ≤ _ := by gcongr; exact (bitsValue_bounds _ n).1
+  have hd : (fun n => if binBit x n then 1 else 0 : ℕ → Fin 2) = Real.digits x.toReal 2 := by
+    funext n; rw [binBit_eq_digits]; generalize Real.digits x.toReal 2 n = d; fin_cases d <;> rfl
+  have hR : x.toReal < 1 := by
+    rw [← ENNReal.toReal_one]
+    exact ENNReal.toReal_strict_mono ENNReal.one_ne_top hx
+  rw [bitsValue_eq_ofDigits, hd, Real.ofDigits_digits one_lt_two ⟨ENNReal.toReal_nonneg, hR⟩,
+    ENNReal.ofReal_toReal hx.ne_top]
 
 /-- If `2ⁿ x` is never a whole number, then `binBit x` is the only binary expansion of
 `x ∈ [0, 1)`. -/

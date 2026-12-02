@@ -119,6 +119,16 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms bitsValue_binBit
 
+/-- info: 'Chaitin.binBit_eq_digits'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms binBit_eq_digits
+
+/-- info: 'Chaitin.bitsValue_eq_ofDigits'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms bitsValue_eq_ofDigits
+
 /-- info: 'Chaitin.AIT.IsOptimal.eq_binBit_of_bitsValue'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

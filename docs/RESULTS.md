@@ -432,7 +432,8 @@ The corollaries are in `Chaitin/Computability/RandomFacts.lean`, and for U2 in
 * `Ω_U2` is irrational (`Ω_U2_irrational`: the bits of a rational are computable), so not
   dyadic (`Ω_U2_ne_dyadic`).
 * `binBit Ω_U2` is its only binary expansion (`bitsValue_binBit_Ω_U2`,
-  `eq_binBit_Ω_U2_of_bitsValue`).
+  `eq_binBit_Ω_U2_of_bitsValue`). The bits `binBit x` are Mathlib's base-2 digits
+  `Real.digits x.toReal 2` (`binBit_eq_digits`).
 * Only finitely many bits of a random sequence are c.e. facts: if `x` is random, every c.e. set
   `W ⊆ ℕ × Bool` of correct facts (`x i = b` for `(i, b) ∈ W`) is finite
   (`MLRandom.finite_of_re`, so `finite_of_re_binBit_Ω_U2`). Otherwise level `k` of a test is
