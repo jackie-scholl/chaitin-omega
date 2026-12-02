@@ -140,7 +140,7 @@ def textSO (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (e :
   | b + 4, rp, qc, g, s, acc =>
     let hi := K.pot s
     let lo := potLoQ F s qc.2
-    if K.expand.test E (b + 4) hi lo then
+    if expands E (b + 4) hi lo then
       let m := memoAt K.chk prm s
       let acc := (List.finRange 16).foldl (init := acc) fun acc c =>
         match feed s c with

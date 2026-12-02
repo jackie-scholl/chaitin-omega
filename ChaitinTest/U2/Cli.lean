@@ -104,7 +104,7 @@ def cfg (s : String) : Option Compare.Variant := (parseVariant s).toOption
 #guard ((cfg "default").map fun c => (c.potLook, c.sure, c.sgate)) == some (3, some 0, 32)
 #guard ((cfg "noeqclose").map (·.potLook)) == some 0
 #guard ((cfg "nosure").map fun c => (c.potLook, c.sure)) == some (3, none)
-#guard ((cfg "old").map fun c => (c.potLook, c.sure)) == some (0, none)
+#guard ((cfg "noeqclose,nosure").map fun c => (c.potLook, c.sure)) == some (0, none)
 #guard ((cfg "eqclose=4").map (·.potLook)) == some 4
 #guard (cfg "eqmode=1").isNone
 #guard (cfg "nolo").isNone
@@ -126,9 +126,9 @@ example : (u2Jobs (refineUniform 40 300 []) 40).map (({} : Compare.Variant).val 
       (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0)) := by
   native_decide
 
--- `old` is the job value with the potential `u2Pot` and the charger `u2Charger`.
+-- `noeqclose,nosure` is the job value with the potential `u2Pot` and the charger `u2Charger`.
 example : (u2Jobs (refineUniform 36 100 []) 36).map
-      (((parseVariant "old").toOption.getD {}).val 36) =
+      (((parseVariant "noeqclose,nosure").toOption.getD {}).val 36) =
     (u2Jobs (refineUniform 36 100 []) 36).map
       (jobValS { u2Parts 36 with pot := u2Pot, ch := u2Charger } slTable dbDefault eqDefault 1000
         (u2Thresh 36 36) (u2Thresh 36 0)) := by

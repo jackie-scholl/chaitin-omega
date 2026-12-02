@@ -12,8 +12,7 @@ public import Chaitin.U2.SureHalt
 `exploreText` walks the text tree adaptively: everything is in units of `2^{-R}` for a hard
 maximum depth `R`, so a node with `b` bits left weighs `2^b`. A text node at a symbol boundary
 with parser state `s` is expanded into its 16 symbols when `b ≥ 4` and `E ≤ 2^b · (pot s − potL s)`,
-the width of its charges (`Expand.width`; `Expand.pot` tests `E ≤ 2^b · pot s` instead), and is
-otherwise an open leaf. A text child on which the dead check on unfinished text (`TextCheck`)
+the width of its charges (`expands`), and is otherwise an open leaf. A text child on which the dead check on unfinished text (`TextCheck`)
 holds adds nothing and is not walked. Below each complete program `exploreData` walks the data
 bits from the state of `brentS`, with a leaf charge that keeps a state per program
 (`Charger`): the state is built at the program's first configuration with all its data read, and
@@ -38,11 +37,11 @@ at least `E / 2^min`, the lower charge is the bound over the completions of the 
 (`walkText`) with a state carried down.
 Soundness: `Chaitin.U2.Ω_U2_bounds_with`, `Chaitin.U2.Ω_U2_bounds`.
 
-The explorers take their parts bundled (`Parts`: dead check, text check, charger, the two
-potentials and the expansion rule; `Chaitin.U2.Kit` adds the soundness of the first five). The
+The explorers take their parts bundled (`Parts`: dead check, text check, charger and the two
+potentials; `Chaitin.U2.Kit` adds their soundness). The
 default parts at depth `R` are `u2Parts R` (`u2Dead`, `textCheck`, `dataBound` with `dbDefault`
-and `sureCheck` where the text leaves at least 32 bits (`u2ChargerAt R`), `u2EqPot`, `potLo`,
-`Expand.width`), the default tally `u2Tally`, and
+and `sureCheck` where the text leaves at least 32 bits (`u2ChargerAt R`), `u2EqPot`, `potLo`),
+the default tally `u2Tally`, and
 `u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of `Chaitin.U2.Jobs` with them, for chunked
 certificates.
 -/
@@ -131,24 +130,13 @@ def exploreDataS {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed 
     (fuel b : Nat) (d : List Bool) : Tally :=
   exploreData dead D ch Ed P none b fuel (P.start d) (P.start d) 1 0
 
-/-- Which open text the combined explorer expands, at the threshold `E`: a node with `n` bits left
-and the charges `pot`, `potL`, by its upper charge or by the width of its charges. -/
-inductive Expand where
-  /-- `E ≤ 2^n · pot`. -/
-  | pot
-  /-- `E ≤ 2^n · (pot − potL)`: a node whose charges are close is not worth expanding. -/
-  | width
-  deriving DecidableEq, Repr
-
 /-- Whether a text node with `n` bits left and the charges `hi` (`pot`) and `lo` (`potL`) is
-expanded at the threshold `E`. -/
-def Expand.test : Expand → Nat → Nat → Nat → Nat → Bool
-  | .pot, E, n, hi, _ => decide (E ≤ 2 ^ n * hi)
-  | .width, E, n, hi, lo => decide (E ≤ 2 ^ n * (hi - lo))
+expanded at the threshold `E`: `E ≤ 2^n · (hi − lo)`, the width of its charges, since a node whose
+charges are close is not worth expanding. -/
+def expands (E n hi lo : Nat) : Bool := decide (E ≤ 2 ^ n * (hi - lo))
 
 /-- The parts of the combined explorer: a dead check, a text check, a charger and the two
-potentials, in units of `1 / potD`, and the rule for expanding open text. `Chaitin.U2.Kit` adds
-their soundness. -/
+potentials, in units of `1 / potD`. `Chaitin.U2.Kit` adds their soundness. -/
 structure Parts (α : Type) where
   /-- The check that no run from a configuration halts. -/
   dead : DeadCheck
@@ -160,8 +148,6 @@ structure Parts (α : Type) where
   pot : PState → Nat
   /-- The lower potential: a lower bound below open text. -/
   potL : PState → Nat
-  /-- Which open text is expanded. -/
-  expand : Expand
 
 /-- The combined walk of the text (`walkText`) with the parts `K`, except that the lower potential
 is `potL x s` in the test for expanding and `leafL n x s` at an open leaf with `n` bits left, with
@@ -169,7 +155,7 @@ the state `x : β` carried down by `next`. -/
 def exploreTextWith {α β : Type} (K : Parts α) (fuel : Nat) (potL : β → PState → Nat)
     (leafL : Nat → β → PState → Nat) (next : β → PState → β) (E Ed : Nat) (b : Nat) (x : β)
     (s : PState) : Tally :=
-  walkText 0 (· + ·) .tnode K.chk (fun n x s => K.expand.test E n (K.pot s) (potL x s))
+  walkText 0 (· + ·) .tnode K.chk (fun n x s => expands E n (K.pot s) (potL x s))
     (fun n x s => .tnode + .ofText (2 ^ n * leafL n x s) (2 ^ n * K.pot s))
     (fun b _ _ _ P d => exploreDataS K.dead potD K.ch Ed P fuel b d) (fun x _ s' => next x s') b x s
 
@@ -198,7 +184,8 @@ once per node, at its first child after an opcode (`Memo`): the check and, where
 and the table, which that child itself needs then; and the graph lazily. It keeps the graph down
 the tree while the finished code stays the same (`gCache`), and gives the same tally as
 `exploreTextQ` (`Chaitin.U2.exploreTextS_eq`) when the text check depends only on the finished
-code and the registers at an instruction boundary and the charger is `chargerTable`. The table is
+code and the registers at an instruction boundary and the charger builds its states as
+`chargerTable` does (`K.ch.build = (chargerTable prm).build`, as `chargerSure` does). The table is
 not in a `Thunk`, whose value the runtime marks as shared between threads, which makes every
 later reference count change on it atomic. -/
 
@@ -247,7 +234,7 @@ def exploreTextS (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams
   | b + 4, qc, g, s =>
     let hi := K.pot s
     let lo := potLoQ F s qc.2
-    if K.expand.test E (b + 4) hi lo then
+    if expands E (b + 4) hi lo then
       let m := memoAt K.chk prm s
       (List.finRange 16).foldr (init := .tnode) fun c acc =>
         (match feed s c with
@@ -277,19 +264,18 @@ def u2TallyWith {α : Type} (K : Parts α) (fuel R E Ed : Nat) : Tally :=
 budget at `deadCap` can close at it: reading loops that count a register up, for one. -/
 def deadRetryCap : Nat := 8
 
-/-- A dead check: `deadFrom` at the cap `cap` with the budget `budget`; where that fails and
-`retry` holds, at `deadRetryCap`; and where that fails too and `rel` holds, the relational check
-`aDeadWith` at the cap `rcap` with the budget `rbudget`. Running `deadRetryCap` first is no
-faster. -/
-def deadWith (cap budget : Nat) (retry rel : Bool) (rcap rbudget : Nat) : DeadCheck :=
+/-- A dead check: `deadFrom` at the cap `cap` with the budget `budget`; where that fails, at
+`deadRetryCap`; and where that fails too and `rel` holds, the relational check `aDeadWith` at the
+cap `rcap` with the budget `rbudget`. Running `deadRetryCap` first is no faster. -/
+def deadWith (cap budget : Nat) (rel : Bool) (rcap rbudget : Nat) : DeadCheck :=
   fun P pc regs =>
-    deadFrom P cap budget pc regs || (retry && deadFrom P deadRetryCap budget pc regs) ||
+    deadFrom P cap budget pc regs || deadFrom P deadRetryCap budget pc regs ||
       (rel && aDeadWith P rcap rbudget pc regs)
 
-/-- The dead check of the combined explorer: `deadWith` with the default caps and budgets, the
-retry and the relational check `aDead`, which keeps exact differences between registers and so
-closes loops that move two registers in step. -/
-def u2Dead : DeadCheck := deadWith deadCap deadBudget true true deadCap deadBudget
+/-- The dead check of the combined explorer: `deadWith` with the default caps and budgets and
+the relational check `aDead`, which keeps exact differences between registers and so closes
+loops that move two registers in step. -/
+def u2Dead : DeadCheck := deadWith deadCap deadBudget true deadCap deadBudget
 
 /-- `dataBound` with `dbDefault`, one table per program. -/
 def u2Charger : Charger BTable := chargerTable dbDefault
@@ -313,15 +299,13 @@ def u2Pot : PState → Nat :=
 the text check's cap and budget. -/
 def u2EqPot : PState → Nat := eqPot (textDead textCap textBudget) u2Pot 3
 
-/-- The default parts at depth `R`: `u2Dead`, `textCheck`, `u2ChargerAt R`, `u2EqPot`, `potLo`,
-expanding by the width of the charges. -/
+/-- The default parts at depth `R`: `u2Dead`, `textCheck`, `u2ChargerAt R`, `u2EqPot`, `potLo`. -/
 def u2Parts (R : Nat) : Parts BTable where
   dead := u2Dead
   chk := textCheck
   ch := u2ChargerAt R
   pot := u2EqPot
   potL := potLo
-  expand := .width
 
 /-- The default tally: `u2TallyWith (u2Parts R)` with the bound inside `=` at the open leaves
 (`eqDefault`), with `qOf` cached and shared among siblings (`Chaitin.U2.exploreTextQ_sound`,
@@ -394,7 +378,8 @@ theorem u2JobsFrom_of_length {fuel E Ed R : Nat} {splits : List (List Nat)} {a :
 (`omega u2-best R t td` runs `u2Tally fuel R (u2Thresh R t) (u2Thresh R td)`). -/
 def u2Thresh (R t : Nat) : Nat := 2 ^ (R + 32) / 2 ^ t
 
-/-- The predicted cost of a job: its upper charge `2^bits · u2Pot`. -/
+/-- The predicted cost of a job: `2^bits · u2Pot`. It only orders the jobs (`runOrder`); the
+explorer's upper charge is `u2EqPot`. -/
 def Job.weight (j : Job) : Nat := 2 ^ j.bits * u2Pot j.state
 
 /-- The jobs, heaviest first by `Job.weight`, the order in which `omega u2-run` hands a slice's

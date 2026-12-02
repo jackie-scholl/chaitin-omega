@@ -4,9 +4,13 @@ public import Chaitin.U2.DeadFast
 public import Chaitin.U2.Tally
 
 /-!
-# Plain bounds on Ω_U2
+# The walks of the explorers, and plain bounds on Ω_U2
 
-`exploreT fuel r PState.init` walks the words of U2 up to `r` bits and sums, in a `Tally` in units
+The pieces that every explorer uses: the run with cycle detection `brentS`, the dead check type
+`DeadCheck`, `Config.push`, and the walk of the program text `walkText`, which the combined
+explorer (`Chaitin.U2.Best`) also takes.
+
+The plain explorer: `exploreT fuel r PState.init` walks the words of U2 up to `r` bits and sums, in a `Tally` in units
 of `2^{-r}` (so `D = 1`), the weight of the halting ones (`Tally.halt`) and of the prefixes it
 leaves open. It walks the program text symbol by symbol through `feed`, and below a complete
 program its data bit by bit. At each data prefix `d` it runs the program on `d` from the start

@@ -14,17 +14,12 @@ index, and an entry of a number in a few big-number operations. A literal table 
 checked once: the potential's to be a super-solution (`okPacked`, which is `PotTable.ok`), the
 lower one a sub-solution (`slOk`, `Chaitin.U2.loSoundN_of_slOk`).
 
-* `u2BoundsLit rel N M` is `u2Bounds` without the look-ahead inside `=` (`u2EqPot`) and
-  `sureCheck` (`u2ChargerAt`), with the tables packed in `N` and `M`, and the relational dead
-  check `aDead` only if `rel` (`Ω_U2_bounds_lit`). With `rel` and the tables of
-  `Chaitin.U2.LitTablesData` it gives the bounds of `u2Bounds` at depth 28, where these two change
-  nothing (`ChaitinTest/U2/LitTables.lean`).
-  The kernel still cannot run it: the graphs of `dataBound` (`bBuild`) and the search of `aDead`
-  keep a `Std.HashMap` or `Std.HashSet`, which it cannot reduce.
-* `u2BoundsKernel N` keeps only the parts that the kernel can run (`kernelParts`): the dead
-  check without `aDead`, the text check and the potential packed in `N`, with no data charge and
-  no lower potential (`Ω_U2_bounds_kernel`). Its upper bounds are close to those of `u2Bounds`,
-  and its lower bounds those of the plain explorer.
+The kernel still cannot run `u2Bounds` with literal tables: the graphs of `dataBound` (`bBuild`)
+and the search of `aDead` keep a `Std.HashMap` or `Std.HashSet`, which it cannot reduce.
+`u2BoundsKernel N` keeps only the parts that the kernel can run (`kernelParts`): the dead check
+without `aDead`, the text check and the potential packed in `N`, with no data charge and no
+lower potential (`Ω_U2_bounds_kernel`). Its upper bounds are close to those of `u2Bounds`, and
+its lower bounds those of the plain explorer.
 
 `litTablesSource` writes `Chaitin/U2/LitTablesData.lean`, the tables of `mkPotTable potRounds`
 and `slTable`.
@@ -78,61 +73,6 @@ theorem potPacked_sound {N : Nat} (hok : okPacked N = true) : Pot.UpperSound (po
   rw [← potT_unpack]
   exact tailOf_le_potT _ (by rw [ok_unpack]; exact hok) ho
 
-/-! ## The combined explorer with literal tables -/
-
-/-- The dead check of `u2Dead`, with the relational check `aDead` only if `rel` holds. -/
-def litDead (rel : Bool) : DeadCheck := deadWith deadCap deadBudget true rel deadCap deadBudget
-
-/-- The parts of the combined explorer with the charger `u2Charger` (no `sureCheck`), the dead
-check `litDead rel`, the potential packed into `N` (no look-ahead inside `=`) and the lower table
-`F`. -/
-def litParts (rel : Bool) (N : Nat) (F : Array Nat) : Parts BTable where
-  dead := litDead rel
-  chk := textCheck
-  ch := u2Charger
-  pot := potPacked N
-  potL := potLoWith F dbDefault
-  expand := .width
-
-/-- `u2Tally` with the parts `litParts rel N (unpack M)`. -/
-def u2TallyLit (rel : Bool) (N M fuel R E Ed : Nat) : Tally :=
-  exploreTextS (litParts rel N (unpack M)) fuel (unpack M) dbDefault eqDefault E Ed R
-    ([], qOf dbDefault []) (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
-
-/-- `u2Bounds` with the charger `u2Charger`, the potential packed into `N`, the lower table packed
-into `M`, and the relational dead check only if `rel`. -/
-def u2BoundsLit (rel : Bool) (N M fuel R E Ed : Nat) : Nat × Nat :=
-  let t := u2TallyLit rel N M fuel R E Ed
-  (t.lo potD, t.hi potD)
-
-/-- The kit of `litParts rel N F`, for a super-solution packed into `N` and a sub-solution `F`. -/
-def litKit (rel : Bool) (N : Nat) (F : Array Nat) (hok : okPacked N = true)
-    (hF : slOk F = true) : Kit BTable where
-  toParts := litParts rel N F
-  dead_ok := deadWith_sound
-  chk_ok := textCheck_sound
-  ch_ok := u2Charger_sound
-  pot_ok := potPacked_sound hok
-  potL_ok := fun _ _ ho =>
-    tailOf_ge_potLoWith (fun B => loSoundN_of_slOk hF (qOf_qsound dbDefault B)) ho
-
-/-- **Bounds on `Ω_U2` from the combined explorer with literal tables**: as `Ω_U2_bounds`, for
-any potential table packed into `N` that `okPacked` accepts and any lower table packed into `M`
-that `slOk` accepts. -/
-theorem Ω_U2_bounds_lit (rel : Bool) (N M : Nat) (hok : okPacked N = true)
-    (hF : slOk (unpack M) = true) (fuel R E Ed lo hi : Nat)
-    (h : u2BoundsLit rel N M fuel R E Ed = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
-  simp only [u2BoundsLit, u2TallyLit, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  have hs := exploreTextQ_sound (litKit rel N (unpack M) hok hF)
-    (fun hq => loSoundN_of_slOk hF hq) dbDefault eqDefault fuel E Ed R _ PState.init [] rfl
-    OpenText.init
-  rw [show (litKit rel N (unpack M) hok hF).toParts = litParts rel N (unpack M) from rfl,
-    ← exploreTextS_eq rfl textCheck_keyed fuel (unpack M) eqDefault E Ed R _
-      (Thunk.mk fun _ => eqGraph dbDefault []) _ rfl rfl] at hs
-  exact Ω_U2_bounds_of_root (by simp [potD]) hs
-
 /-! ## The parts that the kernel can run -/
 
 theorem Charger.full_sound : Charger.full.Sound :=
@@ -142,12 +82,11 @@ theorem Charger.full_sound : Charger.full.Sound :=
 the text check and the potential packed into `N`, with no data charge (`Charger.full`) and no
 lower potential. -/
 def kernelParts (N : Nat) : Parts Unit where
-  dead := litDead false
+  dead := deadWith deadCap deadBudget false deadCap deadBudget
   chk := textCheck
   ch := Charger.full
   pot := potPacked N
   potL := fun _ => 0
-  expand := .width
 
 /-- The kit of `kernelParts N`, for a super-solution packed into `N`. -/
 def kernelKit (N : Nat) (hok : okPacked N = true) : Kit Unit where

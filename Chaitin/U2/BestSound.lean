@@ -59,11 +59,11 @@ theorem DeadCheck.Sound.or {d₁ d₂ : DeadCheck} (h₁ : d₁.Sound) (h₂ : d
   · exact h₁ P pc regs h
   · exact h₂ P pc regs h
 
-theorem deadWith_sound {cap budget rcap rbudget : Nat} {retry rel : Bool} :
-    (deadWith cap budget retry rel rcap rbudget).Sound := by
+theorem deadWith_sound {cap budget rcap rbudget : Nat} {rel : Bool} :
+    (deadWith cap budget rel rcap rbudget).Sound := by
   intro P pc regs h
   simp only [deadWith, Bool.or_eq_true, Bool.and_eq_true] at h
-  rcases h with (h | ⟨_, h⟩) | ⟨_, h⟩
+  rcases h with (h | h) | ⟨_, h⟩
   · exact deadFrom_check_sound P pc regs h
   · exact deadFrom_check_sound P pc regs h
   · exact aDeadWith_check_sound P pc regs h

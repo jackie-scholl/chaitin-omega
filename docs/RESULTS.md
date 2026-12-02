@@ -338,9 +338,9 @@ not a result.
   `u2-chunks-best R t td` would cost and give, from a stratified random sample of its jobs.
 * `omega u2-compare R A B [samples] [seed] [budget] [full] [threads]` compares two
   configurations of the job value on paired samples, to judge an optimization at a depth too
-  deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`). `old` is
-  the job value before the upper bound inside `=` and `sureCheck`, `noeqclose` and `nosure` the
-  default without one of them.
+  deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
+  `noeqclose` and `nosure` are the default without the upper bound inside `=` or `sureCheck`, and
+  `noeqclose,nosure` the job value before both.
 * `omega u2-hfrac L extra` measures how much of the mass of the complete texts of each length is
   real halting mass.
 * `omega u2-study R …` counts the events of the job value on the jobs of `u2-run R` and splits

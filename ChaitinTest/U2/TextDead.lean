@@ -54,9 +54,9 @@ complete program `=a,a,a%`, which loops (one data node). With 4 text bits left, 
 with it, and their subtrees are not walked: 5 text nodes (the root and the 4 children) become
 1. -/
 
-#guard exploreText ⟨noDead, fun _ => false, Charger.full, fun _ => 1, fun _ => 0, .pot⟩ 100 0 0 4
+#guard exploreText ⟨noDead, fun _ => false, Charger.full, fun _ => 1, fun _ => 0⟩ 100 0 0 4
   (stateOf "=a,a,a") == { Tally.ofText 0 4 with tnodes := 5, dnodes := 1 }
-#guard exploreText ⟨noDead, textCheck, Charger.full, fun _ => 1, fun _ => 0, .pot⟩ 100 0 0 4
+#guard exploreText ⟨noDead, textCheck, Charger.full, fun _ => 1, fun _ => 0⟩ 100 0 0 4
   (stateOf "=a,a,a") == Tally.tnode + .dnode
 
 end Chaitin.U2.TextDeadTests

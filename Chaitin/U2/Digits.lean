@@ -21,12 +21,6 @@ namespace Chaitin.U2
 
 /-! ## The binary expansion of `Ω_U2` -/
 
-theorem bitsVal_binPrefix_Ω_U2_le (n : ℕ) : (bitsVal (binPrefix Ω_U2 n) : ℝ≥0∞) ≤ Ω_U2 * 2 ^ n :=
-  bitsVal_binPrefix_le Ω_U2_lt_one n
-
-theorem lt_bitsVal_binPrefix_Ω_U2 (n : ℕ) : Ω_U2 * 2 ^ n < bitsVal (binPrefix Ω_U2 n) + 1 :=
-  lt_bitsVal_binPrefix Ω_U2_lt_one n
-
 theorem bitsVal_binPrefix_Ω_U2_of_bounds {r k lo hi N : ℕ} (hk : k ≤ r)
     (h : (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ hi / 2 ^ r)
     (hlo : lo / 2 ^ (r - k) = N) (hhi : hi / 2 ^ (r - k) = N) : bitsVal (binPrefix Ω_U2 k) = N :=

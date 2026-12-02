@@ -54,7 +54,7 @@ is the chunked certificate `omega2_bounds_B72T72D0` above.
 
 The recorded `u2-run` at depths 60 to 72 with the potential `u2Pot` and the charger `u2Charger`,
 before the upper bound inside `=` (`u2EqPot`) and `sureCheck` (`u2ChargerAt`) joined the default
-explorer. `omega u2-compare R default old` compares the two explorers on sampled jobs.
+explorer. `omega u2-compare R default noeqclose,nosure` compares the two explorers on sampled jobs.
 
 | `R` | lower bound | upper bound | gap | precision | fixed bits |
 |---|---|---|---|---|---|
