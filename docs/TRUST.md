@@ -150,8 +150,9 @@ its own process, it checks:
 * that every constant the statements use, recursively, is the same declaration (name, universe
   parameters, type and value) in both, down to Mathlib and Lean's core;
 * that the proofs use only the axioms `propext`, `Classical.choice`, `Quot.sound` and the
-  `native_decide` axioms of `Ω_U2_bounds_56` and `countU2_61`, whose statements `Challenge.lean`
-  gives: `decide (u2Bounds 1000 56 0 0 = (…, …)) = true` and
+  `native_decide` axioms of `Ω_U2_bounds_56`, `Ω_U2_bounds_44` (for `Ω_U2_pre_40`) and
+  `countU2_61`, whose statements `Challenge.lean` gives:
+  `decide (u2Bounds 1000 56 0 0 = (…, …)) = true`, the same at depth 44, and
   `decide (… countU2 61 10000 …) = true`;
 * that the kernel accepts the project's export.
 

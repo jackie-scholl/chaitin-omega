@@ -41,8 +41,9 @@ Three kinds of declarations here are not definitions to compare:
   `paper_upper_bound` do not mention them.
 * the theorem that a definition uses (`HaltsWith.unique`, inside `Uf`) is stated with `sorry`
   and listed in `theorem_names`, so only its statement is compared.
-* the axioms that `native_decide` adds to `Ω_U2_bounds_56` and to `countU2_61` (which
-  `halts_counts_61` and `paper_partial_sums` use) are stated here and listed in
+* the axioms that `native_decide` adds to `Ω_U2_bounds_56`, to `Ω_U2_bounds_44` (which
+  `Ω_U2_pre_40` uses) and to `countU2_61` (which `halts_counts_61` and `paper_partial_sums` use)
+  are stated here and listed in
   `permitted_axioms`, so the project's axioms must state exactly these; `#u2_recheck`
   evaluates them again (`ChaitinTest/U2/Recheck.lean` does so for `countU2_61`).
 -/
@@ -121,6 +122,11 @@ theorem Ω_U2_pre_20 : binPrefix Ω_U2 20 = numeral 20 0b00010000000100001010 :=
 /-- The first 44 bits of `Ω_U2`. -/
 theorem Ω_U2_pre_44 :
     binPrefix Ω_U2 44 = numeral 44 0b00010000000100001010011101110000111110100101 := sorry
+
+/-- The statement of the axiom that `native_decide` adds to `Ω_U2_bounds_44`, which
+`Ω_U2_pre_40` uses: the value of `u2Bounds 1000 44 0 0`, with raw literals as above. -/
+axiom Ω_U2_bounds_44._native.native_decide.ax_1_1 :
+  decide (u2Bounds 1000 44 0 0 = (nat_lit 1103982170019, nat_lit 1103982170030)) = true
 
 /-- The first 40 bits of `Ω_U2` are the 40 that Calude & Dinneen (2007, §6) claim. -/
 theorem Ω_U2_pre_40 : binPrefix Ω_U2 40 = numeral 40 0b0001000000010000101001110111000011111010 :=

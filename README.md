@@ -15,7 +15,8 @@ without a proof of non-halting.
   by `bitString_binPrefix_Ω_U2_jobs`. They begin with all 40 bits the paper claims.
 * **Certificates** (Lean theorems) go to depth 56: `Ω_U2_bounds_56` has precision 45.64 and
   fixes 45 bits (42 significant). `Ω_U2_pre_44` states the first 44 as a theorem about
-  `binPrefix Ω_U2 44`, and `Ω_U2_pre_40` states that the first 40 are the 40 the paper claims.
+  `binPrefix Ω_U2 44`, and `Ω_U2_pre_40` states that the first 40 are the 40 the paper claims
+  (from `Ω_U2_bounds_44`).
   The certificates checked by the kernel alone (no `native_decide`) go to depth 44 and fix 29
   bits (`Ω_U2_bounds_plain_44_dead`).
 * **The halting counts match Table 2** of the paper at every length up to 61 bits

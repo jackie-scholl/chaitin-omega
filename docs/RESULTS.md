@@ -203,9 +203,10 @@ Its certificates are in `Examples`, and `Ω_U2_bounds_36` in `BestExamples` (whi
 into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of `Ω_U2`. `bitString_binPrefix_Ω_U2`
 (`Chaitin/U2/FixedBits.lean`) applies it to the count of fixed bits in the tables, and
 `bitString_binPrefix_Ω_U2_jobs` to the output of `u2JobsFrom` that `omega u2-run` prints.
-`Examples` applies it twice:
+`Examples` applies it three times:
 
 * to the kernel-checked `Ω_U2_bounds_plain_36`, giving `Ω_U2_pre_20`, `00010000000100001010`;
+* to `Ω_U2_bounds_44`, the smallest certificate that fixes 40 bits, giving `Ω_U2_pre_40`;
 * to `Ω_U2_bounds_56`, giving `Ω_U2_pre_44`, `00010000000100001010011101110000111110100101`.
 
 The paper claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper

@@ -63,9 +63,10 @@ theorem Ω_U2_pre_44 :
     binPrefix Ω_U2 44 = numeral 44 0b00010000000100001010011101110000111110100101 :=
   binPrefix_Ω_U2_of_bounds (by decide) Ω_U2_bounds_56 (by decide) (by decide)
 
-/-- The first 40 bits of `Ω_U2` are the 40 that Calude & Dinneen (2007, §6) claim. -/
+/-- The first 40 bits of `Ω_U2` are the 40 that Calude & Dinneen (2007, §6) claim: the 40 bits
+fixed by `Ω_U2_bounds_44`, the smallest certificate that fixes them. -/
 theorem Ω_U2_pre_40 : binPrefix Ω_U2 40 = numeral 40 0b0001000000010000101001110111000011111010 :=
-  binPrefix_Ω_U2_of_bounds (by decide) Ω_U2_bounds_56 (by decide) (by decide)
+  binPrefix_Ω_U2_of_bounds (by decide) Ω_U2_bounds_44 (by decide) (by decide)
 
 /-! Table 2 of Calude & Dinneen (2007) on `Halts` itself, checked by the kernel through
 `haltsAt` (`Chaitin.U2.HaltsAt`): the number of halting words of every length up to 32 bits, and
@@ -238,7 +239,7 @@ info: 'Chaitin.U2.Ω_U2_pre_44' depends on axioms: [propext,
 info: 'Chaitin.U2.Ω_U2_pre_40' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- Ω_U2_bounds_56._native.native_decide.ax_1_1]
+ Ω_U2_bounds_44._native.native_decide.ax_1_1]
 -/
 #guard_msgs in
 #print axioms Ω_U2_pre_40
