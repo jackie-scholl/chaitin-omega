@@ -175,10 +175,10 @@ def AConf.ofConcrete (T pc : Nat) (regs : Array Nat) : AConf :=
 
 /-- No run from `(pc, regs)` halts, for any data (`Chaitin.U2.aDeadWith_sound`): every register
 `P` names is in `regs`, and the configurations reachable under `asucc T` close within `budget`
-steps (`closedFromH`), none at `%`. -/
+steps (`closedFromHF`, which is `closedFromH` by `closedFromHF_eq`), none at `%`. -/
 def aDeadWith (P : Program) (T budget pc : Nat) (regs : Array Nat) : Bool :=
   P.body.all (·.regsBelow regs.size) &&
-    closedFromH (asucc T P) budget (AConf.ofConcrete T pc regs)
+    closedFromHF (asucc T P) budget (AConf.ofConcrete T pc regs)
 
 /-- `aDeadWith` at the cap `deadCap`. -/
 def aDead (P : Program) (budget pc : Nat) (regs : Array Nat) : Bool :=

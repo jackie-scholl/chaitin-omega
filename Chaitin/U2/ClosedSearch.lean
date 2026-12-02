@@ -20,7 +20,9 @@ Two versions run the same search, in the same order:
   check. `closedFromH_sound` proves it directly, for any type of configurations.
 
 `closedFromK_eq_H` proves the two equal when `key` is injective; an instance proves it once for
-its configuration type and makes it a `@[csimp]` lemma (`Chaitin.U2.closedFrom_eq_fast`).
+its configuration type and makes it a `@[csimp]` lemma (`Chaitin.U2.closedFrom_eq_fast`). The
+code runs `closedFromHF`, `closedFromH` with one hash lookup per successor (`hSearchF`), which
+`closedFromHF_eq` proves equal to it.
 -/
 
 @[expose] public section
@@ -89,6 +91,32 @@ def hSearch [BEq α] [Hashable α] (succ : α → Option (List α)) :
 def closedFromH [BEq α] [Hashable α] (succ : α → Option (List α)) (budget : Nat) (a0 : α) :
     Bool :=
   hSearch succ budget [a0] ((∅ : Std.HashSet α).insert a0)
+
+/-- `hSearch` with one hash lookup per successor (`HashSet.containsThenInsert`). -/
+def hSearchF [BEq α] [Hashable α] (succ : α → Option (List α)) :
+    Nat → List α → Std.HashSet α → Bool
+  | 0, _, _ => false
+  | _ + 1, [], _ => true
+  | n + 1, a :: stack, seen =>
+    match succ a with
+    | none => false
+    | some next =>
+      let (stack, seen) := next.foldl (init := (stack, seen)) fun (st, sn) b =>
+        match sn.containsThenInsert b with
+        | (true, sn) => (st, sn)
+        | (false, sn) => (b :: st, sn)
+      hSearchF succ n stack seen
+
+/-- The room of the set of `closedFromHF` at the start: most searches stay below it. -/
+def hCapacity : Nat := 64
+
+/-- `closedFromH` by `hSearchF`, from a set with room for `hCapacity` configurations
+(`closedFromHF_eq`). Inlined, so that a module that calls it specializes the search at its own
+`succ`: under the module system a module exports the compiled body only of a definition marked
+`@[inline]` or `@[specialize]`, or of a small one. -/
+@[inline] def closedFromHF [BEq α] [Hashable α] (succ : α → Option (List α)) (budget : Nat)
+    (a0 : α) : Bool :=
+  hSearchF succ budget [a0] ((Std.HashSet.emptyWithCapacity hCapacity : Std.HashSet α).insert a0)
 
 /-! ## The invariants -/
 
@@ -226,6 +254,60 @@ theorem closedFromH_sound {succ : α → Option (List α)} {budget : Nat} {a0 : 
       simp [hx]
   obtain ⟨S, hS, hcl⟩ := hSearch_sound succ budget _ _ inv h
   exact ⟨S, hS a0 h0, hcl⟩
+
+theorem hSearchF_eq (succ : α → Option (List α)) : ∀ (n : Nat) (stack : List α)
+    (H1 H2 : Std.HashSet α), (∀ x, H1.contains x = H2.contains x) →
+    hSearchF succ n stack H1 = hSearch succ n stack H2
+  | 0, _, _, _, _ => rfl
+  | _ + 1, [], _, _, _ => rfl
+  | n + 1, a :: stack, H1, H2, h => by
+    simp only [hSearchF, hSearch]
+    cases succ a with
+    | none => rfl
+    | some next =>
+      have hf : ∀ (L : List α) (st : List α) (S1 S2 : Std.HashSet α),
+          (∀ x, S1.contains x = S2.contains x) →
+          let r1 := L.foldl (init := (st, S1)) fun (st, sn) b =>
+            match sn.containsThenInsert b with
+            | (true, sn) => (st, sn)
+            | (false, sn) => (b :: st, sn)
+          let r2 := L.foldl (init := (st, S2)) fun (st, sn) b =>
+            if sn.contains b then (st, sn) else (b :: st, sn.insert b)
+          r1.1 = r2.1 ∧ ∀ x, r1.2.contains x = r2.2.contains x := by
+        intro L
+        induction L with
+        | nil => intro st S1 S2 hS; exact ⟨rfl, hS⟩
+        | cons b L ih =>
+          intro st S1 S2 hS
+          simp only [List.foldl_cons]
+          have e : S1.containsThenInsert b = (S1.contains b, S1.insert b) := by
+            rw [← Std.HashSet.containsThenInsert_fst, ← Std.HashSet.containsThenInsert_snd]
+          have hi2 : ∀ x, (S1.insert b).contains x = (S2.insert b).contains x := by
+            intro x
+            rw [Std.HashSet.contains_insert, Std.HashSet.contains_insert, hS x]
+          rw [e]
+          cases hb : S1.contains b
+          · have hb2 : S2.contains b = false := by rw [← hS]; exact hb
+            simp only [hb2]
+            exact ih _ _ _ hi2
+          · have hb2 : S2.contains b = true := by rw [← hS]; exact hb
+            simp only [hb2, ite_true]
+            have hi : ∀ x, (S1.insert b).contains x = S2.contains x := by
+              intro x
+              rw [Std.HashSet.contains_insert, hS x]
+              cases hx : (b == x)
+              · simp
+              · simp only [beq_iff_eq] at hx; subst hx; simp [hb2]
+            exact ih _ _ _ hi
+      obtain ⟨h1, h2⟩ := hf next stack H1 H2 h
+      simp only at h1 h2 ⊢
+      rw [h1]
+      exact hSearchF_eq succ n _ _ _ h2
+
+theorem closedFromHF_eq (succ : α → Option (List α)) (budget : Nat) (a0 : α) :
+    closedFromHF succ budget a0 = closedFromH succ budget a0 :=
+  hSearchF_eq succ budget [a0] _ _ fun x => by
+    simp [Std.HashSet.contains_insert, Std.HashSet.contains_emptyWithCapacity]
 
 end Hash
 
