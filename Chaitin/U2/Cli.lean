@@ -82,8 +82,10 @@ the cut into slices of `u2-chunks-best R t td` with `slices` (`obtainPlan`), eac
 `hi` bound `Ω_U2` when the plan and every slice are computed here. With the cache `cache` (a
 directory, or `none`) it keeps the plan and each finished slice and reads the ones kept before, so
 that an interrupted run resumes; what it reads is untrusted, and the output says so. With a budget
-`seconds` (or `none`), it starts no slice after that many seconds, except one, and then exits with
-2: a rerun resumes. -/
+`seconds` (or `none`), it starts no slice after that many seconds (but one, if it has started
+none), finishes the slices still running then, at most `inFlight` (3), and exits with
+`exitStopped` (3): a rerun resumes. The bounds and the call it prints are those of the same
+`RunCall`. -/
 def u2RunCmd (R t td fuel slices : Nat) (cache seconds : String) : IO UInt32 := do
   let m : ChunkCert := ⟨"", fuel, R, t, td, slices⟩
   let t0 ← IO.monoMsNow
@@ -94,23 +96,23 @@ def u2RunCmd (R t td fuel slices : Nat) (cache seconds : String) : IO UInt32 := 
   let c ← openCache cache
   if budget.isSome && c.isNone then throw (IO.userError "--seconds needs a cache to resume from")
   let (some p, planCached) ← obtainPlan m c false | throw (IO.userError "no frontier")
+  let k := RunCall.of m p
   let dir := (c.map (·.dir.toString)).getD ""
-  IO.println s!"{p.costs.size} jobs in {p.cuts.size} slices{if planCached then s!" (the plan from the cache {dir})" else ""}"
+  IO.println s!"{p.costs.size} jobs in {k.cuts.length} slices{if planCached then s!" (the plan from the cache {dir})" else ""}"
   (← IO.getStdout).flush
-  let (e, cached, _) ← runSlices m c p true budget
+  let (e, cached, _) ← runSlices k c true budget
   let x ← match e with
     | .done x => pure x
     | .stopped done total =>
       IO.println s!"stopped after the budget of {seconds} s: {done} of {total} slices done and in the cache {dir}; rerun to resume"
-      return 2
-  printTally R fuel x ((← IO.monoMsNow) - t0)
-  let call := s!"u2JobsFrom {fuel} (u2Thresh {R} {t}) (u2Thresh {R} {td}) {R} (u2ChunkSplits {fuel} {R} {t} {td} {p.share}) 0"
+      return exitStopped
+  printTally k.R k.fuel x ((← IO.monoMsNow) - t0)
   if cached == 0 && !planCached then
-    IO.println s!"  by Ω_U2_bounds_jobs (in Chaitin.U2) on {call}, with Lean {Lean.versionString}"
+    IO.println s!"  by Ω_U2_bounds_jobs (in Chaitin.U2) on {k.text}, with Lean {Lean.versionString}"
   else
-    let what := if planCached then s!"the plan (frontier and cut) and {cached} of {p.cuts.size} slices" else s!"{cached} of {p.cuts.size} slices"
-    IO.println s!"  {what} from the cache {dir} (untrusted: values read from disk){if cached < p.cuts.size then ", the rest computed here" else ""}"
-    IO.println s!"  these are the bounds of Ω_U2_bounds_jobs (in Chaitin.U2) on {call}, with Lean {Lean.versionString}, if the cached values are right"
+    let what := if planCached then s!"the plan (frontier and cut) and {cached} of {k.cuts.length} slices" else s!"{cached} of {k.cuts.length} slices"
+    IO.println s!"  {what} from the cache {dir} (untrusted: values read from disk){if cached < k.cuts.length then ", the rest computed here" else ""}"
+    IO.println s!"  these are the bounds of Ω_U2_bounds_jobs (in Chaitin.U2) on {k.text}, with Lean {Lean.versionString}, if the cached values are right"
   return 0
 
 /-! ### `u2-chunks-best` -/
@@ -169,7 +171,7 @@ def commands : List Command := [
   { names := ["u2-run"]
     params := [req "R", opt "t" "R", opt "td" "0", opt "fuel" "1000", opt "slices" "0"]
     flags := [opt "cache" defaultCache .str, opt "seconds" "none" .str]
-    help := "the proved bounds function u2RunSliced on the slices of u2-chunks-best, in parallel; the plan and finished slices go to the cache (`none`: no cache), and a rerun computes only the missing ones; with --seconds S it starts no slice after S seconds but one, and exits with 2"
+    help := s!"the proved bounds function u2RunSliced on the slices of u2-chunks-best, in parallel; the plan and finished slices go to the cache (`none`: no cache), and a rerun computes only the missing ones; with --seconds S it starts no slice after S seconds (but one, if it has started none), finishes the up to {inFlight} still running, and exits with {exitStopped}"
     run := fun a => u2RunCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.str 5) (a.str 6) },
   { names := ["u2-chunks-best"]
     params := [req "R", req "t", req "td", req "root" .str, opt "slices" "0", opt "fuel" "1000",

@@ -16,7 +16,10 @@ values them all, `u2SliceValue_eq` proves its weights equal to the slice's `u2Ch
 computes is `u2RunSliced`: it checks the cut and sums the slices, each either computed or read
 from the cache (`Chaitin.U2.Run`), and `u2RunSliced_eq` proves its weights equal to
 `u2JobsFrom … 0` when every cached value is right, so `Ω_U2_bounds_jobs` (and
-`Ω_U2_bounds_sliced`) turn what the run prints into bounds on `Ω_U2`.
+`Ω_U2_bounds_sliced`) turn what the run prints into bounds on `Ω_U2`. The run computes the slice
+values on threads of their own, in any order, and sums them with `u2RunSlicedOf`, as
+`u2RunSliced` does: `u2RunSlicedOf_eq` (and `u2RunSlicedOf_computed`, with no cache) proves that
+sum `u2RunSliced` when each value is that of its slice.
 -/
 
 @[expose] public section
@@ -153,29 +156,51 @@ theorem Tally.weights_sum (l : List Tally) : l.sum.weights = (l.map Tally.weight
   | nil => exact Tally.weights_zero
   | cons x l ih => rw [List.sum_cons, Tally.weights_add, ih, List.map_cons, List.sum_cons]
 
-/-- The value of each slice of `cuts` of the jobs `jobs`, to compute when asked: the one that
-`cached` gives for its range, or else its `u2SliceValueOf`. A `Thunk` keeps its value once
-computed, so `u2-run` computes each slice once, stores it in its cache, and then sums these same
-thunks. -/
-def u2SliceThunks (fuel E Ed : Nat) (jobs : List Job) (cuts : List (Nat × Nat))
-    (cached : Nat → Nat → Option Tally) : List (Thunk Tally) :=
-  cuts.map fun c => match cached c.1 c.2 with
-    | some x => Thunk.pure x
-    | none => Thunk.mk fun _ => u2SliceValueOf fuel E Ed jobs c.1 c.2
+/-- The value of the slice `c` of the jobs `jobs`: the one that `cached` gives for its range, or
+else its `u2SliceValueOf`. -/
+def u2SliceOr (fuel E Ed : Nat) (jobs : List Job) (cached : Nat → Nat → Option Tally)
+    (c : Nat × Nat) : Tally :=
+  match cached c.1 c.2 with
+  | some x => x
+  | none => u2SliceValueOf fuel E Ed jobs c.1 c.2
 
-/-- The sum of the values `ts` of the slices `cuts`, if the slices cut the jobs `jobs` (`Tiles`). -/
-def u2RunSlicedOf (jobs : List Job) (cuts : List (Nat × Nat)) (ts : List (Thunk Tally)) :
+/-- The sum of the values `vals` of the slices `cuts`, if the slices cut the jobs `jobs`
+(`Tiles`). -/
+def u2RunSlicedOf (jobs : List Job) (cuts : List (Nat × Nat)) (vals : List Tally) :
     Option Tally :=
-  if Tiles cuts 0 jobs.length then some (ts.map Thunk.get).sum else none
+  if Tiles cuts 0 jobs.length then some vals.sum else none
 
 /-- What `omega u2-run` computes: the slices `cuts` of the jobs of `splits`, each valued by
-`u2SliceValue` unless `cached` gives its value, summed, or `none` if the slices do not cut the
-jobs. The jobs are listed once, for the check and for every slice. A run with every slice
-computed passes `fun _ _ => none`. -/
+`u2SliceValue` unless `cached` gives its value (`u2SliceOr`), summed, or `none` if the slices do
+not cut the jobs. The jobs are listed once, for the check and for every slice. A run with every
+slice computed passes `fun _ _ => none`. -/
 def u2RunSliced (fuel E Ed R : Nat) (splits : List (List Nat)) (cuts : List (Nat × Nat))
     (cached : Nat → Nat → Option Tally) : Option Tally :=
   let jobs := u2Jobs splits R
-  u2RunSlicedOf jobs cuts (u2SliceThunks fuel E Ed jobs cuts cached)
+  u2RunSlicedOf jobs cuts (cuts.map (u2SliceOr fuel E Ed jobs cached))
+
+/-- The glue of `omega u2-run`: slice values computed in any order, one per slice, each the one
+`u2SliceOr` gives, summed by `u2RunSlicedOf`, are `u2RunSliced`. -/
+theorem u2RunSlicedOf_eq {fuel E Ed R : Nat} {splits : List (List Nat)}
+    {cuts : List (Nat × Nat)} {cached : Nat → Nat → Option Tally} {vals : List Tally}
+    (hl : vals.length = cuts.length)
+    (hv : ∀ i (hi : i < vals.length) (hc : i < cuts.length),
+      vals[i] = u2SliceOr fuel E Ed (u2Jobs splits R) cached cuts[i]) :
+    u2RunSlicedOf (u2Jobs splits R) cuts vals = u2RunSliced fuel E Ed R splits cuts cached := by
+  have : vals = cuts.map (u2SliceOr fuel E Ed (u2Jobs splits R) cached) :=
+    List.ext_getElem (by simp [hl]) fun i h1 h2 => by simp [hv i h1 (by simpa using h2)]
+  subst this
+  rfl
+
+/-- With no cache: slice values each its `u2SliceValue`, summed by `u2RunSlicedOf`, are the call
+`u2RunSliced … (fun _ _ => none)` of `Ω_U2_bounds_sliced`. -/
+theorem u2RunSlicedOf_computed {fuel E Ed R : Nat} {splits : List (List Nat)}
+    {cuts : List (Nat × Nat)} {vals : List Tally} (hl : vals.length = cuts.length)
+    (hv : ∀ i (hi : i < vals.length) (hc : i < cuts.length),
+      vals[i] = u2SliceValue fuel E Ed R splits cuts[i].1 cuts[i].2) :
+    u2RunSlicedOf (u2Jobs splits R) cuts vals =
+      u2RunSliced fuel E Ed R splits cuts (fun _ _ => none) :=
+  u2RunSlicedOf_eq hl hv
 
 theorem u2RunSliced_eq {fuel E Ed R : Nat} {splits : List (List Nat)} {cuts : List (Nat × Nat)}
     {cached : Nat → Nat → Option Tally} {x : Tally}
@@ -187,9 +212,9 @@ theorem u2RunSliced_eq {fuel E Ed R : Nat} {splits : List (List Nat)} {cuts : Li
   split at h
   · rename_i ht
     obtain rfl := Option.some.inj h
-    rw [u2JobsFrom_tiles ht, Tally.weights_sum, u2SliceThunks, List.map_map, List.map_map]
+    rw [u2JobsFrom_tiles ht, Tally.weights_sum, List.map_map]
     refine congrArg List.sum (List.map_congr_left fun c _ => ?_)
-    simp only [Function.comp_apply]
+    simp only [Function.comp_apply, u2SliceOr]
     split
     · next y hy => exact hc _ _ _ hy
     · exact u2SliceValue_eq ..

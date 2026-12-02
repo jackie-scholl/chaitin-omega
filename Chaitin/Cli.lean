@@ -201,6 +201,14 @@ def opt (name dflt : String) (kind : ParamKind := .nat) : Param := { name, kind,
 /-- Runs `act` and exits with 0. -/
 def ok (act : IO Unit) : IO UInt32 := do act; return 0
 
+/-- The exit code of an unknown command or bad arguments. A command that fails exits with 1 (an
+uncaught error), and one that succeeds with 0. -/
+def exitUsage : UInt32 := 2
+
+/-- The exit code of a command stopped by its time budget with work left, to rerun to resume
+(`u2-run --seconds`). -/
+def exitStopped : UInt32 := 3
+
 /-- The argument in the usage text: `name`, or `[name=default]`. -/
 def Param.show (a : Param) : String :=
   match a.dflt with
@@ -221,7 +229,8 @@ def usage (prog : String) (cmds : List Command) : String :=
     let aliases := match c.names.tail with
       | [] => ""
       | al => s!" (also {", ".intercalate al})"
-    s!"  {c.synopsis}{aliases}\n      {c.help}\n")
+    s!"  {c.synopsis}{aliases}\n      {c.help}\n") ++
+  s!"exit codes: 0 done, 1 error, {exitUsage} unknown command or bad arguments, {exitStopped} stopped by --seconds (rerun to resume)\n"
 
 /-- The arguments of `c` from `argv`, or an error. -/
 def parseArgs (c : Command) (argv : List String) : Except String Args := do
@@ -278,12 +287,12 @@ def dispatch (prog : String) (cmds : List Command) (args : List String) : IO UIn
     match cmds.find? (·.names.contains name) with
     | none =>
       IO.eprintln s!"{prog}: unknown command {name}\n{usage prog cmds}"
-      return 2
+      return exitUsage
     | some c =>
       match parseArgs c rest with
       | .error e =>
         IO.eprintln s!"{prog} {e}"
-        return 2
+        return exitUsage
       | .ok a => c.run a
 
 end Chaitin.Cli

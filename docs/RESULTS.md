@@ -289,8 +289,10 @@ of the frontier and the slice's range. The files
 are in a subdirectory per build of `omega`, named by the Lean version and a hash of the
 executable; the executable links in all the code, so a code change starts an empty cache. An
 interrupted run resumes: a rerun reads the plan instead of measuring the frontier again, and
-computes only the missing slices. With `--seconds S` the run starts no slice after `S` seconds,
-except the first one it computes, and exits with 2, to be rerun. A cached value is untrusted
+computes only the missing slices. With `--seconds S` the run starts no slice after `S` seconds
+(except one, if it has started none), finishes the slices still running then, at most 3, and exits
+with 3, to be rerun. If a finished slice cannot be stored, the run finishes and stores the slices
+still running and exits with 1. A cached value is untrusted
 ([`TRUST.md`](TRUST.md#the-run-cache)). `ChaitinTest/U2/Cli.lean` checks that runs with a full
 and with a partial cache, and a run stopped by its budget then rerun, give the same tally.
 
