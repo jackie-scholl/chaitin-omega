@@ -236,6 +236,9 @@ run_cmd do
     let (some p1, true) ← obtainPlan m0 c false | throwError "the plan is not in the cache"
     unless p0.splits == p1.splits && p0.cuts == p1.cuts && p0.share == p1.share do
       throwError "the plan from the cache differs"
+    -- With `slices = 0`, the frontier does not depend on the timing: the share is always 32.
+    unless p0.share == 32 && p0.splits == u2ChunkSplits 1000 32 32 0 32 do
+      throwError "the plan for slices = 0 has the share {p0.share}"
   finally
     IO.FS.removeDirAll dir
 

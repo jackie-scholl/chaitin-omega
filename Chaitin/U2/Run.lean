@@ -8,9 +8,10 @@ The plan and the slice cache that `omega u2-run` and `omega u2-chunks-best` shar
 
 A plan is the frontier `u2ChunkSplits fuel R t td share` and its cut into slices of similar cost
 (`cutSlices` of each job's share of the `proxyCost` of its measured ancestor, `Measured`). With a
-number of slices given, the plan is a function of the settings; with `slices = 0`, `planSlices`
-picks the share and the number of slices from a timed prediction. The cache keeps the plan, so that
-a rerun has the same plan without measuring the frontier again.
+number of slices given, the plan is a function of the settings. With `slices = 0`, `planSlices`
+takes the frontier for the share `autoShare`, still a function of the settings, and picks only the
+number of slices from a timed prediction. The cache keeps the plan, so that a rerun has the same
+plan without measuring the frontier again or cutting it differently.
 
 The cache is a directory of small text files: the plan, and one file per finished slice holding
 its `Tally` under a key line that names everything the value depends on: the fuel, the thresholds
@@ -94,33 +95,30 @@ def planOf (m : ChunkCert) (share k : Nat) : IO (Option Plan) := do
   let some f ← measuredFrontier m share | return none
   return some { share, splits := f.splits, costs := f.costs, cuts := cutSlices f.costs k }
 
+/-- The share of the frontier of `u2-chunks-best` and `u2-run` with `slices = 0`, whatever the
+number of slices: so that the frontier is a function of the settings. -/
+def autoShare : Nat := 32
+
 /-- The plan of `u2-chunks-best`: `m.slices` slices for the share `m.slices`, or with
-`m.slices = 0` enough that each slice's predicted time on one core is about `sliceSecs`, for the
-share 32 or, with more than 32 slices, for the share of the first prediction. The prediction
-(untrusted) is the CPU time of the frontier's measurement (its wall time on every hardware thread,
-an overestimate since it measured the split jobs too) times the growth of the cost of the jobs
-measured last from `2 · chunkShift R` to `chunkShift R` bits short. -/
+`m.slices = 0` the frontier for the share `autoShare` cut into enough slices that each one's
+predicted time on one core is about `sliceSecs`. Only that number of slices depends on the
+machine. The prediction (untrusted) is the CPU time of the frontier's measurement (its wall time
+on every hardware thread, an overestimate since it measured the split jobs too) times the growth
+of the cost of the jobs measured last from `2 · chunkShift R` to `chunkShift R` bits short. -/
 def planSlices (m : ChunkCert) (verbose : Bool := true) : IO (Option Plan) := do
   if m.slices != 0 then return ← planOf m m.slices m.slices
   let shift := chunkShift m.R
   let hw ← hwThreads
-  let predict (f : Measured) : IO Nat := do
-    let c1 := f.cost.foldl (· + ·) 0
-    let far := proxyCost m.fuel (u2Thresh m.R m.t) (u2Thresh m.R m.td) (2 * shift)
-    let c2 := (parMap far f.coarse.toList).foldl (· + ·) 0
-    let g := c1.toFloat / (max 1 c2).toFloat
-    let cpu := f.ms.toFloat * hw.toFloat * g / 1000
-    let k := max 1 (cpu / sliceSecs).ceil.toUInt64.toNat
-    if verbose then
-      IO.println s!"predicted CPU time {fmtF cpu 1} s (the frontier's {f.ms} ms on {hw} threads, at {m.R - shift} bits, times the growth {fmtF g 2} of its last jobs from {m.R - 2 * shift} bits; untrusted, `u2-estimate-best` measures it): {k} slices of about {fmtF (cpu / k.toFloat) 1} s"
-    return k
-  let some f ← measuredFrontier m 32 | return none
-  let k ← predict f
-  let (share, f) ← if k ≤ 32 then pure (32, f) else do
-    let some f ← measuredFrontier m k | return none
-    pure (k, f)
-  let k ← if share == 32 then pure k else predict f
-  return some { share, splits := f.splits, costs := f.costs, cuts := cutSlices f.costs k }
+  let some f ← measuredFrontier m autoShare | return none
+  let c1 := f.cost.foldl (· + ·) 0
+  let far := proxyCost m.fuel (u2Thresh m.R m.t) (u2Thresh m.R m.td) (2 * shift)
+  let c2 := (parMap far f.coarse.toList).foldl (· + ·) 0
+  let g := c1.toFloat / (max 1 c2).toFloat
+  let cpu := f.ms.toFloat * hw.toFloat * g / 1000
+  let k := max 1 (cpu / sliceSecs).ceil.toUInt64.toNat
+  if verbose then
+    IO.println s!"predicted CPU time {fmtF cpu 1} s (the frontier's {f.ms} ms on {hw} threads, at {m.R - shift} bits, times the growth {fmtF g 2} of its last jobs from {m.R - 2 * shift} bits; untrusted, `u2-estimate-best` measures it): {k} slices of about {fmtF (cpu / k.toFloat) 1} s"
+  return some { share := autoShare, splits := f.splits, costs := f.costs, cuts := cutSlices f.costs k }
 
 /-! ### The cache -/
 
