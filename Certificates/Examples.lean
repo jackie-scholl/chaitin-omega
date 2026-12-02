@@ -18,8 +18,8 @@ starts with 3 zeros (`%` alone has 4 bits), so the significant bits are the fixe
 
 `paper_upper_bound` proves the upper bound `Ω^85_U2(ub)` that ends §6 of Calude & Dinneen (2007)
 (`paperUpper`), from `Ω_U2_bounds_56`, whose upper bound is below it. The paper's lower bound
-`Ω^84_U2(lb)` (`paperLower`) is above the lower bound of `Ω_U2_bounds_56`, so it is not proved
-here.
+`Ω^84_U2(lb)` (`paperLower`) is above the lower bound of `Ω_U2_bounds_56`; `Certificates.Run60`
+proves it (`paper_lower_bound`), from the bounds of `omega u2-run 60`.
 -/
 
 open scoped ENNReal

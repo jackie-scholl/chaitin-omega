@@ -570,9 +570,10 @@ def check : MetaM Unit := do
     c.r < b.r
   unless has (← builtSource ``Ω_U2_pre_40).pf first40.name do
     bad := bad.push s!"Ω_U2_pre_40 is not from {first40.name}"
-  for c in certs do
-    unless (c.lo : Rat) / 2 ^ c.r < binValue paperLower.toList do
-      bad := bad.push s!"{c.name} proves the paper's lower bound, which the docs say none does"
+  let lowCert ← bestOf "proving the paper's lower bound"
+    (built.filter fun c => binValue paperLower.toList ≤ (c.lo : Rat) / 2 ^ c.r) fun c b => c.r < b.r
+  unless has (← builtSource ``paper_lower_bound).pf lowCert.name do
+    bad := bad.push s!"paper_lower_bound is not from {lowCert.name}"
   unless (best.hi : Rat) / 2 ^ best.r ≤ binValue paperUpper.toList do
     bad := bad.push s!"{best.name}: not hi ≤ paperUpper"
   let some head := runs.foldl (fun (b : Option RunRec) (x : RunRec) => some (match b with
@@ -614,6 +615,7 @@ def check : MetaM Unit := do
         s kernel.k]),
     ("README.md", readme, ["`halts_counts_61`", s!"`omega u2-table {n}`"], [s paper61, s n]),
     ("README.md", readme, ["`paper_upper_bound`", s!"`u2-run {ci.r}`"], [s ci.k]),
+    ("docs/RESULTS.md", results, ["`paper_lower_bound`", s!"`{lowCert.name}`"], []),
     ("docs/RESULTS.md", results, [s!"`{paperBits}`", s!"`omega u2-run {head.r}`"], [s head.k])]
   for (file, blocks, anchors, want) in claims do
     if let some e := claim file blocks anchors want then bad := bad.push e

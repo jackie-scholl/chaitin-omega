@@ -10,7 +10,8 @@ for `k = 0, …, 61`, each printed as `0.` followed by exactly `k` binary digits
 a multiple of `2^{-k}` below 1, its `k` digits are exact: there is no truncation or rounding.
 `Certificates.Paper` proves both against `Halts` up to 61 bits. `paperUpper` and `paperLower` are
 the final bounds of §6 (page 17); `Certificates.Examples` proves the upper one
-(`paper_upper_bound`). Like the computational core, this
+(`paper_upper_bound`), and `Certificates.Run60` the lower one (`paper_lower_bound`) and both
+(`paper_bounds`). Like the computational core, this
 module imports nothing, so that the challenge's copy (`Challenge/Paper.lean`) elaborates to the
 same terms.
 -/

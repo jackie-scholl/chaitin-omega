@@ -3,6 +3,7 @@ import Certificates.KernelExamples
 import Certificates.Examples
 import Certificates.Paper
 import Certificates.Run40
+import Certificates.Run60
 import Chaitin.U2.ParRun
 import Chaitin.U2.BestSound
 import Chaitin.U2.CountSound
@@ -52,6 +53,12 @@ info: 'Chaitin.U2.Ω_U2_bounds_run_40' depends on axioms: [propext,
  Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_1,
  Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_2]
 ---
+info: 'Chaitin.U2.Ω_U2_bounds_run_60' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_1,
+ Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_2]
+---
 info: 'Chaitin.U2.Ω_U2_bounds_plain_36' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.Ω_U2_pre_27' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -65,6 +72,12 @@ info: 'Chaitin.U2.Ω_U2_pre_40' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  Chaitin.U2.Ω_U2_bounds_44._native.native_decide.ax_1_1]
+---
+info: 'Chaitin.U2.Ω_U2_pre_49' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_1,
+ Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_2]
 ---
 info: 'Chaitin.U2.Ω_U2_bounds_jobs' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
@@ -104,6 +117,18 @@ info: 'Chaitin.U2.paper_upper_bound' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1]
+---
+info: 'Chaitin.U2.paper_lower_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_1,
+ Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_2]
+---
+info: 'Chaitin.U2.paper_bounds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_1,
+ Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_2]
 ---
 info: 'Chaitin.U2.countU2_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---

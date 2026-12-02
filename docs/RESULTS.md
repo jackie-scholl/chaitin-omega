@@ -222,11 +222,13 @@ Its certificates are in `Examples`, and `BestExamples` has two with thresholds a
 into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of `Ω_U2`. `bitString_binPrefix_Ω_U2`
 (`Chaitin/U2/FixedBits.lean`) applies it to the count of fixed bits in the tables, and
 `bitString_binPrefix_Ω_U2_jobs` to the output of `u2JobsFrom` that `omega u2-run` prints.
-It is applied three times, in `KernelExamples` and `Examples`:
+It is applied four times, in `KernelExamples`, `Examples` and `Run60`:
 
 * to the kernel-checked `Ω_U2_bounds_kernel_36`, giving `Ω_U2_pre_27`, `000100000001000010100111011`;
 * to `Ω_U2_bounds_44`, the smallest certificate that fixes 40 bits, giving `Ω_U2_pre_40`;
-* to `Ω_U2_bounds_56`, giving `Ω_U2_pre_44`, `00010000000100001010011101110000111110100101`.
+* to `Ω_U2_bounds_56`, giving `Ω_U2_pre_44`, `00010000000100001010011101110000111110100101`;
+* to `Ω_U2_bounds_run_60`, the bounds of `omega u2-run 60`, giving `Ω_U2_pre_49`,
+  `0001000000010000101001110111000011111010010110111`.
 
 The paper claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper
 bound at 85 bits and lower bound at 84, without a proof of non-halting). `Ω_U2_pre_40` proves
@@ -236,10 +238,10 @@ that the first 40 bits of `Ω_U2` are exactly these. The 58 bits fixed by the in
 The paper's two bounds are `paperUpper` and `paperLower` in `Chaitin/U2/Paper.lean`, as printed.
 Its upper bound `Ω^85_U2(ub)` is above the upper bound of `Ω_U2_bounds_56`, so
 `paper_upper_bound` (`Certificates/Examples.lean`) proves `Ω_U2 ≤ Ω^85_U2(ub)`. Its lower bound
-`Ω^84_U2(lb)` is above the lower bound of `Ω_U2_bounds_56`, so no certificate here proves it. It
-is a fact of the runs: the lower bound of every recorded run in the table below, from
-`omega u2-run 60` on, is above it, so `Ω_U2_bounds_jobs` on those runs gives
-`Ω^84_U2(lb) ≤ Ω_U2`.
+`Ω^84_U2(lb)` is above the lower bound of `Ω_U2_bounds_56`, but below that of
+`Ω_U2_bounds_run_60`, the bounds of `omega u2-run 60` (`Certificates/Run60.lean`), so
+`paper_lower_bound` proves `Ω^84_U2(lb) ≤ Ω_U2`, and `paper_bounds` the whole final interval of
+§6. The lower bound of every recorded run in the table below is above it too.
 
 ## Proved-program runs
 
@@ -280,7 +282,8 @@ deep for it. It reruns `u2-run 40` on every push and compares the whole output w
 [`u2-run-40.txt`](runs/u2-run-40.txt), with the running time and the Lean version removed, so a
 change to the explorer, the job value or the frontier that moves any number there fails CI.
 `Ω_U2_bounds_run_40` (`Certificates/Run40.lean`, checked by `lake comparator`) proves those bounds
-on the call that the run prints.
+on the call that the run prints, and `Ω_U2_bounds_run_60` (`Certificates/Run60.lean`) the bounds
+of [`u2-run-60.txt`](runs/u2-run-60.txt), so `lake build` evaluates that call again too.
 Such a change also moves the deeper runs: their records are stale until they are rerun and
 refreshed, commit included.
 

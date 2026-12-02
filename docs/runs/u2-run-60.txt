@@ -1,5 +1,5 @@
 # Command: lake exe omega u2-run 60 --cache none   (from the repository root)
-# Theorem: Ω_U2_bounds_jobs (Chaitin.U2), named in the last line of the output
+# Theorem: Ω_U2_bounds_jobs (Chaitin.U2), named in the last line of the output; Ω_U2_bounds_run_60 in Certificates/Run60.lean proves the same call
 # Lean 4.36.0, Mathlib v4.36.0, omega built from commit aca19c4 (the upper bound inside `=` and `sureCheck`)
 # Output, with the running time removed:
 

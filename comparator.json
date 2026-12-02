@@ -9,10 +9,12 @@
     "Chaitin.U2.Ω_U2_bounds",
     "Chaitin.U2.Ω_U2_bounds_56",
     "Chaitin.U2.Ω_U2_bounds_run_40",
+    "Chaitin.U2.Ω_U2_bounds_run_60",
     "Chaitin.U2.Ω_U2_bounds_plain_36",
     "Chaitin.U2.Ω_U2_pre_27",
     "Chaitin.U2.Ω_U2_pre_44",
     "Chaitin.U2.Ω_U2_pre_40",
+    "Chaitin.U2.Ω_U2_pre_49",
     "Chaitin.U2.Ω_U2_bounds_jobs",
     "Chaitin.U2.u2RunValue_eq",
     "Chaitin.U2.u2SliceValue_eq",
@@ -28,6 +30,8 @@
     "Chaitin.U2.halts_counts_61",
     "Chaitin.U2.paper_partial_sums",
     "Chaitin.U2.paper_upper_bound",
+    "Chaitin.U2.paper_lower_bound",
+    "Chaitin.U2.paper_bounds",
     "Chaitin.U2.countU2_halts",
     "Chaitin.U2.countU2_exactBelow",
     "Chaitin.U2.countU2_maxEqs",
@@ -92,6 +96,8 @@
     "Chaitin.U2.Ω_U2_bounds_44._native.native_decide.ax_1_1",
     "Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_1",
     "Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_2",
+    "Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_1",
+    "Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_2",
     "Chaitin.U2.countU2_61._native.native_decide.ax_1_1"
   ]
 }
