@@ -62,4 +62,78 @@ def cell (h row : List String) (col : String) : Option String := do
   let i ← h.findIdx? (· == col)
   row[i]?
 
+/-- The blocks of a Markdown text, each flattened to one line: its paragraphs, list items and
+headings, and its tables (as `some` their header, with no text). Code blocks are left out. -/
+def mdBlocks (s : String) : List (Option (List String) × String) := Id.run do
+  let mut out : Array (Option (List String) × String) := #[]
+  let mut cur : Array String := #[]
+  let mut inTable := false
+  let mut fence := false
+  for l in (s.splitOn "\n") ++ [""] do
+    let t := l.trimAscii.toString
+    let row := !fence && t.startsWith "|"
+    if t.startsWith "```" || fence || row || t.isEmpty || t.startsWith "#" ||
+        t.startsWith "* " || t.startsWith "- " then
+      unless cur.isEmpty do out := out.push (none, " ".intercalate cur.toList)
+      cur := #[]
+    if t.startsWith "```" then fence := !fence
+    else if fence then pure ()
+    else if row then
+      unless inTable do out := out.push (some (rowCells l), "")
+    else if t.startsWith "#" then out := out.push (none, t)
+    else if !t.isEmpty then cur := cur.push t
+    inTable := row
+  return out.toList
+
+/-- The text blocks of a Markdown text (`mdBlocks` without the tables). -/
+def textBlocks (s : String) : List String :=
+  (mdBlocks s).filterMap fun (h, b) => if h.isNone then some b else none
+
+/-- The text block just before the first table whose header `p` accepts. -/
+def blockBefore (s : String) (p : List String → Bool) : Option String := do
+  let bs := mdBlocks s
+  let i ← bs.findIdx? fun (h, _) => h.any p
+  let (none, b) ← bs[i - 1]? | none
+  return b
+
+/-- The code spans of a flattened text. -/
+def codeSpans (b : String) : List String :=
+  let parts := b.splitOn "`"
+  (List.range parts.length).filterMap fun i => if i % 2 == 1 then parts[i]? else none
+
+/-- The prose of a flattened text: without its code spans and the targets `](…)` of its links. -/
+def prose (b : String) : String :=
+  let parts := b.splitOn "`"
+  let text := " ".intercalate ((List.range parts.length).filterMap fun i =>
+    if i % 2 == 0 then parts[i]? else none)
+  let ps := text.splitOn "]("
+  " ".intercalate ((ps.headD "") :: (ps.drop 1).map fun p => ")".intercalate ((p.splitOn ")").drop 1))
+
+/-- Whether `w` is a number such as `61` or `45.64`. -/
+def isNumber (w : String) : Bool :=
+  w.front.isDigit && w.back.isDigit && w.all (fun c => c.isDigit || c == '.') &&
+    (w.toList.filter (· == '.')).length ≤ 1
+
+/-- The numbers of the prose of a text, in order: words such as `61`, `45.64` or `(42`, and each
+end of a range `62–67`. Not code, link targets, words such as `U2` or `§6`, nor the names
+`Table 2` and `Theorem 3`. -/
+def numbersIn (b : String) : List String :=
+  let ws := words (prose b)
+  ((ws.zip ("" :: ws)).flatMap fun (w, prev) =>
+    let prev := (prev.dropWhile fun c : Char => "([*".contains c).toString
+    if prev == "Table" || prev == "Theorem" then [] else
+      (w.splitOn "–").filterMap fun p =>
+        let p := (p.dropWhile fun c : Char => "([*~\"".contains c).toString
+        let p := (p.dropEndWhile fun c : Char => ",.;:)]*!?'s".contains c).toString
+        if isNumber p then some p else none)
+
+/-- The text block of `blocks` that contains every anchor, and the problem if there is not exactly
+one. -/
+def blockWith (file : String) (blocks : List String) (anchors : List String) :
+    Except String String :=
+  match blocks.filter fun b => anchors.all (has b ·) with
+  | [b] => .ok b
+  | [] => .error s!"{file}: no paragraph has all of {anchors}"
+  | bs => .error s!"{file}: {bs.length} paragraphs have all of {anchors}"
+
 end Chaitin.DocText
