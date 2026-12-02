@@ -398,9 +398,10 @@ structure Job where
   /-- The parser state after the path. -/
   state : PState
 
-/-- Whether the slices `(start, count)` cut the jobs `a` to `len - 1` in order. -/
+/-- Whether the slices `(start, count)` cut the jobs `a` to `len - 1` in order, the last one
+ending at `len`. -/
 def Tiles : List (Nat × Nat) → Nat → Nat → Bool
-  | [], a, len => len ≤ a
+  | [], a, len => a == len
   | (b, n) :: cs, a, len => b == a && Tiles cs (a + n) len
 
 end Chaitin.U2

@@ -10,9 +10,11 @@ public import Std.Data.HashSet
 The jobs (`Chaitin.U2.Jobs`) that `omega u2-chunks-best` and `omega u2-run` value: `u2ChunkSplits`
 splits the text tree uniformly, then refines it where the work is (`refineFrontier`, which splits
 the jobs whose `proxyCost`, their cost measured `chunkShift R` text bits short, is a large share of
-the total), then uniformly again to `chunkFine` jobs (`refineUniform`). Deterministic, so the
-frontier and the cut into slices that it decides are too. Any splits give sound bounds
-(`Ω_U2_bounds_jobs`), so nothing here needs a proof.
+the total), then uniformly again to `chunkFine` jobs (`refineUniform`). Deterministic: the
+frontier is a function of its settings, and so is its cut into a given number of slices (only the
+number of slices that `u2-run` picks with `slices = 0` comes from a timed prediction,
+`Chaitin.U2.Run.planSlices`). Any splits give sound bounds (`Ω_U2_bounds_jobs`), so nothing here
+needs a proof.
 -/
 
 @[expose] public section
@@ -24,7 +26,7 @@ cost cheaply: the cost then is about a percent of the job's. -/
 def chunkShift (R : Nat) : Nat := min 20 R
 
 /-- The cost of a job measured `shift` text bits short: the nodes its value visits. Deterministic,
-so the frontier and the cut that it decides are too. -/
+so the frontier and its cut into a given number of slices are too. -/
 def proxyCost (fuel E Ed shift : Nat) (j : Job) : Nat :=
   let x := u2JobVal fuel E Ed (freshJob (j.dropBits shift))
   x.tnodes + x.dnodes
