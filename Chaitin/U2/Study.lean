@@ -16,7 +16,7 @@ observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
   and undecided runs, which `Tally` cannot do since it merges the lower charges of open text into
   `dlo`;
 * the open text by bits left, parser mode, registers, finished instructions and the reason the
-  lower charge is `0`;
+  lower charge is `0` (the leaves inside `=` split by whether it is);
 * with `extra > 0`, every `msample`-th open text leaf explored `extra` more bits with the combined
   explorer, which brackets the true mass below it: how much of the open text is real mass;
 * how often the dead check and the text check fire, and how the data leaves end;
@@ -121,6 +121,7 @@ def whyName : Nat → String
   | 3 => "0: F = 0"
   | 4 => "0: regs"
   | 5 => "0: q = 0"
+  | 6 => "> 0: inside ="
   | _ => "?"
 
 /-- Add a leaf to entry `i` of `d`. -/
@@ -169,7 +170,7 @@ def sLeaf (env : Env) (n q : Nat) (s : PState) (lo hi : Nat) : SM Unit := do
   let qt := 2 ^ n * (q * pot / potD)
   let why : Nat :=
     match s.mode with
-    | .ops .eq _ _ => 1
+    | .ops .eq _ _ => if lo == 0 then 1 else 6
     | _ =>
       if s.kidx.isNone then 2
       else if slAt slTable s == 0 then 3
@@ -297,16 +298,20 @@ def pick (R every seed slices : Nat) (cache : String) : IO (Array Job) := do
   let jobs := (u2Jobs p.splits R).toArray
   return (jobs.zipIdx.filter fun (_, i) => i % every == seed % every).map (·.1)
 
+/-- `every · x` in units of `2^-R`, from `x` in units of `2^-R / potD`, rounded to the nearest:
+exact, where a `Float` would round above `2^53` and saturate at `2^64`. -/
+def units (every x : Nat) : String := toString ((every * x + potD / 2) / potD)
+
 /-- Print a dimension of the open text: per entry with leaves, the leaves, the upper and lower
 charge, their difference (the gap of this part) and its share of the total open text gap. -/
-def printDim (st : Stats) (d : Dim) (name : Nat → String) (scale : Float) : IO Unit := do
-  let gapT := u (st[4]! - st[5]!) * scale
+def printDim (st : Stats) (d : Dim) (name : Nat → String) (every : Nat) : IO Unit := do
+  let gapT := u (st[4]! - st[5]!)
   IO.println s!"open text by {d.name}: leaves, upper, lower, gap (upper − lower), share of the open text gap, q·pot/potD"
   for i in [0:d.size] do
     let k := d.base + 4 * i
     if st[k]! > 0 then
-      let g := u (st[k + 1]! - st[k + 2]!) * scale
-      IO.println s!"  {pad 14 (name i)} {pad 10 (toString (st[k]! * scale.toUInt64.toNat))} {pad 12 (fmtF (u st[k + 1]! * scale) 0)} {pad 12 (fmtF (u st[k + 2]! * scale) 0)} {pad 12 (fmtF g 0)} {pad 7 (pct g gapT)} {pad 12 (fmtF (u st[k + 3]! * scale) 0)}"
+      let g := st[k + 1]! - st[k + 2]!
+      IO.println s!"  {pad 14 (name i)} {pad 10 (toString (st[k]! * every))} {pad 12 (units every st[k + 1]!)} {pad 12 (units every st[k + 2]!)} {pad 12 (units every g)} {pad 7 (pct (u g) gapT)} {pad 12 (units every st[k + 3]!)}"
 
 /-- Print the mass samples of a table: per entry, the samples, the charges and the mass interval
 as fractions of the upper charge. -/
@@ -343,23 +348,22 @@ def study (R every seed extra msample slices : Nat) (cache : String) : IO UInt32
   let some res := out.mapM id | IO.println "some jobs did not run"; return 1
   IO.println s!"done in {(← IO.monoMsNow) - t0} ms"
   let st := res.foldl (fun a (_, x) => (a.zip x).map fun (p, q) => p + q) (Array.replicate nStats 0)
-  let sc := every.toFloat
   let halt := st[2]!
   let lo := halt + (st[5]! + st[6]!) / potD
   let hi := halt + st[3]! + (st[4]! + st[7]! + potD - 1) / potD
-  IO.println s!"bounds of these jobs: {lo} ≤ {hi} / 2^{R} (gap {hi - lo}); scaled ×{every}: gap {fmtF ((hi - lo).toFloat * sc) 0}"
+  IO.println s!"bounds of these jobs: {lo} ≤ {hi} / 2^{R} (gap {hi - lo}); scaled ×{every}: gap {(hi - lo) * every}"
   IO.println s!"gap split (units 2^-{R}, scaled ×{every}):"
-  IO.println s!"  open text: upper {fmtF (u st[4]! * sc) 0}, lower {fmtF (u st[5]! * sc) 0}, width {fmtF (u (st[4]! - st[5]!) * sc) 0}"
-  IO.println s!"  data leaves: upper {fmtF (u st[7]! * sc) 0}, lower {fmtF (u st[6]! * sc) 0}, width {fmtF (u (st[7]! - st[6]!) * sc) 0}"
+  IO.println s!"  open text: upper {units every st[4]!}, lower {units every st[5]!}, width {units every (st[4]! - st[5]!)}"
+  IO.println s!"  data leaves: upper {units every st[7]!}, lower {units every st[6]!}, width {units every (st[7]! - st[6]!)}"
   IO.println s!"  undecided: {st[3]! * every}"
   IO.println "counters (not scaled):"
   for (name, i) in counters do
     if i ∉ [2, 3, 4, 5, 6, 7] then IO.println s!"  {name}: {st[i]!}"
-  printDim st dBits toString sc
-  printDim st dMode modeName sc
-  printDim st dRegs toString sc
-  printDim st dWhy whyName sc
-  printDim st dDone toString sc
+  printDim st dBits toString every
+  printDim st dMode modeName every
+  printDim st dRegs toString every
+  printDim st dWhy whyName every
+  printDim st dDone toString every
   if extra > 0 then
     IO.println s!"mass below the sampled open text leaves, {extra} more bits with every bound (units 2^-{R + extra}):"
     IO.println "by lower charge:"
@@ -369,14 +373,14 @@ def study (R every seed extra msample slices : Nat) (cache : String) : IO UInt32
   let dw := res.map fun (_, x) => x[7]! - x[6]!
   let totW := dw.foldl (· + ·) 0
   let byW := (Array.range jobs.size).qsort fun a b => dw[a]! > dw[b]!
-  IO.println s!"data width by job (unscaled, units 2^-{R}): total {fmtF (u totW) 0}"
+  IO.println s!"data width by job (unscaled, units 2^-{R}): total {units 1 totW}"
   for i in byW.extract 0 8 do
-    IO.println s!"  job {i}: {fmtF (u dw[i]!) 0} ({pct dw[i]!.toFloat totW.toFloat}), path {pathText jobs[i]!.path}"
+    IO.println s!"  job {i}: {units 1 dw[i]!} ({pct dw[i]!.toFloat totW.toFloat}), path {pathText jobs[i]!.path}"
   for i in byW.extract 0 3 do
     let ps := (progWidths R (freshJob jobs[i]!)).qsort fun a b => a.1 > b.1
     IO.println s!"  programs of job {i} by data width: {ps.size} with a positive width"
     for (w, p) in ps.extract 0 6 do
-      IO.println s!"    {fmtF (u w) 0} ({pct w.toFloat dw[i]!.toFloat}) {pathText p}"
+      IO.println s!"    {units 1 w} ({pct w.toFloat dw[i]!.toFloat}) {pathText p}"
   printTimes k jobs (res.map (·.1)) every
   return 0
 

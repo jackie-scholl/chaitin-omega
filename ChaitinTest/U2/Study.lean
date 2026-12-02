@@ -28,4 +28,14 @@ bounds at its children. -/
   let w := ((u2Jobs (refineUniform 36 4096 []) 36).map (studyWeights 36)).sum
   (w.lo potD, w.hi potD) == (4312430350, 4312430353)
 
+-- The leaves inside `=` with a lower charge of 0 are in entry 1 of `dWhy`, the others in entry 6.
+#guard (u2Jobs (refineUniform 36 4096 []) 36).all fun j =>
+  let env : Env := { fuel := 1000, E := u2Thresh 36 36, Ed := u2Thresh 36 0, extra := 0, msample := 1 }
+  let st := sJob env (freshJob j) (Array.replicate nStats 0)
+  st[dWhy.base + 4 * 1 + 2]! == 0 && (st[dWhy.base + 4 * 6]! == 0 || st[dWhy.base + 4 * 6 + 2]! > 0)
+
+-- `units` is exact past `2^64`, where a `Float` saturates.
+#guard units 3 (2 ^ 70 * potD) == toString (3 * 2 ^ 70)
+#guard units 1 (2 ^ 80 * potD) == "1208925819614629174706176"
+
 end Chaitin.U2.StudyTests
