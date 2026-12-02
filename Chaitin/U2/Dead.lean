@@ -98,6 +98,27 @@ def DConf.get (a : DConf) (r : Nat) : DVal := a.regs.getD r (.exact 0)
 /-- Set register `r` to `v` (no change if out of range). -/
 def DConf.put (a : DConf) (r : Nat) (v : DVal) : DConf := { a with regs := a.regs.setIfInBounds r v }
 
+/-- `put` without copying the registers where nothing changes (`DConf.put_eq_fast`). -/
+def DConf.putF (a : DConf) (r : Nat) (v : DVal) : DConf :=
+  match a.regs[r]? with
+  | some w => if w = v then a else a.put r v
+  | none => a
+
+/-- Compiled code runs `putF` for `put`. -/
+@[csimp] theorem DConf.put_eq_fast : @DConf.put = @DConf.putF := by
+  funext a r v
+  unfold DConf.putF DConf.put
+  split
+  · next w hw =>
+    obtain ⟨hr, rfl⟩ := Array.getElem?_eq_some_iff.mp hw
+    split
+    · next he =>
+      subst he
+      rw [Array.setIfInBounds_def, dite_eq_left hr, Array.set_getElem_self]
+    · rfl
+  · next hw =>
+    rw [Array.setIfInBounds_eq_of_size_le (by simpa using hw)]
+
 /-- Move to the next instruction. -/
 def DConf.adv (a : DConf) : DConf := { a with pc := a.pc + 1 }
 

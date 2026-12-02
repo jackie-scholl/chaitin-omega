@@ -81,7 +81,9 @@ structure DGraph where
 
 /-- Index `j` stands for `b`, or for an unknown node (past the end). -/
 def DGraph.edgeOk (G : DGraph) (b : DConf) (j : Nat) : Bool :=
-  decide (G.nodes.size ≤ j) || G.nodes[j]? == some b
+  match G.nodes[j]? with
+  | some c => c == b
+  | none => true
 
 /-- `edgeOk` for each successor and its index, the two lists of the same length. -/
 def DGraph.edgesOk (G : DGraph) : List DConf → List Nat → Bool
@@ -100,30 +102,41 @@ def DGraph.kindOk (P : Program) (T : Nat) (G : DGraph) (a : DConf) (k : GKind) :
 /-- Every node's kind is `bstep` of the node, with the right indices. -/
 def DGraph.ok (P : Program) (T : Nat) (G : DGraph) : Bool :=
   G.kinds.size == G.nodes.size &&
-    (List.range G.nodes.size).all fun i =>
+    G.nodes.size.all fun i _ =>
       match G.nodes[i]?, G.kinds[i]? with
       | some a, some k => G.kindOk P T a k
       | _, _ => false
 
-/-- The index of `b`, adding it if it is new and there is room for it. -/
-def bIntern (budget : Nat) (b : DConf) (st : Array DConf × Std.HashMap DConf Nat) :
-    Nat × (Array DConf × Std.HashMap DConf Nat) :=
-  match st.2[b]? with
-  | some j => (j, st)
-  | none =>
-    if st.1.size < budget then
-      (st.1.size, (st.1.push b, st.2.insert b st.1.size))
-    else (budget, st)
+/-- The initial capacity of the index of `bBuild`, which holds most graphs. -/
+def bCapacity : Nat := 32
+
+/-- The index of `nodes`, with room for `budget` of them. -/
+def bRegrow (budget : Nat) (nodes : Array DConf) : Std.HashMap DConf Nat :=
+  (nodes.foldl (init := ((Std.HashMap.emptyWithCapacity budget : Std.HashMap DConf Nat), 0))
+    fun (m, i) a => (m.insert a i, i + 1)).1
+
+/-- The index of `b`, adding it if it is new and there is room for it, with one lookup. An index
+that would grow past `bCapacity` is made at once with room for `budget` nodes. -/
+@[inline] def bIntern (budget : Nat) (b : DConf) (nodes : Array DConf)
+    (idx : Std.HashMap DConf Nat) : Nat × Array DConf × Std.HashMap DConf Nat :=
+  let n := nodes.size
+  if n < budget then
+    match idx.getThenInsertIfNew? b n with
+    | (some j, idx) => (j, nodes, idx)
+    | (none, idx) =>
+      let nodes := nodes.push b
+      (n, nodes, if n + 1 = bCapacity * 3 / 2 then bRegrow budget nodes else idx)
+  else (idx.getD b budget, nodes, idx)
 
 /-- `bIntern` of each configuration of the list in turn, with their indices. -/
 def bInternAll (budget : Nat) :
-    List DConf → Array DConf × Std.HashMap DConf Nat →
-      List Nat × (Array DConf × Std.HashMap DConf Nat)
-  | [], st => ([], st)
-  | b :: L, st =>
-    let (j, st) := bIntern budget b st
-    let (js, st) := bInternAll budget L st
-    (j :: js, st)
+    List DConf → Array DConf → Std.HashMap DConf Nat →
+      List Nat × Array DConf × Std.HashMap DConf Nat
+  | [], nodes, idx => ([], nodes, idx)
+  | b :: L, nodes, idx =>
+    let (j, nodes, idx) := bIntern budget b nodes idx
+    let (js, nodes, idx) := bInternAll budget L nodes idx
+    (j :: js, nodes, idx)
 
 /-- Breadth-first: node `kinds.size` is the next one to expand. -/
 def bBuildGo (P : Program) (T budget : Nat) :
@@ -137,16 +150,17 @@ def bBuildGo (P : Program) (T budget : Nat) :
       match bstep P T a with
       | .halt => bBuildGo P T budget f nodes (kinds.push .halt) idx
       | .read a0 a1 =>
-        let (i, st) := bIntern budget a0 (nodes, idx)
-        let (j, st) := bIntern budget a1 st
-        bBuildGo P T budget f st.1 (kinds.push (.read i j)) st.2
+        let (i, nodes, idx) := bIntern budget a0 nodes idx
+        let (j, nodes, idx) := bIntern budget a1 nodes idx
+        bBuildGo P T budget f nodes (kinds.push (.read i j)) idx
       | .choice L fl =>
-        let (js, st) := bInternAll budget L (nodes, idx)
-        bBuildGo P T budget f st.1 (kinds.push (.choice js fl)) st.2
+        let (js, nodes, idx) := bInternAll budget L nodes idx
+        bBuildGo P T budget f nodes (kinds.push (.choice js fl)) idx
 
 /-- The graph of up to `budget` nodes reachable from `a0`, and the index of each node. -/
 def bBuild (P : Program) (T budget : Nat) (a0 : DConf) : DGraph × Std.HashMap DConf Nat :=
-  bBuildGo P T budget (budget + 1) #[a0] #[] ((∅ : Std.HashMap DConf Nat).insert a0 0)
+  bBuildGo P T budget (budget + 1) #[a0] #[]
+    ((Std.HashMap.emptyWithCapacity bCapacity : Std.HashMap DConf Nat).insert a0 0)
 
 /-! ## The lower bound -/
 
@@ -205,13 +219,15 @@ def DGraph.loSweepF (G : DGraph) : Nat → Array Nat → Bool → Array Nat × B
       | none => false
     G.loSweepF i (v.setIfInBounds i x) ch
 
-/-- `loIter` by `loSweepF`, which updates the array in place (`DGraph.loIter_eq_fast`). -/
+/-- `loIter` by `loSweepF`, which updates the array in place (`DGraph.loIter_eq_fast`): after a
+sweep that changes nothing it returns the swept array, equal to the old one, so that the old one
+is not kept alive and copied. -/
 def DGraph.loIterF (G : DGraph) : Nat → Array Nat → Array Nat
   | 0, v => v
   | n + 1, v =>
     match G.loSweepF G.nodes.size v false with
     | (v', true) => G.loIterF n v'
-    | (_, false) => v
+    | (v', false) => v'
 
 theorem DGraph.minAt_eq (v : Array Nat) : ∀ js, minAt v js = minL (js.map (v.getD · 0))
   | [] => rfl
@@ -264,7 +280,7 @@ theorem DGraph.loIter_eq_loIterF (G : DGraph) : ∀ n v, G.loIter n v = G.loIter
   | n + 1, v => by
     rw [loIter, loIterF, loSweepF_eq]
     by_cases h : G.loSweep G.nodes.size v == v
-    · simp [h]
+    · simp [eq_of_beq h]
     · simp [h, loIter_eq_loIterF G n]
 
 @[csimp] theorem DGraph.loIter_eq_fast : @DGraph.loIter = @DGraph.loIterF := by
@@ -286,45 +302,121 @@ def DGraph.hiSweep (G : DGraph) : Nat → Array Nat → Array Nat
   | 0, v => v
   | i + 1, v => G.hiSweep i (v.setIfInBounds i (G.hiAt v i))
 
-/-- At most `n` sweeps of `hiSweep`, stopping when one changes nothing. -/
+/-- The maximum of the values `v.getD j potD` at the indices `js`, `0` for none. -/
+def DGraph.maxAt (v : Array Nat) : List Nat → Nat
+  | [] => 0
+  | j :: js => max (v.getD j potD) (maxAt v js)
+
+/-- `hiSweep` without lists, also telling whether it changed an entry (or `ch` held). -/
+def DGraph.hiSweepF (G : DGraph) : Nat → Array Nat → Bool → Array Nat × Bool
+  | 0, v, ch => (v, ch)
+  | i + 1, v, ch =>
+    let x := match G.kinds[i]? with
+      | some .halt => potD
+      | some (.read j0 j1) => (v.getD j0 potD + v.getD j1 potD + 1) / 2
+      | some (.choice js _) => maxAt v js
+      | none => potD
+    let ch := ch || match v[i]? with
+      | some y => y != x
+      | none => false
+    G.hiSweepF i (v.setIfInBounds i x) ch
+
+/-- At most `n` sweeps of `hiSweep`, stopping when one changes nothing (untrusted: `hiOk` checks
+the result). -/
 def DGraph.hiIter (G : DGraph) : Nat → Array Nat → Array Nat
   | 0, v => v
   | n + 1, v =>
-    let v' := G.hiSweep G.nodes.size v
-    if v' == v then v else G.hiIter n v'
+    match G.hiSweepF G.nodes.size v false with
+    | (v', true) => G.hiIter n v'
+    | (v', false) => v'
 
-/-- The successor indices of a node. -/
-def GKind.succs : GKind → List Nat
-  | .halt => []
-  | .read i j => [i, j]
-  | .choice js _ => js
+/-- Count each index below `N` among the successors of a node in `c`. -/
+@[inline] def GKind.countIn (N : Nat) (c : Array Nat) : GKind → Array Nat
+  | .halt => c
+  | .read i j =>
+    let c := if i < N then c.modify i (· + 1) else c
+    if j < N then c.modify j (· + 1) else c
+  | .choice js _ => js.foldl (init := c) fun c j => if j < N then c.modify j (· + 1) else c
 
-/-- The nodes that can reach `%` or an unknown node (untrusted: `hiOk` checks the result). -/
-def DGraph.reach (G : DGraph) : Array Bool := Id.run do
+/-- Count in `e` the edges into each node below `N` from the nodes `i, …, i + n - 1`. -/
+def DGraph.countGo (G : DGraph) (N : Nat) : Nat → Nat → Array Nat → Array Nat
+  | 0, _, e => e
+  | n + 1, i, e => G.countGo N n (i + 1) ((G.kinds.getD i .halt).countIn N e)
+
+/-- Running sums: add `e[j - 1]` to `e[j]` for `j = i, …, i + n - 1`. -/
+def sumsGo : Nat → Nat → Array Nat → Array Nat
+  | 0, _, e => e
+  | n + 1, j, e => sumsGo n (j + 1) (e.set! j (e.getD (j - 1) 0 + e.getD j 0))
+
+/-- Place `i` among the predecessors `p` of `j` (if `j < N`), just below `e[j]`, which moves
+down. -/
+@[inline] def placeOne (N i j : Nat) (e p : Array Nat) : Array Nat × Array Nat :=
+  if j < N then
+    let q := e.getD j 0 - 1
+    (e.set! j q, p.set! q i)
+  else (e, p)
+
+/-- `placeOne` at each node of a list. -/
+def placeList (N i : Nat) : List Nat → Array Nat → Array Nat → Array Nat × Array Nat
+  | [], e, p => (e, p)
+  | j :: js, e, p =>
+    let (e, p) := placeOne N i j e p
+    placeList N i js e p
+
+/-- `placeOne` at each successor of the nodes `i, …, i + n - 1`. -/
+def DGraph.placeGo (G : DGraph) (N : Nat) : Nat → Nat → Array Nat → Array Nat →
+    Array Nat × Array Nat
+  | 0, _, e, p => (e, p)
+  | n + 1, i, e, p =>
+    match G.kinds[i]? with
+    | some (.read j0 j1) =>
+      let (e, p) := placeOne N i j0 e p
+      let (e, p) := placeOne N i j1 e p
+      G.placeGo N n (i + 1) e p
+    | some (.choice js _) =>
+      let (e, p) := placeList N i js e p
+      G.placeGo N n (i + 1) e p
+    | _ => G.placeGo N n (i + 1) e p
+
+/-- Whether a node is `%` or has a successor past the end. -/
+def GKind.seed (N : Nat) : GKind → Bool
+  | .halt => true
+  | .read i j => N ≤ i || N ≤ j
+  | .choice js _ => js.any (N ≤ ·)
+
+/-- Mark and push the nodes `i, …, i + n - 1` that are `GKind.seed`. -/
+def DGraph.seedGo (G : DGraph) (N : Nat) : Nat → Nat → Array Bool → Array Nat →
+    Array Bool × Array Nat
+  | 0, _, mark, stack => (mark, stack)
+  | n + 1, i, mark, stack =>
+    if (G.kinds.getD i .halt).seed N then G.seedGo N n (i + 1) (mark.set! i true) (stack.push i)
+    else G.seedGo N n (i + 1) mark stack
+
+/-- Depth first: mark and push the unmarked `preds[k]` for `k < hi`, then pop the next node `j`
+and go on with its predecessors, `preds[e[j]], …, preds[e[j + 1] - 1]` (up to `E` for the last
+node). -/
+def DGraph.reachGo (e preds : Array Nat) (E : Nat) :
+    Nat → Nat → Nat → Array Bool → Array Nat → Array Bool
+  | 0, _, _, mark, _ => mark
+  | f + 1, k, hi, mark, stack =>
+    if k < hi then
+      let i := preds.getD k 0
+      if mark.getD i true then reachGo e preds E f (k + 1) hi mark stack
+      else reachGo e preds E f (k + 1) hi (mark.set! i true) (stack.push i)
+    else if stack.size = 0 then mark
+    else
+      let j := stack.getD (stack.size - 1) 0
+      reachGo e preds E f (e.getD j 0) (e.getD (j + 1) E) mark stack.pop
+
+/-- The nodes that can reach `%` or an unknown node (untrusted: `hiOk` checks the result). The
+predecessors of all nodes are in one array, those of `j` from `e[j]` on. -/
+def DGraph.reach (G : DGraph) : Array Bool :=
   let N := G.nodes.size
-  let mut preds : Array (List Nat) := Array.replicate N []
-  let mut mark : Array Bool := Array.replicate N false
-  let mut stack : List Nat := []
-  for i in [0:N] do
-    let k := G.kinds.getD i .halt
-    let seed := match k with
-      | .halt => true
-      | _ => k.succs.any (N ≤ ·)
-    if seed then
-      mark := mark.set! i true
-      stack := i :: stack
-    for j in k.succs do
-      if j < N then preds := preds.modify j (i :: ·)
-  for _ in [0:N + 1] do
-    match stack with
-    | [] => break
-    | j :: rest =>
-      stack := rest
-      for i in preds.getD j [] do
-        if !mark.getD i true then
-          mark := mark.set! i true
-          stack := i :: stack
-  return mark
+  let e := sumsGo (N - 1) 1 (G.countGo N N 0 (Array.replicate N 0))
+  let E := e.getD (N - 1) 0
+  let (e, preds) := G.placeGo N N 0 e (Array.replicate E 0)
+  let (mark, stack) := G.seedGo N N 0 (Array.replicate N false) (Array.emptyWithCapacity N)
+  reachGo e preds E (N + E + 2) 0 0 mark stack
 
 /-- The super-solution check: `hi ≥ potD` at `%`, `≥` each successor at a choice, and
 `2 · hi ≥` the sum of the two successors at a read, with unknown nodes at `potD`. -/
