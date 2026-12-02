@@ -115,9 +115,15 @@ out of budget at 64. Where that fails too, it runs `countU2`'s relational check 
 also keeps exact differences between registers (`u2Dead`, sound by `u2Dead_sound` from
 `deadFrom_sound` and `aDead_sound`).
 
-The kernel can evaluate both, so their certificates are checked by `decide +kernel`. The
-potential's table (below) is too slow for the kernel, so the certificates that use it rely on
-`native_decide`. Compiled code runs a hash-set version of the dead check, connected by the
+The kernel can evaluate `deadFrom`, so its certificates are checked by `decide +kernel`; it
+cannot reduce `aDead`, whose search keeps a `Std.HashSet`, nor the graphs of the data-mode bounds
+below (`bBuild`, a `Std.HashMap`), so the combined explorer's certificates rely on `native_decide`.
+Nor can it build the potential's table (below), but it can check a literal one
+(`Chaitin/U2/LitTables.lean`): `Ω_U2_bounds_kernel` takes the parts of the combined explorer that
+it can run (the text check, the dead check without `aDead` and the potential, whose table
+`potTablePacked` it checks to be a super-solution) and gives the plain explorer's lower bound with
+an upper bound close to the combined explorer's. `Ω_U2_bounds_kernel_36` in `KernelExamples`
+fixes 27 bits: `4312430100/2^36 ≤ Ω_U2 ≤ 4312430354/2^36`. Compiled code runs a hash-set version of the dead check, connected by the
 `@[csimp]` lemmas `closedFrom_eq_fast` and `deadFrom_eq_fast` (`Chaitin/U2/DeadFast.lean`). Both
 versions are the worklist search of `Chaitin/U2/ClosedSearch.lean`, generic over the type of
 abstract configurations.
