@@ -288,15 +288,35 @@ refreshed, commit included.
 in a cache, `DIR` (default `.lake/omega-cache`; `--cache none` turns it off). There is one file
 for the plan and one per slice, under a key line with the fuel, the thresholds, the depth, a hash
 of the frontier and the slice's range. The files
-are in a subdirectory per build of `omega`, named by the Lean version and a hash of the
-executable; the executable links in all the code, so a code change starts an empty cache. An
+are in a subdirectory per version of the code the values depend on (`codeKey` in
+`Chaitin/U2/Run.lean`): its name is the Lean version and a hash of the toolchain's commit and of
+the sources of `Chaitin/U2/Run.lean` and of every module it imports (the frontier, the plan, the
+slice values and the explorer), read when that module is built. Lake rebuilds it whenever one of
+those sources changes, so an edit to any of them starts an empty cache, while an edit elsewhere
+(the command tables and their help, `Study`, `Compare`, `Gap`) keeps it. An
 interrupted run resumes: a rerun reads the plan instead of measuring the frontier again, and
 computes only the missing slices. With `--seconds S` the run starts no slice after `S` seconds
 (except one, if it has started none), finishes the slices still running then, at most 3, and exits
 with 3, to be rerun. If a finished slice cannot be stored, the run finishes and stores the slices
 still running and exits with 1. A cached value is untrusted
 ([`TRUST.md`](TRUST.md#the-run-cache)). `ChaitinTest/U2/Cli.lean` checks that runs with a full
-and with a partial cache, and a run stopped by its budget then rerun, give the same tally.
+and with a partial cache, and a run stopped by its budget then rerun, give the same tally, and
+that the key covers exactly those modules.
+
+Several runs can share one cache, on one machine or on several that see the same directory. Before
+a run measures the plan or computes a slice, it creates a claim file beside the result (`.claim`,
+an exclusive create that fails if the file exists), and it removes the claim once the result is
+stored. A run skips the slices that others claimed, computes the rest, and then waits for the
+claimed ones, looking every 2 s, and reads them from the cache once they are stored; a run started
+while another measures the plan waits for that plan, so that both cut the jobs the same way. A run
+rewrites each claim it holds every minute. A claim that a waiting run sees unchanged for 10
+minutes, such as one left by a run that crashed, is taken over: removed, then claimed and
+computed. With `--seconds S` a run waits for no claimed slice once its budget is spent.
+
+`omega u2-cache-gc [--cache DIR] [--delete yes]` lists what no run of this code needs in the cache:
+the subdirectories of other code, and in this code's subdirectory the temporary and claim files
+older than 10 minutes. A subdirectory of other code that holds a younger claim or temporary file is
+in use by a run, and kept. It only lists them, unless given `--delete yes`.
 
 ## Chunked certificates
 

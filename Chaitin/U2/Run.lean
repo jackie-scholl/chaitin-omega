@@ -2,6 +2,8 @@ module
 
 public import Chaitin.U2.Frontier
 public import Chaitin.U2.ChunkGen
+meta import Lean.Elab.Command
+meta import Chaitin.Cli
 
 /-!
 The plan and the slice cache that `omega u2-run` and `omega u2-chunks-best` share, and the run.
@@ -16,11 +18,13 @@ plan without measuring the frontier again or cutting it differently.
 The cache is a directory of small text files: the plan, and one file per finished slice holding
 its `Tally` under a key line that names everything the value depends on: the fuel, the thresholds
 `E` and `Ed`, the depth, the frontier (its length and hash), the number of jobs, the slice's range,
-and the code (the subdirectory `codeId`). Each file ends with a check line, a hash of the rest
+and the code (the subdirectory `codeKey`, a hash of the sources of this module and of every module it
+imports, taken when it is built). Each file ends with a check line, a hash of the rest
 (`checkLine`), and the plan also states its frontier's length and hash and its number of jobs: a
 file that fails these checks, cut short or changed, is treated as missing, with a warning, and
 computed again. Each file is written through a temporary file of its own process, so that runs on
-the same cache do not collide. Untrusted: what is read from the cache is what a file says, and
+the same cache do not collide, and runs on the same cache split the plan and the slices between
+them with claim files (`Claims`). Untrusted: what is read from the cache is what a file says, and
 `u2-run` says so when it uses any.
 
 The run (`runSlices`) computes `u2RunSliced` (`Chaitin.U2.ParRun`) on the call `RunCall` of the
@@ -128,24 +132,46 @@ structure Cache where
   /-- The directory of this code's files. -/
   dir : System.FilePath
 
-/-- The identity of the code that computes the values: the Lean version and a hash of the running
-executable. `omega` is linked statically (the Lean runtime and the native code of every module),
-so a change to any code or to the toolchain changes its bytes, while the git revision misses
-uncommitted edits and is not known to the binary. -/
-def codeId : IO String := do
-  let bytes ← IO.FS.readBinFile (← IO.appPath)
-  return s!"lean-{Lean.versionString}-{hexOf (hash bytes).toNat}"
+/-- The name of the cache subdirectory of the code whose sources are `srcs` (each module's name and
+text): the Lean version, then a hash of the toolchain's commit and the sources. -/
+meta def codeKeyOf (srcs : List (String × String)) : String :=
+  s!"lean-{Lean.versionString}-{String.ofList (Nat.toDigits 16 (hash (Lean.githash, srcs)).toNat)}"
+
+/- The code that the cached values depend on is this module and the modules it imports: the
+frontier, the plan, the slice values and the run. This command reads their sources while this
+module is built and defines `codeModules` and `codeKey` from them. Lake rebuilds this module
+whenever one of them changes, so the key follows every edit to them, and to the toolchain; other
+modules (the command tables, `Study`, `Compare`, `Gap`) do not change it. It fails if a module of
+another package is imported, which the key would not cover. -/
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let root ← Chaitin.Cli.repoRoot (← getFileName)
+  let names := env.header.moduleNames.toList
+  let others := names.filter fun m => ![`Init, `Std, `Lean, `Chaitin].contains m.getRoot
+  unless others.isEmpty do
+    throwError "{env.mainModule} imports {others.take 5}, which the cache key does not cover"
+  let mods := ((names.filter (·.getRoot == `Chaitin)) ++ [env.mainModule]).map toString
+  let mods := mods.toArray.qsort (· < ·) |>.toList
+  let srcs ← mods.mapM fun m => do
+    let p := (root / System.mkFilePath (m.splitOn ".")).addExtension "lean"
+    return (m, ← IO.FS.readFile p)
+  elabCommand (← `(
+    /-- The modules whose sources `codeKey` hashes: `Chaitin.U2.Run` and what it imports. -/
+    def $(mkIdent `codeModules) : List String := $(quote mods)))
+  elabCommand (← `(
+    /-- The name of this code's cache subdirectory: the Lean version and a hash of the toolchain's
+    commit and of the sources of `codeModules` (`codeKeyOf`), computed when this module is
+    built. -/
+    def $(mkIdent `codeKey) : String := $(quote (codeKeyOf srcs))))
 
 /-- The default cache directory, under `.lake` (ignored by git). -/
 def defaultCache : String := ".lake/omega-cache"
 
 /-- The cache of `spec` (a directory, or `none` for no cache) for the code `code` (by default
-`codeId`). -/
-def openCache (spec : String) (code : Option String := none) : IO (Option Cache) := do
+`codeKey`, this code's). -/
+def openCache (spec : String) (code : String := codeKey) : IO (Option Cache) := do
   if spec == "none" then return none
-  let code ← match code with
-    | some c => pure c
-    | none => codeId
   let dir := (⟨spec⟩ : System.FilePath) / code
   IO.FS.createDirAll dir
   return some { dir }
@@ -185,15 +211,19 @@ def warnCache (p : System.FilePath) (why : String) : IO Unit := do
   IO.eprintln s!"warning: the cache file {p} {why}; computing it again"
 
 /-- The lines of the file at `p` after the line `key`, if it is a whole file of that key; a damaged
-or unreadable file is reported (`warnCache`) and treated as missing. -/
-def readKeyed (p : System.FilePath) (key : String) : IO (Option String) := do
+or unreadable file is treated as missing, and reported (`warnCache`) when `warn`. -/
+def readKeyed (p : System.FilePath) (key : String) (warn : Bool := true) : IO (Option String) := do
   unless ← p.pathExists do return none
   let s ← try IO.FS.readFile p
-    catch e => warnCache p s!"cannot be read ({e})"; return none
+    catch e =>
+      if warn then warnCache p s!"cannot be read ({e})"
+      return none
   match parseKeyed key s with
   | .ok body => return some body
   | .other => return none
-  | .damaged => warnCache p "is cut short or changed (its check line does not match)"; return none
+  | .damaged =>
+    if warn then warnCache p "is cut short or changed (its check line does not match)"
+    return none
 
 /-- Writes the cache file of the key `key` and the lines `body` to `p`, through a temporary file
 named after this process and the time, so that an interrupted write leaves no partial file and
@@ -207,6 +237,106 @@ def writeKeyed (p : System.FilePath) (key body : String) : IO Unit := do
     try IO.FS.removeFile tmp catch _ => pure ()
     let whole ← try pure (parseKeyed key (← IO.FS.readFile p) matches .ok _) catch _ => pure false
     unless whole do throw e
+
+/-! ### Claims
+
+Runs that share a cache split its work with claim files: before it measures a plan or computes a
+slice, a run creates the file's `.claim` beside it, which fails if the file exists (an exclusive
+create), and it removes the claim once the result is stored. A run skips what another run claimed,
+and once it has nothing else to do it looks every `pollMs` for the result. The run that holds a
+claim rewrites it every `beatMs`; a claim that a waiting run sees unchanged for `staleMs` of its
+own clock, which a crashed run's claim is, is taken over: removed and claimed again. Two runs that
+take over the same claim both compute the result, which is harmless: they store the same file. -/
+
+/-- The timing of the claims, in milliseconds. -/
+structure Claims where
+  /-- How often a run that waits for a result claimed by another run looks for it. -/
+  pollMs : Nat := 2000
+  /-- How often a run rewrites the claims it holds. -/
+  beatMs : Nat := 60000
+  /-- How long a claim must stay unchanged, to a run waiting for it, to be taken over. -/
+  staleMs : Nat := 600000
+
+/-- The claim file of the cache file `p`. -/
+def claimPath (p : System.FilePath) : System.FilePath := p.withExtension "claim"
+
+/-- The text of a claim of this run, at its beat `beat`: the process, the host and the beat. -/
+def claimText (beat : Nat) : IO String := do
+  let host := (← IO.getEnv "HOSTNAME").getD ((← IO.getEnv "HOST").getD "unknown")
+  return s!"pid {← IO.Process.getPID} host {host} beat {beat}\n"
+
+/-- Creates the claim `q`, unless it exists: whether this run holds it now. -/
+def tryClaim (q : System.FilePath) : IO Bool := do
+  try
+    let h ← IO.FS.Handle.mk q .writeNew
+    h.putStr (← claimText 0)
+    h.flush
+    return true
+  catch e =>
+    match e with
+    | .alreadyExists .. => return false
+    | e => throw e
+
+/-- Removes the claim `q`, if it is still there. -/
+def release (q : System.FilePath) : IO Unit :=
+  try IO.FS.removeFile q catch _ => pure ()
+
+/-- The text of the claim `q`, or `none` if there is none. -/
+def claimOf (q : System.FilePath) : IO (Option String) :=
+  try return some (← IO.FS.readFile q) catch _ => return none
+
+/-- The claims that a waiting run has seen, by slice: for each, its text and when (monotonic ms)
+the run first saw that text. -/
+abbrev Seen := Std.HashMap Nat (String × Nat)
+
+/-- `seen` after seeing the claim `i` with the text `s` at `now`, and whether it is stale: its
+text unchanged for `staleMs`. -/
+def Seen.see (seen : Seen) (i : Nat) (s : String) (now staleMs : Nat) : Seen × Bool :=
+  match seen[i]? with
+  | some (s', t) => if s' == s then (seen, now - t ≥ staleMs) else (seen.insert i (s, now), staleMs == 0)
+  | none => (seen.insert i (s, now), staleMs == 0)
+
+/-- A task that rewrites a claim every `beatMs` until it is stopped. -/
+structure Beat where
+  /-- Set to stop the task. -/
+  stop : IO.Ref Bool
+  /-- The task. -/
+  task : Task (Except IO.Error Unit)
+
+/-- Starts the beat of the claim `q`. -/
+def startBeat (q : System.FilePath) (cl : Claims) : IO Beat := do
+  let stop ← IO.mkRef false
+  let task ← IO.asTask (prio := .dedicated) do
+    let mut n := 0
+    let mut last ← IO.monoMsNow
+    repeat
+      if ← stop.get then break
+      IO.sleep 50
+      if (← IO.monoMsNow) - last ≥ cl.beatMs then
+        n := n + 1
+        last ← IO.monoMsNow
+        try IO.FS.writeFile q (← claimText n) catch _ => pure ()
+  return { stop, task }
+
+/-- Stops the beat and waits for its task, so that it no longer writes the claim. -/
+def Beat.finish (b : Beat) : IO Unit := do
+  b.stop.set true
+  discard <| IO.wait b.task
+
+/-- Runs `act` while holding the claim `q`, with its beat, and then releases the claim. -/
+def withClaim {α : Type} (q : System.FilePath) (cl : Claims) (act : IO α) : IO α := do
+  let b ← startBeat q cl
+  try act finally
+    b.finish
+    release q
+
+/-- A task that ends after `ms` milliseconds, or soon after it is cancelled. -/
+def timer (ms : Nat) : IO (Task (Except IO.Error Unit)) :=
+  IO.asTask (prio := .dedicated) do
+    let start ← IO.monoMsNow
+    repeat
+      if (← IO.checkCanceled) || (← IO.monoMsNow) - start ≥ ms then break
+      IO.sleep 20
 
 /-- The key line of the plan of the settings `m`. -/
 def planKey (m : ChunkCert) : String :=
@@ -257,25 +387,55 @@ def checkPlan (m : ChunkCert) (p : Plan) : Bool :=
   let njobs := (u2Jobs p.splits m.R).length
   p.costs.size == njobs && Tiles p.cuts.toList 0 njobs
 
+/-- The plan of `m` that the cache keeps, if it holds a whole one that fits `m`; a bad one is
+reported when `warn`. -/
+def readPlan (c : Cache) (m : ChunkCert) (warn verbose : Bool) : IO (Option Plan) := do
+  let some s ← readKeyed (planPath c m) (planKey m) warn | return none
+  match parsePlan s with
+  | some p =>
+    if checkPlan m p then
+      if verbose then
+        IO.println s!"the plan from the cache: the frontier for the share {p.share}, {p.cuts.size} slices"
+      return some p
+    if warn then
+      warnCache (planPath c m) "has costs or a cut that do not match the jobs of its frontier"
+  | none => if warn then warnCache (planPath c m) "does not state its frontier's length, hash and jobs"
+  return none
+
 /-- The plan of `m`: the one the cache keeps, or else `planSlices`, then kept in the cache, so
 that a rerun neither measures the frontier again nor cuts it differently. Also whether the cache
-gave it. A plan from the cache is untrusted like a slice value: `u2-run` says so. -/
-def obtainPlan (m : ChunkCert) (cache : Option Cache) (verbose : Bool := true) :
-    IO (Option Plan × Bool) := do
+gave it. A plan from the cache is untrusted like a slice value: `u2-run` says so. With a cache, the
+run that measures the plan claims it, and the others wait for it (`Claims`), so that runs started
+together on one cache share one plan even when its number of slices comes from a timing. -/
+def obtainPlan (m : ChunkCert) (cache : Option Cache) (verbose : Bool := true)
+    (cl : Claims := {}) : IO (Option Plan × Bool) := do
   let some c := cache | return (← planSlices m verbose, false)
-  if let some s ← readKeyed (planPath c m) (planKey m) then
-    match parsePlan s with
-    | some p =>
-      if checkPlan m p then
-        if verbose then
-          IO.println s!"the plan from the cache: the frontier for the share {p.share}, {p.cuts.size} slices"
-        return (some p, true)
-      warnCache (planPath c m) "has costs or a cut that do not match the jobs of its frontier"
-    | none => warnCache (planPath c m) "does not state its frontier's length, hash and jobs"
-  let p ← planSlices m verbose
-  if let some p := p then
-    writeKeyed (planPath c m) (planKey m) (planText p)
-  return (p, false)
+  let q := claimPath (planPath c m)
+  let mut seen : Seen := {}
+  let mut told := false
+  repeat
+    if let some p ← readPlan c m false verbose then return (some p, true)
+    if ← tryClaim q then
+      return ← withClaim q cl do
+        -- Read again: another run may have stored the plan and released its claim meanwhile.
+        if let some p ← readPlan c m true verbose then return (some p, true)
+        let p ← planSlices m verbose
+        if let some p := p then
+          writeKeyed (planPath c m) (planKey m) (planText p)
+        return (p, false)
+    let some s ← claimOf q | continue
+    let (seen', stale) := seen.see 0 s (← IO.monoMsNow) cl.staleMs
+    seen := seen'
+    if stale then
+      IO.eprintln s!"warning: the claim {q} has not changed for {cl.staleMs / 1000} s; taking it over"
+      release q
+      seen := {}
+      continue
+    unless told do
+      IO.eprintln s!"waiting for the plan that another run is measuring (its claim {q})"
+      told := true
+    IO.sleep cl.pollMs.toUInt32
+  return (← planSlices m verbose, false)
 
 /-- The key line of the slice `(a, n)` of the jobs of `splits` with the settings `m`. -/
 def sliceKey (m : ChunkCert) (splits : List (List Nat)) (njobs a n : Nat) : String :=
@@ -285,13 +445,16 @@ def sliceKey (m : ChunkCert) (splits : List (List Nat)) (njobs a n : Nat) : Stri
 def slicePath (c : Cache) (R : Nat) (key : String) : System.FilePath :=
   c.dir / s!"slice-R{R}-{hexOf (hash key).toNat}.txt"
 
-/-- The tally of the slice with the key `key` in the cache, if it holds one. -/
-def readSlice (c : Cache) (R : Nat) (key : String) : IO (Option Tally) := do
+/-- The tally of the slice with the key `key` in the cache, if it holds one; a bad file is reported
+when `warn`. -/
+def readSlice (c : Cache) (R : Nat) (key : String) (warn : Bool := true) : IO (Option Tally) := do
   let p := slicePath c R key
-  let some s ← readKeyed p key | return none
+  let some s ← readKeyed p key warn | return none
   match natsOf (s.dropSuffix "\n").toString with
   | some [h, u, x, l, d, tn, dn] => return some ⟨h, u, x, l, d, tn, dn⟩
-  | _ => warnCache p "does not hold a tally"; return none
+  | _ =>
+    if warn then warnCache p "does not hold a tally"
+    return none
 
 /-- Stores the tally `x` of the slice with the key `key`. -/
 def writeSlice (c : Cache) (R : Nat) (key : String) (x : Tally) : IO Unit :=
@@ -303,6 +466,37 @@ holds. -/
 def cachedSlices (m : ChunkCert) (c : Cache) (splits : List (List Nat)) (njobs : Nat)
     (cuts : Array (Nat × Nat)) : IO (Array (Option Tally)) :=
   cuts.mapM fun (a, n) => readSlice c m.R (sliceKey m splits njobs a n)
+
+/-- What a look at the slices that other runs claimed found. -/
+structure Polled where
+  /-- The slices stored meanwhile, with their tallies. -/
+  done : List (Nat × Tally) := []
+  /-- The slices whose claim is gone, or was stale and is removed: to claim and compute. -/
+  free : List Nat := []
+  /-- The slices still claimed. -/
+  wait : List Nat := []
+  /-- The claims seen. -/
+  seen : Seen
+
+/-- Looks at the slices `awaited`, claimed by other runs: slice `i` has the key `key i`. -/
+def pollClaims (c : Cache) (R : Nat) (key : Nat → String) (awaited : List Nat) (seen : Seen)
+    (cl : Claims) : IO Polled := do
+  let mut out : Polled := { seen }
+  for i in awaited do
+    if let some x ← readSlice c R (key i) false then
+      out := { out with done := out.done ++ [(i, x)], seen := out.seen.erase i }
+      continue
+    let q := claimPath (slicePath c R (key i))
+    match ← claimOf q with
+    | none => out := { out with free := out.free ++ [i], seen := out.seen.erase i }
+    | some s =>
+      let (seen, stale) := out.seen.see i s (← IO.monoMsNow) cl.staleMs
+      if stale then
+        IO.eprintln s!"warning: the claim {q} has not changed for {cl.staleMs / 1000} s; taking the slice over"
+        release q
+        out := { out with free := out.free ++ [i], seen := seen.erase i }
+      else out := { out with wait := out.wait ++ [i], seen }
+  return out
 
 /-! ### The run -/
 
@@ -350,19 +544,25 @@ With `deadline` (monotonic ms), it starts no slice after it, except one when it 
 so that each run makes progress; the slices still running then, at most `inFlight`, are finished
 and stored, and it stops (`RunEnd.stopped`) without summing. If storing a slice fails, it starts no
 more slices, finishes and stores the ones running, and then throws the first error. `progress`
-prints the slices done. -/
+prints the slices done.
+
+With a cache, it claims each slice before computing it (`Claims`): a slice that another run
+claimed is skipped, and looked for every `cl.pollMs` until that run stores it, which counts as
+read from the cache, or its claim goes away or is stale, and then it is claimed and computed here.
+With the deadline past, it waits for no claimed slice. -/
 def runSlices (k : RunCall) (cache : Option Cache) (progress : Bool)
-    (deadline : Option Nat := none) : IO (RunEnd × Nat × Nat) := do
+    (deadline : Option Nat := none) (cl : Claims := {}) : IO (RunEnd × Nat × Nat) := do
   let E := u2Thresh k.R k.t
   let Ed := u2Thresh k.R k.td
   let jobs := u2Jobs k.splits k.R
   let njobs := jobs.length
   let cuts := k.cuts.toArray
   unless Tiles k.cuts 0 njobs do throw (IO.userError "the slices do not cut the jobs")
+  let key (i : Nat) := sliceKey k.toChunkCert k.splits njobs cuts[i]!.1 cuts[i]!.2
   let read ← match cache with
     | some c => cachedSlices k.toChunkCert c k.splits njobs cuts
     | none => pure (cuts.map fun _ => none)
-  let cached := (read.filter (·.isSome)).size
+  let mut cached := (read.filter (·.isSome)).size
   let total := cuts.size
   if progress && cached > 0 then
     IO.println s!"{cached} of {total} slices from the cache"
@@ -372,30 +572,94 @@ def runSlices (k : RunCall) (cache : Option Cache) (progress : Bool)
   let mut running : List (Nat × Task Tally) := []
   let mut started := 0
   let mut err : Option IO.Error := none
-  repeat
-    while running.length < inFlight && err.isNone do
-      let i :: rest := todo | break
-      if let some d := deadline then
-        if started > 0 && (← IO.monoMsNow) ≥ d then break
-      let (a, n) := cuts[i]!
-      let t := Task.spawn (prio := .dedicated) fun _ => u2SliceValueOf k.fuel E Ed jobs a n
-      running := running ++ [(i, t)]
-      todo := rest
-      started := started + 1
-    let r :: rs := running | break
-    let (i, x) ← IO.waitAny ((r :: rs).map fun (i, t) => t.map (sync := true) fun x => (i, x))
-      (by simp)
-    running := running.filter (·.1 != i)
-    vals := vals.set! i (some x)
-    if let some c := cache then
-      let (a, n) := cuts[i]!
-      try writeSlice c k.R (sliceKey k.toChunkCert k.splits njobs a n) x
-      catch e =>
-        IO.eprintln s!"error: slice {i} is done but not stored in the cache: {e}"
-        if err.isNone then err := some e
-    if progress then
-      IO.println s!"  slice {i} done: {(vals.filter (·.isSome)).size} of {total}"
-      (← IO.getStdout).flush
+  let mut awaited : List Nat := []
+  let mut seen : Seen := {}
+  let mut told := false
+  let mut tick : Option (Task (Except IO.Error Unit)) := none
+  let beats ← IO.mkRef ([] : List (Nat × Beat))
+  try
+    repeat
+      while running.length < inFlight && err.isNone do
+        let i :: rest := todo | break
+        if let some d := deadline then
+          if started > 0 && (← IO.monoMsNow) ≥ d then break
+        todo := rest
+        if let some c := cache then
+          let q := claimPath (slicePath c k.R (key i))
+          unless ← tryClaim q do
+            awaited := awaited ++ [i]
+            continue
+          -- Read again: another run may have stored the slice and released its claim meanwhile.
+          if let some x ← readSlice c k.R (key i) false then
+            release q
+            vals := vals.set! i (some x)
+            cached := cached + 1
+            continue
+          let b ← startBeat q cl
+          beats.modify ((i, b) :: ·)
+        let (a, n) := cuts[i]!
+        let t := Task.spawn (prio := .dedicated) fun _ => u2SliceValueOf k.fuel E Ed jobs a n
+        running := running ++ [(i, t)]
+        started := started + 1
+      let some c := cache | do
+        -- No cache: wait for the next slice.
+        let r :: rs := running | break
+        let (i, x) ← IO.waitAny ((r :: rs).map fun (i, t) => t.map (sync := true) fun x => (i, x))
+          (by simp)
+        running := running.filter (·.1 != i)
+        vals := vals.set! i (some x)
+        if progress then
+          IO.println s!"  slice {i} done: {(vals.filter (·.isSome)).size} of {total}"
+          (← IO.getStdout).flush
+      let now ← IO.monoMsNow
+      let past := deadline.any (now ≥ ·)
+      if running.isEmpty && (awaited.isEmpty || err.isSome || past) then break
+      if progress && !told && running.isEmpty then
+        IO.println s!"  waiting for {awaited.length} slices that other runs claimed"
+        (← IO.getStdout).flush
+        told := true
+      -- The next slice done here, or `none` when it is time to look at the claimed slices.
+      let t ← match tick with
+        | some t => if ← IO.hasFinished t then timer cl.pollMs else pure t
+        | none => timer cl.pollMs
+      tick := some t
+      let wake := t.map (sync := true) fun _ => (none : Option (Nat × Tally))
+      let next ← IO.waitAny
+        (running.map (fun (i, t) => t.map (sync := true) fun x => some (i, x)) ++ [wake])
+        (by simp)
+      match next with
+      | some (i, x) =>
+        running := running.filter (·.1 != i)
+        vals := vals.set! i (some x)
+        let q := claimPath (slicePath c k.R (key i))
+        for (j, b) in ← beats.get do
+          if j == i then b.finish
+        beats.modify (·.filter (·.1 != i))
+        try writeSlice c k.R (key i) x
+        catch e =>
+          IO.eprintln s!"error: slice {i} is done but not stored in the cache: {e}"
+          if err.isNone then err := some e
+        release q
+        if progress then
+          IO.println s!"  slice {i} done: {(vals.filter (·.isSome)).size} of {total}"
+          (← IO.getStdout).flush
+      | none =>
+        tick := none
+        let p ← pollClaims c k.R key awaited seen cl
+        seen := p.seen
+        awaited := p.wait
+        todo := p.free ++ todo
+        for (i, x) in p.done do
+          vals := vals.set! i (some x)
+          cached := cached + 1
+          if progress then
+            IO.println s!"  slice {i} stored by another run: {(vals.filter (·.isSome)).size} of {total}"
+            (← IO.getStdout).flush
+  finally
+    if let some t := tick then IO.cancel t
+    for (i, b) in ← beats.get do
+      b.finish
+      if let some c := cache then release (claimPath (slicePath c k.R (key i)))
   if let some e := err then throw e
   let some vs := vals.mapM id | return (.stopped (vals.filter (·.isSome)).size total, cached, started)
   let some x := u2RunSlicedOf jobs k.cuts vs.toList
