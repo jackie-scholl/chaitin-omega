@@ -1,6 +1,8 @@
 module
 
 public import Chaitin.U2.Cli
+public import Chaitin.U2.EqMax
+public import Chaitin.U2.SureHalt
 
 /-!
 # `omega u2-compare`: two job values on one random sample
@@ -71,6 +73,12 @@ structure Variant where
   expand : Expand := .width
   /-- The lower bound inside `=` at the open leaves (`EqLook.leafLo`). -/
   eq : EqLook := eqDefault
+  /-- Where an expanded node keeps its own lower charge (`exploreTextSM`), if anywhere. -/
+  eqmax : Option MaxAt := none
+  /-- `chargerSure` with the slack `2^k`, if `some k`. -/
+  sure : Option Nat := none
+  /-- `chargerSure` only for programs whose text leaves at least this many bits. -/
+  sgate : Nat := 24
 
 /-- The named configurations: name, what it changes, and the change. -/
 def variants : List (String × String × (Variant → Variant)) := [
@@ -88,7 +96,13 @@ def variants : List (String × String × (Variant → Variant)) := [
     fun c => { c with expand := .pot }),
   ("norel", "no relational dead check aDead where deadFrom fails",
     fun c => { c with rel := false }),
-  ("noeq", "no lower bound inside = (eqlook=0)", fun c => { c with eq.depth := 0 })]
+  ("noeq", "no lower bound inside = (eqlook=0)", fun c => { c with eq.depth := 0 }),
+  ("eqmax", "an expanded node inside = keeps its own lower charge (eqlook's depth) if its children's sum is less",
+    fun c => { c with eqmax := some (.eq c.eq.depth) }),
+  ("maxall", "every expanded node keeps its own lower charge if its children's sum is less",
+    fun c => { c with eqmax := some (.all c.eq.depth) }),
+  ("sure", "a data charge within 2^8 of potD below is potD where sureCheck holds",
+    fun c => { c with sure := some 8 })]
 
 /-- The knobs `key=value`. -/
 def knobs : List (String × String × (Variant → Nat → Variant)) := [
@@ -108,7 +122,13 @@ def knobs : List (String × String × (Variant → Nat → Variant)) := [
   ("eqlook", "lower bound inside = over its completions of at most this many symbols (0: off)",
     fun c v => { c with eq.depth := v }),
   ("eqmin", "eqlook: only at open leaves of upper charge at least E / 2^eqmin",
-    fun c v => { c with eq.min := v })]
+    fun c v => { c with eq.min := v }),
+  ("eqmax", "eqmax with the expanded node's charge over at most this many symbols",
+    fun c v => { c with eqmax := some (.eq v) }),
+  ("sure", "sureCheck where a data charge is within 2^sure of potD below",
+    fun c v => { c with sure := some v }),
+  ("sgate", "sure: only for programs whose text leaves at least this many bits",
+    fun c v => { c with sgate := v })]
 
 /-- The variant named by `s`: its named variants and knobs applied in order to the default. -/
 def parseVariant (s : String) : Except String Variant := do
@@ -129,7 +149,7 @@ def parseVariant (s : String) : Except String Variant := do
 /-- The settings of `c`, in one line. -/
 def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap}{if c.dretry then s!" then {deadRetryCap}" else ""} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, expansion by {match c.expand with | .pot => "pot" | .width => "width"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}" else "off"}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap}{if c.dretry then s!" then {deadRetryCap}" else ""} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, expansion by {match c.expand with | .pot => "pot" | .width => "width"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}" else "off"}{match c.eqmax with | some (.eq d) => s!", expanded nodes inside = keep their lower charge over {d} symbols" | some (.all d) => s!", expanded nodes keep their lower charge over {d} symbols" | none => ""}{match c.sure with | some k => s!", sureCheck within 2^{k}" | none => ""}"
 
 /-- The dead check of `c`: `deadWith` with its knobs. -/
 def Variant.deadCheck (c : Variant) : DeadCheck :=
@@ -159,9 +179,15 @@ shared among siblings (`jobValS`) or not (`jobValQ`). -/
 def Variant.val (c : Variant) (R : Nat) (j : Job) : Tally :=
   let E := u2Thresh R (c.t.getD R)
   let Ed := u2Thresh R c.td
+  let ch := match c.sure with
+    | some k => chargerSure c.db (fun P => decide (P.textBits + c.sgate ≤ R)) (2 ^ k)
+    | none => chargerTable c.db
   if c.data then
-    if c.share && c.low then jobValS (c.parts (chargerTable c.db)) slTable c.db c.eq c.fuel E Ed j
-    else valWith c (chargerTable c.db) E Ed j
+    if c.share && c.low then
+      match c.eqmax with
+      | some mx => jobValSM mx (c.parts ch) slTable c.db c.eq c.fuel E Ed j
+      | none => jobValS (c.parts ch) slTable c.db c.eq c.fuel E Ed j
+    else valWith c ch E Ed j
   else valWith c Charger.full E Ed j
 
 /-! ### Estimates -/
