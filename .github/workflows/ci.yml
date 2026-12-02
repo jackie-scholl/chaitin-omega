@@ -11,12 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Installs elan and the toolchain of `lean-toolchain` and fetches Mathlib's cache
       # (`lake exe cache get`). The build, the tests and the lint are the steps below, which also
       # fail on warnings.
-      - uses: leanprover/lean-action@v1.6.2
+      - uses: leanprover/lean-action@v1.7.1
         with:
           use-mathlib-cache: true
           use-github-cache: true
