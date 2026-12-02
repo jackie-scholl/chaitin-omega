@@ -427,16 +427,16 @@ def study (R every seed extra msample slices : Nat) (cache : String) : IO UInt32
   return 0
 
 /-- `u2-study-time`: the times of the jobs of `u2-run R` on the hardware threads, under the job
-value `u2JobVal` (`cfg = jobval`) or a configuration of `u2-compare`. -/
+value `u2JobVal` (`cfg = jobval`, another name of `u2-compare`'s `default`) or a configuration of
+`u2-compare`. -/
 def studyTime (R : Nat) (cfg : String) (every seed slices : Nat) (cache : String) :
     IO UInt32 := do
   let every := max 1 every
   let jobs ← pick R every seed slices cache
   let k ← Run.hwThreads
-  let val ← if cfg == "jobval" then pure (u2JobVal 1000 (u2Thresh R R) (u2Thresh R 0))
-    else match Compare.parseVariant cfg with
-      | .ok c => pure (c.val R)
-      | .error e => IO.eprintln e; return 2
+  let val ← match Compare.parseVariant (if cfg == "jobval" then "default" else cfg) with
+    | .ok c => pure (c.val R)
+    | .error e => IO.eprintln e; return 2
   let t0 ← IO.monoMsNow
   let (out, going) ← pool k jobs (fun j => val (freshJob j)) (·.halt == 0) (t0 + 165000)
     (t0 + 170000)
