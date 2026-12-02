@@ -312,8 +312,10 @@ not a result.
   is real halting mass (`Chaitin/U2/Study.lean`).
 * `omega u2-gap R [t] [td] [top] [file] [--slices k] [--cache DIR]` lists the leaves of the jobs
   of `u2-run R t td` whose charges differ: the ones that make up the gap. It uses the same
-  frontier, from the same plan. It lists the widest, and groups them by kind, by bits left, by
-  text prefix, by program and by program length; with `file`, it writes all of them as TSV. It
+  frontier, from the same plan. It lists the widest, and the data leaves widest for their
+  weight, and groups them by kind, by bits left, by text prefix, by program and by program
+  length; with `file`, it writes all of them as TSV, with the parser mode, the registers, the
+  charges per unit of weight and whether the leaf stopped at the threshold or at the depth. It
   checks that their tally is the run's and that their widths add up to the gap
   (`Chaitin/U2/Gap.lean`).
 * `omega u2-study-time R [cfg] [every] [seed]` times the jobs of `u2-run R` under `u2JobVal`

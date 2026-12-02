@@ -2,6 +2,7 @@ module
 
 public import Chaitin.U2.Observe
 public import Chaitin.U2.ParRun
+public import Chaitin.U2.Render
 public import Chaitin.U2.Run
 
 /-!
@@ -13,11 +14,13 @@ fuel 1000) with the observer walk `u2JobO`, which is the job value `u2JobVal` it
 (`Chaitin.U2.u2JobO_tally`), and keeps every leaf whose charges differ: open text, data leaves (no
 bits left, or not split), runs still going with all their data read, and undecided runs. The
 width `hi − lo` of a leaf is its share of the gap: the widths sum to `hiS − loS` of the run's
-tally, which `u2-run` rounds to its gap. It prints the `top` widest leaves, the `top` complete
-programs with the widest data leaves, the programs' widths by text length and the widths by kind,
-checks that the leaves add up to the tally `u2RunValue` of that frontier, whose weights are those
-of `u2-run` (exiting with 1 if not), and with `file` writes every leaf as TSV. Untrusted: a
-diagnostic, not a proof.
+tally, which `u2-run` rounds to its gap. It prints the `top` widest leaves, the `top` data leaves
+widest for their weight (which shows the intervals that stay wide, such as `[1/2, 1]`), the `top`
+complete programs with the widest data leaves, the programs' widths by text length and the widths
+by kind, checks that the leaves add up to the tally `u2RunValue` of that frontier, whose weights
+are those of `u2-run` (exiting with 1 if not), and with `file` writes every leaf as TSV
+(`tsvHeader`: the columns up to `text` first, then the parser mode, the registers, the charges per
+unit of weight and where the leaf stopped, `Rec.stop`). Untrusted: a diagnostic, not a proof.
 -/
 
 @[expose] public section
@@ -60,7 +63,8 @@ def Kind.name : Kind → String
   | .undec => "undecided run, full weight"
 
 /-- A leaf: its kind, text (last symbol first), data bits (last first), bits left and charges, in
-units of `2^{-R} / potD`. -/
+units of `2^{-R} / potD`, and the parser mode and the registers at it (`.data []` and the
+program's registers past the text). -/
 structure Rec where
   /-- The kind. -/
   kind : Kind
@@ -74,18 +78,45 @@ structure Rec where
   lo : Nat
   /-- The upper charge. -/
   hi : Nat
+  /-- The parser mode. -/
+  mode : Mode := .data []
+  /-- The registers. -/
+  nregs : Nat := 0
   deriving Inhabited
 
 /-- The width of a leaf. -/
 def Rec.width (r : Rec) : Nat := r.hi - r.lo
 
+/-- A leaf's charges per unit of its weight `2^bits` (in units of `1 / potD`): for open text,
+`leafLo` and `pot`; for data leaves, the data bounds; for undecided runs, `0` and `potD`. -/
+def Rec.perUnit (r : Rec) : Nat × Nat := (r.lo / 2 ^ r.bits, r.hi / 2 ^ r.bits)
+
+/-- Where a leaf stopped: open text at the threshold (4 bits left or more) or at the depth (fewer
+than 4, no symbol fits), a data leaf at the depth (no bits left), as narrow (its bounds at most one
+unit apart) or at the data threshold, a run at the fuel. -/
+def Rec.stop (r : Rec) : String :=
+  match r.kind with
+  | .text => if r.bits ≥ 4 then "threshold" else "depth"
+  | .zero => "depth"
+  | .cut => if r.perUnit.2 ≤ r.perUnit.1 + 1 then "narrow" else "threshold"
+  | .run | .undec => "fuel"
+
+/-- A data leaf (no bits left, not split, or a run charged by `dataBound`). -/
+def Rec.isData (r : Rec) : Bool := r.kind == .zero || r.kind == .cut || r.kind == .run
+
+/-- `x` is wider than `y` for its weight, or as wide and wider. -/
+def Rec.relGt (x y : Rec) : Bool :=
+  let a := x.width * 2 ^ y.bits
+  let b := y.width * 2 ^ x.bits
+  a > b || (a == b && x.width > y.width)
+
 /-- The leaf of an event, if it is one with charges. -/
 def leafOf : Ev → Option Rec
-  | .text c _ _ lo hi => some ⟨.text, c.rpath, c.rdata, c.bits, lo, hi⟩
-  | .data c _ k lo hi =>
+  | .text c s _ lo hi => some ⟨.text, c.rpath, c.rdata, c.bits, lo, hi, s.mode, s.nregs⟩
+  | .data c P k lo hi =>
     some ⟨match k with | .zero => .zero | .cut => .cut | .run => .run, c.rpath, c.rdata, c.bits,
-      lo, hi⟩
-  | .undec c _ w => some ⟨.undec, c.rpath, c.rdata, c.bits, 0, potD * w⟩
+      lo, hi, .data [], P.nregs⟩
+  | .undec c P w => some ⟨.undec, c.rpath, c.rdata, c.bits, 0, potD * w, .data [], P.nregs⟩
   | _ => none
 
 /-- What the walk of one job collects. -/
@@ -124,6 +155,8 @@ structure JobGap where
   recs : Array Rec
   /-- The widest leaves. -/
   top : Array Rec
+  /-- The data leaves widest for their weight (`Rec.relGt`). -/
+  topRel : Array Rec
   /-- The programs with the widest leaves. -/
   progs : Array (List Nat × Nat × Nat)
   /-- Per text length in symbols: the programs with a positive width and their width. -/
@@ -163,10 +196,11 @@ def gapJob (R t td fuel top : Nat) (keep : Bool) (j : Job) : JobGap :=
       let p := r.rpath.reverse.take L
       m.insert p (m.getD p 0 + r.width)
   let top' := (a.recs.qsort fun x y => x.width > y.width).extract 0 top
+  let topRel := ((a.recs.filter (·.isData)).qsort Rec.relGt).extract 0 top
   let wide := a.progs.filter (·.2.1 > 0)
   let progs := (wide.qsort fun x y => x.2.1 > y.2.1).extract 0 top
   let progsByLen := wide.foldl (init := #[]) fun k (p, w, _) => addAt k p.length (1, w)
-  { recs := if keep then a.recs else #[], top := top', progs, progsByLen, byKind, byBits,
+  { recs := if keep then a.recs else #[], top := top', topRel, progs, progsByLen, byKind, byBits,
     byPrefix, tally := a.tally, neg := a.neg }
 
 /-- The text of the symbols `p`, first first. -/
@@ -182,9 +216,29 @@ def dataOf (rd : List Bool) : String := String.ofList (rd.reverse.map fun b => i
 /-- `x` in units of `2^{-R}` from units of `2^{-R} / potD`. -/
 def u (x : Nat) : Float := x.toFloat / potD.toFloat
 
+/-- The symbol of the instruction. -/
+def opChar : Op → Char
+  | .eq => '=' | .set => '&' | .add => '+' | .read => '!'
+
+/-- A parser mode: the instruction in progress with `R` for each finished operand and the token
+in progress (`·` none, a name, `0`, or `1…` for a constant), `idle` or `data`. -/
+def modeKey : Mode → String
+  | .idle => "idle"
+  | .data _ => "data"
+  | .ops op args tok =>
+    let t := match tok with
+      | .none => "·"
+      | .name v => Text.toString ((nameDigits v).map letterCode)
+      | .num _ z => if z then "0" else "1…"
+    String.ofList [opChar op] ++ String.join (args.map fun _ => "R,") ++ t
+
+/-- The columns of the TSV. -/
+def tsvHeader : String :=
+  "kind\twidth\tlo\thi\tbits_left\tdata\ttext\tmode\tregs\tpot\tlower\tstop"
+
 /-- The TSV line of a leaf. -/
 def Rec.tsv (r : Rec) : String :=
-  s!"{r.kind.tag}\t{r.width}\t{r.lo}\t{r.hi}\t{r.bits}\t{dataOf r.rdata}\t{textOf r.rpath}"
+  s!"{r.kind.tag}\t{r.width}\t{r.lo}\t{r.hi}\t{r.bits}\t{dataOf r.rdata}\t{textOf r.rpath}\t{modeKey r.mode}\t{r.nregs}\t{r.perUnit.2}\t{r.perUnit.1}\t{r.stop}"
 
 /-- `u2-gap`: see the module docstring. -/
 def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : IO UInt32 := do
@@ -236,6 +290,12 @@ def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : 
   for r in tops.extract 0 top do
     let d := if r.rdata.isEmpty then "" else s!" [{dataOf r.rdata}]"
     IO.println s!"  {pad 10 (fmtF (u r.width) 1)} {pad 6 (pct r.width.toFloat total.toFloat)} {pad 7 r.kind.tag} {pad 3 (toString r.bits)} {pad 10 (fmtF (u r.lo) 1)} {pad 10 (fmtF (u r.hi) 1)}  {textOf r.rpath}{d}"
+  let rel := (res.flatMap (·.topRel)).qsort Rec.relGt
+  IO.println s!"the {top} data leaves widest for their weight 2^bits: width / weight (units 1/{potD}), lower / weight, upper / weight (units 1), width (units 2^-{R} / {potD}), kind, stop, bits left, text [data bits]"
+  for r in rel.extract 0 top do
+    let f (x : Nat) := fmtF (x.toFloat / potD.toFloat) 6
+    let (l, h) := r.perUnit
+    IO.println s!"  {pad 10 (toString (h - l))} {pad 8 (f l)} {pad 8 (f h)} {pad 16 (toString r.width)} {pad 7 r.kind.tag} {pad 9 r.stop} {pad 3 (toString r.bits)}  {textOf r.rpath} [{dataOf r.rdata}]"
   let progs := (res.flatMap (·.progs)).qsort fun x y => x.2.1 > y.2.1
   let pw := progs.foldl (· + ·.2.1) 0
   IO.println s!"the {top} complete programs with the widest data leaves (of {fmtF (u pw) 1} / 2^{R} in data leaves and runs): width, share of the gap, leaves, text"
@@ -250,8 +310,8 @@ def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : 
       IO.println s!"  {pad 3 (toString (4 * i))} {pad 9 (toString n)} {pad 12 (fmtF (u w) 1)} {pad 7 (pct w.toFloat total.toFloat)}"
   if keep then
     let h ← IO.FS.Handle.mk file .write
-    h.putStrLn s!"# u2-gap {R} {t} {td}: lo, hi and width in units of 2^-{R} / {potD}"
-    h.putStrLn "kind\twidth\tlo\thi\tbits_left\tdata\ttext"
+    h.putStrLn s!"# u2-gap {R} {t} {td}: lo, hi and width in units of 2^-{R} / {potD}; pot and lower: hi and lo per unit of weight 2^bits_left, in units of 1 / {potD}"
+    h.putStrLn tsvHeader
     for g in res do
       for r in g.recs do h.putStrLn r.tsv
     h.flush

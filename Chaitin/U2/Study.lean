@@ -234,23 +234,8 @@ of their data charges (and `potD` per undecided unit), where it is positive. -/
 def progWidths (R : Nat) (j : Job) : Array (Nat × List Nat) :=
   ((Gap.jobAcc R R 0 1000 j).progs.filter (·.2.1 > 0)).map fun (rp, w, _) => (w, rp.reverse)
 
-/-- The symbol of the instruction. -/
-def opChar : Op → Char
-  | .eq => '=' | .set => '&' | .add => '+' | .read => '!'
-
-/-- A parser key: the registers so far, then the instruction in progress with `R` for each
-finished operand and the token in progress (`·` none, a name, `0`, or `1…` for a constant). -/
-def showKey (s : PState) : String :=
-  let m := match s.mode with
-    | .idle => "idle"
-    | .data _ => "data"
-    | .ops op args tok =>
-      let t := match tok with
-        | .none => "·"
-        | .name v => Text.toString ((nameDigits v).map letterCode)
-        | .num _ z => if z then "0" else "1…"
-      String.ofList [opChar op] ++ String.join (args.map fun _ => "R,") ++ t
-  s!"{s.nregs} regs, {m}"
+/-- A parser key: the registers so far, then the mode (`Gap.modeKey`). -/
+def showKey (s : PState) : String := s!"{s.nregs} regs, {Gap.modeKey s.mode}"
 
 /-! ### Schedules -/
 
