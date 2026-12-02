@@ -153,7 +153,8 @@ every module in the tree belongs to one of them.
 * `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
   and `u2_total%`) and the generator of their text (`SliceCmd`, `TotalCmd`, `ChunkGen`).
 * `Certificates` (root `Certificates.lean`): the certificates in `Certificates/`
-  (`KernelExamples`, `Examples`, `BestExamples`, `Paper`).
+  (`KernelPlain`, `KernelExamples`, `Examples`, `BestExamples`, `Paper`), which import none of
+  each other.
 * `Statements`: `Statements.lean`, the solution of `lake comparator`: the proofs of the theorems
   of `comparator.json`, with their axioms pinned; rebuilt whenever `comparator.json` changes.
 * `omega`: the executable (`Main.lean`).

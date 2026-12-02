@@ -129,7 +129,7 @@ versions are the worklist search of `Chaitin/U2/ClosedSearch.lean`, generic over
 abstract configurations.
 
 The plain certificates are `Ω_U2_bounds_plain_20`, `_28`, `_36` and `Ω_U2_bounds_plain_28_dead`
-in `KernelExamples`, and `Ω_U2_bounds_plain_44` and `Ω_U2_bounds_plain_44_dead` in
+in `KernelPlain`, and `Ω_U2_bounds_plain_44` and `Ω_U2_bounds_plain_44_dead` in
 `ChaitinDeep`, all checked by the kernel. The check "dead" is `deadFrom`; the gap is in units of
 `2^{-r}`. Deeper plain certificates exist only at an archive tag ([`HISTORY.md`](HISTORY.md)).
 
@@ -222,7 +222,7 @@ Its certificates are in `Examples`, and `BestExamples` has two with thresholds a
 into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of `Ω_U2`. `bitString_binPrefix_Ω_U2`
 (`Chaitin/U2/FixedBits.lean`) applies it to the count of fixed bits in the tables, and
 `bitString_binPrefix_Ω_U2_jobs` to the output of `u2JobsFrom` that `omega u2-run` prints.
-`Examples` applies it three times:
+It is applied three times, in `KernelExamples` and `Examples`:
 
 * to the kernel-checked `Ω_U2_bounds_kernel_36`, giving `Ω_U2_pre_27`, `000100000001000010100111011`;
 * to `Ω_U2_bounds_44`, the smallest certificate that fixes 40 bits, giving `Ω_U2_pre_40`;
@@ -235,7 +235,7 @@ that the first 40 bits of `Ω_U2` are exactly these. The 58 bits fixed by the in
 
 The paper's two bounds are `paperUpper` and `paperLower` in `Chaitin/U2/Paper.lean`, as printed.
 Its upper bound `Ω^85_U2(ub)` is above the upper bound of `Ω_U2_bounds_56`, so
-`paper_upper_bound` (`Certificates/Paper.lean`) proves `Ω_U2 ≤ Ω^85_U2(ub)`. Its lower bound
+`paper_upper_bound` (`Certificates/Examples.lean`) proves `Ω_U2 ≤ Ω^85_U2(ub)`. Its lower bound
 `Ω^84_U2(lb)` is above the lower bound of `Ω_U2_bounds_56`, so no certificate here proves it. It
 is a fact of the runs: the lower bound of every recorded run in the table below, from
 `omega u2-run 60` on, is above it, so `Ω_U2_bounds_jobs` on those runs gives

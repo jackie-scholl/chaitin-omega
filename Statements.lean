@@ -1,3 +1,5 @@
+import Certificates.KernelPlain
+import Certificates.KernelExamples
 import Certificates.Examples
 import Certificates.Paper
 import Chaitin.U2.ParRun

@@ -82,7 +82,12 @@ The toolchain's independent kernel `nanoda_bin` can recheck the theorems.
 depends on, Mathlib included. `nanoda_bin c.json` then checks it, where `c.json` gives
 `"export_file_path": "t.ndjson"`, `"nat_extension": true` and `"permitted_axioms"`: `propext`,
 `Classical.choice`, `Quot.sound` and a certificate's own `native_decide` and `u2_slice%` axioms.
-It accepts those axioms without evaluating them.
+It accepts those axioms without evaluating them. CI's `leanchecker` step
+(`.github/workflows/ci.yml`, on pushes to `main` and on manual runs) replays in the toolchain's
+`leanchecker`, Lean's kernel run again on the built `.olean`s, the declarations of each module of
+`Chaitin/`, of `Certificates/` outside `Deep/` and `Chunks/`, of the tests and of
+`Statements.lean`, except the modules whose name prefixes another's; it too accepts the axioms
+without evaluating them.
 
 An axiom named like a `u2_slice%` one could be written by hand. `#u2_recheck <theorem>` (in
 `ChaitinCert`) guards against that:
@@ -112,8 +117,10 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
   `Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq`
   and `Ω_U2_bounds_sliced`;
 * the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_27`;
-* Table 2 and the counts of `countU2` (`countU2_halts`, `countU2_exactBelow`, `countU2_maxEqs`,
-  `aDead_sound`), Table 2 and the partial sums of §6 up to 61 bits (`halts_counts_61`,
+* Table 2 up to 32 bits, checked by the kernel (`halts_table2_counts`, and the halting words of
+  20, 24 and 28 bits: `halts_table2_20`, `halts_table2_24`, `halts_table2_28`), the counts of
+  `countU2` (`countU2_halts`, `countU2_exactBelow`, `countU2_maxEqs`, `aDead_sound`), Table 2
+  and the partial sums of §6 up to 61 bits (`halts_counts_61`,
   `paper_partial_sums`), and the final upper bound of §6 (`paper_upper_bound`), against the
   paper's data copied from `Chaitin/U2/Paper.lean`;
 * `halts_prefixFree` and `Ω_U2_le_half`;
@@ -157,8 +164,10 @@ its own process, it checks:
   `decide (… countU2 61 10000 …) = true`;
 * that the kernel accepts the project's export.
 
-A forged axiom, of that name but another statement or of another name, is rejected;
-`#u2_recheck` evaluates the permitted ones again. `lake build ComparatorTest`
+A forged axiom, of that name but another statement or of another name, is rejected.
+`#u2_recheck` can evaluate the permitted ones again; the tests run it on the one of `countU2_61`
+(through `paper_partial_sums`), not on those of `Ω_U2_bounds_56` and `Ω_U2_bounds_44`.
+`lake build ComparatorTest`
 (`ComparatorTest.lean`) runs the comparator on exports of `Challenge` and `Statements`, then on
 the cases of `ComparatorCases/`: a bound off by one, an `Ω_U2` summed over other words, a forged
 axiom and an axiom not permitted. It must reject each of them. `Statements.lean`, in the default
