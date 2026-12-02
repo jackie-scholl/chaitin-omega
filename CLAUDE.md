@@ -49,12 +49,14 @@ proved slice valuation (`ParRun.lean`); the certificate text of `u2-chunks-best`
   code `#eval`, `#guard` or `native_decide` runs). The exceptions are `Statements.lean`, the
   tests, the `native_decide` certificates and the generated chunk files. A module can only import
   modules.
-- `lake comparator --inadvisably-no-sandbox` (no sandbox on macOS) checks the project's headline
-  theorems against `Challenge.lean`, which imports only Mathlib (`comparator.json` lists them).
-  When a headline statement or a definition it uses changes, update `Challenge/` to match and
-  rerun it. With `lake --dir DIR`, add `--config DIR/comparator.json` (absolute path), or it reads
-  the `comparator.json` of the shell's directory. A theorem added to `comparator.json` needs its
-  axioms pinned in `Statements.lean`, which `lake build` checks.
+- `lake comparator` checks the project's headline theorems against `Challenge.lean`, which
+  imports only Mathlib (`comparator.json` lists them). It is CI's job: CI runs it sandboxed by
+  bubblewrap on Linux, which is what makes it an audit. Don't run `lake comparator` or
+  `lake build ComparatorTest` locally (on macOS they would run unsandboxed). When a headline
+  statement or a definition it uses changes, still update `Challenge/` and `comparator.json` to
+  match; locally, `lake test` checks the challenge's copies (`ChaitinFileTest/Challenge.lean`)
+  and `lake build` checks the axioms pinned in `Statements.lean`, which a theorem added to
+  `comparator.json` needs.
 - Commit after every tested change: once `lake build` and `lake test` (the tests in
   `ChaitinTest/` and `ChaitinFileTest/`) succeed, and `lake lint` if declarations changed, commit
   right away with a short message. Never commit an untested or failing tree. Subagents follow the
