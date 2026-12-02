@@ -127,16 +127,17 @@ theorem u2SliceValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Na
   exact List.map_congr_left fun j hj =>
     by rw [freshJob_of_mem (List.mem_of_mem_drop (List.mem_of_mem_take hj))]
 
-/-- Whether the slices `(start, count)` cut the jobs `a` to `len - 1` in order. -/
+/-- Whether the slices `(start, count)` cut the jobs `a` to `len - 1` in order, the last one
+ending at `len`. -/
 def Tiles : List (Nat × Nat) → Nat → Nat → Bool
-  | [], a, len => len ≤ a
+  | [], a, len => a == len
   | (b, n) :: cs, a, len => b == a && Tiles cs (a + n) len
 
 theorem u2JobsFrom_tiles {fuel E Ed R : Nat} {splits : List (List Nat)} :
     ∀ {cuts : List (Nat × Nat)} {a : Nat}, Tiles cuts a (u2Jobs splits R).length →
       u2JobsFrom fuel E Ed R splits a =
         (cuts.map fun c => u2ChunkSum fuel E Ed R splits c.1 c.2).sum
-  | [], _, h => u2JobsFrom_of_length (by simpa [Tiles] using h)
+  | [], _, h => u2JobsFrom_of_length (by simp only [Tiles, beq_iff_eq] at h; omega)
   | (b, n) :: cs, a, h => by
     simp only [Tiles, Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨rfl, h⟩ := h

@@ -27,6 +27,8 @@ open Chaitin.U2
     u2ChunkSum 1000 (u2Thresh 24 24) (u2Thresh 24 0) 24 splits 5 20
 
 #guard Tiles [(0, 2), (2, 3)] 0 5 && !Tiles [(0, 2), (3, 2)] 0 5 && !Tiles [(0, 2)] 0 5
+-- A cut must end at the last job: one that covers more jobs than there are does not cut them.
+#guard !Tiles [(0, 2), (2, 4)] 0 5 && !Tiles [(0, 6)] 0 5 && Tiles [] 0 0
 
 /- And both give the bounds of the whole tally. -/
 #guard
