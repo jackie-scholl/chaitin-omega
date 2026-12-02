@@ -27,8 +27,9 @@ ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the 
 `ChaitinTest/` and `ChaitinFileTest/`, the headline statements over Mathlib alone in
 `Challenge.lean` and `Challenge/`, and the solution that `lake comparator` checks against them,
 with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean`. The
-`omega` executable is `Main.lean`, which runs U2's commands from the tables in
-`Chaitin/U2/Cli.lean`, `Compare.lean` and `Study.lean`, with helpers in `Chaitin/Cli.lean`. A run
+`omega` executable is `Main.lean`, which runs U2's commands from `Chaitin/U2/Commands.lean`, the
+list of the command tables that each command module exports (`Cli.lean`, `Estimate.lean`,
+`Compare.lean`, `Study.lean`, `Gap.lean`, `HaltFrac.lean`), with helpers in `Chaitin/Cli.lean`. A run
 goes through the frontier (`Chaitin/U2/Frontier.lean`), the plan and cache (`Run.lean`) and the
 proved slice valuation (`ParRun.lean`); the certificate text of `u2-chunks-best` is in
 `Chaitin/U2/ChunkGen.lean`. After changing that text, rerun
