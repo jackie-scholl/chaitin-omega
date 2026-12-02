@@ -209,6 +209,8 @@ def whyName : Nat → String
 
 /-- The settings of a study. -/
 structure Env where
+  /-- The depth of the jobs. -/
+  R : Nat
   /-- The steps before a run counts as undecided. -/
   fuel : Nat
   /-- The text threshold. -/
@@ -254,7 +256,7 @@ def sLeaf (env : Env) (n q : Nat) (s : PState) (lo hi : Nat) : SM Unit := do
     let seq := (← get).leafSeq
     modify fun st => { st with leafSeq := st.leafSeq + 1 }
     if seq % env.msample == 0 then
-      let t := exploreTextQ u2Parts env.fuel slTable dbDefault eqDefault 0 0
+      let t := exploreTextQ (u2Parts (env.R + env.extra)) env.fuel slTable dbDefault eqDefault 0 0
         (n + env.extra) (s.done, q) s
       let m : MassEntry := ⟨1, 2 ^ env.extra * hi, 2 ^ env.extra * lo, t.loS potD, t.hiS potD⟩
       modify fun st => { st with
@@ -375,7 +377,7 @@ def printMass (m : Array MassEntry) (name : Nat → String) : IO Unit := do
 def study (R every seed extra msample slices : Nat) (cache : String) : IO UInt32 := do
   let every := max 1 every
   let jobs ← pick R every seed slices cache
-  let env : Env := { fuel := 1000, E := u2Thresh R R, Ed := u2Thresh R 0, extra, msample := max 1 msample }
+  let env : Env := { R, fuel := 1000, E := u2Thresh R R, Ed := u2Thresh R 0, extra, msample := max 1 msample }
   let k ← Run.hwThreads
   IO.println s!"u2-study depth {R}: {jobs.size} jobs (index ≡ {seed % every} mod {every}) of u2-run {R}, extra {extra}, one leaf in {msample} sampled (untrusted)"
   (← IO.getStdout).flush

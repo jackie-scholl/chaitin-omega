@@ -43,27 +43,27 @@ theorem Ω_U2_bounds_44 :
 /-- Every word of at most 48 bits with the combined explorer. Fixes 40 bits (37 significant):
 `0.0001000000010000101001110111000011111010`. -/
 theorem Ω_U2_bounds_48 :
-    (17663714720319 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714720434 / 2 ^ 48 :=
+    (17663714720319 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714720430 / 2 ^ 48 :=
   Ω_U2_bounds 1000 48 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 52 bits with the combined explorer. Fixes 42 bits (39 significant):
 `0.000100000001000010100111011100001111101001`. -/
 theorem Ω_U2_bounds_52 :
-    (282619435525543 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525667 / 2 ^ 52 :=
+    (282619435525543 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525665 / 2 ^ 52 :=
   Ω_U2_bounds 1000 52 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 56 bits with the combined explorer. Fixes 45 bits (42 significant):
 `0.000100000001000010100111011100001111101001011`. -/
 theorem Ω_U2_bounds_56 :
-    (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410092 / 2 ^ 56 :=
+    (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410062 / 2 ^ 56 :=
   Ω_U2_bounds 1000 56 0 0 _ _ (by native_decide)
 
 /-! The fixed bits as theorems about `binPrefix Ω_U2`, the first bits of Ω_U2
 (`binPrefix_Ω_U2_of_bounds`). -/
 
-/-- The 20 bits fixed by `Ω_U2_bounds_plain_36`, a kernel-checked certificate. -/
-theorem Ω_U2_pre_20 : binPrefix Ω_U2 20 = numeral 20 0b00010000000100001010 :=
-  binPrefix_Ω_U2_of_bounds (by decide) Ω_U2_bounds_plain_36 (by decide) (by decide)
+/-- The 27 bits fixed by `Ω_U2_bounds_kernel_36`, a kernel-checked certificate. -/
+theorem Ω_U2_pre_27 : binPrefix Ω_U2 27 = numeral 27 0b000100000001000010100111011 :=
+  binPrefix_Ω_U2_of_bounds (by decide) Ω_U2_bounds_kernel_36 (by decide) (by decide)
 
 /-- The 44 bits fixed by `Ω_U2_bounds_56`. -/
 theorem Ω_U2_pre_44 :
@@ -183,10 +183,10 @@ info: 'Chaitin.U2.bitString_binPrefix_Ω_U2_jobs' depends on axioms: [propext, C
 #print axioms bitString_binPrefix_Ω_U2_jobs
 
 /--
-info: 'Chaitin.U2.Ω_U2_pre_20' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Ω_U2_pre_27' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Ω_U2_pre_20
+#print axioms Ω_U2_pre_27
 
 /--
 info: 'Chaitin.U2.Ω_U2_bounds_28' depends on axioms: [propext,

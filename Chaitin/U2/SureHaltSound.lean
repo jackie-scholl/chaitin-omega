@@ -1,7 +1,7 @@
 module
 
 public import Chaitin.U2.SureHalt
-public import Chaitin.U2.BestSound
+public import Chaitin.U2.DataBoundSound
 
 /-!
 # Soundness of `sureCheck` and `chargerSure`
@@ -13,9 +13,8 @@ most `M`; a choice that cannot fail follows its concrete successor, of lower ran
 (`sureInv_round`). If every node is in the attractor, `M ≤ M · r` with `r < 1`, so `M = 0`
 (`DGraph.stuck_eq_zero`) and the run halts with probability `1` (`sureCheck_sound`).
 
-`u2KitSure` is `u2Kit` with `chargerSure`, so `Ω_U2_bounds_with` covers it
-(`Ω_U2_bounds_sure`), and its job values with sharing among siblings too
-(`Ω_U2_bounds_jobs_sure`), since `chargerSure` builds its tables as `chargerTable` does.
+`Chaitin.U2.chargerSure_sound` makes `chargerSure` a sound charger, and the default kit
+`Chaitin.U2.u2Kit` uses it.
 -/
 
 @[expose] public section
@@ -161,84 +160,5 @@ theorem sureCheck_sound {P : Program} {prm : DBParams} {pc : Nat} {regs : Array 
   have hle := DGraph.le_stuck (P := P) h0 (DConf.ofConcrete_rel prm.cap pc regs [])
   rw [DGraph.stuck_eq_zero hok hs, nonpos_iff_eq_zero, tsub_eq_zero_iff_le] at hle
   exact le_antisymm (hmass_le_one _ _) hle
-
-/-! ## The charger -/
-
-theorem chargerTable_soundWith (prm : DBParams) :
-    (chargerTable prm).SoundWith fun P tb => tb.Sound P := by
-  refine ⟨fun P c => mkTable_sound P prm c.pc c.regs, ?_⟩
-  intro P tb c htb
-  simp only [chargerTable]
-  split
-  · next q hq =>
-    refine ⟨htb, fun _ _ lo hi _ _ h => ?_⟩
-    cases h
-    exact htb c.pc c.regs lo hi hq
-  · refine ⟨mkTable_sound P prm c.pc c.regs, fun _ _ lo hi _ _ h => ?_⟩
-    exact mkTable_sound P prm c.pc c.regs c.pc c.regs lo hi h
-
-theorem chargerSure_sound (prm : DBParams) (gate : Program → Bool) (slack : Nat) :
-    (chargerSure prm gate slack).Sound := by
-  refine ⟨fun P tb => tb.Sound P, fun P c => mkTable_sound P prm c.pc c.regs, ?_⟩
-  intro P tb c htb
-  obtain ⟨h1, h2⟩ := (chargerTable_soundWith prm).2 P tb c htb
-  refine ⟨h1, fun d j lo hi hj hin h => ?_⟩
-  simp only [chargerSure] at h
-  obtain ⟨q, hq, hf⟩ := Option.map_eq_some_iff.mp h
-  unfold sureCharge at hf
-  split at hf
-  · next hs =>
-    cases hf
-    have h1' : hmass P c = 1 := by
-      have := sureCheck_sound hs.2.2.2
-      rwa [← hin] at this
-    rw [h1']
-    exact ⟨by simp, by simp⟩
-  · subst hf
-    exact h2 d j lo hi hj hin hq
-
-/-! ## The kit -/
-
-/-- `u2Parts` with `chargerSure`. -/
-def u2PartsSure (gate : Program → Bool) (slack : Nat) : Parts BTable :=
-  { u2Parts with ch := chargerSure dbDefault gate slack }
-
-/-- `u2Kit` with `chargerSure`. -/
-def u2KitSure (gate : Program → Bool) (slack : Nat) : Kit BTable where
-  toParts := u2PartsSure gate slack
-  dead_ok := u2Dead_sound
-  chk_ok := textCheck_sound
-  ch_ok := chargerSure_sound dbDefault gate slack
-  pot_ok := by
-    rw [show (u2PartsSure gate slack).pot = u2Pot by simp only [u2PartsSure, u2Parts]]
-    exact u2Pot_sound
-  potL_ok := potLoWith_sound dbDefault
-
-/-- **Bounds on `Ω_U2` with `chargerSure`**, by `Ω_U2_bounds_with`. -/
-theorem Ω_U2_bounds_sure (gate : Program → Bool) (slack fuel R E Ed : Nat) :
-    let t := u2TallyWith (u2PartsSure gate slack) fuel R E Ed
-    (t.lo potD : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (t.hi potD : ℝ≥0∞) / 2 ^ R :=
-  Ω_U2_bounds_with (u2KitSure gate slack) fuel R E Ed
-
-/-- The job value with `chargerSure`, shared among siblings. -/
-def u2JobValSure (gate : Program → Bool) (slack fuel E Ed : Nat) (j : Job) : Tally :=
-  jobValS (u2PartsSure gate slack) slTable dbDefault eqDefault fuel E Ed j
-
-/-- **Bounds on `Ω_U2` from the values `u2JobValSure` of the jobs** of any frontier, as
-`Ω_U2_bounds_jobs`. -/
-theorem Ω_U2_bounds_jobs_sure {gate : Program → Bool} {slack fuel E Ed R : Nat}
-    {splits : List (List Nat)} {t : Weights} {lo hi : Nat}
-    (h : (((u2Jobs splits R).map (u2JobValSure gate slack fuel E Ed)).sum).weights = t)
-    (hlo : t.lo potD = lo) (hhi : t.hi potD = hi) :
-    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
-  have hj := jobValQ_sound (u2KitSure gate slack) slTable_loSoundN dbDefault eqDefault fuel E Ed
-  rw [show (u2KitSure gate slack).toParts = u2PartsSure gate slack from rfl] at hj
-  have he : ∀ j, u2JobValSure gate slack fuel E Ed j =
-      jobValQ (u2PartsSure gate slack) slTable dbDefault eqDefault fuel E Ed j :=
-    jobValS_eq rfl textCheck_keyed slTable eqDefault fuel E Ed
-  simp only [← he] at hj
-  have hs := frontier_bounds textCheck_sound hj splits R [] PState.init [] OpenText.init
-  subst h hlo hhi
-  exact Ω_U2_bounds_of_root (by simp [potD]) hs
 
 end Chaitin.U2

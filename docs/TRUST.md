@@ -111,7 +111,7 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
 * the bounds: `Ω_U2_bounds_56`, `Ω_U2_bounds_plain_36`, the soundness theorems `Ω_U2_bounds` and
   `Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq`
   and `Ω_U2_bounds_sliced`;
-* the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_20`;
+* the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_27`;
 * Table 2 and the counts of `countU2` (`countU2_halts`, `countU2_exactBelow`, `countU2_maxEqs`,
   `aDead_sound`), Table 2 and the partial sums of §6 up to 61 bits (`halts_counts_61`,
   `paper_partial_sums`), and the final upper bound of §6 (`paper_upper_bound`), against the

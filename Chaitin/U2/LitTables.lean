@@ -14,9 +14,11 @@ index, and an entry of a number in a few big-number operations. A literal table 
 checked once: the potential's to be a super-solution (`okPacked`, which is `PotTable.ok`), the
 lower one a sub-solution (`slOk`, `Chaitin.U2.loSoundN_of_slOk`).
 
-* `u2BoundsLit rel N M` is `u2Bounds` with the tables packed in `N` and `M`, and the relational
-  dead check `aDead` only if `rel` (`Ω_U2_bounds_lit`). With `rel` and the tables of
-  `Chaitin.U2.LitTablesData` it gives the bounds of `u2Bounds` (`ChaitinTest/U2/LitTables.lean`).
+* `u2BoundsLit rel N M` is `u2Bounds` without the look-ahead inside `=` (`u2EqPot`) and
+  `sureCheck` (`u2ChargerAt`), with the tables packed in `N` and `M`, and the relational dead
+  check `aDead` only if `rel` (`Ω_U2_bounds_lit`). With `rel` and the tables of
+  `Chaitin.U2.LitTablesData` it gives the bounds of `u2Bounds` at depth 28, where these two change
+  nothing (`ChaitinTest/U2/LitTables.lean`).
   The kernel still cannot run it: the graphs of `dataBound` (`bBuild`) and the search of `aDead`
   keep a `Std.HashMap` or `Std.HashSet`, which it cannot reduce.
 * `u2BoundsKernel N` keeps only the parts that the kernel can run (`kernelParts`): the dead
@@ -81,8 +83,9 @@ theorem potPacked_sound {N : Nat} (hok : okPacked N = true) : Pot.UpperSound (po
 /-- The dead check of `u2Dead`, with the relational check `aDead` only if `rel` holds. -/
 def litDead (rel : Bool) : DeadCheck := deadWith deadCap deadBudget true rel deadCap deadBudget
 
-/-- The default parts (`u2Parts`) with the dead check `litDead rel`, the potential packed into
-`N` and the lower table `F`. -/
+/-- The parts of the combined explorer with the charger `u2Charger` (no `sureCheck`), the dead
+check `litDead rel`, the potential packed into `N` (no look-ahead inside `=`) and the lower table
+`F`. -/
 def litParts (rel : Bool) (N : Nat) (F : Array Nat) : Parts BTable where
   dead := litDead rel
   chk := textCheck
@@ -96,8 +99,8 @@ def u2TallyLit (rel : Bool) (N M fuel R E Ed : Nat) : Tally :=
   exploreTextS (litParts rel N (unpack M)) fuel (unpack M) dbDefault eqDefault E Ed R
     ([], qOf dbDefault []) (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
 
-/-- `u2Bounds` with the potential packed into `N`, the lower table packed into `M`, and the
-relational dead check only if `rel`. -/
+/-- `u2Bounds` with the charger `u2Charger`, the potential packed into `N`, the lower table packed
+into `M`, and the relational dead check only if `rel`. -/
 def u2BoundsLit (rel : Bool) (N M fuel R E Ed : Nat) : Nat × Nat :=
   let t := u2TallyLit rel N M fuel R E Ed
   (t.lo potD, t.hi potD)

@@ -1,6 +1,7 @@
 module
 
-public import Chaitin.U2.BestSound
+public import Chaitin.U2.PotentialSound
+public import Chaitin.U2.TextDeadSound
 public import Chaitin.U2.EqClose
 
 /-!
@@ -13,8 +14,7 @@ public import Chaitin.U2.EqClose
   whose finished code extends the closed one.
 * `lookPot_sound`, `eqPot_sound`: the look-ahead over a sound potential bounds open text from
   above, by the one-symbol split of the mass (`tailOf_mul_le_of_codes`).
-* `u2EqKit`: `u2Parts` with `u2EqPot`, so `Ω_U2_bounds_with` covers it; `Ω_U2_bounds_eqPot` for
-  the explorer of `u2Tally` with it.
+* `Chaitin.U2.u2EqPot_sound` for the potential of the default parts.
 -/
 
 @[expose] public section
@@ -124,39 +124,5 @@ theorem lookPot_sound {dead : PState → Bool} (hd : DoneDead.Sound dead) {pot :
 theorem eqPot_sound {dead : PState → Bool} (hd : DoneDead.Sound dead) {pot : PState → Nat}
     (hpot : Pot.UpperSound pot) (k : Nat) : Pot.UpperSound (eqPot dead pot k) :=
   fun p s ho => lookPot_sound hd hpot _ p s ho
-
-theorem u2EqPot_sound : Pot.UpperSound u2EqPot :=
-  eqPot_sound (textDead_doneDead _ _) u2Pot_sound 3
-
-/-- The kit of `u2EqParts`: `u2Kit` with the potential `u2EqPot`. -/
-def u2EqKit : Kit BTable where
-  toParts := u2EqParts
-  dead_ok := u2Dead_sound
-  chk_ok := textCheck_sound
-  ch_ok := u2Charger_sound
-  pot_ok := by rw [show u2EqParts.pot = u2EqPot by simp only [u2EqParts]]; exact u2EqPot_sound
-  potL_ok := potLoWith_sound dbDefault
-
-theorem u2EqKit_parts : u2EqKit.toParts = u2EqParts := rfl
-
-/-- **Bounds on `Ω_U2` from the explorer of `u2Tally` with the potential `u2EqPot`**, as
-`Ω_U2_bounds`. -/
-theorem Ω_U2_bounds_eqPot (fuel R E Ed lo hi : Nat) (h : u2EqBounds fuel R E Ed = (lo, hi)) :
-    (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
-  simp only [u2EqBounds, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  have hs := exploreTextQ_sound u2EqKit slTable_loSoundN dbDefault eqDefault fuel E Ed R _
-    PState.init [] rfl OpenText.init
-  rw [u2EqKit_parts, ← exploreTextS_eq rfl textCheck_keyed fuel slTable eqDefault E Ed R _
-    (Thunk.mk fun _ => eqGraph dbDefault []) _ rfl rfl] at hs
-  exact Ω_U2_bounds_of_root (by simp [potD]) hs
-
-/-- The job value with `u2EqParts` bounds the mass below the job. -/
-theorem jobValS_eqPot_sound (fuel E Ed : Nat) (path : List Nat) (b : Nat) (s : PState) (p : Word)
-    (hp : parse p = some ⟨s, 0, 0⟩) :
-    (jobValS u2EqParts slTable dbDefault eqDefault fuel E Ed ⟨path, b, s⟩).Bounds potD p
-      (p.length + b) := by
-  rw [jobValS_eq rfl textCheck_keyed]
-  exact jobValQ_sound u2EqKit slTable_loSoundN dbDefault eqDefault fuel E Ed path b s p hp
 
 end Chaitin.U2

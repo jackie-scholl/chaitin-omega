@@ -79,12 +79,12 @@ structure Variant where
   expand : Expand := .width
   /-- The lower bound inside `=` at the open leaves (`EqLook.leafLo`). -/
   eq : EqLook := eqDefault
-  /-- The potential: `u2Pot`, or `eqPot` over it. -/
-  pot : PState → Nat := u2Pot
+  /-- The potential: `u2Pot`, or `eqPot` over it (by default `u2EqPot`). -/
+  pot : PState → Nat := u2EqPot
   /-- The symbols `pot` looks ahead at `=R1,X` (`eqPot`), for `Variant.show`. -/
-  potLook : Nat := 0
-  /-- `chargerSure` with the slack `2^k`, if `some k`. -/
-  sure : Option Nat := none
+  potLook : Nat := 3
+  /-- `chargerSure` with the slack `2^k`, if `some k`; otherwise `chargerTable`. -/
+  sure : Option Nat := some 0
   /-- `chargerSure` only for programs whose text leaves at least this many bits. -/
   sgate : Nat := 32
 
@@ -105,10 +105,11 @@ def variants : List (String × String × (Variant → Variant)) := [
   ("norel", "no relational dead check aDead where deadFrom fails",
     fun c => { c with rel := false }),
   ("noeq", "no lower bound inside = (eqlook=0)", fun c => { c with eq.depth := 0 }),
-  ("eqclose", "the potential u2EqPot: 3 symbols ahead at =R1,X, closed = text-dead adds 0",
-    fun c => { c with pot := u2EqPot, potLook := 3 }),
-  ("sure", "a data charge of potD − 1 is potD where sureCheck proves probability 1 (chargerSure)",
-    fun c => { c with sure := some 0 })]
+  ("noeqclose", "the potential u2Pot, not looking ahead inside = (eqclose=0)",
+    fun c => { c with pot := u2Pot, potLook := 0 }),
+  ("nosure", "no sureCheck: the charger chargerTable", fun c => { c with sure := none }),
+  ("old", "the job value before eqclose and sure: noeqclose,nosure",
+    fun c => { c with pot := u2Pot, potLook := 0, sure := none })]
 
 /-- The knobs `key=value`. -/
 def knobs : List (String × String × (Variant → Nat → Variant)) := [

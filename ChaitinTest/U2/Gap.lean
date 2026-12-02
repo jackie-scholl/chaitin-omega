@@ -5,7 +5,8 @@ import Chaitin.U2.Gap
 
 On the jobs of the uniform frontier `refineUniform 36 4096 []`, the observer walk of `u2-gap`
 gives each job's tally under `u2JobVal`, the widths of its leaves sum to `hiS − loS` of that
-tally (none has `hi < lo`), and summed they give the bounds of `Ω_U2_bounds_36`. The columns of
+tally (none has `hi < lo`), and summed they give the bounds of `u2JobsFrom` on these jobs (as
+`ChaitinTest/U2/Study.lean`). The columns of
 its TSV and the view of the data leaves by width per weight are checked on the same jobs.
 -/
 
@@ -29,7 +30,7 @@ add up to the widths of those kinds. -/
 
 #guard
   let t := (gaps.map (·.2.tally)).sum
-  (t.lo potD, t.hi potD) == (4312430350, 4312430353)
+  (t.lo potD, t.hi potD) == (4312430350, 4312430352)
 
 /- The TSV keeps its first 7 columns, so that old scripts still parse it, and every line has a
 field per column. -/

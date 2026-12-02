@@ -101,8 +101,10 @@ def cfg (s : String) : Option Compare.Variant := (parseVariant s).toOption
 #guard ((cfg "default").map fun c => (c.eq.depth, c.eq.min)) == some (4, 3)
 #guard ((cfg "eqlook=2,eqmin=5").map fun c => (c.eq.depth, c.eq.min)) == some (2, 5)
 #guard ((cfg "noeq").map (·.eq.depth)) == some 0
-#guard ((cfg "default").map (·.potLook)) == some 0
-#guard ((cfg "eqclose").map (·.potLook)) == some 3
+#guard ((cfg "default").map fun c => (c.potLook, c.sure, c.sgate)) == some (3, some 0, 32)
+#guard ((cfg "noeqclose").map (·.potLook)) == some 0
+#guard ((cfg "nosure").map fun c => (c.potLook, c.sure)) == some (3, none)
+#guard ((cfg "old").map fun c => (c.potLook, c.sure)) == some (0, none)
 #guard ((cfg "eqclose=4").map (·.potLook)) == some 4
 #guard (cfg "eqmode=1").isNone
 #guard (cfg "nolo").isNone
@@ -124,11 +126,12 @@ example : (u2Jobs (refineUniform 40 300 []) 40).map (({} : Compare.Variant).val 
       (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0)) := by
   native_decide
 
--- `eqclose` is the job value with `u2EqParts`.
+-- `old` is the job value with the potential `u2Pot` and the charger `u2Charger`.
 example : (u2Jobs (refineUniform 36 100 []) 36).map
-      (((parseVariant "eqclose").toOption.getD {}).val 36) =
+      (((parseVariant "old").toOption.getD {}).val 36) =
     (u2Jobs (refineUniform 36 100 []) 36).map
-      (jobValS u2EqParts slTable dbDefault eqDefault 1000 (u2Thresh 36 36) (u2Thresh 36 0)) := by
+      (jobValS { u2Parts 36 with pot := u2Pot, ch := u2Charger } slTable dbDefault eqDefault 1000
+        (u2Thresh 36 36) (u2Thresh 36 0)) := by
   native_decide
 
 -- The lower bound inside `=` only raises `lo`: `noeq` has the same `hi`.
@@ -137,7 +140,7 @@ example : let a := ((u2Jobs (refineUniform 40 300 []) 40).map
     let b := ((u2Jobs (refineUniform 40 300 []) 40).map
       (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
     ((a.lo potD, a.hi potD), (b.lo potD, b.hi potD)) =
-      ((68998885614, 68998885642), (68998885624, 68998885642)) := by
+      ((68998885614, 68998885630), (68998885624, 68998885630)) := by
   native_decide
 
 -- The knobs `t`, `td` and `fuel` reach the job value as its arguments.
@@ -264,9 +267,9 @@ drops the children on which the text check holds, as the explorer does. -/
 example :
     let off : EqLook := ⟨0, 3⟩
     let t := ((u2Jobs (refineUniform 40 300 []) 40).map
-      (jobValS u2Parts slTable dbDefault off 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
-    let u := exploreTextS u2Parts 1000 slTable dbDefault off (u2Thresh 40 40) (u2Thresh 40 0) 40
-      ([], qOf dbDefault []) (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
+      (jobValS (u2Parts 40) slTable dbDefault off 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
+    let u := exploreTextS (u2Parts 40) 1000 slTable dbDefault off (u2Thresh 40 40)
+      (u2Thresh 40 0) 40 ([], qOf dbDefault []) (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
     (t.lo potD, t.hi potD) = (u.lo potD, u.hi potD) := by
   native_decide
 
@@ -275,7 +278,7 @@ of its children, which look one symbol further. -/
 example :
     let t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (refineUniform 40 300 []) 0
     ((t.lo potD, t.hi potD), u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0)) =
-      ((68998885624, 68998885642), (68998885622, 68998885642)) := by
+      ((68998885624, 68998885630), (68998885622, 68998885630)) := by
   native_decide
 
 end Chaitin.U2.CliTests

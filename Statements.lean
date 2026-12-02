@@ -45,7 +45,7 @@ info: 'Chaitin.U2.Ω_U2_bounds_56' depends on axioms: [propext,
 ---
 info: 'Chaitin.U2.Ω_U2_bounds_plain_36' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
-info: 'Chaitin.U2.Ω_U2_pre_20' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.Ω_U2_pre_27' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.Ω_U2_pre_44' depends on axioms: [propext,
  Classical.choice,
