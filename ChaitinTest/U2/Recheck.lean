@@ -1,11 +1,13 @@
 import Certificates.Examples
 import Certificates.Paper
+import Certificates.Run40
 import ChaitinTest.Chunks.B32T32D0.Total
 
 /-!
 Tests of `#u2_recheck` (`Chaitin.U2.SliceCmd`): it evaluates again the slices of the small
-chunked certificate and the terms of the `native_decide` axioms of `Ω_U2_bounds_28` and
-`countU2_61`, and rejects hand-written axioms named like those of `u2_slice%` or
+chunked certificate and the terms of the `native_decide` axioms of `Ω_U2_bounds_28` and of every
+one that `comparator.json` permits (those of `countU2_61`, `Ω_U2_bounds_44`, `Ω_U2_bounds_56` and
+`Ω_U2_bounds_run_40`), and rejects hand-written axioms named like those of `u2_slice%` or
 `native_decide` that state a wrong value or another statement.
 -/
 
@@ -35,6 +37,33 @@ other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #u2_recheck Chaitin.U2.paper_partial_sums
+
+-- The other `native_decide` axioms that `comparator.json` permits: those of `Ω_U2_bounds_44`
+-- (behind `Ω_U2_pre_40`), `Ω_U2_bounds_56` and `Ω_U2_bounds_run_40`.
+/--
+info: Chaitin.U2.Ω_U2_pre_40: rechecked 0 axioms of `u2_slice%`: []
+rechecked 1 axioms of `native_decide`: [Chaitin.U2.Ω_U2_bounds_44._native.native_decide.ax_1_1]
+other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#u2_recheck Chaitin.U2.Ω_U2_pre_40
+
+/--
+info: Chaitin.U2.Ω_U2_bounds_56: rechecked 0 axioms of `u2_slice%`: []
+rechecked 1 axioms of `native_decide`: [Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1]
+other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#u2_recheck Chaitin.U2.Ω_U2_bounds_56
+
+/--
+info: Chaitin.U2.Ω_U2_bounds_run_40: rechecked 0 axioms of `u2_slice%`: []
+rechecked 2 axioms of `native_decide`: [Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_1,
+ Chaitin.U2.Ω_U2_bounds_run_40._native.native_decide.ax_1_2]
+other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#u2_recheck Chaitin.U2.Ω_U2_bounds_run_40
 
 namespace Chaitin.U2.RecheckTests
 

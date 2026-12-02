@@ -47,7 +47,7 @@ Three kinds of declarations here are not definitions to compare:
   `Ω_U2_pre_40` uses), to `Ω_U2_bounds_run_40` and to `countU2_61` (which `halts_counts_61` and
   `paper_partial_sums` use) are stated here and listed in
   `permitted_axioms`, so the project's axioms must state exactly these; `#u2_recheck`
-  evaluates them again (`ChaitinTest/U2/Recheck.lean` does so for `countU2_61`).
+  evaluates them again (`ChaitinTest/U2/Recheck.lean` does so for each of them).
 -/
 
 @[expose] public section

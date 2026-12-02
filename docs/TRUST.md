@@ -104,8 +104,10 @@ An axiom named like a `u2_slice%` one could be written by hand. `#u2_recheck <th
   and fails unless the axiom states `e = true` of a closed `e` that evaluates to `true`.
 * It lists the other axioms, which it does not check.
 
-`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0`, `Ω_U2_bounds_28` and
-`paper_partial_sums`.
+`ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0`, `Ω_U2_bounds_28`,
+`paper_partial_sums` (the axiom of `countU2_61`), `Ω_U2_pre_40` (the axiom of `Ω_U2_bounds_44`),
+`Ω_U2_bounds_56` and `Ω_U2_bounds_run_40`, so `lake test` evaluates again every `native_decide`
+axiom that `comparator.json` permits.
 
 ## The statements, checked from outside the project
 
@@ -176,9 +178,9 @@ its own process, it checks:
 * that the kernel accepts the project's export.
 
 A forged axiom, of that name but another statement or of another name, is rejected.
-`#u2_recheck` can evaluate the permitted ones again; the tests run it on the one of `countU2_61`
-(through `paper_partial_sums`), not on those of `Ω_U2_bounds_56` and `Ω_U2_bounds_44`.
-`lake build ComparatorTest`
+`#u2_recheck` evaluates the permitted ones again: the tests run it on each of them (on
+`paper_partial_sums` for `countU2_61`, on `Ω_U2_pre_40` for `Ω_U2_bounds_44`, and on
+`Ω_U2_bounds_56` and `Ω_U2_bounds_run_40`). `lake build ComparatorTest`
 (`ComparatorTest.lean`) runs the comparator on exports of `Challenge` and `Statements`, then on
 the cases of `ComparatorCases/`: a bound off by one, an `Ω_U2` summed over other words, a forged
 axiom and an axiom not permitted. It must reject each of them. `Statements.lean`, in the default
@@ -198,7 +200,8 @@ from its text and fails unless every declaration in it has the type and value of
   the challenge, checked by type only, so the theorems about them hold whatever they compute.
   `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40` and the prefixes do not mention them.
 * The theorem that `Uf` uses, `HaltsWith.unique`, which is checked by statement only.
-* The evaluations behind the `native_decide` axioms, which only `#u2_recheck` redoes.
+* The evaluations behind the `native_decide` axioms, which only `#u2_recheck` redoes (in
+  `lake test`, for each permitted one).
 * Mathlib and Lean themselves.
 * Without the sandbox, that building the project did not tamper with the exports.
 * Theorems outside `comparator.json`, such as the chunked certificates and the certificates of
