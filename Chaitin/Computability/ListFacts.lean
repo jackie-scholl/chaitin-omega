@@ -5,21 +5,13 @@ public import Mathlib.Algebra.BigOperators.Group.List.Basic
 /-!
 # List, array and digit facts
 
-Small facts about `List.foldr`, `List.foldl`, membership in an append, `Array.getD` and digits in
-a mixed radix, used by the soundness proofs of U2's explorers and missing from Mathlib and
-Batteries.
+Small facts about `List.foldr`, `List.foldl`, `Array.getD` and digits in a mixed radix, used by
+the soundness proofs of U2's explorers and missing from Mathlib and Batteries.
 -/
 
 @[expose] public section
 
 namespace Chaitin
-
-/-- A `foldr` of sums, as the explorers write their sums, is a list sum. -/
-theorem foldr_add_eq_sum {α M : Type} [AddMonoid M] (l : List α) (f : α → M) (z : M) :
-    l.foldr (fun c acc => f c + acc) z = (l.map f).sum + z := by
-  induction l with
-  | nil => simp
-  | cons c l ih => simp [ih, add_assoc]
 
 theorem foldr_mono {α : Type} (l : List α) {f g : α → Nat} (h : ∀ c, f c ≤ g c) :
     (l.foldr (init := 0) fun c acc => f c + acc) ≤ l.foldr (init := 0) fun c acc => g c + acc := by
@@ -39,16 +31,6 @@ theorem foldl_range'_inv {β : Type} {n : Nat} (Q : Nat → β → Prop) (f : β
     intro hk
     rw [List.range'_concat, List.foldl_append]
     simpa using hf k _ (by omega) (ih (by omega))
-
-theorem exists_mem_append_left {α : Type} {X Y : List α} {R : α → Prop} (h : ∃ a ∈ X, R a) :
-    ∃ a ∈ X ++ Y, R a := by
-  obtain ⟨a, ha, hr⟩ := h
-  exact ⟨a, List.mem_append_left _ ha, hr⟩
-
-theorem exists_mem_append_right {α : Type} {X Y : List α} {R : α → Prop} (h : ∃ a ∈ Y, R a) :
-    ∃ a ∈ X ++ Y, R a := by
-  obtain ⟨a, ha, hr⟩ := h
-  exact ⟨a, List.mem_append_right _ ha, hr⟩
 
 theorem getD_of_size_le {α : Type} {v : Array α} {j : Nat} {d : α} (h : v.size ≤ j) :
     v.getD j d = d := by

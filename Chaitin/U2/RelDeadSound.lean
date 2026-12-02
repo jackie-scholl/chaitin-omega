@@ -396,7 +396,7 @@ theorem asucc_eq_taken {T : Nat} {P : Program} {a : AConf} {c : Config} (h : a.R
   rw [hb] at hL
   simp only [Option.some.injEq] at hL
   subst hL
-  apply exists_mem_append_left
+  refine Exists.imp (fun _ => And.imp_left (List.mem_append_left _)) ?_
   have hA := h.regs r
   have hB : (a.val T x).Rel (c.get r) := he ▸ h.val T x
   cases x with
@@ -440,7 +440,7 @@ theorem asucc_eq_fallthrough {T : Nat} {P : Program} {a : AConf} {c : Config} (h
   rw [hb] at hL
   simp only [Option.some.injEq] at hL
   subst hL
-  apply exists_mem_append_right
+  refine Exists.imp (fun _ => And.imp_left (List.mem_append_right _)) ?_
   have hA := h.regs r
   have hB := h.val T x
   have hge : ∀ r' p, r' < a.regs.size → p + 1 ≤ c.get r' →
