@@ -57,6 +57,9 @@ def parsed (name : String) (args : List String) : Option (List String) :=
 #guard parsed "u2-chunks-best" ["32", "32", "0", ".", "3", "1000", "ChaitinTest.Chunks"] == none
 #guard parsed "u2-chunks-best" [] == none
 #guard parsed "u2-table" [] == some ["50", "10000"]
+#guard parsed "u2-cache-gc" [] == some [".lake/omega-cache", "no"]
+#guard parsed "u2-cache-gc" ["--delete=yes", "--cache", "d"] == some ["d", "yes"]
+#guard parsed "u2-cache-gc" ["d"] == none
 
 /-! ### Certificate text -/
 
@@ -169,6 +172,41 @@ end Compare
 example : (68998885623 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
   Ω_U2_bounds_run_40
 
+/- The cache's key covers the sources of `Chaitin.U2.Run` and of every module it imports, and no
+others: an edit to `Study`, `Compare`, `Gap` or the command tables keeps the cache. It is stable:
+the same sources give the same key, and a change to any of them changes it. -/
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let imps (m : Name) : List Name := match env.getModuleIdx? m with
+    | some i => (env.header.moduleData[i.toNat]!.imports.map (·.module)).toList
+    | none => []
+  let mut todo := [`Chaitin.U2.Run]
+  let mut mods : List Name := []
+  for _ in [0:10000] do
+    let m :: rest := todo | break
+    todo := rest
+    unless mods.contains m do
+      mods := m :: mods
+      todo := imps m ++ todo
+  let ours := (mods.filter (·.getRoot == `Chaitin)).map toString
+  unless ours.length == codeModules.length && ours.all codeModules.contains do
+    throwError "the key covers {codeModules}, not the modules of Chaitin.U2.Run, {ours}"
+  for m in ["Chaitin.U2.Run", "Chaitin.U2.ParRun", "Chaitin.U2.Frontier", "Chaitin.U2.Best",
+      "Chaitin.U2.Machine", "Chaitin.U2.ChunkGen", "Chaitin.Cli"] do
+    unless codeModules.contains m do throwError "the key does not cover {m}"
+  for m in ["Chaitin.U2.Study", "Chaitin.U2.Compare", "Chaitin.U2.Gap", "Chaitin.U2.Cli",
+      "Chaitin.U2.Estimate", "Chaitin.U2.Commands"] do
+    if codeModules.contains m then throwError "the key covers {m}"
+  let root ← repoRoot (← getFileName)
+  let srcs ← codeModules.mapM fun m => do
+    return (m, ← IO.FS.readFile ((root / System.mkFilePath (m.splitOn ".")).addExtension "lean"))
+  unless codeKeyOf srcs == codeKey do throwError "the same sources give another key"
+  unless codeKey.startsWith s!"lean-{Lean.versionString}-" do throwError "the key is {codeKey}"
+  for (m, _) in srcs do
+    let edited := srcs.map fun (n, s) => (n, if n == m then s ++ "\n" else s)
+    if codeKeyOf edited == codeKey then throwError "an edit to {m} keeps the key"
+
 /-! A cache file is whole only with its check line: one cut short or changed is damaged. -/
 
 #guard parseKeyed "k" (keyedText "k" "1 2\n") matches .ok "1 2\n"
@@ -184,7 +222,8 @@ example : (68998885623 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 6899888564
 the certificate's. A run with a spent budget computes one slice and stops, and the rerun finishes.
 The plan is kept in the cache, and read back the same. A slice file whose value was changed, a plan
 cut short, and a plan whose frontier, costs or cut do not fit are each treated as missing and
-computed again. -/
+computed again. A slice or plan that another run claimed is awaited, and a stale claim is taken
+over. -/
 open Lean Elab Command in
 run_cmd do
   let root ← repoRoot (← getFileName)
@@ -247,6 +286,43 @@ run_cmd do
     IO.FS.removeDirAll p1
     let (.done z, 2, 1) ← runSlices k c false | throwError "the slices done were not stored"
     unless z == x do throwError "the run after a failed store gives {repr z}"
+    -- The runs leave no claim behind.
+    let claims := (← c.dir.readDir).filter (·.fileName.endsWith ".claim")
+    unless claims.isEmpty do throwError "claims left: {claims.map (·.fileName)}"
+    -- A slice claimed by another run is skipped, and its value taken from the cache once that
+    -- run stores it: here a changed value, which shows that it was not computed here. The claims
+    -- of this run beat every 10 ms meanwhile.
+    let key (i : Nat) := sliceKey m splits njobs cuts[i]!.1 cuts[i]!.2
+    let fast : Claims := { pollMs := 10, beatMs := 10, staleMs := 60000 }
+    let some v1 ← readSlice c 32 (key 1) | throwError "slice 1 is not in the cache"
+    for i in [0:3] do rm i
+    let q1 := claimPath (slicePath c 32 (key 1))
+    unless ← tryClaim q1 do throwError "cannot claim {q1}"
+    let other ← IO.asTask do
+      for _ in [0:20000] do
+        if (← (slicePath c 32 (key 0)).pathExists) && (← (slicePath c 32 (key 2)).pathExists) then
+          writeSlice c 32 (key 1) { v1 with halt := v1.halt + 1000 }
+          release q1
+          return
+        IO.sleep 1
+    let (.done y1, 1, 2) ← runSlices k c false none fast
+      | throwError "the claimed slice was not taken from the cache"
+    discard <| IO.wait other
+    unless y1 == { x with halt := x.halt + 1000 } do throwError "the awaited run gives {repr y1}"
+    -- A claim that does not change for `staleMs` is taken over: the slice is computed here.
+    rm 1
+    unless ← tryClaim q1 do throwError "cannot claim {q1}"
+    let (.done y2, 2, 1) ← runSlices k c false none { fast with staleMs := 0 }
+      | throwError "the stale claim was not taken over"
+    unless y2 == x && !(← q1.pathExists) do throwError "the run after the takeover gives {repr y2}"
+    -- A claim's beat rewrites it.
+    let qb := c.dir / "beat.claim"
+    let b ← startBeat qb fast
+    IO.sleep 200
+    b.finish
+    let some sb ← claimOf qb | throwError "the beat did not write {qb}"
+    if sb == (← claimText 0) then throwError "the beat did not change {qb}"
+    release qb
     -- A plan cut short (a split line dropped, with or without a new check line), or with a cut
     -- past the last job, is computed again.
     let pp := planPath c m
@@ -271,6 +347,24 @@ run_cmd do
     -- With `slices = 0`, the frontier does not depend on the timing: the share is always 32.
     unless p0.share == 32 && p0.splits == u2ChunkSplits 1000 32 32 0 32 do
       throwError "the plan for slices = 0 has the share {p0.share}"
+    -- A plan claimed by another run is awaited until that run stores it, and a stale claim on a
+    -- plan is taken over.
+    let pq := claimPath pp
+    IO.FS.removeFile pp
+    unless ← tryClaim pq do throwError "cannot claim {pq}"
+    let other ← IO.asTask do
+      IO.sleep 100
+      writeKeyed pp (planKey m) (planText p)
+      release pq
+    let (some q, true) ← obtainPlan m c false fast | throwError "the claimed plan was not awaited"
+    discard <| IO.wait other
+    IO.FS.removeFile pp
+    unless ← tryClaim pq do throwError "cannot claim {pq}"
+    let (some q', false) ← obtainPlan m c false { fast with staleMs := 0 }
+      | throwError "the stale plan claim was not taken over"
+    unless q.cuts == p.cuts && q'.cuts == p.cuts && !(← pq.pathExists) &&
+        (← IO.FS.readFile pp) == plan do
+      throwError "the plans after a claim differ"
   finally
     IO.FS.removeDirAll dir
 
@@ -304,6 +398,40 @@ run_cmd do
     unless (← run (args ++ ["--seconds=0"])) == 3 do
       throwError "u2-run stopped by its budget does not exit with 3"
     unless (← run (args ++ ["--seconds=1000"])) == 0 do throwError "the rerun does not exit with 0"
+  finally
+    IO.FS.removeDirAll dir
+
+/- `u2-cache-gc` keeps this code's files and removes the directories of other code, except one in
+use (with a young claim), and in this code's directory the temporary and claim files left over;
+without `--delete yes` it removes nothing. -/
+open Lean Elab Command in
+run_cmd do
+  let dir ← IO.FS.createTempDir
+  try
+    let mine := dir / codeKey
+    for d in ["lean-old", "lean-busy", "keep", codeKey] do IO.FS.createDirAll (dir / d)
+    for f in ["lean-old/slice-R1-0.txt", "lean-busy/plan.txt", "lean-busy/slice-R1-0.claim",
+        "keep/x.txt", s!"{codeKey}/slice-R1-0.txt", s!"{codeKey}/slice-R1-1.claim",
+        s!"{codeKey}/slice-R1-0.txt.1-2.tmp"] do
+      IO.FS.writeFile (dir / f) ""
+    let gc ← gcCache dir codeKey 1000 false
+    unless gc.remove.map (·.1) == #[dir / "lean-old"] && gc.busy == #[dir / "lean-busy"] do
+      throwError "u2-cache-gc would remove {gc.remove.map (·.1)}, keeping {gc.busy}"
+    let gc ← gcCache dir codeKey 0 false
+    let names := (gc.remove.map (·.1.toString)).qsort (· < ·)
+    let want := #[dir / "lean-busy", dir / "lean-old", mine / "slice-R1-0.txt.1-2.tmp",
+      mine / "slice-R1-1.claim"].map toString
+    unless names == want.qsort (· < ·) do throwError "u2-cache-gc with no age would remove {names}"
+    unless (← (dir / "lean-old").pathExists) && (← (mine / "slice-R1-1.claim").pathExists) do
+      throwError "the dry run removed files"
+    unless (← dispatch "omega" commands ["u2-cache-gc", s!"--cache={dir}", "--delete=yes"]) == 0 do
+      throwError "u2-cache-gc --delete=yes failed"
+    let left := ((← dir.readDir).map (·.fileName)).qsort (· < ·)
+    unless left == #[codeKey, "keep", "lean-busy"].qsort (· < ·) &&
+        (← (mine / "slice-R1-0.txt").pathExists) && (← (mine / "slice-R1-1.claim").pathExists) do
+      throwError "u2-cache-gc --delete=yes left {left}"
+    unless (← dispatch "omega" commands ["u2-cache-gc", s!"--cache={dir}", "--delete=y"]) == 2 do
+      throwError "u2-cache-gc --delete=y does not exit with 2"
   finally
     IO.FS.removeDirAll dir
 

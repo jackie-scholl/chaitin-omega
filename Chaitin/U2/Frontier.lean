@@ -12,7 +12,7 @@ splits the text tree uniformly, then refines it where the work is (`refineFronti
 the jobs whose `proxyCost`, their cost measured `chunkShift R` text bits short, is a large share of
 the total), then uniformly again to `chunkFine` jobs (`refineUniform`). Deterministic: the
 frontier is a function of its settings, and so is its cut into a given number of slices (only the
-number of slices that `u2-run` picks with `slices = 0` comes from a timed prediction,
+number of slices that `u2-run` picks with `--slices 0` comes from a timed prediction,
 `Chaitin.U2.Run.planSlices`). Any splits give sound bounds (`Ω_U2_bounds_jobs`), so nothing here
 needs a proof.
 -/

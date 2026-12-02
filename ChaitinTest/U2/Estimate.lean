@@ -78,7 +78,7 @@ def estimateLines (out : String) : List String :=
 
 /--
 info: ["estimated gap: 1 (95%: 1 to 1) / 2^32",
- "lo: at least 269526891 / 2^32 (exact: the lower bound at 24 text bits, scaled), estimated 269526896 ± 0 (95%)"]
+  "lo: at least 269526891 / 2^32 (exact: the lower bound at 24 text bits, scaled), estimated 269526896 ± 0 (95%)"]
 -/
 #guard_msgs in
 #eval return estimateLines (← estimate32 1000000)

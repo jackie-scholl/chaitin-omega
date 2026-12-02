@@ -72,6 +72,12 @@ says so, and says that its bounds are those of the theorem only if the cached va
 run that computed its plan and every slice prints the theorem's call as above. The recorded runs
 in [`runs/`](runs/) use `--cache none`, so they computed every slice.
 
+A slice or plan read from the cache may have been computed by another run sharing it, or by an
+earlier build: the cache's subdirectory is named by a hash of the sources of the code the values
+depend on (`Chaitin/U2/Run.lean` and every module it imports) and of the toolchain, so a value
+from different code is not found, but nothing checks that a file was written by this code. A
+claim file only decides which run computes a slice; it holds no value.
+
 ## Chunked certificates: `u2_slice%` and `u2_total%`
 
 `u2_slice%` computes a slice of a chunked certificate once, while its module is built. It states

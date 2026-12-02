@@ -26,6 +26,8 @@ arguments.
   `lake build` to compute once (`Chaitin.U2.SliceCmd`); `u2-estimate-best R [t] [td] [fuel]
   [--samples n]` (`Chaitin.U2.Estimate`) estimates its cost and result from sampled runs
   (untrusted).
+* `u2-cache-gc [--cache DIR] [--delete yes]` lists, and with `--delete yes` removes, what no run
+  of this code needs in the cache (`gcCache`).
 
 The diagnostic commands (untrusted) are in their own modules: `u2-hfrac` in `Chaitin.U2.HaltFrac`,
 `u2-gap` in `Chaitin.U2.Gap`, `u2-compare` in `Chaitin.U2.Compare`, and `u2-study` and
@@ -76,9 +78,9 @@ def u2BestCmd (R t td fuel : Nat) : IO Unit := do
   printTally R fuel x ms
 
 /-- The proved program, run: `u2RunSliced` on the frontier `u2ChunkSplits fuel R t td share` and
-the cut into slices of `u2-chunks-best R t td` with `slices` (`obtainPlan`), each slice valued by
-`u2SliceValue` with its jobs in parallel (`runSlices`). `u2RunSliced_eq` proves its weights those of
-`u2JobsFrom … 0`, so that `Ω_U2_bounds_jobs` (or `Ω_U2_bounds_sliced`) proves that its `lo` and
+the cut into slices of `u2-chunks-best R t td` with `--slices slices` (`obtainPlan`), each slice
+valued by `u2SliceValue` with its jobs in parallel (`runSlices`). `u2RunSliced_eq` proves its
+weights those of `u2JobsFrom … 0`, so that `Ω_U2_bounds_jobs` (or `Ω_U2_bounds_sliced`) proves that its `lo` and
 `hi` bound `Ω_U2` when the plan and every slice are computed here. With the cache `cache` (a
 directory, or `none`) it keeps the plan and each finished slice and reads the ones kept before, so
 that an interrupted run resumes; what it reads is untrusted, and the output says so. With a budget
@@ -157,6 +159,68 @@ def chunksWith (m : ChunkCert) (root : System.FilePath) (cache : String) : IO UI
       IO.println s!"  {x.lo potD} / 2^{m.R} ≤ Ω_U2 ≤ {x.hi potD} / 2^{m.R}"
   return 0
 
+/-! ### `u2-cache-gc` -/
+
+/-- What `gcCache` removes, or would remove, and keeps. -/
+structure Gc where
+  /-- The files and directories to remove, each with why. -/
+  remove : Array (System.FilePath × String) := #[]
+  /-- The directories of other code kept, since a run is using them. -/
+  busy : Array System.FilePath := #[]
+
+/-- The cleanup of the cache directory `root` for the code `keep` (a subdirectory name): the
+subdirectories `lean-*` of other code, and in `keep` the temporary and claim files left over,
+older than `staleS` seconds (by the file system's clock: the time of a file written now). A
+directory of other code that holds a temporary or claim file younger than that is in use by a run,
+and kept. With `delete` it removes them. -/
+def gcCache (root : System.FilePath) (keep : String) (staleS : Nat) (delete : Bool) : IO Gc := do
+  let probe := root / s!"gc-{← IO.Process.getPID}.probe"
+  IO.FS.writeFile probe ""
+  let now := (← probe.metadata).modified.sec
+  IO.FS.removeFile probe
+  let leftover (f : String) := f.endsWith ".tmp" || f.endsWith ".claim"
+  let old (p : System.FilePath) : IO Bool := do
+    try return now - (← p.metadata).modified.sec ≥ staleS catch _ => return false
+  let mut gc : Gc := {}
+  for e in ← root.readDir do
+    unless ← e.path.isDir do continue
+    if e.fileName == keep then
+      for f in ← e.path.readDir do
+        if leftover f.fileName && (← old f.path) then
+          gc := { gc with remove := gc.remove.push (f.path, s!"left over, older than {staleS} s") }
+    else if e.fileName.startsWith "lean-" then
+      let busy ← (← e.path.readDir).anyM fun f => do
+        return leftover f.fileName && !(← old f.path)
+      if busy then gc := { gc with busy := gc.busy.push e.path }
+      else gc := { gc with remove := gc.remove.push (e.path, "the cache of other code") }
+  if delete then
+    for (p, _) in gc.remove do
+      try (if ← p.isDir then IO.FS.removeDirAll p else IO.FS.removeFile p) catch _ => pure ()
+  return gc
+
+/-- Prints what `gcCache` removes from the cache `cache` (the cache of this code is `codeKey`), and
+removes it only with `delete = "yes"`. -/
+def u2CacheGcCmd (cache delete : String) : IO UInt32 := do
+  let del ← match delete with
+    | "yes" => pure true
+    | "no" => pure false
+    | _ =>
+      IO.eprintln s!"omega u2-cache-gc: --delete takes yes or no, not {delete}"
+      return exitUsage
+  let root : System.FilePath := cache
+  unless ← root.isDir do
+    IO.println s!"no cache directory {root}"
+    return 0
+  let staleS := ({} : Claims).staleMs / 1000
+  let gc ← gcCache root codeKey staleS del
+  for p in gc.busy do
+    IO.println s!"keeping {p}: a run is using it (a claim or temporary file younger than {staleS} s)"
+  for (p, why) in gc.remove do
+    IO.println s!"{if del then "removed" else "would remove"} {p} ({why})"
+  if gc.remove.isEmpty then IO.println s!"nothing to remove in {root} (this code's cache is {codeKey})"
+  else unless del do IO.println "rerun with --delete yes to remove these"
+  return 0
+
 /-! ### The command table -/
 
 /-- The commands of this module. -/
@@ -179,6 +243,10 @@ def commands : List Command := [
       opt "module" "Certificates.Chunks" .str]
     help := "write the chunked certificate <module>.B<R>T<t>D<td> under the directory root, slices of about a minute when --slices is 0; lake build <module>.B<R>T<t>D<td>.Total computes it"
     run := fun a =>
-      chunksWith ⟨a.str 7, a.nat 3, a.nat 0, a.nat 1, a.nat 2, a.nat 4⟩ (a.str 6) (a.str 5) }]
+      chunksWith ⟨a.str 7, a.nat 3, a.nat 0, a.nat 1, a.nat 2, a.nat 4⟩ (a.str 6) (a.str 5) },
+  { names := ["u2-cache-gc"], params := []
+    flags := [opt "cache" defaultCache .str, opt "delete" "no" .str]
+    help := s!"list what no run of this code needs in the cache: the directories of other code, and its own temporary and claim files left for {({} : Claims).staleMs / 1000} s; --delete yes removes them"
+    run := fun a => u2CacheGcCmd (a.str 0) (a.str 1) }]
 
 end Chaitin.U2.Cli
