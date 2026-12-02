@@ -5,6 +5,7 @@ import Chaitin.U2.BestSound
 import Chaitin.U2.CountSound
 import Chaitin.U2.Universal.Iff
 import Chaitin.U2.Universal.Acceptable
+import Chaitin.U2.Universal.Halting
 import Chaitin.U2.Random.MartinLof
 import Chaitin.U2.Random.Corollaries
 import Chaitin.Computability.Measure
@@ -54,7 +55,7 @@ info: 'Chaitin.U2.Ω_U2_pre_44' depends on axioms: [propext,
 info: 'Chaitin.U2.Ω_U2_pre_40' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1]
+ Chaitin.U2.Ω_U2_bounds_44._native.native_decide.ax_1_1]
 ---
 info: 'Chaitin.U2.Ω_U2_bounds_jobs' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
@@ -86,6 +87,11 @@ info: 'Chaitin.U2.paper_partial_sums' depends on axioms: [propext,
  Quot.sound,
  Chaitin.U2.countU2_61._native.native_decide.ax_1_1]
 ---
+info: 'Chaitin.U2.paper_upper_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1]
+---
 info: 'Chaitin.U2.countU2_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.countU2_exactBelow' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -116,6 +122,12 @@ info: 'Chaitin.U2.Universal.acceptable' depends on axioms: [propext, Classical.c
 ---
 info: 'Chaitin.U2.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
+info: 'Chaitin.U2.halts_re' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.halting_problem' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.not_computable_halting_time_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
 info: 'Chaitin.U2.exists_le_K_binPrefix_Ω_U2_add' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.mlRandom_binBit_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -133,6 +145,10 @@ info: 'Chaitin.U2.Ω_U2_irrational' depends on axioms: [propext, Classical.choic
 info: 'Chaitin.U2.Ω_U2_ne_dyadic' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.eq_binBit_Ω_U2_of_bitsValue' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.Random.MLRandom.finite_of_re' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.finite_of_re_binBit_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.Random.coverMeasure_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
@@ -153,6 +169,8 @@ info: 'Chaitin.U2.exists_partrec_halts_binPrefix_Ω_U2' depends on axioms: [prop
 info: 'Chaitin.U2.exists_computableIn_halts_binBit_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.exists_computable_tendsto_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.not_exists_computable_modulus_Ω_U2' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #eval show CommandElabM Unit from do

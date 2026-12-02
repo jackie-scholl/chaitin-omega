@@ -24,6 +24,7 @@
     "Chaitin.U2.halts_table2_28",
     "Chaitin.U2.halts_counts_61",
     "Chaitin.U2.paper_partial_sums",
+    "Chaitin.U2.paper_upper_bound",
     "Chaitin.U2.countU2_halts",
     "Chaitin.U2.countU2_exactBelow",
     "Chaitin.U2.countU2_maxEqs",
@@ -39,6 +40,9 @@
     "Chaitin.U2.Universal.ait_universal_iff",
     "Chaitin.U2.Universal.acceptable",
     "Chaitin.U2.Universal.K_invariance",
+    "Chaitin.U2.halts_re",
+    "Chaitin.U2.halting_problem",
+    "Chaitin.U2.not_computable_halting_time_bound",
     "Chaitin.U2.exists_le_K_binPrefix_Ω_U2_add",
     "Chaitin.U2.mlRandom_binBit_Ω_U2",
     "Chaitin.U2.mlRandom_binBit_Ω_U2_cantor",
@@ -48,6 +52,8 @@
     "Chaitin.U2.Ω_U2_irrational",
     "Chaitin.U2.Ω_U2_ne_dyadic",
     "Chaitin.U2.eq_binBit_Ω_U2_of_bitsValue",
+    "Chaitin.Random.MLRandom.finite_of_re",
+    "Chaitin.U2.finite_of_re_binBit_Ω_U2",
     "Chaitin.Random.coverMeasure_eq",
     "Chaitin.AIT.exists_kraftChaitin_machine",
     "Chaitin.AIT.exists_kraftChaitin_machine_re",
@@ -57,7 +63,8 @@
     "Chaitin.AIT.IsOptimal.exists_computable_tendsto_haltingProb",
     "Chaitin.U2.exists_partrec_halts_binPrefix_Ω_U2",
     "Chaitin.U2.exists_computableIn_halts_binBit_Ω_U2",
-    "Chaitin.U2.exists_computable_tendsto_Ω_U2"
+    "Chaitin.U2.exists_computable_tendsto_Ω_U2",
+    "Chaitin.U2.not_exists_computable_modulus_Ω_U2"
   ],
   "definition_names": [
     "Chaitin.U2.u2Bounds",
@@ -75,6 +82,7 @@
     "Quot.sound",
     "Classical.choice",
     "Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1",
+    "Chaitin.U2.Ω_U2_bounds_44._native.native_decide.ax_1_1",
     "Chaitin.U2.countU2_61._native.native_decide.ax_1_1"
   ]
 }

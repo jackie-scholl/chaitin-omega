@@ -14,8 +14,11 @@ the docs state:
   of its row in `docs/RESULTS.md`, every number derived from the theorem's statement (read from
   its type, not recomputed), with `bitString_binPrefix_Ω_U2` applied to it so that the fixed bits
   are bits of `Ω_U2`, and the bits of the `binPrefix Ω_U2` theorems;
+* that the lower bound of `Ω_U2_bounds_56` is below the paper's final lower bound `paperLower`
+  and its upper bound below the paper's `paperUpper`, as `docs/RESULTS.md` says;
 * each recorded `u2-run R`: that the file is the run's output (its precision line is the one the
-  bounds give, with the default settings and no timing), that `docs/RESULTS.md` has its row, and
+  bounds give, with the default settings and no timing), that its lower bound is at least
+  `paperLower`, that `docs/RESULTS.md` has its row, and
   for depth 72 that `README.md` states its bounds, precision and fixed bits (`Cli.fixedBits`, the
   first bits of `Ω_U2` by `bitString_binPrefix_Ω_U2_jobs`), and that those bits begin with those
   of `Ω_U2_pre_40`;
@@ -152,6 +155,8 @@ def checkRun (r : Nat) (readme results : String) (missing : Array String) :
   for t in inFile do
     unless has s t do missing := missing.push s!"{file} lacks: {t}"
   if has s " ms)" then missing := missing.push s!"{file} has a timing"
+  unless binValue paperLower.toList ≤ (lo : Rat) / 2 ^ r do
+    missing := missing.push s!"{file}: the lower bound is below the paper's (paperLower)"
   let rowS := s!"| {r} " ++ cells r lo hi
   unless has results rowS do missing := missing.push s!"docs/RESULTS.md: {rowS}"
   if r == 72 then
@@ -221,6 +226,9 @@ def check : MetaM Unit := do
   let t := s!"`Ω_U2_bounds_56` has precision {Cli.precision r lo hi} and fixes \
     {Cli.sharedBits r lo hi} bits ({Cli.significantBits r lo hi} significant)"
   unless has readme t do missing := missing.push s!"README.md: {t}"
+  unless (lo : Rat) / 2 ^ r < binValue paperLower.toList ∧
+      (hi : Rat) / 2 ^ r ≤ binValue paperUpper.toList do
+    missing := missing.push "Ω_U2_bounds_56: not lo < paperLower and hi ≤ paperUpper"
   for r in runDepths do
     missing ← checkRun r readme results missing
   missing ← checkTable results history missing

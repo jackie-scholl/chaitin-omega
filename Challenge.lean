@@ -37,11 +37,13 @@ Three kinds of declarations here are not definitions to compare:
   `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `countU2`, `aDead`) are
   holes, `sorry` here, listed in `definition_names`: the comparator checks only their types.
   The theorems about them hold for the project's definitions, whatever these are;
-  `Ω_U2_bounds_56`, the prefixes, `halts_counts_61` and `paper_partial_sums` do not mention them.
+  `Ω_U2_bounds_56`, the prefixes, `halts_counts_61`, `paper_partial_sums` and
+  `paper_upper_bound` do not mention them.
 * the theorem that a definition uses (`HaltsWith.unique`, inside `Uf`) is stated with `sorry`
   and listed in `theorem_names`, so only its statement is compared.
-* the axioms that `native_decide` adds to `Ω_U2_bounds_56` and to `countU2_61` (which
-  `halts_counts_61` and `paper_partial_sums` use) are stated here and listed in
+* the axioms that `native_decide` adds to `Ω_U2_bounds_56`, to `Ω_U2_bounds_44` (which
+  `Ω_U2_pre_40` uses) and to `countU2_61` (which `halts_counts_61` and `paper_partial_sums` use)
+  are stated here and listed in
   `permitted_axioms`, so the project's axioms must state exactly these; `#u2_recheck`
   evaluates them again (`ChaitinTest/U2/Recheck.lean` does so for `countU2_61`).
 -/
@@ -120,6 +122,11 @@ theorem Ω_U2_pre_20 : binPrefix Ω_U2 20 = numeral 20 0b00010000000100001010 :=
 /-- The first 44 bits of `Ω_U2`. -/
 theorem Ω_U2_pre_44 :
     binPrefix Ω_U2 44 = numeral 44 0b00010000000100001010011101110000111110100101 := sorry
+
+/-- The statement of the axiom that `native_decide` adds to `Ω_U2_bounds_44`, which
+`Ω_U2_pre_40` uses: the value of `u2Bounds 1000 44 0 0`, with raw literals as above. -/
+axiom Ω_U2_bounds_44._native.native_decide.ax_1_1 :
+  decide (u2Bounds 1000 44 0 0 = (nat_lit 1103982170019, nat_lit 1103982170030)) = true
 
 /-- The first 40 bits of `Ω_U2` are the 40 that Calude & Dinneen (2007, §6) claim. -/
 theorem Ω_U2_pre_40 : binPrefix Ω_U2 40 = numeral 40 0b0001000000010000101001110111000011111010 :=
@@ -234,6 +241,9 @@ theorem paper_partial_sums {k : ℕ} (hk : k ≤ 61) :
         ∑ L ∈ Finset.range (k + 1), ({w : Word | w.length = L ∧ Halts w}.ncard : ℚ) / 2 ^ L :=
   sorry
 
+/-- `Ω_U2` is at most the upper bound `Ω^85_U2(ub)` printed at the end of §6. -/
+theorem paper_upper_bound : Ω_U2.toReal ≤ binValue paperUpper.toList := sorry
+
 /-- `1` if the instruction at `c` is `=`. -/
 def eqAt (P : Program) (c : Config) : Nat :=
   match P.body[c.pc]? with
@@ -277,6 +287,17 @@ theorem aDead_sound {P : Program} {budget pc : Nat} {regs : Array Nat}
     run P m ⟨pc, regs, input⟩ ≠ .halt := sorry
 
 end Chaitin.U2
+
+/-! ## Bit facts about random sequences -/
+
+namespace Chaitin.Random
+
+/-- Every c.e. set of correct facts `(i, x i)` about the bits of a Martin-Löf random `x` is
+finite. -/
+theorem MLRandom.finite_of_re {x : ℕ → Bool} (hx : MLRandom x) {W : Set (ℕ × Bool)}
+    (hre : REPred fun p => p ∈ W) (hW : ∀ p ∈ W, x p.1 = p.2) : W.Finite := sorry
+
+end Chaitin.Random
 
 /-! ## Optimal machines -/
 
@@ -363,6 +384,24 @@ theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : IsPrefixFree {x
 
 end Chaitin.U2.Universal
 
+/-! ## Halting on U2 -/
+
+namespace Chaitin.U2
+
+/-- The domain of U2 is computably enumerable. -/
+theorem halts_re : REPred Halts := sorry
+
+/-- Halting on U2 is undecidable. -/
+theorem halting_problem : ¬ ComputablePred Halts := sorry
+
+/-- No computable function bounds the halting times of the words of each length. -/
+theorem not_computable_halting_time_bound :
+    ¬ ∃ f : ℕ → ℕ, Computable f ∧
+      ∀ w, Halts w → ∃ P d, decode w = some (P, d) ∧ run P (f w.length) (P.start d) = .halt :=
+  sorry
+
+end Chaitin.U2
+
 /-! ## Randomness -/
 
 namespace Chaitin.U2
@@ -398,6 +437,10 @@ theorem Ω_U2_ne_dyadic (m k : ℕ) : Ω_U2 ≠ (m : ℝ≥0∞) / 2 ^ k := sorr
 theorem eq_binBit_Ω_U2_of_bitsValue {b : ℕ → Bool} (h : bitsValue b = Ω_U2) : b = binBit Ω_U2 :=
   sorry
 
+/-- Every c.e. set of correct facts `(i, binBit Ω_U2 i)` about the bits of `Ω_U2` is finite. -/
+theorem finite_of_re_binBit_Ω_U2 {W : Set (ℕ × Bool)} (hre : REPred fun p => p ∈ W)
+    (hW : ∀ p ∈ W, binBit Ω_U2 p.1 = p.2) : W.Finite := sorry
+
 /-- The first `n` bits of `Ω_U2` decide halting on every word shorter than `n`. -/
 theorem exists_partrec_halts_binPrefix_Ω_U2 :
     ∃ f : Word → Word →. Bool, Partrec₂ f ∧
@@ -412,6 +455,12 @@ theorem exists_computableIn_halts_binBit_Ω_U2 :
 theorem exists_computable_tendsto_Ω_U2 :
     ∃ a : ℕ → ℕ, Computable a ∧ Monotone (fun s => (a s : ℝ≥0∞) / 2 ^ s) ∧
       Filter.Tendsto (fun s => (a s : ℝ≥0∞) / 2 ^ s) Filter.atTop (nhds Ω_U2) := sorry
+
+/-- No computable `m` puts computable lower bounds `a (m n) / 2^{m n}` of `Ω_U2` within `2^{-n}`
+of it. -/
+theorem not_exists_computable_modulus_Ω_U2 :
+    ¬ ∃ a m : ℕ → ℕ, Computable a ∧ Computable m ∧ (∀ s, (a s : ℝ≥0∞) / 2 ^ s ≤ Ω_U2) ∧
+      ∀ n, Ω_U2 ≤ (a (m n) : ℝ≥0∞) / 2 ^ m n + 2⁻¹ ^ n := sorry
 
 end Chaitin.U2
 

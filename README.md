@@ -3,7 +3,8 @@
 Lean 4 + Mathlib proofs about the halting probability `Ω_U2` of the register machine U2 of
 Calude & Dinneen, *Exact Approximations of Omega Numbers* (IJBC 17(6), 2007; CDMTCS report 293;
 see [References](#references)). They got 40 bits of `Ω_U2` from all programs of up to 84 bits,
-without a proof of non-halting.
+without a proof of non-halting. The paper's other machine, U16 of its §5 (data in base 16, for
+which it computes 43 bits of its Ω), is not formalized: only U2 and its results (§6) are reproduced here.
 
 * **Bounds on `Ω_U2` to precision 54.66**:
   `296347957225654443358/2^72 ≤ Ω_U2 ≤ 296347957225654609479/2^72`.
@@ -15,7 +16,8 @@ without a proof of non-halting.
   by `bitString_binPrefix_Ω_U2_jobs`. They begin with all 40 bits the paper claims.
 * **Certificates** (Lean theorems) go to depth 56: `Ω_U2_bounds_56` has precision 45.64 and
   fixes 45 bits (42 significant). `Ω_U2_pre_44` states the first 44 as a theorem about
-  `binPrefix Ω_U2 44`, and `Ω_U2_pre_40` states that the first 40 are the 40 the paper claims.
+  `binPrefix Ω_U2 44`, and `Ω_U2_pre_40` states that the first 40 are the 40 the paper claims
+  (from `Ω_U2_bounds_44`).
   The certificates checked by the kernel alone (no `native_decide`) go to depth 44 and fix 29
   bits (`Ω_U2_bounds_plain_44_dead`).
 * **The halting counts match Table 2** of the paper at every length up to 61 bits
@@ -23,15 +25,19 @@ without a proof of non-halting.
   recorded in [`docs/runs/u2-table-75.txt`](docs/runs/u2-table-75.txt)).
 * **U2 is universal**, both as a Turing machine (`Universal.turing_universal`) and as a
   prefix-free machine (`Universal.ait_universal`, with `Universal.K_invariance`), so `Ω_U2` is a
-  Chaitin Ω.
+  Chaitin Ω. Halting on U2 is c.e. (`halts_re`) but undecidable (`halting_problem`), and no
+  computable function of the length bounds halting times (`not_computable_halting_time_bound`).
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.mlRandom_binBit_Ω_U2`; Martin-Löf 1966). On the
   way it satisfies Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_binPrefix_Ω_U2_add`; Chaitin
-  1975), and it is irrational (`Ω_U2_irrational`).
+  1975), and it is irrational (`Ω_U2_irrational`). As in the paper's Theorem 3 (a sound ZFC
+  determines only finitely many bits of `Ω`), every c.e. set of correct facts about its bits is
+  finite (`finite_of_re_binBit_Ω_U2`, from `MLRandom.finite_of_re`).
 * **The bits of `Ω_U2` decide halting**: its first `n` bits decide halting on every word shorter
   than `n` (`exists_partrec_halts_binPrefix_Ω_U2`), so halting on U2 is computable from them
   (`exists_computableIn_halts_binBit_Ω_U2`).
 * **`Ω_U2` is left-c.e.**: a computable increasing sequence of dyadic rationals converges to it
-  (`exists_computable_tendsto_Ω_U2`).
+  (`exists_computable_tendsto_Ω_U2`), but no computable modulus says how fast
+  (`not_exists_computable_modulus_Ω_U2`).
 
 To audit the statements, read `Challenge.lean` and the modules in `Challenge/`. They import
 Mathlib and nothing of the project, define what the statements use from scratch, and state each
@@ -76,7 +82,9 @@ lake comparator --inadvisably-no-sandbox  # the statements against Challenge.lea
 ```
 
 `lake build` checks `halts_counts_61` (Table 2 up to 61 bits), `paper_partial_sums` (the partial
-sums of §6) and `Ω_U2_pre_40` (the paper's 40 bits). `u2-table 61` prints the same counts as a
+sums of §6), `Ω_U2_pre_40` (the paper's 40 bits) and `paper_upper_bound` (its final upper bound,
+at 85 bits; its lower bound at 84 bits is below the lower bound of the recorded runs, see
+[`docs/RESULTS.md`](docs/RESULTS.md#fixed-bits)). `u2-table 61` prints the same counts as a
 proved-program run, and `u2-run 40` prints bounds whose 31 fixed bits match the paper's; its
 output is [`docs/runs/u2-run-40.txt`](docs/runs/u2-run-40.txt). On Linux, `lake comparator`
 runs sandboxed by bubblewrap and needs no flag. It reads `comparator.json` from the current

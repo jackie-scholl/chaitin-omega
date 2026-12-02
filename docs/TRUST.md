@@ -113,18 +113,22 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
   and `Ω_U2_bounds_sliced`;
 * the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_20`;
 * Table 2 and the counts of `countU2` (`countU2_halts`, `countU2_exactBelow`, `countU2_maxEqs`,
-  `aDead_sound`), and Table 2 and the partial sums of §6 up to 61 bits (`halts_counts_61`,
-  `paper_partial_sums`), against the paper's data copied from `Chaitin/U2/Paper.lean`;
+  `aDead_sound`), Table 2 and the partial sums of §6 up to 61 bits (`halts_counts_61`,
+  `paper_partial_sums`), and the final upper bound of §6 (`paper_upper_bound`), against the
+  paper's data copied from `Chaitin/U2/Paper.lean`;
 * `halts_prefixFree` and `Ω_U2_le_half`;
 * the machine as a function: `dom_Uf`, `mem_Uf`, `haltingProb_Uf`;
 * universality: `turing_universal_iff`, `ait_universal_iff`, `acceptable`, `K_invariance`,
   `Uf_isOptimal`;
+* halting: `halts_re`, `halting_problem`, `not_computable_halting_time_bound`;
 * randomness: `exists_le_K_binPrefix_Ω_U2_add`, `mlRandom_binBit_Ω_U2`,
   `mlRandom_binBit_Ω_U2_cantor`, `mlRandom_iff_K`, `coverMeasure_eq`, and the corollaries
   `Ω_U2_pos`, `binBit_Ω_U2_not_computable`, `Ω_U2_irrational`, `Ω_U2_ne_dyadic`,
-  `eq_binBit_Ω_U2_of_bitsValue`;
-* halting from the bits of `Ω_U2`, and `Ω_U2` left-c.e.: `exists_partrec_halts_binPrefix_Ω_U2`,
-  `exists_computableIn_halts_binBit_Ω_U2`, `exists_computable_tendsto_Ω_U2`;
+  `eq_binBit_Ω_U2_of_bitsValue`, `finite_of_re_binBit_Ω_U2` and, for any random sequence,
+  `MLRandom.finite_of_re`;
+* halting from the bits of `Ω_U2`, and `Ω_U2` left-c.e. without a computable modulus:
+  `exists_partrec_halts_binPrefix_Ω_U2`, `exists_computableIn_halts_binBit_Ω_U2`,
+  `exists_computable_tendsto_Ω_U2`, `not_exists_computable_modulus_Ω_U2`;
 * the machine-independent theorems for any optimal machine: `IsOptimal.haltingProb_lt_one`,
   `IsOptimal.exists_le_K_binPrefix_add`, `IsOptimal.mlRandom_iff_K`,
   `IsOptimal.haltingProb_mlRandom`, `IsOptimal.exists_partrec_halts_binPrefix`,
@@ -147,8 +151,9 @@ its own process, it checks:
 * that every constant the statements use, recursively, is the same declaration (name, universe
   parameters, type and value) in both, down to Mathlib and Lean's core;
 * that the proofs use only the axioms `propext`, `Classical.choice`, `Quot.sound` and the
-  `native_decide` axioms of `Ω_U2_bounds_56` and `countU2_61`, whose statements `Challenge.lean`
-  gives: `decide (u2Bounds 1000 56 0 0 = (…, …)) = true` and
+  `native_decide` axioms of `Ω_U2_bounds_56`, `Ω_U2_bounds_44` (for `Ω_U2_pre_40`) and
+  `countU2_61`, whose statements `Challenge.lean` gives:
+  `decide (u2Bounds 1000 56 0 0 = (…, …)) = true`, the same at depth 44, and
   `decide (… countU2 61 10000 …) = true`;
 * that the kernel accepts the project's export.
 

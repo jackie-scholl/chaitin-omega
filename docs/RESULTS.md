@@ -203,15 +203,24 @@ Its certificates are in `Examples`, and `Ω_U2_bounds_36` in `BestExamples` (whi
 into a theorem about `binPrefix Ω_U2 k`, the first `k` bits of `Ω_U2`. `bitString_binPrefix_Ω_U2`
 (`Chaitin/U2/FixedBits.lean`) applies it to the count of fixed bits in the tables, and
 `bitString_binPrefix_Ω_U2_jobs` to the output of `u2JobsFrom` that `omega u2-run` prints.
-`Examples` applies it twice:
+`Examples` applies it three times:
 
 * to the kernel-checked `Ω_U2_bounds_plain_36`, giving `Ω_U2_pre_20`, `00010000000100001010`;
+* to `Ω_U2_bounds_44`, the smallest certificate that fixes 40 bits, giving `Ω_U2_pre_40`;
 * to `Ω_U2_bounds_56`, giving `Ω_U2_pre_44`, `00010000000100001010011101110000111110100101`.
 
 The paper claims 40 exact bits, `0001000000010000101001110111000011111010` (§6, from its upper
 bound at 85 bits and lower bound at 84, without a proof of non-halting). `Ω_U2_pre_40` proves
 that the first 40 bits of `Ω_U2` are exactly these. The 53 bits fixed by the interval of
 `omega u2-run 72` ([`runs/u2-run-72.txt`](runs/u2-run-72.txt)) begin with them too.
+
+The paper's two bounds are `paperUpper` and `paperLower` in `Chaitin/U2/Paper.lean`, as printed.
+Its upper bound `Ω^85_U2(ub)` is above the upper bound of `Ω_U2_bounds_56`, so
+`paper_upper_bound` (`Certificates/Paper.lean`) proves `Ω_U2 ≤ Ω^85_U2(ub)`. Its lower bound
+`Ω^84_U2(lb)` is above the lower bound of `Ω_U2_bounds_56`, so no certificate here proves it. It
+is a fact of the runs: the lower bound of every recorded run in the table below, from
+`omega u2-run 60` on, is above it, so `Ω_U2_bounds_jobs` on those runs gives
+`Ω^84_U2(lb) ≤ Ω_U2`.
 
 ## Proved-program runs
 
@@ -343,6 +352,12 @@ not a result.
   `c ↦ σ ++ numText (encode c)` for one fixed text `σ`, a universal prefix-free machine that
   reads the code number written after it (`exists_primrec_compiler`). The way back is Mathlib's
   `curry` (`exists_primrec_decompiler`).
+* Halting on U2 is undecidable (paper §2: the domain of a universal machine is c.e. but not
+  computable). It is c.e. (`halts_re`), and `halting_problem : ¬ ComputablePred Halts`, as the
+  compiler reduces Mathlib's `ComputablePred.halting_problem` to it
+  (`Chaitin/U2/Universal/Halting.lean`). So no computable `f` bounds the halting times by length:
+  `not_computable_halting_time_bound` gives, for every computable `f`, a halting word `w` that
+  runs more than `f |w|` steps.
 
 `Uf w` is register `a` at the halt, with no decoding: the compiled program turns the machine's
 base-128 output into the number itself (`aitOut`) before its `%`.
@@ -418,6 +433,12 @@ The corollaries are in `Chaitin/Computability/RandomFacts.lean`, and for U2 in
   dyadic (`Ω_U2_ne_dyadic`).
 * `binBit Ω_U2` is its only binary expansion (`bitsValue_binBit_Ω_U2`,
   `eq_binBit_Ω_U2_of_bitsValue`).
+* Only finitely many bits of a random sequence are c.e. facts: if `x` is random, every c.e. set
+  `W ⊆ ℕ × Bool` of correct facts (`x i = b` for `(i, b) ∈ W`) is finite
+  (`MLRandom.finite_of_re`, so `finite_of_re_binBit_Ω_U2`). Otherwise level `k` of a test is
+  the set of sequences that agree with the first `k` facts listed, of measure `2^{-k}`. This is
+  the paper's Theorem 3 (§2): if ZFC is arithmetically sound, it determines only finitely many
+  bits of an Omega number, since the bit values it proves form such a set.
 * The first `n` bits of `Ω_U2` decide halting on every word shorter than `n`
   (`exists_partrec_halts_binPrefix_Ω_U2`, from `IsOptimal.exists_partrec_halts_binPrefix`), so
   halting on U2 is computable from the bits of `Ω_U2` (`exists_computableIn_halts_binBit_Ω_U2`,
@@ -425,5 +446,10 @@ The corollaries are in `Chaitin/Computability/RandomFacts.lean`, and for U2 in
 * `Ω_U2` is left-c.e.: the mass of the words found halting by stage `s` is a computable
   increasing sequence of dyadic rationals that converges to it (`exists_computable_tendsto_Ω_U2`,
   from `IsOptimal.exists_computable_tendsto_haltingProb`).
+* There is no computable modulus of convergence: for computable lower bounds `a s / 2^s` of
+  `Ω_U2`, no computable `m` gives `Ω_U2 ≤ a (m n) / 2^{m n} + 2^{-n}` for every `n`
+  (`not_exists_computable_modulus_Ω_U2`). Such an `m` would fix every bit of `Ω_U2` at some
+  precision, as `Ω_U2` is not dyadic, and these bits would be an infinite c.e. set of correct
+  facts.
 
 All use only `propext`, `Classical.choice` and `Quot.sound`.

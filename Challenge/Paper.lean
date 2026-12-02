@@ -3,8 +3,8 @@ module
 /-!
 # The data of Calude & Dinneen (2007), for the challenge
 
-A copy of `Chaitin/U2/Paper.lean`: Table 2 (`u2Paper`) and the lines of §6 (`paperLines`) with
-their value as binary fractions (`binValue`). Like the project's module, it imports nothing, not
+A copy of `Chaitin/U2/Paper.lean`: Table 2 (`u2Paper`), the lines of §6 (`paperLines`) and its
+final bounds (`paperUpper`, `paperLower`), with their value as binary fractions (`binValue`). Like the project's module, it imports nothing, not
 even Mathlib, whose instances (for the numerals of `Rat`, say) would change the terms. See
 `Challenge.lean`.
 -/
@@ -87,6 +87,14 @@ def paperLines : List String := [
   "00010000000100001010011101110000111110011111111001010111111",
   "000100000001000010100111011100001111101000001110000001001011",
   "0001000000010000101001110111000011111010001010111001010001001"]
+
+/-- The 85 digits after `0.` of the upper bound `Ω^85_U2(ub)` printed at the end of §6. -/
+def paperUpper : String :=
+  "0001000000010000101001110111000011111010100001111001000000001011000110100000001111000"
+
+/-- The 84 digits after `0.` of the lower bound `Ω^84_U2(lb)` printed at the end of §6. -/
+def paperLower : String :=
+  "000100000001000010100111011100001111101001011010110101101100001011011000011110010000"
 
 /-- Line `k` of §6 as a list of digits. -/
 def paperLine (k : Nat) : List Char := (paperLines.getD k "").toList

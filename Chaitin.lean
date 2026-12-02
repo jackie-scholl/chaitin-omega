@@ -50,6 +50,7 @@ public import Chaitin.U2.Universal.AIT
 public import Chaitin.U2.Universal.Turing
 public import Chaitin.U2.Universal.Iff
 public import Chaitin.U2.Universal.Acceptable
+public import Chaitin.U2.Universal.Halting
 public import Chaitin.Computability.Random
 public import Chaitin.Computability.Binary
 public import Chaitin.Computability.Measure
