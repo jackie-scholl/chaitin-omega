@@ -349,6 +349,12 @@ not a result.
   `c ↦ σ ++ numText (encode c)` for one fixed text `σ`, a universal prefix-free machine that
   reads the code number written after it (`exists_primrec_compiler`). The way back is Mathlib's
   `curry` (`exists_primrec_decompiler`).
+* Halting on U2 is undecidable (paper §2: the domain of a universal machine is c.e. but not
+  computable). It is c.e. (`halts_re`), and `halting_problem : ¬ ComputablePred Halts`, as the
+  compiler reduces Mathlib's `ComputablePred.halting_problem` to it
+  (`Chaitin/U2/Universal/Halting.lean`). So no computable `f` bounds the halting times by length:
+  `not_computable_halting_time_bound` gives, for every computable `f`, a halting word `w` that
+  runs more than `f |w|` steps.
 
 `Uf w` is register `a` at the halt, with no decoding: the compiled program turns the machine's
 base-128 output into the number itself (`aitOut`) before its `%`.

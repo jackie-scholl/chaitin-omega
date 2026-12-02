@@ -23,7 +23,8 @@ without a proof of non-halting.
   recorded in [`docs/runs/u2-table-75.txt`](docs/runs/u2-table-75.txt)).
 * **U2 is universal**, both as a Turing machine (`Universal.turing_universal`) and as a
   prefix-free machine (`Universal.ait_universal`, with `Universal.K_invariance`), so `Ω_U2` is a
-  Chaitin Ω.
+  Chaitin Ω. Halting on U2 is c.e. (`halts_re`) but undecidable (`halting_problem`), and no
+  computable function of the length bounds halting times (`not_computable_halting_time_bound`).
 * **`Ω_U2` is Martin-Löf random** (`Chaitin.U2.mlRandom_binBit_Ω_U2`; Martin-Löf 1966). On the
   way it satisfies Chaitin's bound `K(Ω↾n) ≥ n − c` (`exists_le_K_binPrefix_Ω_U2_add`; Chaitin
   1975), and it is irrational (`Ω_U2_irrational`).

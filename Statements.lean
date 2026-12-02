@@ -5,6 +5,7 @@ import Chaitin.U2.BestSound
 import Chaitin.U2.CountSound
 import Chaitin.U2.Universal.Iff
 import Chaitin.U2.Universal.Acceptable
+import Chaitin.U2.Universal.Halting
 import Chaitin.U2.Random.MartinLof
 import Chaitin.U2.Random.Corollaries
 import Chaitin.Computability.Measure
@@ -120,6 +121,12 @@ info: 'Chaitin.U2.Universal.ait_universal_iff' depends on axioms: [propext, Clas
 info: 'Chaitin.U2.Universal.acceptable' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.Universal.K_invariance' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.halts_re' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.halting_problem' depends on axioms: [propext, Classical.choice, Quot.sound]
+---
+info: 'Chaitin.U2.not_computable_halting_time_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---
 info: 'Chaitin.U2.exists_le_K_binPrefix_Ω_U2_add' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---

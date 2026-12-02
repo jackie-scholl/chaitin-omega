@@ -367,6 +367,24 @@ theorem K_invariance (C : Word →. ℕ) (hC : Partrec C) (hpf : IsPrefixFree {x
 
 end Chaitin.U2.Universal
 
+/-! ## Halting on U2 -/
+
+namespace Chaitin.U2
+
+/-- The domain of U2 is computably enumerable. -/
+theorem halts_re : REPred Halts := sorry
+
+/-- Halting on U2 is undecidable. -/
+theorem halting_problem : ¬ ComputablePred Halts := sorry
+
+/-- No computable function bounds the halting times of the words of each length. -/
+theorem not_computable_halting_time_bound :
+    ¬ ∃ f : ℕ → ℕ, Computable f ∧
+      ∀ w, Halts w → ∃ P d, decode w = some (P, d) ∧ run P (f w.length) (P.start d) = .halt :=
+  sorry
+
+end Chaitin.U2
+
 /-! ## Randomness -/
 
 namespace Chaitin.U2

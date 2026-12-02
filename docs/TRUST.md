@@ -120,6 +120,7 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
 * the machine as a function: `dom_Uf`, `mem_Uf`, `haltingProb_Uf`;
 * universality: `turing_universal_iff`, `ait_universal_iff`, `acceptable`, `K_invariance`,
   `Uf_isOptimal`;
+* halting: `halts_re`, `halting_problem`, `not_computable_halting_time_bound`;
 * randomness: `exists_le_K_binPrefix_Ω_U2_add`, `mlRandom_binBit_Ω_U2`,
   `mlRandom_binBit_Ω_U2_cantor`, `mlRandom_iff_K`, `coverMeasure_eq`, and the corollaries
   `Ω_U2_pos`, `binBit_Ω_U2_not_computable`, `Ω_U2_irrational`, `Ω_U2_ne_dyadic`,
