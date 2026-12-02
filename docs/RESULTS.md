@@ -185,8 +185,8 @@ Two thresholds stop the walk: text whose charges differ by less than `2^{-t}` (t
 `t = R` and `td = 0`. With both thresholds `0`, the combined explorer walks every word of at most
 `R` bits with every bound.
 
-Its certificates are in `Examples`, and `Ω_U2_bounds_36` in `BestExamples` (which also has
-`Ω_U2_bounds_44_thresh` and `Ω_U2_bounds_48_jobs`). They are checked by `native_decide`:
+Its certificates are in `Examples`, and `BestExamples` has two with thresholds and jobs,
+`Ω_U2_bounds_44_thresh` and `Ω_U2_bounds_48_jobs`. They are checked by `native_decide`:
 
 | depth | certificate | lower bound | upper bound | gap | precision | fixed bits |
 |---|---|---|---|---|---|---|

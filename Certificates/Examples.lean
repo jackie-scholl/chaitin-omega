@@ -8,7 +8,8 @@ import Certificates.KernelExamples
 # Certified bounds on Ω_U2
 
 Every word of at most `r` bits. The plain certificates at depths 20 to 36, checked by the kernel,
-are in `Certificates.KernelExamples`. `Ω_U2_bounds_28` and the certificates from 44 bits on use
+are in `Certificates.KernelExamples`. `Ω_U2_bounds_28`, `Ω_U2_bounds_36` and the certificates
+from 44 bits on use
 the combined explorer with both thresholds `0`, so that every word of at most `R` bits is walked
 (`Ω_U2_bounds`), and `native_decide`; the deeper certificates are in `Certificates/Deep/`, and
 `omega u2-chunks-best` writes chunked ones (`ChaitinTest/Chunks/` holds a small one). Ω_U2
@@ -26,6 +27,12 @@ set_option maxRecDepth 100000
 theorem Ω_U2_bounds_28 :
     (16845431 : ℝ≥0∞) / 2 ^ 28 ≤ Ω_U2 ∧ Ω_U2 ≤ 16845432 / 2 ^ 28 :=
   Ω_U2_bounds 1000 28 0 0 _ _ (by native_decide)
+
+/-- Every word of at most 36 bits with the combined explorer. Fixes 31 bits (28 significant):
+`0.0001000000010000101001110111000`. -/
+theorem Ω_U2_bounds_36 :
+    (4312430351 : ℝ≥0∞) / 2 ^ 36 ≤ Ω_U2 ∧ Ω_U2 ≤ 4312430353 / 2 ^ 36 :=
+  Ω_U2_bounds 1000 36 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 44 bits with the combined explorer. Fixes 40 bits (37 significant):
 `0.0001000000010000101001110111000011111010`. -/
@@ -189,6 +196,15 @@ info: 'Chaitin.U2.Ω_U2_bounds_28' depends on axioms: [propext,
 -/
 #guard_msgs in
 #print axioms Ω_U2_bounds_28
+
+/--
+info: 'Chaitin.U2.Ω_U2_bounds_36' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Ω_U2_bounds_36._native.native_decide.ax_1_1]
+-/
+#guard_msgs in
+#print axioms Ω_U2_bounds_36
 
 /--
 info: 'Chaitin.U2.Ω_U2_bounds_52' depends on axioms: [propext,
