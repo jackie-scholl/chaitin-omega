@@ -43,9 +43,9 @@ with `parMap` and sums them with `List.sum`.
 * `u2RunSliced_eq` puts these together: when every value the cache gives is its slice's
   `u2ChunkSum`, the weights of `u2RunSliced` are `u2JobsFrom … 0`, and `Ω_U2_bounds_sliced`
   bounds `Ω_U2` by what `u2RunSliced` returns with no cached value.
-* The run computes `u2RunSliced` unfolded: it builds the thunks `u2SliceThunks`, forces them
-  one by one so as to store each finished slice in the cache, and sums the same thunks with
-  `u2RunSlicedOf`. Its frontier is `u2ChunkSplits` unfolded, `u2ChunkSplitsOf` of
+* The run computes `u2RunSliced` unfolded: it lists the jobs once, builds the thunks
+  `u2SliceThunks`, forces a few of them at a time, each on a thread of its own, so as to store
+  each finished slice in the cache, and sums the same thunks with `u2RunSlicedOf`. Its frontier is `u2ChunkSplits` unfolded, `u2ChunkSplitsOf` of
   `u2ChunkFrontier` (`Chaitin/U2/Frontier.lean`), computed once; the cut, from measured costs,
   is untrusted but checked by `Tiles`. So the only untrusted input to a printed result is the
   cache: the plan (frontier and cut) and the slice values read from it.

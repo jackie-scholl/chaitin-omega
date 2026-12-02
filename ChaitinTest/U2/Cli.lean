@@ -205,6 +205,12 @@ run_cmd do
     let (.stopped 2 3, 1, 1) ← runSlices m c p false (some 0)
       | throwError "the budget did not stop the run"
     let (.done w, 2, 1) ← runSlices m c p false (some 0) | throwError "the rerun did not finish"
+    -- With every slice missing, a spent budget still computes one, and the rerun the other two.
+    for i in [0:3] do rm i
+    let (.stopped 1 3, 0, 1) ← runSlices m c p false (some 0)
+      | throwError "the budget did not stop the run"
+    let (.done v, 1, 2) ← runSlices m c p false | throwError "the rerun did not finish"
+    unless v == x do throwError "the budgeted runs give {repr v}"
     unless y == x && z == x && w == x do
       throwError "the cached runs give {repr y}, {repr z}, {repr w}"
     -- A slice file with 1000 added to its `halt` is damaged: the slice is computed again.
