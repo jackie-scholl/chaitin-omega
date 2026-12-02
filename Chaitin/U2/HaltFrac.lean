@@ -53,4 +53,10 @@ def u2HaltFrac (L extra : Nat) : IO Unit := do
     chi := chi + hi.toFloat / u * w
     IO.println s!"  {pad 3 (toString n)} {pad 10 (toString k)}  {ratio lo (k * potD * 2 ^ extra)}..{ratio hi (k * potD * 2 ^ extra)}   cumulative text mass {cm}, halting in [{clo}, {chi}]"
 
+/-- The command of this module. -/
+def commands : List Command := [
+  { names := ["u2-hfrac"], params := [opt "L" "12", opt "extra" "16"]
+    help := "halting mass below the complete texts of each length (untrusted)"
+    run := fun a => ok (u2HaltFrac (a.nat 0) (a.nat 1)) }]
+
 end Chaitin.U2.HaltFrac

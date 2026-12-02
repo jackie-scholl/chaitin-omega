@@ -1,7 +1,7 @@
 module
 
 /-!
-Helpers for the commands of `omega` (`Chaitin/U2/Cli.lean`): number formatting, the argument
+Helpers for the commands of `omega` (`Chaitin/U2/Commands.lean`): number formatting, the argument
 parser driven by a command table, timing, and a worker pool with a deadline. Untrusted, except
 `fixedBits`, the bits of `Ω_U2` that bounds fix (`Chaitin.U2.bitString_binPrefix_Ω_U2`): the
 parallel run of the proved bounds function is in `Chaitin.U2.ParRun`.
@@ -236,6 +236,15 @@ structure Command where
   help : String
   /-- Runs the command on its parsed arguments, returning the exit code. -/
   run : Args → IO UInt32
+
+/-- A required argument. -/
+def req (name : String) (kind : ParamKind := .nat) : Param := { name, kind }
+
+/-- An optional argument with the default `dflt`. -/
+def opt (name dflt : String) (kind : ParamKind := .nat) : Param := { name, kind, dflt }
+
+/-- Runs `act` and exits with 0. -/
+def ok (act : IO Unit) : IO UInt32 := do act; return 0
 
 /-- The argument in the usage text: `name`, or `[name=default]`. -/
 def Param.show (a : Param) : String :=

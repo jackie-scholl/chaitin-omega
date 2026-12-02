@@ -91,7 +91,7 @@ probability `Ω_U2`, the explorers that bound it with their soundness proofs, it
 (`Chaitin/Computability/`); and the pieces of the compilers from Mathlib's machines
 (`Chaitin/Compile/`). Outside it (see `lakefile.toml` and the README): the commands of the
 chunked certificates (`ChaitinCert`, with their `unsafe` elaborator) and the `omega` commands
-(`Chaitin.U2.Cli`, `Chaitin.U2.Compare`), also in `Chaitin/`; the certificates
+(`Chaitin.U2.Commands` and the modules it imports), also in `Chaitin/`; the certificates
 (`Certificates/`); the auditor's statements (`Statements.lean`); and the tests (`ChaitinTest/`
 and `ChaitinFileTest/`, run by `lake test`).
 -/

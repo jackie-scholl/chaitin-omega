@@ -1,3 +1,4 @@
+import Chaitin.U2.Cli
 import Chaitin.U2.Compare
 import Chaitin.U2.BestSound
 import ChaitinTest.Chunks.B32T32D0.Total

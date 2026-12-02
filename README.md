@@ -143,10 +143,10 @@ every module in the tree belongs to one of them.
   * `ChaitinCore`, a sub-library: U2's Mathlib-free computational core, compiled to native
     code.
 
-  `Chaitin.lean` does not import the modules of the `omega` commands (`Chaitin.U2.Cli` and the
-  modules it and `Chaitin.U2.Study` import, such as `Frontier` and `Run` of `u2-run`, `Compare`,
-  `Estimate` and `Gap`), nor those of `ChaitinCert`: they are in `Chaitin/U2/` but built through
-  `omega` and `ChaitinCert`. The proved run, `ParRun`, is in `Chaitin`.
+  `Chaitin.lean` does not import the modules of the `omega` commands (`Chaitin.U2.Commands`, which
+  joins their tables, and the modules it imports, such as `Cli`, `Frontier` and `Run` of `u2-run`,
+  `Estimate`, `Compare`, `Study` and `Gap`), nor those of `ChaitinCert`: they are in
+  `Chaitin/U2/` but built through `omega` and `ChaitinCert`. The proved run, `ParRun`, is in `Chaitin`.
   `Chaitin/Cli.lean` (the argument parser, number formatting and a worker pool with a deadline)
   is imported by both.
 * `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
