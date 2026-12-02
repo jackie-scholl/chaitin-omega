@@ -7,12 +7,12 @@ public import Chaitin.U2.SureHalt
 /-!
 # `omega u2-compare`: two job values on one random sample
 
-`u2-compare R A B [samples] [seed] [budget] [full] [threads]` runs one seeded stratified random sample of
-the jobs at depth `R` under two configurations `A` and `B` of the job value, and estimates with
+`u2-compare R A B [--samples n] [--seed s] [--budget S] [--full 1] [--threads k]` runs one seeded
+stratified random sample of the jobs at depth `R` under two configurations `A` and `B` of the job value, and estimates with
 95% intervals the total gap under each, the precision difference `B − A`, the CPU-time ratio
 `B / A` and the difference of `lo`. Both configurations run on the same jobs, so the differences
 and ratios are estimated from the paired values per job, which cancels most of the sampling
-noise. Sampling stops when `budget` seconds have passed since the start. With `full = 1` (depth
+noise. Sampling stops when `--budget` seconds have passed since the start. With `--full 1` (depth
 at most 62) it then runs every job under both and checks the intervals against the exact totals.
 
 It samples as `u2-estimate-best` does (`Chaitin.U2.Estimate`). The frontier is that of
@@ -22,7 +22,7 @@ visit, not by their time, so that the frontier does not depend on the load. The 
 strata of similar total weight, where a job weighs the sum of its shares of the proxy's nodes and
 of the proxy's gaps under `A` and under `B`. The frontier and the strata depend only on `R`, `A`
 and `B` (unless the time limit stops the refinement), and the sample on the seed too. The
-times are wall-clock times per run on `threads` threads (0: all), so they include the slowdown of
+times are wall-clock times per run on `--threads` threads (0: all), so they include the slowdown of
 a run when every core is busy, which grows with the load. Each run values its own copy of its job
 (`freshJob`). Untrusted: nothing here is a proof.
 
@@ -348,7 +348,7 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   | none => IO.println "            B − A: no gap under A"
   IO.println s!"CPU time:   A {fmtCI (cpuA.val / 1e9) (cpuA.var.sqrt / 1e9) 1} s, B {fmtCI (cpuB.val / 1e9) (cpuB.var.sqrt / 1e9) 1} s, summed over the jobs as timed on {workers} threads"
   if workers > 1 then
-    IO.println s!"            (with every core busy each run is slower, by a factor that grows with the load; threads = 1 gives one-thread times)"
+    IO.println s!"            (with every core busy each run is slower, by a factor that grows with the load; --threads 1 gives one-thread times)"
   match rT with
   | some (ρ, s) => IO.println s!"            ratio B / A {fmtCI ρ s 3}"
   | none => IO.println "            ratio B / A: no time under A"
@@ -389,9 +389,10 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
 /-- The command of this module. -/
 def commands : List Command := [
   { names := ["u2-compare"]
-    params := [req "R", req "A" .str, req "B" .str, opt "samples" "256", opt "seed" "2026",
-      opt "budget" "120", opt "full" "0", opt "threads" "0"]
-    help := s!"run one random sample of the jobs at depth R under configurations A and B (untrusted); a configuration is a comma-separated list of {", ".intercalate (variants.map (·.1))} and knobs key=value ({", ".intercalate (knobs.map (·.1))}); budget in seconds; full = 1 (R ≤ 62) checks against the exact totals"
+    params := [req "R", req "A" .str, req "B" .str]
+    flags := [opt "samples" "256", opt "seed" "2026", opt "budget" "120", opt "full" "0",
+      opt "threads" "0"]
+    help := s!"run one random sample of the jobs at depth R under configurations A and B (untrusted); a configuration is a comma-separated list of {", ".intercalate (variants.map (·.1))} and knobs key=value ({", ".intercalate (knobs.map (·.1))}); --budget in seconds; --full 1 (R ≤ 62) checks against the exact totals"
     run := fun a => compare (a.nat 0) (a.str 1) (a.str 2) (a.nat 3) (a.nat 4) (a.nat 5) (a.nat 6)
       (a.nat 7) }]
 

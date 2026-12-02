@@ -8,17 +8,17 @@ public import Chaitin.U2.Run
 /-!
 # `omega u2-gap`: the leaves that make up the gap
 
-`u2-gap R [t] [td] [top] [file] [--slices k] [--cache DIR]` walks the jobs of
-`u2-run R t td 1000 slices --cache DIR` with `slices = k` (its frontier `u2ChunkSplits`, from the same plan `obtainPlan`,
-fuel 1000) with the observer walk `u2JobO`, which is the job value `u2JobVal` itself
+`u2-gap R [t] [td] [--slices k] [--cache DIR] [--top n] [--file F]` walks the jobs of
+`u2-run R t td 1000 --slices k --cache DIR` (its frontier `u2ChunkSplits`, from the same plan
+`obtainPlan`, fuel 1000) with the observer walk `u2JobO`, which is the job value `u2JobVal` itself
 (`Chaitin.U2.u2JobO_tally`), and keeps every leaf whose charges differ: open text, data leaves (no
 bits left, or not split), runs still going with all their data read, and undecided runs. The
 width `hi − lo` of a leaf is its share of the gap: the widths sum to `hiS − loS` of the run's
-tally, which `u2-run` rounds to its gap. It prints the `top` widest leaves, the `top` data leaves
-widest for their weight (which shows the intervals that stay wide, such as `[1/2, 1]`), the `top`
+tally, which `u2-run` rounds to its gap. It prints the `--top` widest leaves, the `--top` data leaves
+widest for their weight (which shows the intervals that stay wide, such as `[1/2, 1]`), the `--top`
 complete programs with the widest data leaves, the programs' widths by text length and the widths
 by kind, checks that the leaves add up to the tally `u2RunValue` of that frontier, whose weights
-are those of `u2-run` (exiting with 1 if not), and with `file` writes every leaf as TSV
+are those of `u2-run` (exiting with 1 if not), and with `--file` writes every leaf as TSV
 (`tsvHeader`: the columns up to `text` first, then the parser mode, the registers, the charges per
 unit of weight and where the leaf stopped, `Rec.stop`). Untrusted: a diagnostic, not a proof.
 -/
@@ -321,9 +321,10 @@ def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : 
 /-- The command of this module. -/
 def commands : List Command := [
   { names := ["u2-gap"]
-    params := [req "R", opt "t" "R", opt "td" "0", opt "top" "30", opt "file" "" .str]
-    flags := [opt "slices" "0", opt "cache" Run.defaultCache .str]
-    help := "the leaves of u2-run R t td (its frontier for --slices and --cache) by their width (their share of the gap), the top ones, by kind and by program, optionally all as TSV (untrusted)"
-    run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.str 4) (a.nat 5) (a.str 6) }]
+    params := [req "R", opt "t" "R", opt "td" "0"]
+    flags := [opt "slices" "0", opt "cache" Run.defaultCache .str, opt "top" "30",
+      opt "file" "" .str]
+    help := "the leaves of u2-run R t td (its frontier for --slices and --cache) by their width (their share of the gap), the --top ones, by kind and by program, optionally all as TSV to --file (untrusted)"
+    run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 5) (a.str 6) (a.nat 3) (a.str 4) }]
 
 end Chaitin.U2.Gap

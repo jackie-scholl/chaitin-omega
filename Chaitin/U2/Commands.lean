@@ -13,6 +13,13 @@ public import Chaitin.U2.Study
 The command table of `omega` (`Main.lean`): the `commands` of each command module, joined. `lake
 lint` reaches the command modules through this one (`lintDriverArgs` in `lakefile.toml`), so a new
 command module goes in its imports and in `all`.
+
+The arguments follow one scheme. A command that runs at a depth takes positionally `R`, then of
+`[t=R] [td=0] [fuel=1000]` the ones it supports, in that order, and then only its required
+operands (the configurations `A` and `B` of `u2-compare`); every other setting is an option
+`--name value`, with the same name for the same setting (`--slices`, `--cache`, `--samples`,
+`--seed`, `--every`), so that an old command line with more positional arguments fails with exit
+code 2.
 -/
 
 @[expose] public section

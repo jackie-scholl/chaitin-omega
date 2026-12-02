@@ -243,11 +243,11 @@ is a fact of the runs: the lower bound of every recorded run in the table below,
 
 ## Proved-program runs
 
-`omega u2-run R [t] [td] [fuel] [slices] [--cache DIR] [--seconds S]` evaluates
+`omega u2-run R [t] [td] [fuel] [--slices k] [--cache DIR] [--seconds S]` evaluates
 `u2RunSliced`, whose weights are `u2JobsFrom fuel E Ed R splits 0` (`u2RunSliced_eq`), in the
 compiled binary, with the jobs in parallel. It prints its bounds and the call that
 `Ω_U2_bounds_jobs` covers. It uses the frontier and the slices of
-`u2-chunks-best R t td` with `slices` (`u2ChunkSplits`, `Chaitin/U2/Frontier.lean`), and keeps
+`u2-chunks-best R t td --slices k` (`u2ChunkSplits`, `Chaitin/U2/Frontier.lean`), and keeps
 them in its cache (`Chaitin/U2/Run.lean`).
 
 A child on which the text check holds gives no job (`frontier`), as the explorer drops it, so a
@@ -300,18 +300,18 @@ and with a partial cache, and a run stopped by its budget then rerun, give the s
 
 ## Chunked certificates
 
-`omega u2-chunks-best R t td root [slices] [fuel] [module]` writes the certificate
-`<module>.B<R>T<t>D<td>` as modules under `root`, without computing anything. `module` is
-`Certificates.Chunks` by default. It writes:
+`omega u2-chunks-best R [t] [td] [fuel] [--slices k] [--root DIR] [--module M]` writes the
+certificate `<M>.B<R>T<t>D<td>` as modules under `DIR` (the current directory by default), without
+computing anything. `M` is `Certificates.Chunks` by default. It writes:
 
 * a jobs module with the settings and the frontier;
 * one slice module per range of jobs, whose `u2_slice%` computes its value when it is built;
-* a root module `<module>.B<R>T<t>D<td>.Total`, whose `u2_total%` adds them up into bounds by
+* a root module `<M>.B<R>T<t>D<td>.Total`, whose `u2_total%` adds them up into bounds by
   `Ω_U2_bounds_jobs`.
 
 The code is in `Chaitin/U2/ChunkGen.lean`, `Chaitin/U2/SliceCmd.lean` and
-`Chaitin/U2/TotalCmd.lean`, the library `ChaitinCert`. The jobs are cut into `slices` slices of
-similar predicted cost; with `slices = 0`, the default, it picks the number. A `#guard_msgs`
+`Chaitin/U2/TotalCmd.lean`, the library `ChaitinCert`. The jobs are cut into `k` slices of
+similar predicted cost; with `--slices 0`, the default, it picks the number. A `#guard_msgs`
 check on `#print axioms` requires exactly the standard axioms, the `native_decide` axiom of the
 number of jobs, and one `u2_slice%` axiom per slice.
 
@@ -319,7 +319,7 @@ number of jobs, and one `u2_slice%` axiom per slice.
 interrupted build computes only the missing slices. Running the generator again with the same
 arguments rewrites no unchanged file.
 
-`ChaitinTest.Chunks.B32T32D0` (written by `omega u2-chunks-best 32 32 0 . 3 1000
+`ChaitinTest.Chunks.B32T32D0` (written by `omega u2-chunks-best 32 --slices 3 --module
 ChaitinTest.Chunks` from the repository root) is built by `lake test`. `ChaitinTest/U2/Cli.lean`
 checks that its files are what `ChunkGen`'s templates write, and that its bounds are those of
 `omega u2-run 32`.
@@ -338,28 +338,29 @@ that names its theorem but adds nothing to the environment.
 These are untrusted: they sample or instrument the explorer, prove nothing, and their output is
 not a result.
 
-* `omega u2-estimate-best R [t] [td] [samples] [threads] [fuel]` estimates what
-  `u2-chunks-best R t td` would cost and give, from a stratified random sample of its jobs.
-* `omega u2-compare R A B [samples] [seed] [budget] [full] [threads]` compares two
-  configurations of the job value on paired samples, to judge an optimization at a depth too
-  deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
+* `omega u2-estimate-best R [t] [td] [fuel] [--samples n]` estimates what
+  `u2-chunks-best R t td` would cost and give on the hardware threads, from a stratified random
+  sample of its jobs.
+* `omega u2-compare R A B [--samples n] [--seed s] [--budget S] [--full 1] [--threads k]`
+  compares two configurations of the job value on paired samples, to judge an optimization at a
+  depth too deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
   `noeqclose` and `nosure` are the default without the upper bound inside `=` or `sureCheck`, and
   `noeqclose,nosure` the job value before both.
 * `omega u2-hfrac L extra` measures how much of the mass of the complete texts of each length is
   real halting mass.
 * `omega u2-study R …` counts the events of the job value on the jobs of `u2-run R` and splits
-  the gap and the work by kind; with `extra`, it also measures how much of the open text charge
+  the gap and the work by kind; with `--extra`, it also measures how much of the open text charge
   is real halting mass (`Chaitin/U2/Study.lean`).
-* `omega u2-gap R [t] [td] [top] [file] [--slices k] [--cache DIR]` lists the leaves of the jobs
+* `omega u2-gap R [t] [td] [--slices k] [--cache DIR] [--top n] [--file F]` lists the leaves of the jobs
   of `u2-run R t td` whose charges differ: the ones that make up the gap. It uses the same
   frontier, from the same plan. It lists the widest, and the data leaves widest for their
   weight, and groups them by kind, by bits left, by text prefix, by program and by program
-  length; with `file`, it writes all of them as TSV, with the parser mode, the registers, the
+  length; with `--file`, it writes all of them as TSV, with the parser mode, the registers, the
   charges per unit of weight and whether the leaf stopped at the threshold or at the depth. It
   checks that their tally is the run's and that their widths add up to the gap
   (`Chaitin/U2/Gap.lean`).
-* `omega u2-study-time R [cfg] [every] [seed]` times the jobs of `u2-run R` under `u2JobVal`
-  (`cfg = jobval`, the default) or a `u2-compare` configuration, and their schedules on the
+* `omega u2-study-time R [--cfg C] [--every n] [--seed s]` times the jobs of `u2-run R` under
+  `u2JobVal` (`--cfg jobval`, the default) or a `u2-compare` configuration, and their schedules on the
   hardware threads.
 
 ## U2 is universal

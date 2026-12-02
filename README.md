@@ -108,7 +108,7 @@ lake exe omega help                 # the commands, with their arguments and def
 lake exe omega u2-table 40          # halting counts of U2 per length, next to the paper's Table 2
 lake exe omega u2-best 40           # the combined explorer: every bound at once, depth ≤ 40
 lake exe omega u2-run 40            # the proved bounds function at depth 40, jobs in parallel
-lake exe omega u2-study 40 1 0 16   # how much of the open text charge is real mass (untrusted)
+lake exe omega u2-study 40 --extra 16  # how much of the open text charge is real mass (untrusted)
 lake exe omega u2-estimate-best 72  # estimated cost and gap at depth 72 (untrusted)
 lake exe omega u2-compare 76 default nolow  # one optimization against the default, sampled
 ```
@@ -118,7 +118,7 @@ Deep commands; estimate them with `u2-estimate-best R t td` first:
 ```
 lake exe omega u2-run 80                # the headline bounds
 lake exe omega u2-best 68               # the combined explorer at depth 68
-lake exe omega u2-chunks-best 72 72 0 . # a chunked certificate, then
+lake exe omega u2-chunks-best 72       # a chunked certificate, then
                                         #   lake build Certificates.Chunks.B72T72D0.Total
 lake build ChaitinDeep                  # the kernel-checked certificates at depth 44
 ```

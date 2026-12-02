@@ -6,7 +6,8 @@ public import Chaitin.U2.Gap
 /-!
 # `omega u2-study`: where the gap and the time of the job value go
 
-`u2-study R [every] [seed] [extra] [msample] [--slices k] [--cache DIR]` values the jobs of
+`u2-study R [--slices k] [--cache DIR] [--every n] [--seed s] [--extra b] [--msample m]` values
+the jobs of
 `u2-run R` (its frontier `u2ChunkSplits`, from the same plan `obtainPlan`, as `u2-gap` walks
 them) with the walk of the job value `u2JobVal` itself, counting every event it hands to its
 observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
@@ -17,15 +18,15 @@ observer (`u2JobO`, equal to `u2JobVal` with the tally observer by
   `dlo`;
 * the open text by bits left, parser mode, registers, finished instructions and the reason the
   lower charge is `0` (the leaves inside `=` split by whether it is);
-* with `extra > 0`, every `msample`-th open text leaf explored `extra` more bits with the combined
+* with `--extra b` (`b > 0`), every `--msample`-th open text leaf explored `b` more bits with the combined
   explorer, which brackets the true mass below it: how much of the open text is real mass;
 * how often the dead check and the text check fire, and how the data leaves end;
 * the time of the jobs and the makespan of their schedules on the hardware threads (for a
   sample, each sampled job standing for `every` jobs).
 
-Only the jobs whose index is `seed` modulo `every` run (all with `every = 1`), so that deep depths
-can be sampled; the totals are then scaled by `every`. `u2-study-time R [cfg] [every] [seed]`
-times the same jobs under `u2JobVal` itself or a configuration of `u2-compare`. Untrusted: nothing
+Only the jobs whose index is `--seed` modulo `--every` run (all with `--every 1`), so that deep
+depths can be sampled; the totals are then scaled by `--every`. `u2-study-time R [--cfg C]
+[--every n] [--seed s]` times the same jobs under `u2JobVal` itself or a configuration of `u2-compare`. Untrusted: nothing
 here is a proof.
 -/
 
@@ -456,15 +457,16 @@ def studyTime (R : Nat) (cfg : String) (every seed slices : Nat) (cache : String
 /-- The commands of this module. -/
 def commands : List Command := [
   { names := ["u2-study"]
-    params := [req "R", opt "every" "1", opt "seed" "0", opt "extra" "0",
-      opt "msample" "1"]
-    flags := [opt "slices" "0", opt "cache" Run.defaultCache .str]
-    help := "the gap and the checks of the jobs of u2-run R (its frontier for --slices and --cache) split by kind, on the jobs ≡ seed mod every (untrusted)"
-    run := fun a => study (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.nat 5) (a.str 6) },
+    params := [req "R"]
+    flags := [opt "slices" "0", opt "cache" Run.defaultCache .str, opt "every" "1",
+      opt "seed" "0", opt "extra" "0", opt "msample" "1"]
+    help := "the gap and the checks of the jobs of u2-run R (its frontier for --slices and --cache) split by kind, on the jobs ≡ --seed mod --every (untrusted)"
+    run := fun a => study (a.nat 0) (a.nat 3) (a.nat 4) (a.nat 5) (a.nat 6) (a.nat 1) (a.str 2) },
   { names := ["u2-study-time"]
-    params := [req "R", opt "cfg" "jobval" .str, opt "every" "1", opt "seed" "0"]
-    flags := [opt "slices" "0", opt "cache" Run.defaultCache .str]
-    help := "the times of the jobs of u2-run R (its frontier for --slices and --cache) under u2JobVal (cfg = jobval) or a u2-compare configuration, and their schedules on the hardware threads (untrusted)"
-    run := fun a => studyTime (a.nat 0) (a.str 1) (a.nat 2) (a.nat 3) (a.nat 4) (a.str 5) }]
+    params := [req "R"]
+    flags := [opt "slices" "0", opt "cache" Run.defaultCache .str, opt "cfg" "jobval" .str,
+      opt "every" "1", opt "seed" "0"]
+    help := "the times of the jobs of u2-run R (its frontier for --slices and --cache) under u2JobVal (--cfg jobval) or a u2-compare configuration, and their schedules on the hardware threads (untrusted)"
+    run := fun a => studyTime (a.nat 0) (a.str 3) (a.nat 4) (a.nat 5) (a.nat 1) (a.str 2) }]
 
 end Chaitin.U2.Study

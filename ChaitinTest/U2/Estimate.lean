@@ -48,7 +48,7 @@ open Chaitin.Cli Chaitin.U2.Estimate Chaitin.U2.Run
 
 /-! ### `u2-estimate-best 32` with every job sampled -/
 
-/-- The output of the phases of `u2EstimateBest 32 32 0 samples 1 1000` on the frontier of the
+/-- The output of the phases of `u2EstimateBest 32 32 0 1000 samples` on 4 threads on the frontier of the
 node-count proxy, or an error when a phase was cut short. -/
 def estimate32 (samples : Nat) : IO String := do
   let jv := u2JobVal 1000 (u2Thresh 32 32) (u2Thresh 32 0)
@@ -63,7 +63,7 @@ def estimate32 (samples : Nat) : IO String := do
   let tProxy ← IO.monoMsNow
   let (out, smp) ← IO.FS.withIsolatedStreams do
     let smp ← estimateSample jv jobs px samples 4 tStart tProxy
-    estimateReport 32 8 1000 1 4 jobs px smp
+    estimateReport 32 8 1000 4 jobs px smp
     return smp
   unless smp.going.isEmpty && smp.done.size == jobs.size do
     throw (IO.userError s!"sampled {smp.done.size} of {jobs.size} jobs, {smp.going.size} going")

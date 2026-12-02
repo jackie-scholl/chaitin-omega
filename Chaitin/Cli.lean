@@ -256,10 +256,13 @@ def parseArgs (c : Command) (argv : List String) : Except String Args := do
           | some v, _ => pure v
           | none, v :: more => do rest := more; pure v
           | none, [] => throw s!"{name}: option --{key} needs a value (usage: {c.synopsis})"
+        if let some { kind := .nat, .. } := c.flags[i]? then
+          if v.toNat?.isNone then
+            throw s!"{name}: --{key} must be a natural number, not \"{v}\" (usage: {c.synopsis})"
         flagVals := flagVals.set! i v
   let argv := pos
-  if argv.length > c.params.length then
-    throw s!"{name}: too many arguments (usage: {c.synopsis})"
+  if let some a := argv[c.params.length]? then
+    throw s!"{name}: too many arguments at {a}; options are --name value (usage: {c.synopsis})"
   let mut vals : Array String := #[]
   let mut i := 0
   for a in c.params do
@@ -272,7 +275,7 @@ def parseArgs (c : Command) (argv : List String) : Except String Args := do
       | none, none => throw s!"{name}: missing argument {a.name} (usage: {c.synopsis})"
     if let .nat := a.kind then
       if v.toNat?.isNone then
-        throw s!"{name}: {a.name} must be a natural number, not \"{v}\""
+        throw s!"{name}: {a.name} must be a natural number, not \"{v}\" (usage: {c.synopsis})"
     vals := vals.push v
     i := i + 1
   return ⟨vals ++ flagVals⟩
