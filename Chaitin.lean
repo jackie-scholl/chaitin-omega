@@ -74,6 +74,8 @@ public import Chaitin.U2.LowPot
 public import Chaitin.U2.LowPotSound
 public import Chaitin.U2.Best
 public import Chaitin.U2.BestSound
+public import Chaitin.U2.SureHalt
+public import Chaitin.U2.SureHaltSound
 public import Chaitin.U2.ParRun
 
 /-!
