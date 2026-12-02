@@ -414,8 +414,9 @@ The general theorems then give, for U2:
 
 The Kraft–Chaitin machine itself is public. `exists_kraftChaitin_machine` gives, for primitive
 recursive requests `(d, y)` of total weight at most `1`, a partial computable prefix-free machine
-with a program of length `d + 1` for each `y`. It also holds for a c.e. set of requests (`_re`)
-and for computable ones (`_computable`).
+with a program of length exactly `d` for each `y`, by Chaitin's on-line allocation of free
+dyadic intervals. It also holds for a c.e. set of requests (`_re`) and for computable ones
+(`_computable`).
 
 Schnorr's direction (`mlRandom_of_K`) builds requests from a test that covers `x`. Levin's
 direction (`IsOptimal.K_of_mlRandom`) uses the test whose level `k` holds the words with a
