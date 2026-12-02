@@ -36,64 +36,145 @@ namespace Chaitin.U2.Study
 open Chaitin.Cli Chaitin.U2
 open Chaitin.U2.Gap (u pathText)
 
-/-- Counters and sums, in one array (`nStats` slots). -/
-abbrev Stats := Array Nat
+/-- An entry of a table of the open text: its leaves, their upper and lower charges, and their
+`2^n · (q · pot / potD)`. -/
+structure DimEntry where
+  /-- The leaves. -/
+  leaves : Nat := 0
+  /-- Their upper charge. -/
+  hi : Nat := 0
+  /-- Their lower charge. -/
+  lo : Nat := 0
+  /-- Their `2^n · (q · pot / potD)`. -/
+  qt : Nat := 0
+  deriving Inhabited
 
-/-- The number of slots of `Stats`. -/
-def nStats : Nat := 1300
+instance : Add DimEntry := ⟨fun a b => ⟨a.leaves + b.leaves, a.hi + b.hi, a.lo + b.lo, a.qt + b.qt⟩⟩
+
+/-- An entry of a table of the mass samples: the samples, their upper and lower charges times
+`2^extra`, and the lower and upper ends of the mass below them. -/
+structure MassEntry where
+  /-- The samples. -/
+  samples : Nat := 0
+  /-- Their upper charge times `2^extra`. -/
+  hi : Nat := 0
+  /-- Their lower charge times `2^extra`. -/
+  lo : Nat := 0
+  /-- The lower end of the mass below them. -/
+  mlo : Nat := 0
+  /-- The upper end of the mass below them. -/
+  mhi : Nat := 0
+  deriving Inhabited
+
+instance : Add MassEntry :=
+  ⟨fun a b => ⟨a.samples + b.samples, a.hi + b.hi, a.lo + b.lo, a.mlo + b.mlo, a.mhi + b.mhi⟩⟩
+
+/-- `e` added to entry `i` of `a`, or to its last entry when `i` is past it. -/
+def addEntry {α : Type} [Add α] (a : Array α) (i : Nat) (e : α) : Array α :=
+  a.modify (min i (a.size - 1)) (· + e)
+
+/-- What `u2-study` counts. The charges are in units of `2^{-R} / potD`, the others in units of
+`2^{-R}`. -/
+structure Stats where
+  /-- The weights, those of `u2JobVal`'s tally: `w.text` is the upper charge of the open text, and
+  `w.dlo` the lower charges of the open text and of the data leaves. -/
+  w : Weights := 0
+  /-- The lower charge of the open text. -/
+  textLo : Nat := 0
+  /-- Text nodes, open text leaves included. -/
+  tnodes : Nat := 0
+  /-- Data nodes. -/
+  dnodes : Nat := 0
+  /-- Text checks that fired. -/
+  textDead : Nat := 0
+  /-- Complete programs. -/
+  progs : Nat := 0
+  /-- Runs of `brentS`. -/
+  brentS : Nat := 0
+  /-- Dead checks that fired. -/
+  dead : Nat := 0
+  /-- Data leaves with no bits left. -/
+  data0 : Nat := 0
+  /-- Data leaves not split further. -/
+  dataCut : Nat := 0
+  /-- Runs still going after the fuel, charged by `dataBound`. -/
+  dataRun : Nat := 0
+  /-- Open text leaves. -/
+  leaves : Nat := 0
+  /-- Expanded text nodes. -/
+  expanded : Nat := 0
+  /-- Mass samples. -/
+  massSamples : Nat := 0
+  /-- Open text leaves with at least 4 bits left, stopped by the threshold. -/
+  stopped : Nat := 0
+  /-- The width of the data leaves with no bits left. -/
+  width0 : Nat := 0
+  /-- The width of the data leaves not split further. -/
+  widthCut : Nat := 0
+  /-- The width of the runs charged by `dataBound`. -/
+  widthRun : Nat := 0
+  /-- Data leaves at least `potD / 2` wide for their weight. -/
+  wide : Nat := 0
+  /-- Their width. -/
+  wideWidth : Nat := 0
+  /-- Data leaves at most one unit wide for their weight. -/
+  narrow : Nat := 0
+  /-- The open text leaves so far, which pick the mass samples. -/
+  leafSeq : Nat := 0
+  /-- The open text by bits left. -/
+  bits : Array DimEntry := Array.replicate 128 {}
+  /-- The open text by parser mode (`modeIdx`). -/
+  mode : Array DimEntry := Array.replicate 38 {}
+  /-- The open text by registers. -/
+  regs : Array DimEntry := Array.replicate 16 {}
+  /-- The open text by why its lower charge is `0` (`whyName`). -/
+  why : Array DimEntry := Array.replicate 8 {}
+  /-- The open text by finished instructions. -/
+  done : Array DimEntry := Array.replicate 40 {}
+  /-- The mass samples by parser mode. -/
+  massMode : Array MassEntry := Array.replicate 38 {}
+  /-- The mass samples by why the lower charge is `0`. -/
+  massWhy : Array MassEntry := Array.replicate 8 {}
+
+instance : Add Stats where
+  add a b := {
+    w := a.w + b.w, textLo := a.textLo + b.textLo, tnodes := a.tnodes + b.tnodes,
+    dnodes := a.dnodes + b.dnodes, textDead := a.textDead + b.textDead, progs := a.progs + b.progs,
+    brentS := a.brentS + b.brentS, dead := a.dead + b.dead, data0 := a.data0 + b.data0,
+    dataCut := a.dataCut + b.dataCut, dataRun := a.dataRun + b.dataRun,
+    leaves := a.leaves + b.leaves, expanded := a.expanded + b.expanded,
+    massSamples := a.massSamples + b.massSamples, stopped := a.stopped + b.stopped,
+    width0 := a.width0 + b.width0, widthCut := a.widthCut + b.widthCut,
+    widthRun := a.widthRun + b.widthRun, wide := a.wide + b.wide,
+    wideWidth := a.wideWidth + b.wideWidth, narrow := a.narrow + b.narrow,
+    leafSeq := a.leafSeq + b.leafSeq,
+    bits := a.bits.zipWith (· + ·) b.bits, mode := a.mode.zipWith (· + ·) b.mode,
+    regs := a.regs.zipWith (· + ·) b.regs, why := a.why.zipWith (· + ·) b.why,
+    done := a.done.zipWith (· + ·) b.done, massMode := a.massMode.zipWith (· + ·) b.massMode,
+    massWhy := a.massWhy.zipWith (· + ·) b.massWhy }
+
+/-- The lower charge of the data leaves. -/
+def Stats.dataLo (st : Stats) : Nat := st.w.dlo - st.textLo
+
+/-- The counters that `u2-study` prints, with their names. -/
+def counters : List (String × (Stats → Nat)) := [
+  ("text nodes", (·.tnodes)), ("data nodes", (·.dnodes)),
+  ("text checks that fired (subtree dropped)", (·.textDead)),
+  ("complete programs", (·.progs)), ("brentS runs", (·.brentS)),
+  ("dead checks that fired", (·.dead)), ("data leaves at 0 bits", (·.data0)),
+  ("data leaves cut (narrow)", (·.dataCut)), ("undecided, charged", (·.dataRun)),
+  ("text leaves", (·.leaves)), ("expanded text nodes", (·.expanded)),
+  ("mass samples", (·.massSamples)),
+  ("text leaves stopped by the threshold (b ≥ 4)", (·.stopped)),
+  ("data width at 0 bits (1/potD)", (·.width0)), ("data width at cut leaves (1/potD)", (·.widthCut)),
+  ("data width at undecided (1/potD)", (·.widthRun)),
+  ("data leaves at least potD/2 wide", (·.wide)), ("  their width (1/potD)", (·.wideWidth)),
+  ("data leaves at most 1 wide", (·.narrow))]
 
 /-- The counts of an event run in this monad. -/
 abbrev SM := StateM Stats
 
-/-- Add `v` to slot `i`. -/
-@[inline] def bump (i : Nat) (v : Nat := 1) : SM Unit := modify fun a => a.modify i (· + v)
-
-/-! ### Slots -/
-
-/-- The named counters, with their slots. -/
-def counters : List (String × Nat) := [
-  ("text nodes", 0), ("data nodes", 1), ("halt", 2), ("undec", 3), ("text hi", 4),
-  ("text lo", 5), ("data lo", 6), ("data hi", 7),
-  ("text checks that fired (subtree dropped)", 10),
-  ("complete programs", 20), ("brentS runs", 21), ("dead checks that fired", 23),
-  ("data leaves at 0 bits", 30), ("data leaves cut (narrow)", 31), ("undecided, charged", 32),
-  ("text leaves", 33), ("expanded text nodes", 34), ("mass samples", 35),
-  ("text leaves stopped by the threshold (b ≥ 4)", 36), ("data width at 0 bits (1/potD)", 40),
-  ("data width at cut leaves (1/potD)", 41), ("data width at undecided (1/potD)", 42),
-  ("data leaves at least potD/2 wide", 43), ("  their width (1/potD)", 44),
-  ("data leaves at most 1 wide", 45)]
-
-/-- The slot of the text leaf counter that picks the mass samples. -/
-def cLeafSeq : Nat := 63
-
-/-- A dimension of the open text: its name, first slot and size. Each entry has 4 slots: leaves,
-upper charge, lower charge, and `q · pot / potD`. -/
-structure Dim where
-  /-- The name. -/
-  name : String
-  /-- The first slot. -/
-  base : Nat
-  /-- The number of entries. -/
-  size : Nat
-
-/-- Bits left. -/
-def dBits : Dim := ⟨"bits left", 64, 128⟩
-/-- Parser mode. -/
-def dMode : Dim := ⟨"parser mode", 576, 38⟩
-/-- Registers. -/
-def dRegs : Dim := ⟨"registers", 728, 16⟩
-/-- Why the lower charge is 0. -/
-def dWhy : Dim := ⟨"lower charge", 792, 8⟩
-/-- Finished instructions. -/
-def dDone : Dim := ⟨"finished instructions", 824, 40⟩
-
-/-- The first slot of the mass samples by mode (5 slots per entry: samples, upper and lower
-charge times `2^extra`, the lower and upper end of the mass). -/
-def mModeBase : Nat := 1000
-/-- The first slot of the mass samples by `dWhy`. -/
-def mWhyBase : Nat := 1190
-
-/-- The mode's entry in `dMode`. -/
+/-- The mode's entry in `Stats.mode`. -/
 def modeIdx : Mode → Nat
   | .idle => 0
   | .data _ => 37
@@ -104,7 +185,7 @@ def modeIdx : Mode → Nat
       | .name _ => 1
       | .num _ _ => 2
 
-/-- The name of entry `i` of `dMode`. -/
+/-- The name of entry `i` of `Stats.mode`. -/
 def modeName (i : Nat) : String :=
   if i == 0 then "idle" else if i == 37 then "data" else
     let j := i - 1
@@ -113,7 +194,7 @@ def modeName (i : Nat) : String :=
     let tok := match j % 3 with | 0 => "·" | 1 => "name" | _ => "const"
     s!"{op}{args}{tok}"
 
-/-- The names of the entries of `dWhy`. -/
+/-- The names of the entries of `Stats.why`. -/
 def whyName : Nat → String
   | 0 => "positive"
   | 1 => "0: inside ="
@@ -123,14 +204,6 @@ def whyName : Nat → String
   | 5 => "0: q = 0"
   | 6 => "> 0: inside ="
   | _ => "?"
-
-/-- Add a leaf to entry `i` of `d`. -/
-def addDim (d : Dim) (i hi lo qt : Nat) : SM Unit := do
-  let k := d.base + 4 * min i (d.size - 1)
-  bump k
-  bump (k + 1) hi
-  bump (k + 2) lo
-  bump (k + 3) qt
 
 /-! ### The counts of the explorer's events -/
 
@@ -147,26 +220,18 @@ structure Env where
   /-- One leaf in `msample` is sampled. -/
   msample : Nat
 
-/-- A data leaf of weight `w` charged `lo` and `hi` (`w` times its charges), whose width goes to
-slot `k`; leaves whose interval is at least half of `potD` wide also go to slots 43 and 44, and
-those at most one unit wide to 45. -/
-def dataLeaf (k w lo hi : Nat) : SM Unit := do
-  bump 6 lo
-  bump 7 hi
-  bump k (hi - lo)
-  if 2 * (hi - lo) ≥ potD * w then
-    bump 43
-    bump 44 (hi - lo)
-  if hi ≤ lo + w then bump 45
+/-- `st` with a data leaf of weight `w` charged `lo` and `hi` (`w` times its charges), counted as
+wide when its interval is at least half of `potD` wide and as narrow when it is at most one unit
+wide. -/
+def Stats.dataLeaf (st : Stats) (w lo hi : Nat) : Stats :=
+  let st := { st with w.dlo := st.w.dlo + lo, w.dhi := st.w.dhi + hi }
+  let st := if 2 * (hi - lo) ≥ potD * w then
+    { st with wide := st.wide + 1, wideWidth := st.wideWidth + (hi - lo) } else st
+  if hi ≤ lo + w then { st with narrow := st.narrow + 1 } else st
 
 /-- An open text leaf with `n` bits left, `qOf` value `q` and the charges `lo` and `hi`. -/
 def sLeaf (env : Env) (n q : Nat) (s : PState) (lo hi : Nat) : SM Unit := do
-  bump 0
-  bump 33
-  if n ≥ 4 then bump 36
   let pot := u2Pot s
-  bump 4 hi
-  bump 5 lo
   let qt := 2 ^ n * (q * pot / potD)
   let why : Nat :=
     match s.mode with
@@ -177,52 +242,45 @@ def sLeaf (env : Env) (n q : Nat) (s : PState) (lo hi : Nat) : SM Unit := do
       else if regsNeeded s.done > s.nregs then 4
       else if q == 0 then 5
       else 0
-  addDim dBits n hi lo qt
-  addDim dMode (modeIdx s.mode) hi lo qt
-  addDim dRegs s.nregs hi lo qt
-  addDim dWhy why hi lo qt
-  addDim dDone s.done.length hi lo qt
+  let e : DimEntry := ⟨1, hi, lo, qt⟩
+  modify fun st => { st with
+    tnodes := st.tnodes + 1, leaves := st.leaves + 1,
+    stopped := if n ≥ 4 then st.stopped + 1 else st.stopped,
+    w.text := st.w.text + hi, w.dlo := st.w.dlo + lo, textLo := st.textLo + lo,
+    bits := addEntry st.bits n e, mode := addEntry st.mode (modeIdx s.mode) e,
+    regs := addEntry st.regs s.nregs e, why := addEntry st.why why e,
+    done := addEntry st.done s.done.length e }
   if env.extra > 0 then
-    let seq := (← get).getD cLeafSeq 0
-    bump cLeafSeq
+    let seq := (← get).leafSeq
+    modify fun st => { st with leafSeq := st.leafSeq + 1 }
     if seq % env.msample == 0 then
-      bump 35
       let t := exploreTextQ u2Parts env.fuel slTable dbDefault eqDefault 0 0
         (n + env.extra) (s.done, q) s
-      let mlo := t.loS potD
-      let mhi := t.hiS potD
-      for base in [mModeBase + 5 * modeIdx s.mode, mWhyBase + 5 * why] do
-        bump base
-        bump (base + 1) (2 ^ env.extra * hi)
-        bump (base + 2) (2 ^ env.extra * lo)
-        bump (base + 3) mlo
-        bump (base + 4) mhi
+      let m : MassEntry := ⟨1, 2 ^ env.extra * hi, 2 ^ env.extra * lo, t.loS potD, t.hiS potD⟩
+      modify fun st => { st with
+        massSamples := st.massSamples + 1, massMode := addEntry st.massMode (modeIdx s.mode) m,
+        massWhy := addEntry st.massWhy why m }
 
 /-- Count an event of the explorer. -/
 def sEv (env : Env) : Ev → SM Unit
-  | .tnode .. => do
-    bump 0
-    bump 34
+  | .tnode .. => modify fun st => { st with tnodes := st.tnodes + 1, expanded := st.expanded + 1 }
   | .text c s q lo hi => sLeaf env c.bits q s lo hi
-  | .textDead .. => bump 10
-  | .prog .. => bump 20
-  | .dnode .. => do
-    bump 1
-    bump 21
-  | .halt _ _ w => bump 2 w
-  | .dead .. => bump 23
-  | .data c _ k lo hi =>
+  | .textDead .. => modify fun st => { st with textDead := st.textDead + 1 }
+  | .prog .. => modify fun st => { st with progs := st.progs + 1 }
+  | .dnode .. => modify fun st => { st with dnodes := st.dnodes + 1, brentS := st.brentS + 1 }
+  | .halt _ _ w => modify fun st => { st with w.halt := st.w.halt + w }
+  | .dead .. => modify fun st => { st with dead := st.dead + 1 }
+  | .data c _ k lo hi => modify fun st =>
     match k with
-    | .zero => do
-      bump 30
-      dataLeaf 40 1 lo hi
-    | .cut => do
-      bump 31
-      dataLeaf 41 (2 ^ c.bits) lo hi
-    | .run => do
-      bump 32
-      dataLeaf 42 (2 ^ c.bits) lo hi
-  | .undec _ _ w => bump 3 w
+    | .zero =>
+      { st with data0 := st.data0 + 1, width0 := st.width0 + (hi - lo) }.dataLeaf 1 lo hi
+    | .cut =>
+      { st with dataCut := st.dataCut + 1, widthCut := st.widthCut + (hi - lo) }.dataLeaf
+        (2 ^ c.bits) lo hi
+    | .run =>
+      { st with dataRun := st.dataRun + 1, widthRun := st.widthRun + (hi - lo) }.dataLeaf
+        (2 ^ c.bits) lo hi
+  | .undec _ _ w => modify fun st => { st with w.undec := st.w.undec + w }
 
 /-- The counts of the job `j` added to `st`: the walk of `u2JobVal` itself (`u2JobO`,
 `Chaitin.U2.u2JobO_tally`) with every event counted by `sEv`. -/
@@ -287,30 +345,31 @@ def pick (R every seed slices : Nat) (cache : String) : IO (Array Job) := do
 exact, where a `Float` would round above `2^53` and saturate at `2^64`. -/
 def units (every x : Nat) : String := toString ((every * x + potD / 2) / potD)
 
-/-- Print a dimension of the open text: per entry with leaves, the leaves, the upper and lower
+/-- Print a table `d` of the open text: per entry with leaves, the leaves, the upper and lower
 charge, their difference (the gap of this part) and its share of the total open text gap. -/
-def printDim (st : Stats) (d : Dim) (name : Nat → String) (every : Nat) : IO Unit := do
-  let gapT := u (st[4]! - st[5]!)
-  IO.println s!"open text by {d.name}: leaves, upper, lower, gap (upper − lower), share of the open text gap, q·pot/potD"
+def printDim (st : Stats) (dname : String) (d : Array DimEntry) (name : Nat → String)
+    (every : Nat) : IO Unit := do
+  let gapT := u (st.w.text - st.textLo)
+  IO.println s!"open text by {dname}: leaves, upper, lower, gap (upper − lower), share of the open text gap, q·pot/potD"
   for i in [0:d.size] do
-    let k := d.base + 4 * i
-    if st[k]! > 0 then
-      let g := st[k + 1]! - st[k + 2]!
-      IO.println s!"  {pad 14 (name i)} {pad 10 (toString (st[k]! * every))} {pad 12 (units every st[k + 1]!)} {pad 12 (units every st[k + 2]!)} {pad 12 (units every g)} {pad 7 (pct (u g) gapT)} {pad 12 (units every st[k + 3]!)}"
+    let e := d[i]!
+    if e.leaves > 0 then
+      let g := e.hi - e.lo
+      IO.println s!"  {pad 14 (name i)} {pad 10 (toString (e.leaves * every))} {pad 12 (units every e.hi)} {pad 12 (units every e.lo)} {pad 12 (units every g)} {pad 7 (pct (u g) gapT)} {pad 12 (units every e.qt)}"
 
-/-- Print the mass samples of a table: per entry, the samples, the charges and the mass interval
+/-- Print a table of the mass samples: per entry, the samples, the charges and the mass interval
 as fractions of the upper charge. -/
-def printMass (st : Stats) (base size : Nat) (name : Nat → String) : IO Unit := do
+def printMass (m : Array MassEntry) (name : Nat → String) : IO Unit := do
   IO.println "  entry: samples, lower/upper, mass lo/upper, mass hi/upper; of the gap upper − lower: above the mass (pot slack) and below it (potL slack)"
-  for i in [0:size] do
-    let k := base + 5 * i
-    if st[k]! > 0 then
-      let hi := st[k + 1]!.toFloat
-      let lo := st[k + 2]!.toFloat
-      let ml := st[k + 3]!.toFloat
-      let mh := st[k + 4]!.toFloat
+  for i in [0:m.size] do
+    let e := m[i]!
+    if e.samples > 0 then
+      let hi := e.hi.toFloat
+      let lo := e.lo.toFloat
+      let ml := e.mlo.toFloat
+      let mh := e.mhi.toFloat
       let gp := hi - lo
-      IO.println s!"  {pad 14 (name i)} {pad 8 (toString st[k]!)}  {fmtF (lo / hi) 3}  {fmtF (ml / hi) 3}  {fmtF (mh / hi) 3};  pot slack ≥ {pct (hi - mh) gp}, potL slack ≥ {pct (ml - lo) gp}, unresolved {pct (mh - ml) gp}"
+      IO.println s!"  {pad 14 (name i)} {pad 8 (toString e.samples)}  {fmtF (lo / hi) 3}  {fmtF (ml / hi) 3}  {fmtF (mh / hi) 3};  pot slack ≥ {pct (hi - mh) gp}, potL slack ≥ {pct (ml - lo) gp}, unresolved {pct (mh - ml) gp}"
 
 /-- `u2-study`: see the module docstring. -/
 def study (R every seed extra msample slices : Nat) (cache : String) : IO UInt32 := do
@@ -323,39 +382,37 @@ def study (R every seed extra msample slices : Nat) (cache : String) : IO UInt32
   let t0 ← IO.monoMsNow
   -- Each job starts its leaf count at an offset from its path, so that the first leaf of every
   -- job is not always sampled.
-  let start (j : Job) : Stats :=
-    (Array.replicate nStats 0).set! cLeafSeq ((hash j.path).toNat % env.msample)
+  let start (j : Job) : Stats := { leafSeq := (hash j.path).toNat % env.msample }
   let (out, going) ← pool k jobs (fun j => sJob env (freshJob j) (start j))
-    (fun st => st[0]! == 0) (t0 + 165000) (t0 + 170000)
+    (fun st => st.tnodes == 0) (t0 + 165000) (t0 + 170000)
   unless going.isEmpty do
     IO.println s!"cut short at 170 s with {going.size} jobs still going"
     IO.Process.exit 1
   let some res := out.mapM id | IO.println "some jobs did not run"; return 1
   IO.println s!"done in {(← IO.monoMsNow) - t0} ms"
-  let st := res.foldl (fun a (_, x) => (a.zip x).map fun (p, q) => p + q) (Array.replicate nStats 0)
-  let halt := st[2]!
-  let lo := halt + (st[5]! + st[6]!) / potD
-  let hi := halt + st[3]! + (st[4]! + st[7]! + potD - 1) / potD
+  let st := res.foldl (fun a (_, x) => a + x) {}
+  let lo := st.w.lo potD
+  let hi := st.w.hi potD
   IO.println s!"bounds of these jobs: {lo} ≤ {hi} / 2^{R} (gap {hi - lo}); scaled ×{every}: gap {(hi - lo) * every}"
   IO.println s!"gap split (units 2^-{R}, scaled ×{every}):"
-  IO.println s!"  open text: upper {units every st[4]!}, lower {units every st[5]!}, width {units every (st[4]! - st[5]!)}"
-  IO.println s!"  data leaves: upper {units every st[7]!}, lower {units every st[6]!}, width {units every (st[7]! - st[6]!)}"
-  IO.println s!"  undecided: {st[3]! * every}"
+  IO.println s!"  open text: upper {units every st.w.text}, lower {units every st.textLo}, width {units every (st.w.text - st.textLo)}"
+  IO.println s!"  data leaves: upper {units every st.w.dhi}, lower {units every st.dataLo}, width {units every (st.w.dhi - st.dataLo)}"
+  IO.println s!"  undecided: {st.w.undec * every}"
   IO.println "counters (not scaled):"
-  for (name, i) in counters do
-    if i ∉ [2, 3, 4, 5, 6, 7] then IO.println s!"  {name}: {st[i]!}"
-  printDim st dBits toString every
-  printDim st dMode modeName every
-  printDim st dRegs toString every
-  printDim st dWhy whyName every
-  printDim st dDone toString every
+  for (name, f) in counters do
+    IO.println s!"  {name}: {f st}"
+  printDim st "bits left" st.bits toString every
+  printDim st "parser mode" st.mode modeName every
+  printDim st "registers" st.regs toString every
+  printDim st "lower charge" st.why whyName every
+  printDim st "finished instructions" st.done toString every
   if extra > 0 then
     IO.println s!"mass below the sampled open text leaves, {extra} more bits with every bound (units 2^-{R + extra}):"
     IO.println "by lower charge:"
-    printMass st mWhyBase 8 whyName
+    printMass st.massWhy whyName
     IO.println "by parser mode:"
-    printMass st mModeBase 38 modeName
-  let dw := res.map fun (_, x) => x[7]! - x[6]!
+    printMass st.massMode modeName
+  let dw := res.map fun (_, x) => x.w.dhi - x.dataLo
   let totW := dw.foldl (· + ·) 0
   let byW := (Array.range jobs.size).qsort fun a b => dw[a]! > dw[b]!
   IO.println s!"data width by job (unscaled, units 2^-{R}): total {units 1 totW}"
