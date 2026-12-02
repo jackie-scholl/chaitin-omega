@@ -14,10 +14,11 @@ which it computes 43 bits of its Ω), is not formalized: only U2 and its results
   of the interval in bits. The interval fixes the first 58 bits (55 significant):
   `0.0001000000010000101001110111000011111010010110111100101010`, which are the first bits of `Ω_U2`
   by `bitString_binPrefix_Ω_U2_jobs`. They begin with all 40 bits the paper claims.
-* **Certificates** (Lean theorems) go to depth 56: `Ω_U2_bounds_56` has precision 45.68 and
-  fixes 45 bits (42 significant). `Ω_U2_pre_44` states the first 44 as a theorem about
-  `binPrefix Ω_U2 44`, and `Ω_U2_pre_40` states that the first 40 are the 40 the paper claims
-  (from `Ω_U2_bounds_44`).
+* **Certificates** (Lean theorems) go to depth 60: `Ω_U2_bounds_run_60`, the bounds of
+  `omega u2-run 60`, has precision 49.28 and fixes 49 bits (46 significant). `Ω_U2_pre_49` states
+  the first 49 as a theorem about `binPrefix Ω_U2 49`, and `Ω_U2_pre_40` states that the first 40
+  are the 40 the paper claims (from `Ω_U2_bounds_44`). `paper_bounds` proves the paper's final
+  interval, its lower bound at 84 bits and upper bound at 85.
   The certificates checked by the kernel alone (no `native_decide`) go to depth 44 and fix 29
   bits (`Ω_U2_bounds_plain_44_dead`).
 * **The halting counts match Table 2** of the paper at every length up to 61 bits
@@ -82,8 +83,9 @@ lake comparator --inadvisably-no-sandbox  # the statements against Challenge.lea
 ```
 
 `lake build` checks `halts_counts_61` (Table 2 up to 61 bits), `paper_partial_sums` (the partial
-sums of §6), `Ω_U2_pre_40` (the paper's 40 bits) and `paper_upper_bound` (its final upper bound,
-at 85 bits; its lower bound at 84 bits is below the lower bound of the recorded runs, see
+sums of §6), `Ω_U2_pre_40` (the paper's 40 bits), `paper_upper_bound` (its final upper bound, at
+85 bits), `paper_lower_bound` (its final lower bound, at 84 bits, from the bounds of
+`omega u2-run 60`) and `paper_bounds` (both; see
 [`docs/RESULTS.md`](docs/RESULTS.md#fixed-bits)). `u2-table 61` prints the same counts as a
 proved-program run, and `u2-run 40` prints bounds whose 31 fixed bits match the paper's; its
 output is [`docs/runs/u2-run-40.txt`](docs/runs/u2-run-40.txt). On Linux, `lake comparator`
@@ -153,8 +155,8 @@ every module in the tree belongs to one of them.
 * `ChaitinCert`: the commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator,
   and `u2_total%`) and the generator of their text (`SliceCmd`, `TotalCmd`, `ChunkGen`).
 * `Certificates` (root `Certificates.lean`): the certificates in `Certificates/`
-  (`KernelPlain`, `KernelExamples`, `Examples`, `BestExamples`, `Paper`), which import none of
-  each other.
+  (`KernelPlain`, `KernelExamples`, `Examples`, `BestExamples`, `Paper`, `Run40`, `Run60`), which
+  import none of each other.
 * `Statements`: `Statements.lean`, the solution of `lake comparator`: the proofs of the theorems
   of `comparator.json`, with their axioms pinned; rebuilt whenever `comparator.json` changes.
 * `omega`: the executable (`Main.lean`).

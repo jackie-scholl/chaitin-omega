@@ -59,7 +59,8 @@ with `parMap` and sums them with `List.sum`.
 
 The call that a run prints names `u2Thresh` and `u2ChunkSplits` of `Chaitin.U2`, so it
 elaborates as printed (`Ω_U2_bounds_run_40`, in `Certificates/Run40.lean`, proves the one of
-`u2-run 40`). The output also gives the Lean version. `lake comparator` checks the statements of
+`u2-run 40`, and `Ω_U2_bounds_run_60`, in `Certificates/Run60.lean`, the one of `u2-run 60`). The
+output also gives the Lean version. `lake comparator` checks the statements of
 `u2RunValue_eq`, `u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq` and
 `Ω_U2_bounds_sliced`.
 
@@ -112,8 +113,8 @@ An axiom named like a `u2_slice%` one could be written by hand. `#u2_recheck <th
 
 `ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0`, `Ω_U2_bounds_28`,
 `paper_partial_sums` (the axiom of `countU2_61`), `Ω_U2_pre_40` (the axiom of `Ω_U2_bounds_44`),
-`Ω_U2_bounds_56` and `Ω_U2_bounds_run_40`, so `lake test` evaluates again every `native_decide`
-axiom that `comparator.json` permits.
+`Ω_U2_bounds_56`, `Ω_U2_bounds_run_40` and `Ω_U2_bounds_run_60`, so `lake test` evaluates again
+every `native_decide` axiom that `comparator.json` permits.
 
 ## The statements, checked from outside the project
 
@@ -129,18 +130,19 @@ machine (`Chaitin/U2/Syntax.lean` and `Machine.lean`), `weight`, `tailOf`, `Halt
 theorems with `sorry`:
 
 * the bounds: `Ω_U2_bounds_56`, `Ω_U2_bounds_plain_36`, `Ω_U2_bounds_run_40` (the bounds of the
-  call that `omega u2-run 40` prints, which CI reruns), the soundness theorems `Ω_U2_bounds` and
+  call that `omega u2-run 40` prints, which CI reruns), `Ω_U2_bounds_run_60` (those of
+  `omega u2-run 60`), the soundness theorems `Ω_U2_bounds` and
   `Ω_U2_bounds_jobs`, `u2RunValue_eq`, `u2SliceValue_eq`, `u2JobsFrom_tiles`, `u2RunSliced_eq`
   and `Ω_U2_bounds_sliced`;
 * the fixed bits that `omega` prints: `bitString_binPrefix_Ω_U2` for any bounds, and
   `bitString_binPrefix_Ω_U2_jobs` for the output of `u2JobsFrom`;
-* the prefixes `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_27`;
+* the prefixes `Ω_U2_pre_49`, `Ω_U2_pre_44`, `Ω_U2_pre_40` and `Ω_U2_pre_27`;
 * Table 2 up to 32 bits, checked by the kernel (`halts_table2_counts`, and the halting words of
   20, 24 and 28 bits: `halts_table2_20`, `halts_table2_24`, `halts_table2_28`), the counts of
   `countU2` (`countU2_halts`, `countU2_exactBelow`, `countU2_maxEqs`, `aDead_sound`), Table 2
   and the partial sums of §6 up to 61 bits (`halts_counts_61`,
-  `paper_partial_sums`), and the final upper bound of §6 (`paper_upper_bound`), against the
-  paper's data copied from `Chaitin/U2/Paper.lean`;
+  `paper_partial_sums`), and the final interval of §6 (`paper_upper_bound`, `paper_lower_bound`
+  and both, `paper_bounds`), against the paper's data copied from `Chaitin/U2/Paper.lean`;
 * `halts_prefixFree` and `Ω_U2_le_half`;
 * the machine as a function: `dom_Uf`, `mem_Uf`, `haltingProb_Uf`;
 * universality: `turing_universal`, `ait_universal`, `turing_universal_iff`,
@@ -177,16 +179,17 @@ its own process, it checks:
   parameters, type and value) in both, down to Mathlib and Lean's core;
 * that the proofs use only the axioms `propext`, `Classical.choice`, `Quot.sound` and the
   `native_decide` axioms of `Ω_U2_bounds_56`, `Ω_U2_bounds_44` (for `Ω_U2_pre_40`),
-  `Ω_U2_bounds_run_40` and `countU2_61`, whose statements `Challenge.lean` gives:
-  `decide (u2Bounds 1000 56 0 0 = (…, …)) = true`, the same at depth 44,
-  `decide ((u2JobsFrom 1000 (u2Thresh 40 40) … 0).lo potD = …) = true` and the same for `hi`, and
+  `Ω_U2_bounds_run_40`, `Ω_U2_bounds_run_60` and `countU2_61`, whose statements `Challenge.lean`
+  gives: `decide (u2Bounds 1000 56 0 0 = (…, …)) = true`, the same at depth 44,
+  `decide ((u2JobsFrom 1000 (u2Thresh 40 40) … 0).lo potD = …) = true` and the same for `hi`, the
+  same two at depth 60, and
   `decide (… countU2 61 10000 …) = true`;
 * that the kernel accepts the project's export.
 
 A forged axiom, of that name but another statement or of another name, is rejected.
 `#u2_recheck` evaluates the permitted ones again: the tests run it on each of them (on
 `paper_partial_sums` for `countU2_61`, on `Ω_U2_pre_40` for `Ω_U2_bounds_44`, and on
-`Ω_U2_bounds_56` and `Ω_U2_bounds_run_40`). `lake build ComparatorTest`
+`Ω_U2_bounds_56`, `Ω_U2_bounds_run_40` and `Ω_U2_bounds_run_60`). `lake build ComparatorTest`
 (`ComparatorTest.lean`) runs the comparator on exports of `Challenge` and `Statements`, then on
 the cases of `ComparatorCases/`: a bound off by one, an `Ω_U2` summed over other words, a forged
 axiom and an axiom not permitted. It must reject each of them. `Statements.lean`, in the default
@@ -204,7 +207,8 @@ from its text and fails unless every declaration in it has the type and value of
   `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `u2Thresh`,
   `u2ChunkSplits`, `countU2`, `aDead`). They are holes of
   the challenge, checked by type only, so the theorems about them hold whatever they compute.
-  `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40` and the prefixes do not mention them.
+  `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40`, `Ω_U2_bounds_run_60`, the prefixes and the bounds of
+  §6 do not mention them.
 * The theorem that `Uf` uses, `HaltsWith.unique`, which is checked by statement only.
 * The evaluations behind the `native_decide` axioms, which only `#u2_recheck` redoes (in
   `lake test`, for each permitted one).

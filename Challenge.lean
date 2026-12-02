@@ -39,13 +39,14 @@ Three kinds of declarations here are not definitions to compare:
   `u2RunValue`, `u2Jobs`, `u2ChunkSum`, `u2SliceValue`, `u2RunSliced`, `u2Thresh`,
   `u2ChunkSplits`, `countU2`, `aDead`) are holes, `sorry` here, listed in `definition_names`: the
   comparator checks only their types. The theorems about them hold for the project's
-  definitions, whatever these are; `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40`, the prefixes,
-  `halts_counts_61`, `paper_partial_sums` and `paper_upper_bound` do not mention them.
+  definitions, whatever these are; `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40`, `Ω_U2_bounds_run_60`,
+  the prefixes, `halts_counts_61`, `paper_partial_sums` and the bounds of §6 do not mention them.
 * the theorem that a definition uses (`HaltsWith.unique`, inside `Uf`) is stated with `sorry`
   and listed in `theorem_names`, so only its statement is compared.
 * the axioms that `native_decide` adds to `Ω_U2_bounds_56`, to `Ω_U2_bounds_44` (which
-  `Ω_U2_pre_40` uses), to `Ω_U2_bounds_run_40` and to `countU2_61` (which `halts_counts_61` and
-  `paper_partial_sums` use) are stated here and listed in
+  `Ω_U2_pre_40` uses), to `Ω_U2_bounds_run_40`, to `Ω_U2_bounds_run_60` (which `Ω_U2_pre_49` and
+  the bounds of §6 use) and to `countU2_61` (which `halts_counts_61` and `paper_partial_sums` use)
+  are stated here and listed in
   `permitted_axioms`, so the project's axioms must state exactly these; `#u2_recheck`
   evaluates them again (`ChaitinTest/U2/Recheck.lean` does so for each of them).
 -/
@@ -212,6 +213,26 @@ axiom Ω_U2_bounds_run_40._native.native_decide.ax_1_2 :
 theorem Ω_U2_bounds_run_40 :
     (68998885623 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 := sorry
 
+/-- The statement of the first axiom that `native_decide` adds to `Ω_U2_bounds_run_60`: the lower
+bound of the call that `omega u2-run 60` prints, with a raw literal as above. -/
+axiom Ω_U2_bounds_run_60._native.native_decide.ax_1_1 :
+  decide ((u2JobsFrom 1000 (u2Thresh 60 60) (u2Thresh 60 0) 60 (u2ChunkSplits 1000 60 60 0 32)
+    0).lo potD = nat_lit 72350575494543672) = true
+
+/-- The statement of the second axiom that `native_decide` adds to `Ω_U2_bounds_run_60`: the upper
+bound of the same call. -/
+axiom Ω_U2_bounds_run_60._native.native_decide.ax_1_2 :
+  decide ((u2JobsFrom 1000 (u2Thresh 60 60) (u2Thresh 60 0) 60 (u2ChunkSplits 1000 60 60 0 32)
+    0).hi potD = nat_lit 72350575494545356) = true
+
+/-- The bounds of the call that `omega u2-run 60` prints. -/
+theorem Ω_U2_bounds_run_60 :
+    (72350575494543672 : ℝ≥0∞) / 2 ^ 60 ≤ Ω_U2 ∧ Ω_U2 ≤ 72350575494545356 / 2 ^ 60 := sorry
+
+/-- The first 49 bits of `Ω_U2`. -/
+theorem Ω_U2_pre_49 :
+    binPrefix Ω_U2 49 = numeral 49 0b0001000000010000101001110111000011111010010110111 := sorry
+
 /-- The bits that `omega` prints as fixed by bounds are the first bits of `Ω_U2`. -/
 theorem bitString_binPrefix_Ω_U2 {r lo hi : ℕ}
     (h : (lo : ℝ≥0∞) / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ hi / 2 ^ r) :
@@ -279,6 +300,13 @@ theorem paper_partial_sums {k : ℕ} (hk : k ≤ 61) :
 
 /-- `Ω_U2` is at most the upper bound `Ω^85_U2(ub)` printed at the end of §6. -/
 theorem paper_upper_bound : Ω_U2.toReal ≤ binValue paperUpper.toList := sorry
+
+/-- `Ω_U2` is at least the lower bound `Ω^84_U2(lb)` printed at the end of §6. -/
+theorem paper_lower_bound : binValue paperLower.toList ≤ Ω_U2.toReal := sorry
+
+/-- The final interval of §6: `Ω^84_U2(lb) ≤ Ω_U2 ≤ Ω^85_U2(ub)`. -/
+theorem paper_bounds :
+    binValue paperLower.toList ≤ Ω_U2.toReal ∧ Ω_U2.toReal ≤ binValue paperUpper.toList := sorry
 
 /-- `1` if the instruction at `c` is `=`. -/
 def eqAt (P : Program) (c : Config) : Nat :=
