@@ -163,8 +163,10 @@ every module in the tree belongs to one of them.
   files it reads change:
   * `ChaitinCoreTests`: `ChaitinFileTest/Core.lean`, the checks of the core, which read
     `lakefile.toml`;
-  * `ChaitinReadme`: `ChaitinFileTest/Readme.lean`, the check of the numbers, the command lines
-    and the versions stated in `README.md`, `docs/` and the docstrings of `Chaitin/`;
+  * `ChaitinReadme`, `ChaitinVersions` and `ChaitinCommandLines`: `ChaitinFileTest/Readme.lean`,
+    `Versions.lean` and `CommandLines.lean`, the checks of the numbers, the versions and the
+    command lines stated in `README.md`, `docs/` and the docstrings of `Chaitin/`, with their
+    helpers in `ChaitinFileTest/DocText.lean` (`ChaitinDocText`);
   * `ChaitinChallengeCopies`: `ChaitinFileTest/Challenge.lean`, the check that the challenge's
     copies of U2 declare what the project declares;
   * `ChaitinModules`: `ChaitinFileTest/Modules.lean`, the check that every module belongs to a

@@ -1,7 +1,7 @@
 import Chaitin.U2.BestSound
 
 /-!
-# Certificates and tests of the combined explorer
+# Certificates of the combined explorer with thresholds and jobs
 
 The thresholds are in units of `2^{-R} / potD = 2^{-(R+32)}`: `E = 2^(R + 32 - t)` stops a text
 prefix whose open mass is below `2^{-t}` (`omega u2-best R t td`); with both thresholds `0` every
@@ -23,26 +23,6 @@ theorem Ω_U2_bounds_48_jobs :
     (17663714720250 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ (17663714720475 : ℝ≥0∞) / 2 ^ 48 :=
   Ω_U2_bounds_jobs (t := u2JobsFrom 1000 (2 ^ 34) (2 ^ 28) 48 [[], [12]] 0) rfl
     (by native_decide) (by native_decide)
-
-example : u2Bounds 1000 48 (2 ^ 34) (2 ^ 28) = (17663714720250, 17663714720475) := by
-  native_decide
-
-/-! The cached default gives the tally of `exploreTextQ`, which keeps no graph and shares
-nothing among siblings; without the bound inside `=` it gives that of `exploreText` with
-`potLo`. -/
-
-example : u2Tally 1000 36 (2 ^ 30) (2 ^ 28) =
-    exploreTextQ u2Parts 1000 slTable dbDefault eqDefault (2 ^ 30) (2 ^ 28) 36
-      ([], qOf dbDefault []) PState.init := by native_decide
-
-example : exploreTextS u2Parts 1000 slTable dbDefault ⟨0, 3⟩ (2 ^ 30) (2 ^ 28) 36
-      ([], qOf dbDefault []) (Thunk.mk fun _ => eqGraph dbDefault []) PState.init =
-    u2TallyWith u2Parts 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
-
-/-- Every word of at most 36 bits. -/
-theorem Ω_U2_bounds_36 :
-    (4312430351 : ℝ≥0∞) / 2 ^ 36 ≤ Ω_U2 ∧ Ω_U2 ≤ (4312430353 : ℝ≥0∞) / 2 ^ 36 :=
-  Ω_U2_bounds 1000 36 0 0 _ _ (by native_decide)
 
 /-- info: 'Chaitin.U2.Ω_U2_bounds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -90,14 +70,5 @@ info: 'Chaitin.U2.Ω_U2_bounds_48_jobs' depends on axioms: [propext,
 -/
 #guard_msgs in
 #print axioms Ω_U2_bounds_48_jobs
-
-/--
-info: 'Chaitin.U2.Ω_U2_bounds_36' depends on axioms: [propext,
- Classical.choice,
- Quot.sound,
- Ω_U2_bounds_36._native.native_decide.ax_1_1]
--/
-#guard_msgs in
-#print axioms Ω_U2_bounds_36
 
 end Chaitin.U2

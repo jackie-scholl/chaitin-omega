@@ -1,0 +1,27 @@
+import Chaitin.U2.BestSound
+
+/-!
+# Tests of the combined explorer's tallies
+
+`u2Bounds` with thresholds gives the bounds that `Ω_U2_bounds_48_jobs` (in
+`Certificates.BestExamples`) proves from 5 jobs. The cached default gives the tally of
+`exploreTextQ`, which keeps no graph and shares nothing among siblings; without the bound inside
+`=` it gives that of `exploreText` with `potLo`.
+-/
+
+namespace Chaitin.U2.BestTests
+
+open Chaitin.U2
+
+example : u2Bounds 1000 48 (2 ^ 34) (2 ^ 28) = (17663714720250, 17663714720475) := by
+  native_decide
+
+example : u2Tally 1000 36 (2 ^ 30) (2 ^ 28) =
+    exploreTextQ u2Parts 1000 slTable dbDefault eqDefault (2 ^ 30) (2 ^ 28) 36
+      ([], qOf dbDefault []) PState.init := by native_decide
+
+example : exploreTextS u2Parts 1000 slTable dbDefault ⟨0, 3⟩ (2 ^ 30) (2 ^ 28) 36
+      ([], qOf dbDefault []) (Thunk.mk fun _ => eqGraph dbDefault []) PState.init =
+    u2TallyWith u2Parts 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
+
+end Chaitin.U2.BestTests

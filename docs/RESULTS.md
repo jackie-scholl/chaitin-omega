@@ -127,14 +127,14 @@ in `KernelExamples`, and `Ω_U2_bounds_plain_44` and `Ω_U2_bounds_plain_44_dead
 `ChaitinDeep`, all checked by the kernel. The check "dead" is `deadFrom`; the gap is in units of
 `2^{-r}`. Deeper plain certificates exist only at an archive tag ([`HISTORY.md`](HISTORY.md)).
 
-| depth | check | lower bound | upper bound | gap | precision | fixed bits |
-|---|---|---|---|---|---|---|
-| 20 | none | `65800/2^20` | `65858/2^20` | 58 | 14.14 | 13 |
-| 28 | none | `16845386/2^28` | `16845813/2^28` | 427 | 19.26 | 19 |
-| 36 | none | `4312430100/2^36` | `4312433510/2^36` | 3410 | 24.26 | 20 |
-| 44 | none | `1103982166984/2^44` | `1103982199914/2^44` | 32930 | 28.99 | 28 |
-| 28 | dead | `16845386/2^28` | `16845813/2^28` | 427 | 19.26 | 19 |
-| 44 | dead | `1103982166984/2^44` | `1103982197781/2^44` | 30797 | 29.09 | 29 |
+| depth | check | certificate | lower bound | upper bound | gap | precision | fixed bits |
+|---|---|---|---|---|---|---|---|
+| 20 | none | `Ω_U2_bounds_plain_20` | `65800/2^20` | `65858/2^20` | 58 | 14.14 | 13 |
+| 28 | none | `Ω_U2_bounds_plain_28` | `16845386/2^28` | `16845813/2^28` | 427 | 19.26 | 19 |
+| 36 | none | `Ω_U2_bounds_plain_36` | `4312430100/2^36` | `4312433510/2^36` | 3410 | 24.26 | 20 |
+| 44 | none | `Ω_U2_bounds_plain_44` | `1103982166984/2^44` | `1103982199914/2^44` | 32930 | 28.99 | 28 |
+| 28 | dead | `Ω_U2_bounds_plain_28_dead` | `16845386/2^28` | `16845813/2^28` | 427 | 19.26 | 19 |
+| 44 | dead | `Ω_U2_bounds_plain_44_dead` | `1103982166984/2^44` | `1103982197781/2^44` | 30797 | 29.09 | 29 |
 
 ### The combined explorer
 
@@ -185,8 +185,8 @@ Two thresholds stop the walk: text whose charges differ by less than `2^{-t}` (t
 `t = R` and `td = 0`. With both thresholds `0`, the combined explorer walks every word of at most
 `R` bits with every bound.
 
-Its certificates are in `Examples`, and `Ω_U2_bounds_36` in `BestExamples` (which also has
-`Ω_U2_bounds_44_thresh` and `Ω_U2_bounds_48_jobs`). They are checked by `native_decide`:
+Its certificates are in `Examples`, and `BestExamples` has two with thresholds and jobs,
+`Ω_U2_bounds_44_thresh` and `Ω_U2_bounds_48_jobs`. They are checked by `native_decide`:
 
 | depth | certificate | lower bound | upper bound | gap | precision | fixed bits |
 |---|---|---|---|---|---|---|
