@@ -362,7 +362,8 @@ theorem exploreData_build {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger
   rfl
 
 theorem exploreDataM_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = chargerTable prm)
-    (fuel Ed : Nat) {m : Option Memo} (hm : ∀ mm, m = some mm → mm.q.get = qOfTab prm mm.key.1)
+    (fuel Ed : Nat) {m : Option Memo}
+    (hm : ∀ mm, m = some mm → mm.dead = false → mm.q = qOfTab prm mm.key.1)
     (P : Program) (b : Nat) (d : List Bool) :
     exploreDataM K fuel Ed m P b d = exploreDataS K.dead potD K.ch Ed P fuel b d := by
   unfold exploreDataM exploreDataS
@@ -371,8 +372,8 @@ theorem exploreDataM_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = charge
   · next mm =>
     split
     · next hc =>
-      obtain ⟨rfl, rfl, rfl, -⟩ := hc
-      rw [hm mm rfl]
+      obtain ⟨rfl, rfl, rfl, hd⟩ := hc
+      rw [hm mm rfl hd]
       cases hq : (qOfTab prm mm.key.1).2 with
       | none => rfl
       | some ct =>
@@ -388,13 +389,13 @@ theorem exploreDataM_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = charge
 theorem memoAt_spec {chk : TextCheck} {prm : DBParams} {s : PState} {mm : Memo}
     (h : memoAt chk prm s = some mm) :
     ∃ s0, s0.atBoundary = true ∧ mm.key = (s0.done, s0.nregs) ∧ mm.dead = chk s0 ∧
-      mm.q.get = qOfTab prm s0.done ∧ mm.g.get = eqGraph prm s0.done := by
+      (mm.dead = false → mm.q = qOfTab prm s0.done) ∧ mm.g.get = eqGraph prm s0.done := by
   unfold memoAt at h
   obtain ⟨s0, hs0, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some hs0
   obtain ⟨-, hf⟩ := Option.filter_eq_some_iff.mp hc
   simp only [Bool.and_eq_true] at hf
-  exact ⟨s0, hf.2, rfl, rfl, rfl, rfl⟩
+  exact ⟨s0, hf.2, rfl, rfl, fun hd => by simp_all, rfl⟩
 
 theorem qCache_eq {prm : DBParams} {qc : List Instr × Nat} {s : PState}
     (hq : qc = (s.done, qOf prm s.done)) (B : List Instr) : qCache prm qc B = (B, qOf prm B) := by
@@ -437,10 +438,9 @@ theorem exploreTextS_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = charge
         cases hfin : s'.finish with
         | some x =>
           obtain ⟨P, d⟩ := x
-          simp only [Thunk.get]
-          refine exploreDataM_eq hch fuel Ed (fun mm h => ?_) P b d
+          refine exploreDataM_eq hch fuel Ed (fun mm h hd => ?_) P b d
           obtain ⟨s0, -, hk, -, hq, -⟩ := memoAt_spec h
-          rw [hq, hk]
+          rw [hq hd, hk]
         | none =>
           simp only
           split
@@ -459,7 +459,8 @@ theorem exploreTextS_eq {K : Parts BTable} {prm : DBParams} (hch : K.ch = charge
             rw [hd]
             split
             · rfl
-            · rw [hqq, qOfTab_fst, hkey, hk.1, qCache_eq hq,
+            · next hnd =>
+              rw [hqq (by rw [hd]; simpa using hnd), qOfTab_fst, hkey, hk.1, qCache_eq hq,
                 exploreTextS_eq hch hchk fuel F e E Ed b _ _ s' rfl (by rw [hgg, hk.1])]
               rfl
           · split

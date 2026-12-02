@@ -128,7 +128,7 @@ def dataMO (K : Parts BTable) (fuel Ed : Nat) (m : Option Memo) (P : Program) (r
   let x : Option BTable :=
     match m with
     | some mm =>
-      if fuel = qFuel ∧ d = [] ∧ P = progQ mm.key.1 ∧ mm.dead = false then mm.q.get.2.map (·.2)
+      if fuel = qFuel ∧ d = [] ∧ P = progQ mm.key.1 ∧ mm.dead = false then mm.q.2.map (·.2)
       else none
     | none => none
   dataO obs K.dead potD K.ch Ed P rp x b [] fuel (P.start d) (P.start d) 1 0
@@ -141,18 +141,18 @@ def textSO (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (e :
     let hi := K.pot s
     let lo := potLoQ F s qc.2
     if K.expand.test E (b + 4) hi lo then
-      let m : Thunk (Option Memo) := Thunk.mk fun _ => memoAt K.chk prm s
+      let m := memoAt K.chk prm s
       let acc := (List.finRange 16).foldl (init := acc) fun acc c =>
         match feed s c with
         | none => acc
         | some s' =>
           match s'.finish with
-          | some (P, d) => dataMO obs K fuel Ed m.get P (c.val :: rp) b d acc
+          | some (P, d) => dataMO obs K fuel Ed m P (c.val :: rp) b d acc
           | none =>
-            match (if s'.atBoundary then Memo.for m.get s' else none) with
+            match (if s'.atBoundary then Memo.for m s' else none) with
             | some mm =>
               if mm.dead then obs acc (.textDead ⟨c.val :: rp, [], b⟩ s')
-              else textSO K fuel F prm e E Ed b (c.val :: rp) (mm.key.1, mm.q.get.1) mm.g s' acc
+              else textSO K fuel F prm e E Ed b (c.val :: rp) (mm.key.1, mm.q.1) mm.g s' acc
             | none =>
               if K.chk s' then obs acc (.textDead ⟨c.val :: rp, [], b⟩ s')
               else textSO K fuel F prm e E Ed b (c.val :: rp) (qCache prm qc s'.done)

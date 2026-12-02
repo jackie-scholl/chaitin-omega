@@ -183,10 +183,13 @@ The children of a text node that finish the same instruction (the four opcodes a
 the same finished code and registers, so the same text check and the same `qOf`; and the child
 `%` is the program `Q` of `qOf`, whose table at its first read `qOf` builds when it takes
 `dataLo` there, and the same graph `eqGraph` for the bound inside `=`. `exploreTextS` computes them
-once per node, lazily, at its first child after an opcode (`Memo`), keeps the graph down the tree
-while the finished code stays the same (`gCache`), and gives the same tally as `exploreTextQ`
-(`Chaitin.U2.exploreTextS_eq`) when the text check depends only on the finished code and the
-registers at an instruction boundary and the charger is `chargerTable`. -/
+once per node, at its first child after an opcode (`Memo`): the check and, where it fails, `qOf`
+and the table, which that child itself needs then; and the graph lazily. It keeps the graph down
+the tree while the finished code stays the same (`gCache`), and gives the same tally as
+`exploreTextQ` (`Chaitin.U2.exploreTextS_eq`) when the text check depends only on the finished
+code and the registers at an instruction boundary and the charger is `chargerTable`. The table is
+not in a `Thunk`, whose value the runtime marks as shared between threads, which makes every
+later reference count change on it atomic. -/
 
 /-- What the children of a text node at an instruction boundary share. -/
 structure Memo where
@@ -194,8 +197,8 @@ structure Memo where
   key : List Instr × Nat
   /-- Whether the text check holds there. -/
   dead : Bool
-  /-- `qOfTab` of its finished code. -/
-  q : Thunk (Nat × Option (Config × BTable))
+  /-- `qOfTab` of its finished code where the text check fails (unused where it holds). -/
+  q : Nat × Option (Config × BTable)
   /-- `eqGraph` of its finished code. -/
   g : Thunk (Option DGraph)
 
@@ -204,7 +207,8 @@ instruction boundary. -/
 def memoAt (chk : TextCheck) (prm : DBParams) (s : PState) : Option Memo :=
   (([8, 10, 11, 12] : List Code).findSome? fun c =>
       (feed s c).filter fun s' => s'.finish.isNone && s'.atBoundary).map fun s0 =>
-    ⟨(s0.done, s0.nregs), chk s0, Thunk.mk fun _ => qOfTab prm s0.done,
+    let dead := chk s0
+    ⟨(s0.done, s0.nregs), dead, if dead then (0, none) else qOfTab prm s0.done,
       Thunk.mk fun _ => eqGraph prm s0.done⟩
 
 /-- The memo, if it is for the child `s'`. -/
@@ -219,7 +223,7 @@ def exploreDataM (K : Parts BTable) (fuel Ed : Nat) (m : Option Memo) (P : Progr
   let x : Option BTable :=
     match m with
     | some mm =>
-      if fuel = qFuel ∧ d = [] ∧ P = progQ mm.key.1 ∧ mm.dead = false then mm.q.get.2.map (·.2)
+      if fuel = qFuel ∧ d = [] ∧ P = progQ mm.key.1 ∧ mm.dead = false then mm.q.2.map (·.2)
       else none
     | none => none
   exploreData K.dead potD K.ch Ed P x b fuel (P.start d) (P.start d) 1 0
@@ -233,18 +237,18 @@ def exploreTextS (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams
     let hi := K.pot s
     let lo := potLoQ F s qc.2
     if K.expand.test E (b + 4) hi lo then
-      let m : Thunk (Option Memo) := Thunk.mk fun _ => memoAt K.chk prm s
+      let m := memoAt K.chk prm s
       (List.finRange 16).foldr (init := .tnode) fun c acc =>
         (match feed s c with
           | none => 0
           | some s' =>
             match s'.finish with
-            | some (P, d) => exploreDataM K fuel Ed m.get P b d
+            | some (P, d) => exploreDataM K fuel Ed m P b d
             | none =>
-              match (if s'.atBoundary then Memo.for m.get s' else none) with
+              match (if s'.atBoundary then Memo.for m s' else none) with
               | some mm =>
                 if mm.dead then 0
-                else exploreTextS K fuel F prm e E Ed b (mm.key.1, mm.q.get.1) mm.g s'
+                else exploreTextS K fuel F prm e E Ed b (mm.key.1, mm.q.1) mm.g s'
               | none =>
                 if K.chk s' then 0
                 else exploreTextS K fuel F prm e E Ed b (qCache prm qc s'.done)
