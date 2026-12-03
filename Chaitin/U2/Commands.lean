@@ -6,6 +6,7 @@ public import Chaitin.U2.HaltFrac
 public import Chaitin.U2.Gap
 public import Chaitin.U2.Compare
 public import Chaitin.U2.Study
+public import Chaitin.U2.Store
 
 /-!
 # The commands of `omega`
