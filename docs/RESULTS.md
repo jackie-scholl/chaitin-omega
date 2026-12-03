@@ -383,7 +383,10 @@ not a result.
   the bounds converged and the upper check held, and how the check of halting with probability 1
   went. It sums the data leaves by the first of these causes, and lists the widest programs per
   cause and the widest programs and configurations; with `--probe yes`, it also charges them with
-  larger caps, budgets and sweeps. With `--file`, it writes all the leaves as TSV, with the parser
+  larger caps, budgets and sweeps; with `--sample n`, it runs each on `n` random data streams
+  (`u2-sample`'s `sampleHalt`) and sums the data leaves by how the sampled 95% interval compares
+  with the charge: outside it, no run halting under a positive upper charge, every run halting
+  under a lower charge below 1, or inside. With `--file`, it writes all the leaves as TSV, with the parser
   mode, the registers, the charges per unit of weight, whether the leaf stopped at the threshold
   or at the depth, and the configuration and diagnosis of each data leaf. It checks that their
   tally is the run's, that their widths add up to the gap and that the causes' widths add up to
