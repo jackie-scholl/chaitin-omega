@@ -65,7 +65,27 @@ def run1 : List Config := [
 
 #guard s1.banner == "program: !a=a,0,a% (3 labels, 1 register); data: 001; h lists the commands"
 
-#guard s1.state == "step 0  pc 0  !a\n  a = 0 (binary 0)\n  unread data: 001 (3 bits)"
+/-! The state is the step line, then the listing with the registers and the unread data beside
+it, from the row of label 0 on. The rows of `s1` are 21 (the header), 12, 16 and 11 characters
+long, so the registers and data start in column 22, after `  |  `. -/
+
+/-- The state of `s1` after `step` steps, at `pc`, with register `a = a` (0 or 1, its own binary),
+`d` the text of the unread data, and the breakpoints `brks`. -/
+def v1 (step pc a : Nat) (d : String) (brks : List Nat := []) : String :=
+  let m (i : Nat) := (if i == pc then ">" else " ") ++ (if brks.contains i then "*" else " ")
+  "\n".intercalate [s!"step {step}  pc {pc}  {(["!a", "=a,0,a", "%"].getD pc "")}",
+    "   label  instruction",
+    m 0 ++ "     0  !a" ++ sp 9 ++ s!"  |  a = {a} (binary {a})",
+    m 1 ++ "     1  =a,0,a" ++ sp 5 ++ s!"  |  unread data: {d}",
+    m 2 ++ "     2  %"]
+
+#guard s1.state == "\n".intercalate [
+  "step 0  pc 0  !a",
+  "   label  instruction",
+  ">      0  !a           |  a = 0 (binary 0)",
+  "       1  =a,0,a       |  unread data: 001 (3 bits)",
+  "       2  %"]
+#guard s1.state == v1 0 0 0 "001 (3 bits)"
 
 /-! ## Fatal: unread data -/
 
@@ -77,6 +97,27 @@ def s2 : Session := ld "%" "1"
 #guard (s2.stepN 1).cur == ⟨0, #[], [true]⟩
 #guard s2.trace.getLast? == some
   "fatal after 1 step: % at label 0 with 1 data bit unread (1): a halt must read the data exactly"
+-- No registers; the side column is longer than the 2 rows of the listing, so it goes on below.
+#guard (s2.stepN 1).state == "\n".intercalate [
+  "step 1  pc 0  %",
+  "   label  instruction",
+  ">      0  %" ++ sp 10 ++ "  |  registers: none",
+  sp 21 ++ "  |  unread data: 1 (1 bit)",
+  "fatal after 1 step: % at label 0 with 1 data bit unread (1): a halt must read the data exactly"]
+
+/-! `=a,b,c%` has 2 labels and 3 registers (`b` and `c` come right after `a` in the first
+instruction): the registers run past the listing. From all zeros, `a = b` jumps to label `c = 0`. -/
+
+def s6 : Session := ld "=a,b,c%" ""
+
+#guard s6.prog.nregs == 3
+#guard s6.state == "\n".intercalate [
+  "step 0  pc 0  =a,b,c",
+  "   label  instruction",
+  ">      0  =a,b,c" ++ sp 5 ++ "  |  a = 0 (binary 0)",
+  "       1  %" ++ sp 10 ++ "  |  b = 0 (binary 0)",
+  sp 21 ++ "  |  c = 0 (binary 0)",
+  sp 21 ++ "  |  unread data: none"]
 
 /-! ## Fatal: an illegal branch
 
@@ -159,14 +200,13 @@ back 1, show, remove the breakpoint, continue to the halt, quit; the `p` after `
 
 #guard s1.script ["b 1", "c", "", "s 2", "back", "p", "b 1", "c", "q", "p"] == [
   "> b 1", "breakpoint at label 1: =a,0,a",
-  "> c", "breakpoint at label 1\nstep 1  pc 1  =a,0,a\n  a = 0 (binary 0)\n  unread data: 01 (2 bits)",
-  "> ", "breakpoint at label 1\nstep 3  pc 1  =a,0,a\n  a = 0 (binary 0)\n  unread data: 1 (1 bit)",
-  "> s 2", "step 5  pc 1  =a,0,a\n  a = 1 (binary 1)\n  unread data: none",
-  "> back", "step 4  pc 0  !a\n  a = 0 (binary 0)\n  unread data: 1 (1 bit)",
-  "> p", "step 4  pc 0  !a\n  a = 0 (binary 0)\n  unread data: 1 (1 bit)",
+  "> c", "breakpoint at label 1\n" ++ v1 1 1 0 "01 (2 bits)" [1],
+  "> ", "breakpoint at label 1\n" ++ v1 3 1 0 "1 (1 bit)" [1],
+  "> s 2", v1 5 1 1 "none" [1],
+  "> back", v1 4 0 0 "1 (1 bit)" [1],
+  "> p", v1 4 0 0 "1 (1 bit)" [1],
   "> b 1", "breakpoint at label 1 removed",
-  "> c", "step 7  pc 2  %\n  a = 1 (binary 1)\n  unread data: none\n\
-    halt after 7 steps: % at label 2 with every data bit read",
+  "> c", v1 7 2 1 "none" ++ "\nhalt after 7 steps: % at label 2 with every data bit read",
   "> q"]
 
 -- After the halt, `s` and `c` say so; `r` goes back to the start.
@@ -191,14 +231,71 @@ def s5 : Session := match Asm.assemble src with
   | .ok a => Session.ofAssembled a 10000
   | .error _ => s1
 
-#guard s5.state == "step 0  pc 0  !a\n  source: line 1: !a ; read\n  a = 0 (binary 0)\n  \
-  unread data: 1 (1 bit)"
+-- The rows are 29, 40, 37 and 32 characters long: the side column starts after the longest.
+#guard s5.state == "\n".intercalate [
+  "step 0  pc 0  !a",
+  "   label  instruction  source",
+  ">      0  !a" ++ sp 9 ++ "  line 1: !a ; read  |  a = 0 (binary 0)",
+  "       1  =a,0,a" ++ sp 5 ++ "  line 2: =a,0,a" ++ sp 3 ++ "  |  unread data: 1 (1 bit)",
+  "       2  %" ++ sp 10 ++ "  line 3: %"]
 #guard s5.listing == "   label  instruction  source\n" ++
   ">      0  !a" ++ sp 11 ++ "line 1: !a ; read\n" ++
   "       1  =a,0,a" ++ sp 7 ++ "line 2: =a,0,a\n" ++
   "       2  %" ++ sp 12 ++ "line 3: %"
 -- `!a` reads 1, `a ≠ 0` goes on to `%`: halt after 3 steps.
 #guard s5.cont.1.final == some .halt && s5.cont.1.steps == 3
+
+/-! ## Reloading a source
+
+`s5` after 2 steps (at `%`, label 2, `a = 1`), with breakpoints at labels 0 and 2. -/
+
+def s5r : Session := ((s5.command "b 0").session.command "b 2").session.stepN 2
+
+#guard s5r.breaks == [0, 2] && s5r.steps == 2 && s5r.cur == ⟨2, #[1], []⟩
+
+/-! The new source `!a` / `%` with data `0` has labels 0 and 1: the breakpoint at 2 goes, the one
+at 0 stays, and the run starts again on the new program and data. Its rows are 29, 33 and 32
+characters long. -/
+
+def src2 : String := "!a\n%\ndata 0\n"
+
+def r2 : Reply := s5r.reload "f.u2a" src2
+
+#guard r2.session.prog == ⟨#[.read 0, .halt], 1⟩
+#guard r2.session.data == [false]
+#guard r2.session.breaks == [0]
+#guard r2.session.steps == 0 && r2.session.history == [] && r2.session.final == none
+#guard r2.session.cur == ⟨0, #[0], [false]⟩
+#guard r2.session.fuel == 10000
+#guard r2.session.last == s5r.last
+#guard (match Asm.assemble src2 with | .ok a => (s5r.reloaded a).2 | .error _ => []) == [2]
+#guard r2.session.state == "\n".intercalate [
+  "step 0  pc 0  !a",
+  "   label  instruction  source",
+  ">*     0  !a" ++ sp 9 ++ "  line 1: !a  |  a = 0 (binary 0)",
+  "       1  %" ++ sp 10 ++ "  line 2: %" ++ sp 1 ++ "  |  unread data: 0 (1 bit)"]
+#guard r2.out == "reloaded f.u2a\nprogram: !a% (2 labels, 1 register); data: 0\n\
+  breakpoints dropped, past the last label 1: 2\nrestarted\n" ++ r2.session.state
+-- `!a` reads 0, then `%` with no data left: halt after 2 steps.
+#guard r2.session.cont.1.final == some .halt && r2.session.cont.1.steps == 2
+
+-- The same source again: every breakpoint stays and none is dropped.
+#guard (s5r.reload "f.u2a" src).session.breaks == [0, 2]
+#guard (s5r.reload "f.u2a" src).out == "reloaded f.u2a\nprogram: !a=a,0,a% (3 labels, 1 register); \
+  data: 1\nrestarted\n" ++ { s5 with breaks := [0, 2] }.state
+
+-- A source that does not assemble: the error, at line 1, column 2, and the old run as it was.
+def r3 : Reply := s5r.reload "f.u2a" "!b%\n"
+
+#guard r3.out.startsWith "f.u2a:1:2: register b used before a"
+#guard r3.out.endsWith "\nthe file does not assemble: the old program stays, as it was"
+#guard r3.session.prog == s5.prog && r3.session.cur == s5r.cur && r3.session.steps == 2
+#guard r3.session.breaks == [0, 2] && r3.session.history == s5r.history
+
+-- The loop reloads on `r`, and on an empty line after one.
+#guard (s5r.resolve "r").2 == ["r"]
+#guard ((s5r.resolve "r").1.resolve "").2 == ["r"]
+#guard (s5r.resolve "  ").2 == ["b", "2"]
 
 /-! ## Loading raw input -/
 

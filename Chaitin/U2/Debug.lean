@@ -216,30 +216,6 @@ def Session.finalText (s : Session) (f : Final) : String :=
     s!"pc {pc} is outside the program, which has labels {s.labelRange}"
   | .fatal .unknown => head "fatal" ++ s!"{ins} at label {pc} (no reason found)"
 
-/-- The registers, one per line: name, value, and value in binary. -/
-def Session.regLines (s : Session) : List String :=
-  if s.cur.regs.isEmpty then ["  registers: none"] else
-  s.cur.regs.toList.zipIdx.map fun (v, r) => s!"  {reg r} = {v} (binary {bin v})"
-
-/-- The unread data. -/
-def Session.dataLine (s : Session) : String :=
-  match s.cur.input with
-  | [] => "  unread data: none"
-  | d => s!"  unread data: {bitsStr d} ({plural d.length "bit"})"
-
-/-- The state: step count, pc, the instruction and its source, the registers, the unread data, and
-the final outcome once there is one. -/
-def Session.state (s : Session) : String :=
-  let pc := s.cur.pc
-  let head := s!"step {s.steps}  pc {pc}  {s.textAt pc}"
-  let src := match s.sources[pc]? with
-    | some (some l) => [s!"  source: {l}"]
-    | _ => []
-  let fin := match s.final with
-    | some f => [s.finalText f]
-    | none => []
-  "\n".intercalate ([head] ++ src ++ s.regLines ++ [s.dataLine] ++ fin)
-
 /-- The registers in one line, `a=0 b=3`. -/
 def Session.regsCompact (s : Session) : String :=
   if s.cur.regs.isEmpty then "-" else
@@ -258,8 +234,9 @@ def Session.traceLine (s : Session) : String :=
   s!"{padL 5 (toString s.steps)} {padL 5 (toString s.cur.pc)}  \
     {padR s.textWidth (s.textAt s.cur.pc)}  {padR 9 s.regsCompact}  {d}"
 
-/-- The listing, with `>` at the pc and `*` at each breakpoint. -/
-def Session.listing (s : Session) : String :=
+/-- The lines of the listing, with `>` at the pc and `*` at each breakpoint: a header, then a row
+per label. -/
+def Session.listingLines (s : Session) : List String :=
   let w := s.textWidth
   let rows := (List.range s.prog.body.size).map fun i =>
     let m := (if i == s.cur.pc then ">" else " ") ++ (if s.breaks.contains i then "*" else " ")
@@ -269,13 +246,46 @@ def Session.listing (s : Session) : String :=
     s!"{m} {padL 5 (toString i)}  {ins}"
   let head := if s.sources.any Option.isSome then s!"   label  {padR w "instruction"}  source"
     else "   label  instruction"
-  "\n".intercalate (head :: rows)
+  head :: rows
 
-/-- The line that opens a session: the program, its data and the hint. -/
-def Session.banner (s : Session) : String :=
+/-- The listing, with `>` at the pc and `*` at each breakpoint. -/
+def Session.listing (s : Session) : String := "\n".intercalate s.listingLines
+
+/-- The registers, one per line (name, value, and value in binary), then the unread data. -/
+def Session.sideLines (s : Session) : List String :=
+  let regs := if s.cur.regs.isEmpty then ["registers: none"] else
+    s.cur.regs.toList.zipIdx.map fun (v, r) => s!"{reg r} = {v} (binary {bin v})"
+  let d := match s.cur.input with
+    | [] => "unread data: none"
+    | d => s!"unread data: {bitsStr d} ({plural d.length "bit"})"
+  regs ++ [d]
+
+/-- The state: the step count, the pc and its instruction; the listing, with the registers and
+the unread data beside it from the row of label 0 on; and the final outcome once there is one. -/
+def Session.state (s : Session) : String :=
+  let pc := s.cur.pc
+  let head := s!"step {s.steps}  pc {pc}  {s.textAt pc}"
+  let rows := s.listingLines
+  let w := rows.foldl (fun m r => max m r.length) 0
+  let side := "" :: s.sideLines
+  let n := max rows.length side.length
+  let body := (List.range n).map fun i =>
+    match side.getD i "" with
+    | "" => rows.getD i ""
+    | r => padR w (rows.getD i "") ++ "  |  " ++ r
+  let fin := match s.final with
+    | some f => [s.finalText f]
+    | none => []
+  "\n".intercalate ([head] ++ body ++ fin)
+
+/-- The program and its data, `program: … (3 labels, 1 register); data: 001`. -/
+def Session.summary (s : Session) : String :=
   let d := if s.data.isEmpty then "none" else bitsStr s.data
   s!"program: {String.join s.texts.toList} ({plural s.prog.body.size "label"}, \
-    {plural s.prog.nregs "register"}); data: {d}; h lists the commands"
+    {plural s.prog.nregs "register"}); data: {d}"
+
+/-- The line that opens a session: the program, its data and the hint. -/
+def Session.banner (s : Session) : String := s.summary ++ "; h lists the commands"
 
 /-! ## Running -/
 
@@ -329,9 +339,10 @@ def help : String := "\n".intercalate [
   "back [n]  step back n instructions (default 1)",
   "c         continue until a breakpoint, a final outcome, a repeated configuration or --fuel steps",
   "b N       toggle a breakpoint at label N; b alone lists them",
-  "p         show the state",
+  "p         show the state: the listing (> at the pc, * at breakpoints), registers and data",
   "l         list the program, > at the pc and * at breakpoints",
-  "r         restart the run (the breakpoints stay)",
+  "r         restart the run (the breakpoints stay); from a source file, first read and assemble",
+  "          the file again, keeping the old program if it does not assemble",
   "h         this help",
   "q         quit",
   "An empty line repeats the last command."]
@@ -394,11 +405,38 @@ def Session.exec (s : Session) : List String → Reply
   | [] => ⟨s, "", false⟩
   | ws => ⟨s, s!"unknown command '{" ".intercalate ws}'; h lists the commands", false⟩
 
+/-- The words of the command of a line typed at the prompt, and the session that remembers it:
+an empty line repeats the last command. -/
+def Session.resolve (s : Session) (line : String) : Session × List String :=
+  let ws := words line
+  if ws.isEmpty then (s, words s.last) else ({ s with last := line }, ws)
+
 /-- Execute a line typed at the prompt; an empty line repeats the last command. -/
 def Session.command (s : Session) (line : String) : Reply :=
-  let ws := words line
-  if ws.isEmpty then s.exec (words s.last)
-  else ({ s with last := line } : Session).exec ws
+  let (s, ws) := s.resolve line
+  s.exec ws
+
+/-- The session of a new assembled program: at its start, with the fuel, the last command and the
+breakpoints of `s` that are still labels; and the breakpoints dropped. -/
+def Session.reloaded (s : Session) (a : Assembled) : Session × List Nat :=
+  let s' := Session.ofAssembled a s.fuel
+  let (keep, drop) := s.breaks.partition (· < s'.prog.body.size)
+  ({ s' with breaks := keep, last := s.last }, drop)
+
+/-- `r` for a session from the source file `name`, whose text is now `src`: the run restarts on
+the program it assembles to, or, if it does not assemble, the old program stays and the error is
+shown. -/
+def Session.reload (s : Session) (name src : String) : Reply :=
+  match assemble src with
+  | .error e => ⟨s, s!"{name}:{e.message}\nthe file does not assemble: the old program stays, \
+      as it was", false⟩
+  | .ok a =>
+    let (s', drop) := s.reloaded a
+    let dropped := if drop.isEmpty then [] else
+      [s!"breakpoints dropped, past the last label {s'.prog.body.size - 1}: \
+        {", ".intercalate (drop.map toString)}"]
+    ⟨s', "\n".intercalate ([s!"reloaded {name}", s'.summary] ++ dropped ++ ["restarted", s'.state]),
+      false⟩
 
 /-- The output of a script of commands, each output after `> command`, stopping at `q`. -/
 def Session.script (s : Session) : List String → List String
