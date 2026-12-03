@@ -81,6 +81,8 @@ public import Chaitin.U2.EqCloseSound
 public import Chaitin.U2.SureHalt
 public import Chaitin.U2.SureHaltSound
 public import Chaitin.U2.ParRun
+public import Chaitin.U2.Cells
+public import Chaitin.U2.CellsSound
 public import Chaitin.U2.LowPotCheck
 public import Chaitin.U2.LitTables
 public import Chaitin.U2.LitTablesData
