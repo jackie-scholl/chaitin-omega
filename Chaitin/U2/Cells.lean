@@ -24,6 +24,15 @@ program halts. So the cells alone carry the whole mass (there is no "top" part),
 cells (`Partition.valueAt`), the sum bounds `Ω_U2` (`Chaitin.U2.Ω_U2_bounds_facts`,
 `Chaitin.U2.Ω_U2_bounds_cells`). With the same settings for every cell at depth `R0`, it gives
 the bounds of `u2JobsFrom … R0 splits 0`.
+
+The cells need not be the frontier itself. Cells that are disjoint (no cell's word is a prefix of
+another's) bound `Ω_U2` from below, and cells that every halting program extends bound it from
+above (`Chaitin.U2.CellVal.brackets_Ω_U2`). `Partition.Covers` checks both: the cells are disjoint
+and every cell of the frontier of the splits extends one of them, by hash sets of words. The cells
+that no cell of the frontier extends (`Partition.live` leaves them out) then carry no mass, and the
+sum of the values of the others bounds `Ω_U2` (`Partition.coverValueAt`,
+`Chaitin.U2.Ω_U2_bounds_cover`). So a store's cells stay usable when a stronger text check drops
+cells from the frontier of its splits.
 -/
 
 @[expose] public section
@@ -186,13 +195,13 @@ def CellVal.bounds (v : CellVal) : Nat × Nat := (v.lo / potD, (v.hi + potD - 1)
 /-! ## Partitions -/
 
 /-- A fixed partition of the text tree: cells that should be the frontier of `splits` at depth
-`R0` (`Partition.Tiles`). -/
+`R0` (`Partition.Tiles`), or cover it (`Partition.Covers`). -/
 structure Partition where
   /-- The depth of the frontier. -/
   R0 : Nat
   /-- The splits of the frontier. -/
   splits : List (List Nat)
-  /-- The cells, in the frontier's order. -/
+  /-- The cells: for `Partition.Tiles`, in the frontier's order. -/
   cells : List Cell
   deriving Repr, Inhabited
 
@@ -226,5 +235,57 @@ def Assignment.uniform (st : Settings) : Assignment := fun _ => st
 /-- The sum of the values of the cells, each at its settings, if they tile. -/
 def Partition.valueAt (P : Partition) (A : Assignment) : Option CellVal :=
   P.value fun c => c.val (A c)
+
+/-! ## Cells that cover a frontier -/
+
+/-- The words of the first `k` symbols of the cell's path, for each `k` up to its length: its own
+word last. -/
+def Cell.prefixWords (c : Cell) : List Word :=
+  (List.range (c.path.length + 1)).map fun k => c.word.take (4 * k)
+
+/-- Whether the words are distinct and none is in `H`. -/
+def wordsDistinct : List Word → Std.HashSet Word → Bool
+  | [], _ => true
+  | w :: ws, H => !H.contains w && wordsDistinct ws (H.insert w)
+
+/-- Whether the cells are disjoint: their words are distinct and none is a prefix of another
+(`Chaitin.U2.CellsDisjoint`), by the words of the shorter prefixes of each cell's path, looked up
+in a hash set. -/
+def cellsDisjoint (cs : List Cell) : Bool :=
+  let H := Std.HashSet.ofList (cs.map Cell.word)
+  wordsDistinct (cs.map Cell.word) {} &&
+    cs.all fun c => (List.range c.path.length).all fun k => !H.contains (c.word.take (4 * k))
+
+/-- Whether every cell of `ds` extends a cell of `cs` (or is one), looked up in a hash set. -/
+def cellsCover (cs ds : List Cell) : Bool :=
+  let H := Std.HashSet.ofList (cs.map Cell.word)
+  ds.all fun d => d.prefixWords.any H.contains
+
+/-- The cells of the frontier of the partition's splits at depth `R0`, with this code. -/
+def Partition.frontier (P : Partition) : List Cell := frontierCells P.R0 P.splits
+
+/-- Whether the cells are disjoint and cover the frontier of the splits: every cell of
+`Partition.frontier` extends one of them. Then they cover every halting program
+(`Chaitin.U2.Partition.Covers.halting`), as the frontier does. It holds of the frontier itself, and
+still holds when a stronger text check drops cells from the frontier, or when more splits refine
+them, so a store's cells stay usable. -/
+def Partition.Covers (P : Partition) : Bool :=
+  cellsDisjoint P.cells && cellsCover P.cells P.frontier
+
+/-- The cells that some cell of `Partition.frontier` extends (or is): the others, which the
+frontier no longer reaches, carry no halting mass when the cells cover it. -/
+def Partition.live (P : Partition) : List Cell :=
+  let L := Std.HashSet.ofList (P.frontier.flatMap Cell.prefixWords)
+  P.cells.filter fun c => L.contains c.word
+
+/-- The sum of the values `F` of the live cells (`Partition.live`), if the cells cover the
+frontier (`Partition.Covers`). -/
+def Partition.coverValue (P : Partition) (F : Cell → CellVal) : Option CellVal :=
+  if P.Covers then some (CellVal.sum (P.live.map F)) else none
+
+/-- The sum of the values of the live cells, each at its settings, if the cells cover the
+frontier. -/
+def Partition.coverValueAt (P : Partition) (A : Assignment) : Option CellVal :=
+  P.coverValue fun c => c.val (A c)
 
 end Chaitin.U2

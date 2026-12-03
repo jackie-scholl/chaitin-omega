@@ -15,9 +15,15 @@ seal: the commands `u2-deepen`, `u2-seal`, `u2-store-status`, `u2-store-compact`
 the cell values (`cellsFormat`), so that a store whose cell keys or values meant something else is
 not read. Its partition is the frontier `u2Partition fuel R0 R0 0 autoShare` of `u2-run <R0>` when it
 is created (`R0` is `--from`), with that call and its splits in the partition's note
-(`partitionNote`), and stays fixed: a later process rebuilds the cells from the splits
-(`Partition.ofSplits`) and checks them against the stored keys, so a change to the deciders that
-moves the frontier of `u2Partition` keeps the store. A fact is the value `Cell.val c st` of a cell
+(`partitionNote`), and stays fixed: a later process reads the cells from their keys and checks
+that they cover the frontier of the splits with this code (`Partition.Covers`: they are disjoint
+and every cell of that frontier extends one of them). So a change to the deciders that moves the
+frontier of `u2Partition` keeps the store, and so does a stronger text check that drops cells from
+the frontier of the splits: it prints a note, and the cells that the frontier no longer reaches
+(`Partition.live` leaves them out) carry no mass, so they are left out of the bounds and not
+deepened. Cells that do not cover it (a weaker text check reaches text below no cell) are refused,
+naming a cell of the frontier that extends none, or two cells of which one extends the other
+(`coverProblem`). A fact is the value `Cell.val c st` of a cell
 `c` (its key) at the settings `st` (`R t td fuel`), with the numbers of its `CellVal` (in units of
 `2^{-exp} / potD`) and the code key `cellCode` of the code that computed it (`Cell.val` and what it
 imports). Such a fact holds whatever code produced it, if that code is sound
@@ -31,19 +37,20 @@ shallowest first and, at one depth, the most expensive first by this process's m
 (untrusted estimates, `costGrowth`). Whenever the queue holds less than half a batch of work, it
 claims the next batch, about `batchMs` of work per thread, and appends it to the queue, most
 expensive first; as cells finish it appends their facts to its log, and after each batch it prints
-the bounds: `Partition.value` of the best fact of each cell (the intersection of its facts,
-`CellVal.trivial` for a cell with none). A cell claimed by another process (one claim per cell and
+the bounds: the sum of the best fact of each live cell (the intersection of its facts,
+`CellVal.trivial` for a cell with none), `Partition.coverValue` of the best facts. A cell claimed by another process (one claim per cell and
 depth) is skipped, and one whose fact appears after this process claims it is released, so two
 processes never compute the same cell at the same depth. It stops at `--to`, or once `--seconds`
 have passed or `--batches` batches were claimed, after finishing the batches claimed, with exit
 code `exitStopped`; facts appended before an interruption stay in the store, and a rerun resumes.
 
-**`u2-seal`** takes, for each cell, the settings of its deepest fact (`R0` for a cell with none),
-writes that assignment to a file in the store under its hash, and computes every cell's value at
-it with this code, on worker threads: the value of the cell at index `i` is `Cell.val` of that cell
-at its assignment, and the values are summed by `sealOf`, which is `Partition.valueAt` of the
-assignment by `sealOf_eq`. So `Chaitin.U2.Ω_U2_bounds_cells` proves the printed bounds; it prints
-the store's bounds (untrusted) next to them.
+**`u2-seal`** takes, for each live cell, the settings of its deepest fact (`R0` for a cell with
+none), writes that assignment to a file in the store under its hash, and computes every live
+cell's value at it with this code, on worker threads: the value of the live cell at index `i` is
+`Cell.val` of that cell at its assignment, and the values are summed by `sealOf`, which is
+`Partition.coverValueAt` of the assignment by `sealOf_eq`. So `Chaitin.U2.Ω_U2_bounds_cover`
+proves the printed bounds, on the partition of the store's splits and cells; it prints the store's
+bounds (untrusted) next to them.
 -/
 
 @[expose] public section
@@ -127,39 +134,69 @@ def storePartition (fuel R0 share : Nat) (P : Partition) : Store.Partition :=
     note := partitionNote fuel R0 share P.splits
     cells := (P.cells.map Cell.key).toArray }
 
-/-- The origin and the cell partition of the store partition `p`: `Partition.ofSplits` of the
-splits that its note states, whose cells must be those of `p`, in order. -/
-def cellsOf (p : Store.Partition) : Except String (Origin × Partition) := do
+/-- Why the cells of `P` do not cover its frontier (`Partition.Covers`), if they do not: two cells
+with one text, a cell that extends another, or a cell of the frontier that extends none. Only for
+messages: `Partition.Covers` decides. -/
+def coverProblem (P : Partition) : Option String := Id.run do
+  let mut byWord : Std.HashMap Word Cell := {}
+  for c in P.cells do
+    if let some d := byWord[c.word]? then
+      return some s!"the cells {d.key} and {c.key} are one text"
+    byWord := byWord.insert c.word c
+  for c in P.cells do
+    for k in [0:c.path.length] do
+      if let some d := byWord[c.word.take (4 * k)]? then
+        return some s!"the cell {c.key} extends the cell {d.key}"
+  for f in P.frontier do
+    unless f.prefixWords.any byWord.contains do
+      return some s!"the cell {f.key} of the frontier extends no cell of the store (did the text check get weaker?)"
+  return none
+
+/-- The origin and the cell partition of the store partition `p`: the splits that its note states
+and the cells of its keys, which must cover the frontier of the splits with this code
+(`Partition.Covers`), and a note when they are not that frontier. -/
+def cellsOf (p : Store.Partition) : Except String (Origin × Partition × Option String) := do
   let some o := parseNote p.note
     | throw s!"the store's partition {p.id} has no note of u2Partition and its splits"
-  let P := Partition.ofSplits o.R0 o.splits
-  unless (P.cells.map Cell.key).toArray == p.cells do
-    throw s!"the frontier of the splits of the store's partition {p.id} at depth {o.R0} is not its cells with this code (did the text check change?): the store cannot be used, start another one"
-  return (o, P)
+  let some cells := p.cells.toList.mapM Cell.ofKey?
+    | throw s!"a key of the store's partition {p.id} is not a cell's"
+  let P : Partition := ⟨o.R0, o.splits, cells⟩
+  unless P.Covers do
+    throw s!"the cells of the store's partition {p.id} do not cover the frontier of its splits at depth {o.R0} with this code (`Partition.Covers`): {(coverProblem P).getD "no reason found"}; the store cannot be used, start another one"
+  let F := P.frontier
+  if cells == F then return (o, P, none)
+  let n := P.live.length
+  return (o, P, some s!"the frontier of the splits of the store's partition {p.id} at depth {o.R0} with this code is not its cells (did the text check change?), but they cover it (`Partition.Covers`): its {F.length} cells extend {n} of the {cells.length} cells; the other {cells.length - n} carry no mass, and are left out of the bounds and not deepened")
 
 /-- The store under `root` with the partition of the settings `fuel` and `R0`: the one it has, if
 it was created with these settings, or else, for a new store, `u2Partition fuel R0 R0 0 share`. A
-store created with other settings is an error. -/
+store created with other settings is an error. With the note of `cellsOf`. -/
 def openDeepen (root : System.FilePath) (fuel R0 share : Nat) (cl : Claims := {}) :
-    IO (Store.Store × Origin × Partition) := do
+    IO (Store.Store × Origin × Partition × Option String) := do
   let dir := root / storeKey
   if let some q ← Store.readPartition dir then
-    let (o, P) ← IO.ofExcept (cellsOf q |>.mapError IO.userError)
+    let (o, P, note) ← IO.ofExcept (cellsOf q |>.mapError IO.userError)
     unless o.fuel == fuel && o.R0 == R0 do
       throw (IO.userError s!"the store {dir} was created with --from {o.R0} --fuel {o.fuel}, not --from {R0} --fuel {fuel}: rerun with those, or give another --store")
-    return (← Store.openStore root (some q) cl storeKey, o, P)
+    return (← Store.openStore root (some q) cl storeKey, o, P, note)
   let P := u2Partition fuel R0 R0 0 share
   let s ← Store.openStore root (some (storePartition fuel R0 share P)) cl storeKey
-  return (s, { fuel, R0, share, splits := P.splits }, P)
+  return (s, { fuel, R0, share, splits := P.splits }, P, none)
 
-/-- The store under `root`, which must exist, with its origin and cell partition. -/
+/-- The store under `root`, which must exist, with its origin, cell partition and the note of
+`cellsOf`. -/
 def openExisting (root : System.FilePath) (cl : Claims := {}) :
-    IO (Store.Store × Origin × Partition) := do
+    IO (Store.Store × Origin × Partition × Option String) := do
   let dir := root / storeKey
   let some q ← Store.readPartition dir
     | throw (IO.userError s!"there is no store at {dir}: `u2-deepen` creates it")
-  let (o, P) ← IO.ofExcept (cellsOf q |>.mapError IO.userError)
-  return (← Store.openStore root (some q) cl storeKey, o, P)
+  let (o, P, note) ← IO.ofExcept (cellsOf q |>.mapError IO.userError)
+  return (← Store.openStore root (some q) cl storeKey, o, P, note)
+
+/-- The sum of the values `F` of the cells `live`: `Partition.coverValue` of a partition whose live
+cells they are and that covers its frontier, which `cellsOf` checked. -/
+def sumOf (live : List Cell) (F : Cell → CellVal) : Option CellVal :=
+  some (CellVal.sum (live.map F))
 
 /-! ### Facts and what a store holds -/
 
@@ -422,7 +459,7 @@ structure Status where
   missing : Nat
   /-- The cells whose facts pin their mass exactly (`View.exact`). -/
   exact : Nat
-  /-- The bounds: `Partition.value` of the best value of each cell. -/
+  /-- The bounds: the sum of the best value of each live cell (`sumOf`). -/
   value : Option CellVal
   deriving Repr
 
@@ -461,13 +498,15 @@ def deepen (cfg : Config) : IO Report := do
   if cfg.step == 0 then throw (IO.userError "--step must be positive")
   let t0 ← IO.monoMsNow
   let threads ← if cfg.threads == 0 then hwThreads else pure cfg.threads
-  let (s, o, P) ← openDeepen cfg.root cfg.fuel cfg.R0 cfg.share cfg.cl
-  let cells := P.cells.toArray
+  let (s, o, P, note) ← openDeepen cfg.root cfg.fuel cfg.R0 cfg.share cfg.cl
+  let live := P.live
+  let cells := live.toArray
   let weights := cells.map fun c => ((c.job (settingsAt o.fuel o.R0)).map Job.weight).getD 0
   let say (msg : String) : IO Unit := do
     if cfg.verbose then
       IO.println msg
       (← IO.getStdout).flush
+  if let some n := note then say s!"note: {n}"
   say s!"the store {s.dir}: {cells.size} cells of u2Partition {o.fuel} {o.R0} {o.R0} 0 {o.share} (partition {s.part.id}); depths {o.R0}, {o.R0 + cfg.step}, … to {(cfg.to.map toString).getD "none"}, on {threads} threads, code {cfg.code}"
   let budget := threads.toFloat * cfg.batchMs.toFloat * 1e6
   let unknown := budget / (4 * threads).toFloat
@@ -481,7 +520,7 @@ def deepen (cfg : Config) : IO Report := do
     try
       let mut v ← View.refresh {} s cfg.verbose log.path
       if v.facts > 0 then
-        let (bd, nf) := byDepth v P.cells
+        let (bd, nf) := byDepth v live
         say s!"resuming: {v.facts} facts in the store; cells at each depth: {depthText bd nf}"
       let mut statuses : Array Status := #[]
       let mut measured : Std.HashMap String (Nat × Nat) := {}
@@ -517,10 +556,10 @@ def deepen (cfg : Config) : IO Report := do
           let fin := ((open_.toArray.filter fun (_, (n, _)) => n == 0).qsort (·.1 < ·.1))
           unless fin.isEmpty do
             v ← v.refresh s cfg.verbose log.path
-            let (bd, nf) := byDepth v P.cells
-            let value := P.value v.val
+            let (bd, nf) := byDepth v live
+            let value := sumOf live v.val
             let ms := (← IO.monoMsNow) - t0
-            let exact := (P.cells.filter v.exact).length
+            let exact := (live.filter v.exact).length
             for (b, (_, k, ds, ns, tb)) in fin do
               open_ := open_.erase b
               let st : Status :=
@@ -606,7 +645,7 @@ def deepen (cfg : Config) : IO Report := do
         say s!"every cell has a fact at depth {(cfg.to.map toString).getD "none"}"
       else
         say s!"stopped after {nb} batches: rerun to resume"
-      return { done, statuses, computed, costs := byCost, value := P.value v.val }
+      return { done, statuses, computed, costs := byCost, value := sumOf live v.val }
     finally
       queue.set []
       stop.set true
@@ -671,32 +710,34 @@ def parseAssignment (s : String) : Option (Settings × Std.HashMap String Settin
     return m.insert k (← parseSettings w)) {}
   return (dflt, m)
 
-/-- The sum of the values `vals` of the cells of `P`, in order, if they tile: what `u2-seal`
-computes, with each value computed in a task of its own. -/
+/-- The sum of the values `vals` of the live cells of `P` (`Partition.live`), in order, if the
+cells cover the frontier (`Partition.Covers`): what `u2-seal` computes, with each value computed in
+a task of its own. -/
 def sealOf (P : Partition) (vals : List CellVal) : Option CellVal :=
-  if P.Tiles then some (CellVal.sum vals) else none
+  if P.Covers then some (CellVal.sum vals) else none
 
-/-- **The glue of `u2-seal`**: values computed one per cell, each the cell's `Cell.val` at its
-settings, summed by `sealOf`, are `Partition.valueAt`, whose bounds `Ω_U2_bounds_cells` proves. -/
+/-- **The glue of `u2-seal`**: values computed one per live cell, each the cell's `Cell.val` at its
+settings, summed by `sealOf`, are `Partition.coverValueAt`, whose bounds `Ω_U2_bounds_cover`
+proves. -/
 theorem sealOf_eq {P : Partition} {A : Assignment} {vals : List CellVal}
-    (hl : vals.length = P.cells.length)
-    (hv : ∀ i (h₁ : i < vals.length) (h₂ : i < P.cells.length),
-      vals[i] = P.cells[i].val (A P.cells[i])) :
-    sealOf P vals = P.valueAt A := by
-  have : vals = P.cells.map fun c => c.val (A c) :=
+    (hl : vals.length = P.live.length)
+    (hv : ∀ i (h₁ : i < vals.length) (h₂ : i < P.live.length),
+      vals[i] = P.live[i].val (A P.live[i])) :
+    sealOf P vals = P.coverValueAt A := by
+  have : vals = P.live.map fun c => c.val (A c) :=
     List.ext_getElem (by simp [hl]) fun i h₁ h₂ => by simp [hv i h₁ (by simpa using h₂)]
   subst this
   rfl
 
 /-- What `u2-seal` computed. -/
 structure Sealed where
-  /-- The proved bounds: `sealOf` of the cells' values at the assignment. -/
+  /-- The proved bounds: `sealOf` of the live cells' values at the assignment. -/
   value : Option CellVal
   /-- The store's bounds (untrusted). -/
   stored : Option CellVal
   /-- The default settings of the assignment. -/
   dflt : Settings
-  /-- The settings of each cell, in order. -/
+  /-- The settings of each live cell, in order. -/
   settings : List Settings
   /-- The assignment file. -/
   file : System.FilePath
@@ -711,25 +752,29 @@ def sealStore (root : System.FilePath) (threads : Nat) (verbose : Bool := true)
     (cl : Claims := {}) :
     IO Sealed := do
   let threads ← if threads == 0 then hwThreads else pure threads
-  let (s, o, P) ← openExisting root cl
+  let (s, o, P, note) ← openExisting root cl
   let say (msg : String) : IO Unit := do
     if verbose then
       IO.println msg
       (← IO.getStdout).flush
+  if let some n := note then say s!"note: {n}"
+  let live := P.live
   let v ← View.refresh {} s verbose
   let dflt := settingsAt o.fuel o.R0
   let m : Std.HashMap String Settings := v.deepest.fold (fun m k f => m.insert k (settingsOf f)) {}
   let A := assignmentOf m dflt
-  let cells := P.cells.toArray
+  let cells := live.toArray
   let items := cells.map fun c => (c, A c)
   let body := assignmentText dflt items.toList
   let hash := Store.checkOf body
   let file := s.dir / s!"assignment-{hash}.txt"
   writeKeyed file (assignmentKey s.part.id) body
-  let partition := if o.splits == u2ChunkSplits o.fuel o.R0 o.R0 0 o.share then
+  let partition := if P.cells != P.frontier then
+      s!"⟨{o.R0}, S, C⟩ : Partition, with S the splits and C the cells of the partition {s.part.id} of {s.dir}"
+    else if o.splits == u2ChunkSplits o.fuel o.R0 o.R0 0 o.share then
       s!"u2Partition {o.fuel} {o.R0} {o.R0} 0 {o.share}"
     else s!"Partition.ofSplits {o.R0} S, with S the splits of the partition {s.part.id} of {s.dir}"
-  let (bd, nf) := byDepth v P.cells
+  let (bd, nf) := byDepth v live
   say s!"sealing the store {s.dir}: {cells.size} cells; the settings of each cell's deepest fact, at each depth: {depthText bd nf}{if nf > 0 then s!" (those with none at depth {o.R0})" else ""}"
   say s!"the assignment: {file} (hash {hash}); computing every cell at it with this code ({cellCode}) on {threads} threads"
   let t0 ← IO.monoMsNow
@@ -738,13 +783,13 @@ def sealStore (root : System.FilePath) (threads : Nat) (verbose : Bool := true)
   let some vals := out.mapM id | throw (IO.userError "a cell was not computed")
   let value := sealOf P (vals.toList.map (·.2))
   let ms := (← IO.monoMsNow) - t0
-  let stored := P.value v.val
+  let stored := sumOf live v.val
   if let some x := value then
     let (lo, hi) := x.bounds
     say s!"{lo} / 2^{x.exp} ≤ Ω_U2 ≤ {hi} / 2^{x.exp}   ({ms} ms)"
     say (sharedLine x.exp lo hi)
-    say s!"  by Ω_U2_bounds_cells (in Chaitin.U2) on ({partition}).valueAt A, with A the assignment of the file {file} (hash {hash}; `Chaitin.U2.Deepen.parseAssignment`, `assignmentOf`), with Lean {Lean.versionString}"
-  else say "the cells do not tile: no bounds"
+    say s!"  by Ω_U2_bounds_cover (in Chaitin.U2) on ({partition}).coverValueAt A, with A the assignment of the file {file} (hash {hash}; `Chaitin.U2.Deepen.parseAssignment`, `assignmentOf`), with Lean {Lean.versionString}"
+  else say "the cells do not cover the frontier: no bounds"
   if let some y := stored then
     let (lo, hi) := y.bounds
     say s!"the store's bounds (untrusted: facts from the store): {lo} / 2^{y.exp} ≤ Ω_U2 ≤ {hi} / 2^{y.exp}"
@@ -756,21 +801,23 @@ def sealStore (root : System.FilePath) (threads : Nat) (verbose : Bool := true)
 /-- Prints what the store under `root` holds: its key, partition, logs, facts by depth and code,
 cells by depth, bounds, and the cells whose facts do not intersect. -/
 def storeStatus (root : System.FilePath) : IO UInt32 := do
-  let (s, o, P) ← openExisting root
+  let (s, o, P, note) ← openExisting root
+  let cells := P.live
   let v ← View.refresh {} s
   let logs ← s.logs
   let now ← Store.fsNowMs s.dir
   let live ← logs.filterM fun p => Store.isFresh (Store.livePath p) now s.cl.staleMs
   IO.println s!"the store {s.dir} (semantics and format {storeKey})"
   IO.println s!"  partition {s.part.id}: {P.cells.length} cells of u2Partition {o.fuel} {o.R0} {o.R0} 0 {o.share}"
+  if let some n := note then IO.println s!"  note: {n}"
   IO.println s!"  {logs.size} logs ({live.size} being written), {v.facts} facts; skipped: {v.damaged} damaged lines, {v.torn} torn last lines, {v.purgedFacts} facts of purged codes, {v.unknown} of keys outside the partition"
   let fd := (v.byDepth.toArray.qsort (·.1 < ·.1)).toList
   IO.println s!"  facts at each depth: {depthText fd 0}"
   for (c, n) in (v.byCode.toArray.qsort (·.1 < ·.1)) do
     IO.println s!"  facts of the code {c}: {n}{if c == cellCode then " (this code)" else ""}"
-  let (bd, nf) := byDepth v P.cells
-  IO.println s!"  cells at each depth of their deepest fact: {depthText bd nf}"
-  if let some x := P.value v.val then
+  let (bd, nf) := byDepth v cells
+  IO.println s!"  {if note.isSome then "live " else ""}cells at each depth of their deepest fact: {depthText bd nf}"
+  if let some x := sumOf cells v.val then
     for l in valueLines x do IO.println s!"  {l}"
     IO.println "  untrusted: facts from the store; `u2-seal` recomputes them"
   let bad := v.inconsistent
@@ -799,7 +846,7 @@ def commands : List Command := [
       (a.str 4) (a.str 5) },
   { names := ["u2-seal"], params := []
     flags := [opt "store" Store.defaultStore .str, opt "threads" "0"]
-    help := "recompute every cell of the store at the settings of its deepest fact with this code: the proved bounds of Ω_U2_bounds_cells, next to the store's"
+    help := "recompute every live cell of the store at the settings of its deepest fact with this code: the proved bounds of Ω_U2_bounds_cover, next to the store's"
     run := fun a => do discard <| sealStore (a.str 0) (a.nat 1); return 0 },
   { names := ["u2-store-status"], params := []
     flags := [opt "store" Store.defaultStore .str]
@@ -809,14 +856,14 @@ def commands : List Command := [
     flags := [opt "store" Store.defaultStore .str]
     help := "rewrite the logs of finished processes into one, keeping each cell's best facts by each code"
     run := fun a => do
-      let (s, _, _) ← openExisting (a.str 0)
+      let (s, _) ← openExisting (a.str 0)
       printCompacted (← s.compact)
       return 0 },
   { names := ["u2-store-purge"], params := [req "code" .str]
     flags := [opt "store" Store.defaultStore .str]
     help := "drop the facts of the code key <code> (a producer found unsound), also those that running processes append later, and compact"
     run := fun a => do
-      let (s, _, _) ← openExisting (a.str 1)
+      let (s, _) ← openExisting (a.str 1)
       printCompacted (← s.purge (a.str 0))
       return 0 }]
 

@@ -336,8 +336,19 @@ from any depth or code, are intersected. The facts are kept in a store, the dire
 cell values (`cellsFormat`); it holds the partition, fixed when the store is created, and one
 append-only log per process, each line with its check.
 
-The bounds printed are the sum (`Partition.value`) of the best fact of each cell, the trivial
-bounds for a cell with none, and they tighten after every batch. A cell whose facts pin its mass
+The partition's cells need not stay the frontier of its splits. Cells whose texts are pairwise
+incomparable (none a prefix of another) bound `Ω_U2` from below, and cells that every halting
+program extends bound it from above (`CellVal.brackets_Ω_U2`, `Chaitin/U2/CellsSound.lean`). A
+process reads the cells from the store and checks, by hash sets of their texts, that they are
+disjoint and that every cell of the frontier of the splits with the current code extends one of
+them (`Partition.Covers`), since that frontier only drops text below which no program halts. So a
+stronger text check, which drops cells from that frontier, keeps the store, with a note: the cells
+that no cell of the frontier extends carry no mass, and are left out of the bounds and not
+deepened (`Partition.live`). A weaker one, whose frontier reaches text below no stored cell, is
+refused, naming that cell, as are cells of which one extends another.
+
+The bounds printed are the sum of the best fact of each live cell, the trivial bounds for a cell
+with none, and they tighten after every batch. A cell whose facts pin its mass
 exactly is not deepened further. A stop (an interrupt, or `--seconds S` or `--batches N`, which
 finish the batches claimed and exit with 3) loses only the cells being computed, and a rerun
 resumes. Several processes, on one machine or on several that share the directory, can deepen one
@@ -347,16 +358,18 @@ From 60 to 80 it ends at the bounds of the run at depth 80 above, with the bound
 on the way.
 
 `omega u2-seal [--store DIR] [--threads 0]` turns a store into proved bounds. It takes for each
-cell the settings of its deepest fact, writes this assignment to a file in the store named by its
-hash, recomputes every cell at it with the current code, and adds them up; `Ω_U2_bounds_cells`
-proves the result on `(u2Partition …).valueAt A`, which it prints with the assignment's file,
-next to the store's bounds. `omega u2-store-status`, `u2-store-compact` and `u2-store-purge CODE`
+live cell the settings of its deepest fact, writes this assignment to a file in the store named by
+its hash, recomputes every live cell at it with the current code, and adds them up;
+`Ω_U2_bounds_cover` proves the result on `(u2Partition …).coverValueAt A` (on the store's splits
+and cells, when they are not that frontier), which it prints with the assignment's file, next to
+the store's bounds. `omega u2-store-status`, `u2-store-compact` and `u2-store-purge CODE`
 show what a store holds (facts by depth and code, cells by depth, bounds, and facts that do not
 intersect, which would mean an unsound producer), rewrite the logs of finished processes into one,
 and drop the facts of one code key. `ChaitinTest/U2/Deepen.lean` checks, at depths 32 to 40, that
 a run stopped and resumed gives the bounds of one run without computing a cell twice, that facts
-of other code are used, that two processes split the cells, and that the seal is
-`Partition.valueAt` of its assignment.
+of other code are used, that two processes split the cells, that the seal is
+`Partition.coverValueAt` of its assignment; `ChaitinTest/U2/DeepenCover.lean`, that a store whose
+cells cover a changed frontier is used while one whose cells do not is refused.
 
 ## Chunked certificates
 
