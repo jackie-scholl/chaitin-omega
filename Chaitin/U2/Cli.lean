@@ -30,8 +30,8 @@ arguments.
   of this code needs in the cache (`gcCache`).
 
 The diagnostic commands (untrusted) are in their own modules: `u2-hfrac` in `Chaitin.U2.HaltFrac`,
-`u2-gap` in `Chaitin.U2.Gap`, `u2-compare` in `Chaitin.U2.Compare`, and `u2-study` and
-`u2-study-time` in `Chaitin.U2.Study`.
+`u2-gap` in `Chaitin.U2.Gap`, `u2-compare` in `Chaitin.U2.Compare`, `u2-study` and
+`u2-study-time` in `Chaitin.U2.Study`, and `u2-sample` in `Chaitin.U2.Sample`.
 -/
 
 @[expose] public section
