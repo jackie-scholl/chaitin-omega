@@ -193,8 +193,8 @@ def sampleCmd (s : String) (n fuel maxReads seed : Nat) : IO UInt32 :=
 
 /-- The command of this module. -/
 def commands : List Command := [
-  { names := ["u2-sample"], params := [req "TEXT" .str, opt "fuel" "1000"]
-    flags := [opt "samples" "10000", opt "reads" "1000", opt "seed" "2026"]
+  { names := ["u2-sample"], params := [req "TEXT" .str]
+    flags := [opt "fuel" "1000", opt "samples" "10000", opt "reads" "1000", opt "seed" "2026"]
     help := "halting fraction of a program text (data bits after % read first) on random data, sampled (untrusted)"
     run := fun a => sampleCmd (a.str 0) (a.nat 2) (a.nat 1) (a.nat 3) (a.nat 4) }]
 

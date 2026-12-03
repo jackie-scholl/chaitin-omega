@@ -428,7 +428,7 @@ not a result.
   or at the depth, and the configuration and diagnosis of each data leaf. It checks that their
   tally is the run's, that their widths add up to the gap and that the causes' widths add up to
   those of the data leaves (`Chaitin/U2/Gap.lean`).
-* `omega u2-sample TEXT [fuel] [--samples n] [--reads m] [--seed s]` estimates the halting
+* `omega u2-sample TEXT [--fuel f] [--samples n] [--reads m] [--seed s]` estimates the halting
   probability of a complete program on fair-coin data by running it on `n` pseudo-random data
   streams: the data bits written after `%` are read first, then at most `m` random ones, with at
   most `fuel` steps between two reads. It counts the runs that halt, loop between reads, end in

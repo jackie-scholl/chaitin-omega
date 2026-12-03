@@ -9,6 +9,8 @@ public import Chaitin.U2.Study
 public import Chaitin.U2.Sample
 public import Chaitin.U2.Store
 public import Chaitin.U2.Deepen
+public import Chaitin.U2.AsmCmd
+public import Chaitin.U2.DbgCmd
 
 /-!
 # The commands of `omega`
@@ -22,9 +24,11 @@ The arguments follow one scheme. A command that runs at a depth takes positional
 operands (the configurations `A` and `B` of `u2-compare`); every other setting is an option
 `--name value`, with the same name for the same setting (`--slices`, `--cache`, `--samples`,
 `--seed`, `--every`), so that an old command line with more positional arguments fails with exit
-code 2. A command that runs at no single depth (`u2-deepen`, `u2-seal` and the store commands)
-takes every setting as an option, `--fuel` included, and only its required operands positionally
-(the code key of `u2-store-purge`).
+code 2. A command that runs at no single depth (`u2-deepen`, `u2-seal`, the store commands,
+`u2-sample`, `u2-asm` and `u2-dbg`) takes every setting as an option, `--fuel` included, and
+only its operands positionally (the code key of `u2-store-purge`, the program text of
+`u2-sample`, the source file of `u2-asm` and of `u2-dbg`, which may give its program by
+`--text` or `--bits` instead).
 -/
 
 @[expose] public section
@@ -36,6 +40,6 @@ open Chaitin.Cli
 /-- The command table of `omega`, whose usage text `omega help` prints. -/
 def all : List Command :=
   Cli.commands ++ Gap.commands ++ Estimate.commands ++ HaltFrac.commands ++ Compare.commands ++
-    Study.commands ++ Sample.commands ++ Deepen.commands
+    Study.commands ++ Sample.commands ++ Deepen.commands ++ AsmCmd.commands ++ DbgCmd.commands
 
 end Chaitin.U2.Commands

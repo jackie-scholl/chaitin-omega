@@ -1,0 +1,6 @@
+; Reads data bits until it reads a 1, then halts. With the data 001 it reads
+; 0, 0 and 1 and halts with every bit read. Word: 9 symbols and 3 data bits, 39 bits.
+!a          ; 0: read a bit into a
+=a,0,a      ; 1: if a = 0 jump to label a (= 0)
+%           ; 2
+data 0 0 1
