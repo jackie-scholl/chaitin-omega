@@ -47,7 +47,8 @@ name = "ChaitinCore"
 roots = ["Chaitin.U2.Syntax", "Chaitin.U2.Machine", "Chaitin.U2.ClosedSearch", "Chaitin.U2.Count",
   "Chaitin.U2.RelDead", "Chaitin.U2.Dead", "Chaitin.U2.DeadFast", "Chaitin.U2.Tally", "Chaitin.U2.Explore",
   "Chaitin.U2.Potential", "Chaitin.U2.Jobs", "Chaitin.U2.TextDead", "Chaitin.U2.DataBound",
-  "Chaitin.U2.LowPot", "Chaitin.U2.Best", "Chaitin.U2.SureHalt", "Chaitin.U2.EqClose"]
+  "Chaitin.U2.LowPot", "Chaitin.U2.Best", "Chaitin.U2.SureHalt", "Chaitin.U2.EqClose",
+  "Chaitin.U2.Asm"]
 precompileModules = true
 
 # The commands of the chunked certificates (`u2_slice%`, an `unsafe` elaborator that evaluates a
@@ -84,7 +85,7 @@ name = "ChaitinTest"
 leanOptions = {weak.linter.hashCommand = false}
 globs = ["ChaitinTest.+"]
 needs = ["ChaitinCoreTests", "ChaitinReadme", "ChaitinVersions", "ChaitinCommandLines",
-  "ChaitinChallengeCopies", "ChaitinModules"]
+  "ChaitinChallengeCopies", "ChaitinModules", "ChaitinExamples"]
 
 # The check of the computational core, which reads the roots of `ChaitinCore` above: a library
 # of its own, so that a change to this file reruns it without rebuilding the other tests.
@@ -154,6 +155,18 @@ name = "ChaitinCommandLines"
 leanOptions = {weak.linter.hashCommand = false}
 roots = ["ChaitinFileTest.CommandLines"]
 needs = ["readme", "docs", "chaitinSources"]
+
+# The check that the example sources of `omega u2-asm` in `examples/u2/` assemble, which it reads.
+[[input_dir]]
+name = "examples"
+path = "examples"
+text = true
+filter = {extension = ["u2a"]}
+
+[[lean_lib]]
+name = "ChaitinExamples"
+roots = ["ChaitinFileTest.Examples"]
+needs = ["examples"]
 
 # The check that every module that git tracks is built by a library or executable of this file,
 # which it reads.

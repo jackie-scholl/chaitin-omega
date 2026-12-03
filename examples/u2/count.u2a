@@ -1,0 +1,8 @@
+; Counts d up from 0 to 3, then halts. No data. Word: 33 symbols, 132 bits.
+&a,11       ; 0: a := 3, the limit
+&b,110      ; 1: b := 6, the label of %
+&c,11       ; 2: c := 3, the label of the loop
+=d,a,b      ; 3: loop: if d = a jump to label b (d starts at 0)
++d,1        ; 4: d := d + 1
+=d,d,c      ; 5: d = d, so always jump to label c
+%           ; 6

@@ -1,0 +1,9 @@
+; Reads two data bits and halts only if they are equal: if they differ it reads
+; a third bit, past the data, which is eof. Word: 19 symbols and 2 data bits, 78 bits.
+!a          ; 0: a := the first bit
+!b          ; 1: b := the second bit
+&c,101      ; 2: c := 5, the label of %
+=a,b,c      ; 3: if a = b jump to label c
+!a          ; 4: read past the data: eof
+%           ; 5
+data 11
