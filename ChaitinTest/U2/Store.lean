@@ -63,6 +63,11 @@ def has (s t : String) : Bool := (s.splitOn t).length > 1
 -- By code: each code's best facts are kept.
 #guard compactFacts #[fact "k" 1 4 2 "y", fact "k" 5 7 3 "x", fact "k" 0 8 3 "y"] ==
   #[fact "k" 5 7 3 "x", fact "k" 1 4 2 "y"]
+-- A deeper fact no better than a shallower one is kept too, so that the key's depth survives.
+#guard compactFacts #[fact "k" 1 4 2, { fact "k" 2 8 3 with R := 64 }, { fact "k" 0 8 3 with R := 64 }] ==
+  #[fact "k" 1 4 2, { fact "k" 2 8 3 with R := 64 }]
+#guard compactFacts #[fact "k" 1 4 2, { fact "k" 3 8 3 with R := 64 }] ==
+  #[{ fact "k" 3 8 3 with R := 64 }]
 
 /-! ### The semantics key -/
 

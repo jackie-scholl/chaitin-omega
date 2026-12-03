@@ -49,8 +49,9 @@ key. A claim, a `.live` file or the partition's claim is stale when its file was
 **Compaction and purges.** `Store.compact` rewrites the logs whose writers are gone (no `.live` file,
 or a stale one) into one log that keeps, for each key and each code, the facts that give the best
 bound of that key by that code (one line, or two when its best lower and upper ends come from
-different facts), so that a purge of one code keeps the best facts of the others, and every fact
-of an inconsistent key; it then removes the logs it read. A load at the same time may miss the facts
+different facts), so that a purge of one code keeps the best facts of the others, a fact of the
+key's largest depth `R` (so that the depth a key reached survives), and every fact of an
+inconsistent key; it then removes the logs it read. A load at the same time may miss the facts
 of the logs being rewritten, and then sees looser bounds, never wrong ones. The logs of running
 processes are left alone, so compaction is safe while they append, and two compactions are kept
 apart by the claim `compact.claim`. `Store.purge` drops the facts of one code key (a producer later
@@ -389,34 +390,48 @@ structure LogRead where
   /-- Whether its last line has no newline and does not check: a write cut short, skipped. -/
   torn : Bool := false
 
-/-- Reads the log `p` of the store `s`. A log of another semantics or partition is an error; one
-without a whole first line (its process stopped right after creating it) has no facts. A line that
-does not check is skipped and counted, and reported when `warn`. -/
-def Store.readLog (s : Store) (p : System.FilePath) (warn : Bool := true) : IO LogRead := do
-  let text ← try IO.FS.readFile p catch _ => return {}
+/-- Reads the log `p` of the store `s` after its first `skip` lines of facts, and the number of
+lines read so far: for a reader that follows a log as its process appends (`skip` the number
+returned last time). A log of another semantics or partition is an error; one without a whole
+first line (its process stopped right after creating it) has no facts. A line that does not check
+is skipped and counted, and reported when `warn`; a last line that does not check is left to read
+again, since its process may still be writing it. -/
+def Store.readLogFrom (s : Store) (p : System.FilePath) (skip : Nat) (warn : Bool := true) :
+    IO (LogRead × Nat) := do
+  let text ← try IO.FS.readFile p catch _ => return ({}, skip)
   let ls := text.splitOn "\n"
-  let some h := ls.head? | return {}
-  if ls.length == 1 then return {}
+  let some h := ls.head? | return ({}, skip)
+  if ls.length == 1 then return ({}, skip)
+  let body := ls.tail
   match parseHeader h with
   | none =>
-    if warn then IO.eprintln s!"warning: the log {p} has a damaged first line; skipping it"
-    return { damaged := ls.length - 1 }
+    if warn && skip == 0 then
+      IO.eprintln s!"warning: the log {p} has a damaged first line; skipping it"
+    return ({ damaged := body.length - min skip body.length }, max skip body.length)
   | some (sem, part) =>
     unless sem == s.sem && part == s.part.id do
       throw (IO.userError s!"the log {p} is of the semantics {sem} and the partition {part}, but the store {s.dir} has the partition {s.part.describe}")
-  let body := ls.tail
   let last := body.length - 1
   let mut out : LogRead := {}
+  let mut read := skip
   for (l, i) in body.zipIdx do
+    if i < skip then continue
     if l.isEmpty && i == last then continue
     match parseFact l with
-    | some f => out := { out with facts := out.facts.push f }
+    | some f =>
+      out := { out with facts := out.facts.push f }
+      read := i + 1
     | none =>
       if i == last then out := { out with torn := true }
       else
         if warn then IO.eprintln s!"warning: line {i + 2} of the log {p} does not check; skipping it"
         out := { out with damaged := out.damaged + 1 }
-  return out
+        read := i + 1
+  return (out, read)
+
+/-- Reads the log `p` of the store `s` (`Store.readLogFrom` from its start). -/
+def Store.readLog (s : Store) (p : System.FilePath) (warn : Bool := true) : IO LogRead :=
+  return (← s.readLogFrom p 0 warn).1
 
 /-- The logs of the store, by name. -/
 def Store.logs (s : Store) : IO (Array System.FilePath) := do
@@ -532,6 +547,13 @@ structure Loaded where
   /-- The facts of purged codes, ignored. -/
   purged : Nat := 0
 
+/-- The facts `fs` by key, each the one of the largest depth `R` (the first one, on a tie), after
+`m`. -/
+def deepestAll (m : Std.HashMap String Fact) (fs : Array Fact) : Std.HashMap String Fact :=
+  fs.foldl (fun m f => match m[f.key]? with
+    | some g => if g.R < f.R then m.insert f.key f else m
+    | none => m.insert f.key f) m
+
 /-- The facts `fs` intersected by key, after `bs`. -/
 def intersectAll (bs : Std.HashMap String Bound) (fs : Array Fact) : Std.HashMap String Bound :=
   fs.foldl (fun bs f => bs.insert f.key (match bs[f.key]? with
@@ -641,7 +663,8 @@ structure Compacted where
 
 /-- The facts of `fs` that a compacted log keeps: by key (sorted) and then by code (sorted), the
 facts of the best bound of that key by that code, so that purging one code keeps the best facts of
-the others; and every fact of a key whose facts do not intersect. -/
+the others, and the first fact of the key's largest depth `R` unless one of those has it; and every
+fact of a key whose facts do not intersect. -/
 def compactFacts (fs : Array Fact) : Array Fact := Id.run do
   let bs := intersectAll {} fs
   let keys := (bs.toArray.map (·.1)).qsort (· < ·)
@@ -653,10 +676,16 @@ def compactFacts (fs : Array Fact) : Array Fact := Id.run do
       out := out ++ mine
       continue
     let codes := (Std.HashSet.ofArray (mine.map (·.code))).toArray.qsort (· < ·)
+    let mut kept := #[]
     for c in codes do
       let some f := mine.find? (·.code == c) | continue
       let b := (mine.filter (·.code == c)).foldl Bound.add (.ofFact f)
-      out := out ++ b.facts.toArray
+      kept := kept ++ b.facts.toArray
+    -- Keep the key's depth: a fact of its largest `R`, if none of those kept has it.
+    let deep := mine.foldl (fun m f => max m f.R) 0
+    unless kept.any (·.R == deep) do
+      if let some f := mine.find? (·.R == deep) then kept := kept.push f
+    out := out ++ kept
   return out
 
 /-- Compacts the logs of the store whose processes are gone (no live file, or one not written for

@@ -7,6 +7,7 @@ public import Chaitin.U2.Gap
 public import Chaitin.U2.Compare
 public import Chaitin.U2.Study
 public import Chaitin.U2.Store
+public import Chaitin.U2.Deepen
 
 /-!
 # The commands of `omega`
@@ -32,6 +33,6 @@ open Chaitin.Cli
 /-- The command table of `omega`, whose usage text `omega help` prints. -/
 def all : List Command :=
   Cli.commands ++ Gap.commands ++ Estimate.commands ++ HaltFrac.commands ++ Compare.commands ++
-    Study.commands
+    Study.commands ++ Deepen.commands
 
 end Chaitin.U2.Commands

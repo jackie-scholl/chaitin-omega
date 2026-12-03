@@ -57,8 +57,15 @@ def hexVal (ch : Char) : Option Nat :=
   else if 'a' ≤ ch ∧ ch ≤ 'f' then some (ch.toNat - 'a'.toNat + 10)
   else none
 
+/-- The format of a stored cell value: what `Cell.key`'s text and a `CellVal`'s numbers mean. A
+store of cell values names it in its directory (`Chaitin.U2.Deepen.storeKey`), so a store of
+another format is not read. Bump it on any change to `Cell.key` or `Cell.ofKey?`, to `CellVal`'s
+fields or units (`2^{-exp} / potD`, and `potD` itself), or to the meaning of `Settings`' fields;
+`ChaitinTest/U2/Deepen.lean` pins these and fails until it is bumped. -/
+def cellsFormat : Nat := 1
+
 /-- The text of a cell for a store: its symbols in lowercase hexadecimal, one digit each, or `-`
-for the empty path. -/
+for the empty path. A change to it bumps `cellsFormat`. -/
 def Cell.key (c : Cell) : String :=
   if c.path.isEmpty then "-" else String.ofList (c.path.map hexDigit)
 
@@ -119,7 +126,8 @@ structure Settings where
   deriving DecidableEq, Hashable, Repr, Inhabited
 
 /-- Bounds on the halting mass below a cell: `lo ≤ potD · 2^exp · m ≤ hi` for the mass `m` of the
-programs extending its prefix (`Chaitin.U2.CellVal.Holds`). -/
+programs extending its prefix (`Chaitin.U2.CellVal.Holds`). A change to its fields or units bumps
+`cellsFormat`. -/
 structure CellVal where
   /-- The exponent: the units are `2^{-exp} / potD`. -/
   exp : Nat
