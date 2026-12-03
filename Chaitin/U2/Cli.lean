@@ -31,7 +31,8 @@ arguments.
 
 The diagnostic commands (untrusted) are in their own modules: `u2-hfrac` in `Chaitin.U2.HaltFrac`,
 `u2-gap` in `Chaitin.U2.Gap`, `u2-compare` in `Chaitin.U2.Compare`, and `u2-study` and
-`u2-study-time` in `Chaitin.U2.Study`. The assembler `u2-asm` is in `Chaitin.U2.AsmCmd`.
+`u2-study-time` in `Chaitin.U2.Study`. The assembler `u2-asm` is in `Chaitin.U2.AsmCmd`, and the
+debugger `u2-dbg` in `Chaitin.U2.DbgCmd`.
 -/
 
 @[expose] public section

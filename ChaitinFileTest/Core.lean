@@ -17,6 +17,7 @@ import Chaitin.U2.Best
 import Chaitin.U2.SureHalt
 import Chaitin.U2.EqClose
 import Chaitin.U2.Asm
+import Chaitin.U2.Debug
 import Chaitin.Computability.Bits
 import Chaitin.Cli
 import Chaitin.U2.ChunkGen

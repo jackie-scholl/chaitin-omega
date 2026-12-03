@@ -85,6 +85,7 @@ public import Chaitin.U2.LowPotCheck
 public import Chaitin.U2.LitTables
 public import Chaitin.U2.LitTablesData
 public import Chaitin.U2.Asm
+public import Chaitin.U2.Debug
 
 /-!
 # Chaitin's Ω in Lean
