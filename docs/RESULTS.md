@@ -388,6 +388,14 @@ not a result.
   or at the depth, and the configuration and diagnosis of each data leaf. It checks that their
   tally is the run's, that their widths add up to the gap and that the causes' widths add up to
   those of the data leaves (`Chaitin/U2/Gap.lean`).
+* `omega u2-sample TEXT [fuel] [--samples n] [--reads m] [--seed s]` estimates the halting
+  probability of a complete program on fair-coin data by running it on `n` pseudo-random data
+  streams: the data bits written after `%` are read first, then at most `m` random ones, with at
+  most `fuel` steps between two reads. It counts the runs that halt, loop between reads, end in
+  an illegal branch, or are left undecided (out of fuel or of data bits), and gives a 95% Wilson
+  interval, with the undecided runs counted as halting for its upper end. Its `sampleLeaf` is the
+  ground truth for the bounds that the data charger gives a data leaf of `u2-gap`
+  (`Chaitin/U2/Sample.lean`).
 * `omega u2-study-time R [--cfg C] [--every n] [--seed s]` times the jobs of `u2-run R` under
   `u2JobVal` (`--cfg jobval`, the default) or a `u2-compare` configuration, and their schedules on the
   hardware threads.

@@ -4,6 +4,7 @@ public import Chaitin.U2.Observe
 public import Chaitin.U2.ParRun
 public import Chaitin.U2.Render
 public import Chaitin.U2.Run
+public import Chaitin.U2.Sample
 
 /-!
 # `omega u2-gap`: the leaves that make up the gap
@@ -35,7 +36,10 @@ diagnosis, and checks that the causes' widths add up to those of the data leaves
 built from the leaf's configuration, whereas the charger may have charged it from the program's
 first table; the TSV column `same` tells whether the charges agree. With `--probe yes`, each
 configuration is also charged with the larger caps, budgets and sweeps of `probeParams`, with
-`sureCheck` ungated, to show whether the width shrinks.
+`sureCheck` ungated, to show whether the width shrinks. With `--sample n`, each configuration is
+also run on `n` random data streams (`Sample.sampleHalt`, fuel 1000 between reads, at most 1000
+reads), and its 95% interval is set against the charge (`Verdict`): below or above it, which a
+sound charge rules out up to the 5% chance, likely dead, likely sure, or inside.
 -/
 
 @[expose] public section
@@ -155,6 +159,8 @@ structure Diag where
   sure : SureSt
   /-- The charges with the parameters of `probeParams`, if probed. -/
   probes : List (Nat × Nat)
+  /-- The runs on random data, if sampled. -/
+  sample : Option Sample.SampleResult := none
   deriving Inhabited
 
 /-- The charge per unit of weight: `bound`, or `(potD, potD)` where `sureCheck` held. -/
@@ -203,9 +209,48 @@ def probeParams : List DBParams :=
   [2, 4].map fun k =>
     ⟨k * dbDefault.cap, 4 * dbDefault.budget, 4 * dbDefault.loRounds, 4 * dbDefault.hiRounds⟩
 
-/-- `diagnose` with the charger of `u2-run` at depth `R` (`u2ChargerAt R`), probing if `probe`. -/
-def u2Diagnose (R : Nat) (probe : Bool) (P : Program) (c : Config) : Diag :=
-  diagnose dbDefault (sureGate R) 1 (if probe then probeParams else []) P c
+/-- `diagnose` with the charger of `u2-run` at depth `R` (`u2ChargerAt R`), probing if `probe`,
+and with `samples` runs on random data if it is positive. -/
+def u2Diagnose (R : Nat) (probe : Bool) (samples : Nat) (P : Program) (c : Config) : Diag :=
+  let d := diagnose dbDefault (sureGate R) 1 (if probe then probeParams else []) P c
+  if samples == 0 then d else { d with sample := some (Sample.sampleHalt P c samples 1000 1000 2026) }
+
+/-- How a configuration's sampled interval compares with its charge. -/
+inductive Verdict where
+  /-- Not sampled. -/
+  | none
+  /-- The sampled interval is below the lower charge or above the upper one. -/
+  | outside
+  /-- No run halted, yet the upper charge is positive. -/
+  | dead
+  /-- Every run halted, yet the lower charge is below `potD`. -/
+  | sure
+  /-- The sampled interval meets the charge. -/
+  | inside
+  deriving DecidableEq, Inhabited
+
+/-- The verdicts, in the order of `Verdict.idx`. -/
+def verdicts : List Verdict := [.none, .outside, .dead, .sure, .inside]
+
+/-- The index of a verdict in `verdicts`. -/
+def Verdict.idx : Verdict → Nat
+  | .none => 0 | .outside => 1 | .dead => 2 | .sure => 3 | .inside => 4
+
+/-- A short name of the verdict. -/
+def Verdict.tag : Verdict → String
+  | .none => "-" | .outside => "OUTSIDE" | .dead => "dead?" | .sure => "sure?" | .inside => "inside"
+
+/-- The verdict of a diagnosis: its sample against `Diag.charge` per unit of weight. -/
+def Diag.verdict (d : Diag) : Verdict :=
+  match d.sample with
+  | none => .none
+  | some s =>
+    let (l, h) := if d.sure == .held then (potD, potD) else d.bound
+    let (sl, sh) := s.ci
+    if sh < l.toFloat / potD.toFloat || sl > h.toFloat / potD.toFloat then .outside
+    else if s.halts == 0 && h > 0 then .dead
+    else if s.halts == s.samples && s.samples > 0 && l < potD then .sure
+    else .inside
 
 /-- The cause of a data leaf's width, the first that holds in this order. -/
 inductive Cause where
@@ -284,15 +329,24 @@ def Diag.tsv (d : Diag) (same : Bool) : String :=
     match d.probes[i]? with
     | some (l, h) => s!"{l}\t{h}"
     | none => "-\t-"
+  let sm := match d.sample with
+    | some s =>
+      [toString s.samples, toString s.halts, toString s.loops, toString s.fatal,
+        toString s.undecided, fmtF s.ci.1 4, fmtF s.ci.2 4]
+    | none => sampleHeader.map fun _ => "-"
   "\t".intercalate ([d.cause.tag, toString d.nodes, toString d.unknown, toString d.geNodes,
     toString d.failGe, toString d.failLabel, toString d.failPast, bit d.loConv, bit d.hiConv,
-    bit d.hiOk, d.sure.tag, bit same] ++ pr)
+    bit d.hiOk, d.sure.tag, bit same] ++ pr ++ sm ++ [d.verdict.tag])
+where
+  /-- The TSV columns of the sample. -/
+  sampleHeader : List String := ["samples", "s_halt", "s_loop", "s_fatal", "s_undec", "s_lo", "s_hi"]
 
 /-- The TSV columns of `Diag.tsv`, after `pc` and `regvals`. -/
 def diagHeader : List String :=
   ["cause", "nodes", "unknown", "ge_nodes", "fail_ge", "fail_label", "fail_past", "lo_conv",
     "hi_conv", "hi_ok", "sure", "same"] ++
-    (List.range probeParams.length).flatMap fun i => [s!"probe{i + 1}_lower", s!"probe{i + 1}_pot"]
+    ((List.range probeParams.length).flatMap fun i => [s!"probe{i + 1}_lower", s!"probe{i + 1}_pot"]) ++
+    Diag.tsv.sampleHeader ++ ["verdict"]
 
 /-- A leaf: its kind, text (last symbol first), data bits (last first), bits left and charges, in
 units of `2^{-R} / potD`, and the parser mode and the registers at it (`.data []` and the
@@ -408,7 +462,8 @@ structure Group where
 
 /-- The diagnosis of the data leaves of `recs` with the charger at depth `R`, one `u2Diagnose`
 per program and configuration, and their groups. -/
-def diagRecs (R : Nat) (probe : Bool) (recs : Array Rec) : Array Rec × Std.HashMap SiteKey Group :=
+def diagRecs (R : Nat) (probe : Bool) (samples : Nat) (recs : Array Rec) :
+    Array Rec × Std.HashMap SiteKey Group :=
   recs.foldl (init := (#[], {})) fun (rs, m) r =>
     match r.site with
     | some (P, c) =>
@@ -416,7 +471,7 @@ def diagRecs (R : Nat) (probe : Bool) (recs : Array Rec) : Array Rec × Std.Hash
       let (d, m) := match m[k]? with
         | some g => (g.diag, m.insert k { g with leaves := g.leaves + 1, width := g.width + r.width })
         | none =>
-          let d := u2Diagnose R probe P c
+          let d := u2Diagnose R probe samples P c
           (d, m.insert k ⟨1, r.width, d⟩)
       (rs.push { r with diag := some d }, m)
     | none => (rs.push r, m)
@@ -460,10 +515,11 @@ def addAt (a : Array (Nat × Nat)) (i : Nat) (nw : Nat × Nat) : Array (Nat × N
   a.modify i fun (n, x) => (n + nw.1, x + nw.2)
 
 /-- The walk of the job `j` of `u2-run R t td` (fuel `fuel`), with its data leaves diagnosed
-(`diagRecs`, probed if `probe`), keeping all its leaves when `keep` holds. -/
-def gapJob (R t td fuel top : Nat) (keep probe : Bool) (j : Job) : JobGap :=
+(`diagRecs`, probed if `probe`, sampled `samples` times), keeping all its leaves when `keep`
+holds. -/
+def gapJob (R t td fuel top : Nat) (keep probe : Bool) (samples : Nat) (j : Job) : JobGap :=
   let a := jobAcc R t td fuel j
-  let (recs, groups) := diagRecs j.depth probe a.recs
+  let (recs, groups) := diagRecs j.depth probe samples a.recs
   let a := { a with recs }
   let byKind := a.recs.foldl (init := Array.replicate kinds.length (0, 0)) fun k r =>
     k.modify r.kind.idx fun (n, w) => (n + 1, w + r.width)
@@ -570,12 +626,26 @@ def diagReport (R top : Nat) (total : Nat) (gs : Std.HashMap SiteKey Group) (dat
   for ((rp, pc, regs), g) in tops do
     let d := g.diag
     let pr := String.join (d.probes.map fun q => s!" {pad 12 (f q)}")
-    IO.println s!"  {wd g.width} {pad 7 (share g.width)} {pad 6 (toString g.leaves)} {pad 11 d.cause.tag} {pad 5 (toString d.nodes)} {pad 4 (toString d.unknown)} {pad 5 (toString d.geNodes)} {pad 8 s!"{d.failGe}/{d.failLabel}/{d.failPast}"} {bit d.loConv}{bit d.hiConv} {bit d.hiOk} {pad 6 d.sure.tag} {pad 12 (f d.charge)}{pr}  {textOf rp} pc {pc} [{regsText regs}]"
+    let sm := match d.sample with
+      | some s => s!" {pad 17 s!"[{fmtF s.ci.1 4}, {fmtF s.ci.2 4}]"} {pad 7 d.verdict.tag}"
+      | none => ""
+    IO.println s!"  {wd g.width} {pad 7 (share g.width)} {pad 6 (toString g.leaves)} {pad 11 d.cause.tag} {pad 5 (toString d.nodes)} {pad 4 (toString d.unknown)} {pad 5 (toString d.geNodes)} {pad 8 s!"{d.failGe}/{d.failLabel}/{d.failPast}"} {bit d.loConv}{bit d.hiConv} {bit d.hiOk} {pad 6 d.sure.tag} {pad 12 (f d.charge)}{pr}{sm}  {textOf rp} pc {pc} [{regsText regs}]"
+  if gs.any (·.2.diag.sample.isSome) then
+    let byV := gs.foldl (init := Array.replicate verdicts.length (0, 0, 0)) fun a (_, g) =>
+      a.modify g.diag.verdict.idx fun (c, n, w) => (c + 1, n + g.leaves, w + g.width)
+    IO.println s!"data leaves by the sampled 95% interval against the charge (OUTSIDE: below or above it; dead?: no run halted, upper charge positive; sure?: every run halted, lower charge below 1): configurations, leaves, {wu}, share of the data leaves, share of the gap"
+    for v in verdicts do
+      let (k, n, w) := byV[v.idx]!
+      if k > 0 then
+        IO.println s!"  {pad 8 v.tag} {pad 7 (toString k)} {pad 9 (toString n)} {wd w} {pad 7 (pct w.toFloat sumW.toFloat)} {pad 7 (share w)}"
+    let out := gs.filter (·.2.diag.verdict == .outside)
+    for ((rp, pc, regs), g) in out.extract 0 top do
+      IO.println s!"  OUTSIDE: {textOf rp} pc {pc} [{regsText regs}] charge {f g.diag.charge}, sampled {repr g.diag.sample}"
   return ok
 
 /-- `u2-gap`: see the module docstring. -/
-def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) (probe : Bool) :
-    IO UInt32 := do
+def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) (probe : Bool)
+    (samples : Nat) : IO UInt32 := do
   let fuel := 1000
   let m : ChunkGen.ChunkCert := ⟨"", fuel, R, t, td, slices⟩
   let (some p, _) ← Run.obtainPlan m (← Run.openCache cache) false
@@ -586,7 +656,7 @@ def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) (p
   (← IO.getStdout).flush
   let t0 ← IO.monoMsNow
   let keep := file != ""
-  let res := (parMap (fun j => gapJob R t td fuel top keep probe (freshJob j)) jobs).toArray
+  let res := (parMap (fun j => gapJob R t td fuel top keep probe samples (freshJob j)) jobs).toArray
   let tally := res.foldl (· + ·.tally) 0
   let byKind := res.foldl (init := Array.replicate kinds.length (0, 0)) fun k g =>
     (k.zip g.byKind).map fun ((n, w), (n', w')) => (n + n', w + w')
@@ -662,9 +732,9 @@ def commands : List Command := [
   { names := ["u2-gap"]
     params := [req "R", opt "t" "R", opt "td" "0"]
     flags := [opt "slices" "0", opt "cache" Run.defaultCache .str, opt "top" "30",
-      opt "file" "" .str, opt "probe" "no" .str]
-    help := "the leaves of u2-run R t td (its frontier for --slices and --cache) by their width (their share of the gap), the --top ones, by kind, by program and the data leaves by the cause of their width (--probe yes: also charged with larger caps and budgets), optionally all as TSV to --file (untrusted)"
+      opt "file" "" .str, opt "probe" "no" .str, opt "sample" "0"]
+    help := "the leaves of u2-run R t td (its frontier for --slices and --cache) by their width (their share of the gap), the --top ones, by kind, by program and the data leaves by the cause of their width (--probe yes: also charged with larger caps and budgets; --sample n: also run on n random data streams and set against the charge), optionally all as TSV to --file (untrusted)"
     run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 5) (a.str 6) (a.nat 3) (a.str 4)
-      (a.str 7 == "yes") }]
+      (a.str 7 == "yes") (a.nat 8) }]
 
 end Chaitin.U2.Gap

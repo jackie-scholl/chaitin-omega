@@ -17,7 +17,7 @@ open Chaitin.U2 Chaitin.U2.Gap
 
 /-- The walks of the jobs of `refineUniform 36 4096 []`. -/
 def gaps : List (Job × JobGap) :=
-  (u2Jobs (refineUniform 36 4096 []) 36).map fun j => (j, gapJob 36 36 0 1000 30 false false j)
+  (u2Jobs (refineUniform 36 4096 []) 36).map fun j => (j, gapJob 36 36 0 1000 30 false false 0 j)
 
 #guard gaps.all fun (j, g) => g.tally == u2JobVal 1000 (u2Thresh 36 36) (u2Thresh 36 0) j
 
@@ -40,7 +40,7 @@ field per column. -/
 /-- The leaves of the jobs of `refineUniform 36 4096 []`. -/
 def recs : Array Rec :=
   ((u2Jobs (refineUniform 36 4096 []) 36).toArray.flatMap fun j =>
-    (diagRecs j.depth false (jobAcc 36 36 0 1000 (freshJob j)).recs).1)
+    (diagRecs j.depth false 0 (jobAcc 36 36 0 1000 (freshJob j)).recs).1)
 
 /- Every data leaf, and only a data leaf, has a diagnosis: its charge is the leaf's charge per
 unit, its bound is `dataBound`. The data leaves here are readers such as `!a=a,b,a%`, charged
@@ -49,7 +49,7 @@ unit, its bound is `dataBound`. The data leaves here are readers such as `!a=a,b
   match r.site, r.diag with
   | some (P, c), some d =>
     r.isData && d.charge == r.perUnit && d.bound == dataBound P dbDefault c.pc c.regs &&
-      d.cause == .sureGated && (u2Diagnose 200 false P c).sure == .held
+      d.cause == .sureGated && (u2Diagnose 200 false 0 P c).sure == .held
   | none, none => !r.isData
   | _, _ => false
 
@@ -58,14 +58,30 @@ unit, its bound is `dataBound`. The data leaves here are readers such as `!a=a,b
   g.groups.foldl (· + ·.2.width) 0 ==
     g.byKind[Kind.zero.idx]!.2 + g.byKind[Kind.cut.idx]!.2 + g.byKind[Kind.run.idx]!.2
 
-/-- The diagnosis at label 0 with registers `regs` of the program `body`, at depth 36. -/
+/-- The diagnosis at label 0 with registers `regs` of the program `body`, at depth 36, probed
+and sampled 200 times. -/
 def diag (body : Array Instr) (regs : Array Nat) : Diag :=
-  u2Diagnose 36 true ⟨body, regs.size⟩ ⟨0, regs, []⟩
+  u2Diagnose 36 true 200 ⟨body, regs.size⟩ ⟨0, regs, []⟩
+
+/- The sampled readers of the depth-36 run: every run halts, while the charge stops one unit
+short of `potD`, so the verdict is `sure`; with every column, the TSV line still has a field per
+column. -/
+#guard recs.all fun r =>
+  match r.site with
+  | some (P, c) =>
+    let d := u2Diagnose 36 false 200 P c
+    d.verdict == .sure && d.sample.map (·.halts) == some 200 &&
+      ((({ r with diag := some d } : Rec).tsv).splitOn "\t").length == (tsvHeader.splitOn "\t").length
+  | none => true
+
+-- Not sampled: no verdict.
+#guard (u2Diagnose 36 false 0 ⟨#[.halt], 0⟩ ⟨0, #[], []⟩).verdict == .none
 
 -- `&b,5 =a,a,b %`: the jump goes to the label 5, past the program.
 #guard
   let d := diag #[.set 1 (.const 5), .eq 0 (.reg 0) 1, .halt] #[0, 0]
-  d.cause == .failLabel && d.failLabel == 1 && d.charge == (0, 0)
+  d.cause == .failLabel && d.failLabel == 1 && d.charge == (0, 0) && d.verdict == .inside &&
+    d.sample.map (·.fatal) == some 200
 
 -- `&b,100 =a,a,b %`: the label is known only as `≥ 64`, the cap; at the probes' caps it is exact.
 #guard
@@ -76,7 +92,8 @@ def diag (body : Array Instr) (regs : Array Nat) : Diag :=
 and no `%` is reachable, so only the unknown nodes keep the upper bound up. -/
 #guard
   let d := diag #[.read 2, .add 0 (.reg 2), .add 1 (.reg 0), .eq 2 (.reg 2) 3, .halt] #[0, 0, 0, 0]
-  d.cause == .budget && d.unknown > 0 && d.nodes == deadBudget && d.charge == (0, potD)
+  d.cause == .budget && d.unknown > 0 && d.nodes == deadBudget && d.charge == (0, potD) &&
+    d.verdict == .dead
 
 #guard !recs.isEmpty && recs.all fun r =>
   (r.tsv.splitOn "\t").length == (tsvHeader.splitOn "\t").length
