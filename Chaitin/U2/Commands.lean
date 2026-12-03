@@ -21,7 +21,9 @@ The arguments follow one scheme. A command that runs at a depth takes positional
 operands (the configurations `A` and `B` of `u2-compare`); every other setting is an option
 `--name value`, with the same name for the same setting (`--slices`, `--cache`, `--samples`,
 `--seed`, `--every`), so that an old command line with more positional arguments fails with exit
-code 2.
+code 2. A command that runs at no single depth (`u2-deepen`, `u2-seal` and the store commands)
+takes every setting as an option, `--fuel` included, and only its required operands positionally
+(the code key of `u2-store-purge`).
 -/
 
 @[expose] public section

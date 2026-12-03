@@ -24,16 +24,19 @@ imports). Such a fact holds whatever code produced it, if that code is sound
 (`Chaitin.U2.Cell.val_holds`), so facts of other code are used too, and the facts of one cell are
 intersected.
 
-**`u2-deepen`** repeats: the cells whose next depth (`nextDepth`: `R0`, then in steps of `--step`
-after their deepest fact) is at most `--to` are the candidates, the shallowest first and, at one
-depth, the most expensive first by this process's measurements; it claims a batch of them, about
-`batchMs` of work on each thread, computes their values on `--threads` worker threads, appends the
-facts to its log and prints the bounds: `Partition.value` of the best fact of each cell (the
-intersection of its facts, `CellVal.trivial` for a cell with none). A cell claimed by another
-process (one claim per cell and depth) is skipped; one whose fact appears after this process
-claims it is released, so two processes never compute the same cell at the same depth. It stops at
-`--to`, or after `--seconds` (finishing the batch running) or `--batches` with exit code
-`exitStopped`; facts appended before an interruption stay in the store, and a rerun resumes.
+**`u2-deepen`** keeps `--threads` worker threads busy with a queue of cells (`startWorkers`). The
+candidates are the cells whose next depth (`nextDepth`: `R0`, then in steps of `--step` after their
+deepest fact) is at most `--to`, but those whose facts pin their mass exactly (`View.exact`), the
+shallowest first and, at one depth, the most expensive first by this process's measurements
+(untrusted estimates, `costGrowth`). Whenever the queue holds less than half a batch of work, it
+claims the next batch, about `batchMs` of work per thread, and appends it to the queue, most
+expensive first; as cells finish it appends their facts to its log, and after each batch it prints
+the bounds: `Partition.value` of the best fact of each cell (the intersection of its facts,
+`CellVal.trivial` for a cell with none). A cell claimed by another process (one claim per cell and
+depth) is skipped, and one whose fact appears after this process claims it is released, so two
+processes never compute the same cell at the same depth. It stops at `--to`, or once `--seconds`
+have passed or `--batches` batches were claimed, after finishing the batches claimed, with exit
+code `exitStopped`; facts appended before an interruption stay in the store, and a rerun resumes.
 
 **`u2-seal`** takes, for each cell, the settings of its deepest fact (`R0` for a cell with none),
 writes that assignment to a file in the store under its hash, and computes every cell's value at

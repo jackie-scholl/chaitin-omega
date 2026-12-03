@@ -321,6 +321,43 @@ the subdirectories of other code, and in this code's subdirectory the temporary 
 older than 10 minutes. A subdirectory of other code that holds a younger claim or temporary file is
 in use by a run, and kept. It only lists them, unless given `--delete yes`.
 
+### Deepening a fixed partition
+
+`omega u2-deepen [--from 60] [--to none] [--step 4] [--seconds S] [--batches N] [--store DIR]
+[--threads 0] [--fuel 1000]` deepens the cells of one fixed partition, the frontier of
+`u2-run <R0>` for `R0` the depth `--from` (`u2Partition fuel R0 R0 0 32`, `Chaitin/U2/Cells.lean`),
+at the depths `R0`, `R0 + 4`, … up to `--to`, or until it is stopped, and prints bounds on `Ω_U2`
+after every batch of cells. A cell's value at a depth (`Cell.val`) is a fact: the halting mass of
+the programs that extend the cell's text lies between two exact dyadics. It is a statement about
+U2 alone (`Cell.val_holds`), so it stays true when the deciders change, and the facts of one cell,
+from any depth or code, are intersected. The facts are kept in a store, the directory `DIR`
+(default `.lake/omega-store`, see `Chaitin/U2/Store.lean`), named by a hash of
+`Chaitin/U2/Syntax.lean` and `Chaitin/U2/Machine.lean`, the Lean version and the format of the
+cell values (`cellsFormat`); it holds the partition, fixed when the store is created, and one
+append-only log per process, each line with its check.
+
+The bounds printed are the sum (`Partition.value`) of the best fact of each cell, the trivial
+bounds for a cell with none, and they tighten after every batch. A cell whose facts pin its mass
+exactly is not deepened further. A stop (an interrupt, or `--seconds S` or `--batches N`, which
+finish the batches claimed and exit with 3) loses only the cells being computed, and a rerun
+resumes. Several processes, on one machine or on several that share the directory, can deepen one
+store: each claims a cell at a depth before computing it, as `u2-run` claims slices, so that no
+cell is computed twice at a depth. A store created with another `--from` or `--fuel` is refused.
+From 60 to 80 it ends at the bounds of the run at depth 80 above, with the bounds of every depth
+on the way.
+
+`omega u2-seal [--store DIR] [--threads 0]` turns a store into proved bounds. It takes for each
+cell the settings of its deepest fact, writes this assignment to a file in the store named by its
+hash, recomputes every cell at it with the current code, and adds them up; `Ω_U2_bounds_cells`
+proves the result on `(u2Partition …).valueAt A`, which it prints with the assignment's file,
+next to the store's bounds. `omega u2-store-status`, `u2-store-compact` and `u2-store-purge CODE`
+show what a store holds (facts by depth and code, cells by depth, bounds, and facts that do not
+intersect, which would mean an unsound producer), rewrite the logs of finished processes into one,
+and drop the facts of one code key. `ChaitinTest/U2/Deepen.lean` checks, at depths 32 to 40, that
+a run stopped and resumed gives the bounds of one run without computing a cell twice, that facts
+of other code are used, that two processes split the cells, and that the seal is
+`Partition.valueAt` of its assignment.
+
 ## Chunked certificates
 
 `omega u2-chunks-best R [t] [td] [fuel] [--slices k] [--root DIR] [--module M]` writes the

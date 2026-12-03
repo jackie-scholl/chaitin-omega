@@ -113,12 +113,16 @@ lake exe omega u2-run 40            # the proved bounds function at depth 40, jo
 lake exe omega u2-study 40 --extra 16  # how much of the open text charge is real mass (untrusted)
 lake exe omega u2-estimate-best 72  # estimated cost and gap at depth 72 (untrusted)
 lake exe omega u2-compare 76 default nolow  # one optimization against the default, sampled
+lake exe omega u2-deepen --from 32 --to 44 --store .lake/store32  # deepen a fixed partition
+lake exe omega u2-seal --store .lake/store32  # its proved bounds; the store's are untrusted
+lake exe omega u2-store-status --store .lake/store32  # what the store holds
 ```
 
 Deep commands; estimate them with `u2-estimate-best R t td` first:
 
 ```
 lake exe omega u2-run 80                # the headline bounds
+lake exe omega u2-deepen --to 80        # from 60 by 4, resumable; without --to until stopped
 lake exe omega u2-best 68               # the combined explorer at depth 68
 lake exe omega u2-chunks-best 72       # a chunked certificate, then
                                         #   lake build Certificates.Chunks.B72T72D0.Total
@@ -147,7 +151,7 @@ every module in the tree belongs to one of them.
 
   `Chaitin.lean` does not import the modules of the `omega` commands (`Chaitin.U2.Commands`, which
   joins their tables, and the modules it imports, such as `Cli`, `Frontier` and `Run` of `u2-run`,
-  `Estimate`, `Compare`, `Study` and `Gap`), nor those of `ChaitinCert`: they are in
+  `Store` and `Deepen` of `u2-deepen` and `u2-seal`, `Estimate`, `Compare`, `Study` and `Gap`), nor those of `ChaitinCert`: they are in
   `Chaitin/U2/` but built through `omega` and `ChaitinCert`. The proved run, `ParRun`, is in `Chaitin`.
   `Chaitin/Cli.lean` (the argument parser, number formatting and a worker pool with a deadline)
   is imported by both; the fixed bits it prints are those of `Chaitin/Computability/Bits.lean`,

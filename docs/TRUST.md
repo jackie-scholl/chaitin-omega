@@ -79,6 +79,23 @@ depend on (`Chaitin/U2/Run.lean` and every module it imports) and of the toolcha
 from different code is not found, but nothing checks that a file was written by this code. A
 claim file only decides which run computes a slice; it holds no value.
 
+## The fact store and the seal
+
+The bounds that `u2-deepen` and `u2-store-status` print are untrusted: they add up what the
+store's logs say (see [`RESULTS.md`](RESULTS.md#deepening-a-fixed-partition)), and the output
+says so. Each fact names the code key of its producer (a hash of `Chaitin/U2/Cells.lean` and of
+every module it imports) and its settings, but nothing checks that a line was written by that
+code: a line's check only catches damage. Facts of one cell that do not intersect mean that a
+producer was unsound; they are reported and left out, and `u2-store-purge` drops the facts of a
+code key.
+
+`u2-seal` is a proved-program run. From the store it reads only the partition's splits and the
+settings of each cell's deepest fact, not their values. It rebuilds the cells from the splits
+with the frontier code (`Partition.ofSplits`), recomputes every cell's value at its settings with
+the current code, and sums them with `sealOf`, which is `Partition.valueAt` of the assignment
+(`sealOf_eq`). So `Ω_U2_bounds_cells` proves the bounds it prints, whatever the store held, on the
+partition and the assignment file that it names.
+
 ## Chunked certificates: `u2_slice%` and `u2_total%`
 
 `u2_slice%` computes a slice of a chunked certificate once, while its module is built. It states
