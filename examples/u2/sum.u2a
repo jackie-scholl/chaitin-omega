@@ -1,0 +1,11 @@
+; Sums 1 + 2 + 3 + 4 into a, with named labels. No data. Word: 44 symbols, 176 bits.
+&a,0            ; 0: a := 0, the sum (so that a is the first register)
+&b,0            ; 1: b := 0, the counter
+&c,@test        ; 2: c := 4, the label of test
+&d,@done        ; 3: d := 8, the label of done
+test: =b,100,d  ; 4: if b = 4 jump to done
++b,1            ; 5: b := b + 1
++a,b            ; 6: a := a + b
+=a,a,c          ; 7: a = a, so always jump to test
+done:
+%               ; 8

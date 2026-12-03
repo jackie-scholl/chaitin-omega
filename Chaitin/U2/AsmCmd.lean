@@ -8,7 +8,7 @@ public import Chaitin.U2.Asm
 
 `omega u2-asm FILE` assembles the source in `FILE` (`Chaitin.U2.Asm`) and prints the text and
 the data, the length of the word in bits with its share `2^-bits` of Ω, and a listing of the
-labels with their source lines; with `--lean yes` also the word as a Lean term. An error prints
+labels with their names (if the source names any) and source lines; with `--lean yes` also the word as a Lean term. An error prints
 `FILE:line:col: why` and exits with 1. It does not run the program.
 -/
 
@@ -27,19 +27,24 @@ def leanTerm (a : Assembled) : String :=
   if a.data.isEmpty then t
   else t ++ " ++ [" ++ ", ".intercalate (a.data.map toString) ++ "]"
 
-/-- What `u2-asm` prints for an assembled program; with `lean`, also the Lean term. -/
+/-- What `u2-asm` prints for an assembled program; with `lean`, also the Lean term. The listing
+has a column of names when the source names a label. -/
 def report (a : Assembled) (lean : Bool) : String :=
+  let padR (w : Nat) (s : String) : String := s ++ String.ofList (List.replicate (w - s.length) ' ')
   let w := a.labels.foldl (fun m l => max m l.text.length) 11
+  let named := a.labels.any (!·.names.isEmpty)
+  let nw := a.labels.foldl (fun m l => max m (nameCol l.names).length) 4
+  let nameCell (s : String) : String := if named then padR nw s ++ "  " else ""
   let rows := a.labels.toList.zipIdx.map fun (l, i) =>
     let src := (l.source.splitOn "\n").map String.trimAscii |>.map (·.toString)
-    s!"{pad 5 (toString i)}  {l.text}{String.ofList (List.replicate (w - l.text.length) ' ')}  \
+    s!"{pad 5 (toString i)}  {nameCell (nameCol l.names)}{padR w l.text}  \
       {pad 4 (toString l.pos.line)}  {" / ".intercalate src}"
   let lines := [
     s!"text: {Text.toString a.text}",
     s!"data: {if a.data.isEmpty then "(none)" else bitsStr a.data}",
     s!"{a.text.length} symbols, {a.data.length} data bits: 4·{a.text.length} + {a.data.length} = \
       {a.bits} bits, contributing 2^-{a.bits} to Ω",
-    s!"label  instruction{String.ofList (List.replicate (w - 11) ' ')}  line  source"] ++ rows ++
+    s!"label  {nameCell "name"}{padR w "instruction"}  line  source"] ++ rows ++
     (if lean then [s!"lean: {leanTerm a}"] else [])
   "\n".intercalate lines
 
