@@ -57,8 +57,8 @@ inductive Ev where
   | halt (c : Ctx) (P : Program) (w : Nat)
   /-- A run that the dead check rules out. -/
   | dead (c : Ctx) (P : Program)
-  /-- A data leaf charged `lo` and `hi`. -/
-  | data (c : Ctx) (P : Program) (k : DataEnd) (lo hi : Nat)
+  /-- A data leaf at the configuration `cf`, charged `lo` and `hi`. -/
+  | data (c : Ctx) (P : Program) (cf : Config) (k : DataEnd) (lo hi : Nat)
   /-- A run of weight `w` still going, not charged. -/
   | undec (c : Ctx) (P : Program) (w : Nat)
 
@@ -69,7 +69,7 @@ def Ev.tally : Ev → Tally
   | .textDead .. | .prog .. | .dead .. => 0
   | .dnode .. => .dnode
   | .halt _ _ w => .ofHalt w
-  | .data _ _ _ lo hi => .ofData lo hi
+  | .data _ _ _ _ lo hi => .ofData lo hi
   | .undec _ _ w => .ofUndec w
 
 /-- The observer that sums the tally. -/
@@ -96,7 +96,7 @@ def dataO {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat) 
         if needsDead q && dead P c.pc c.regs then obs acc (.dead ctx P)
         else
           match q with
-          | some q => obs acc (.data ctx P .run (2 ^ b * q.1) (2 ^ b * q.2))
+          | some q => obs acc (.data ctx P c .run (2 ^ b * q.1) (2 ^ b * q.2))
           | none => obs acc (.undec ctx P (2 ^ b))
       else if dead P c.pc c.regs then obs acc (.dead ctx P)
       else obs acc (.undec ctx P (2 ^ b))
@@ -106,7 +106,7 @@ def dataO {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat) 
       else
         let q := r.2.getD (0, D)
         match b with
-        | 0 => obs acc (.data ctx P .zero q.1 q.2)
+        | 0 => obs acc (.data ctx P c .zero q.1 q.2)
         | b + 1 =>
           if q.1 + 1 < q.2 ∧ Ed ≤ 2 ^ (b + 1) * (q.2 - q.1) then
             let acc :=
@@ -114,7 +114,7 @@ def dataO {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat) 
                 pow lam acc
             dataO dead D ch Ed P rp (some r.1) b (true :: rd) m (sp.push true) (c.push true) pow
               lam acc
-          else obs acc (.data ctx P .cut (2 ^ (b + 1) * q.1) (2 ^ (b + 1) * q.2))
+          else obs acc (.data ctx P c .cut (2 ^ (b + 1) * q.1) (2 ^ (b + 1) * q.2))
 
 /-- `exploreDataS` with the observer `obs`, for the program `P` of the text `rp`. -/
 def dataSO {α : Type} (dead : DeadCheck) (D : Nat) (ch : Charger α) (Ed : Nat) (P : Program)

@@ -8,8 +8,8 @@ public import Chaitin.U2.Run
 /-!
 # `omega u2-gap`: the leaves that make up the gap
 
-`u2-gap R [t] [td] [--slices k] [--cache DIR] [--top n] [--file F]` walks the jobs of
-`u2-run R t td 1000 --slices k --cache DIR` (its frontier `u2ChunkSplits`, from the same plan
+`u2-gap R [t] [td] [--slices k] [--cache DIR] [--top n] [--file F] [--probe yes]` walks the jobs
+of `u2-run R t td 1000 --slices k --cache DIR` (its frontier `u2ChunkSplits`, from the same plan
 `obtainPlan`, fuel 1000) with the observer walk `u2JobO`, which is the job value `u2JobVal` itself
 (`Chaitin.U2.u2JobO_tally`), and keeps every leaf whose charges differ: open text, data leaves (no
 bits left, or not split), runs still going with all their data read, and undecided runs. The
@@ -20,7 +20,22 @@ complete programs with the widest data leaves, the programs' widths by text leng
 by kind, checks that the leaves add up to the tally `u2RunValue` of that frontier, whose weights
 are those of `u2-run` (exiting with 1 if not), and with `--file` writes every leaf as TSV
 (`tsvHeader`: the columns up to `text` first, then the parser mode, the registers, the charges per
-unit of weight and where the leaf stopped, `Rec.stop`). Untrusted: a diagnostic, not a proof.
+unit of weight and where the leaf stopped, `Rec.stop`, then the label and registers of a data
+leaf and its diagnosis, `diagHeader`). Untrusted: a diagnostic, not a proof.
+
+Each data leaf is diagnosed (`diagnose`, once per program and configuration): the charger of
+`u2-run` (`u2ChargerAt`) builds its graph again from the leaf's configuration and reports its
+nodes, its edges to nodes past the budget, its nodes with a register only known as `≥` the cap,
+its `choice` nodes that may fail by why (`FailAt`: an `=` whose target is only known as `≥` the
+cap, one whose target is exactly a label past the program, or a label past the program), whether
+both iterations reached a fixed point and `hiOk` held, and how `sureCharge` went (`SureSt`). The
+first cause that holds (`Diag.cause`) names why the leaf is wide; `u2-gap` sums the data leaves by
+cause, lists the widest programs per cause and the widest programs and configurations with their
+diagnosis, and checks that the causes' widths add up to those of the data leaves. The graph is
+built from the leaf's configuration, whereas the charger may have charged it from the program's
+first table; the TSV column `same` tells whether the charges agree. With `--probe yes`, each
+configuration is also charged with the larger caps, budgets and sweeps of `probeParams`, with
+`sureCheck` ungated, to show whether the width shrinks.
 -/
 
 @[expose] public section
@@ -62,9 +77,227 @@ def Kind.name : Kind → String
   | .run => "run going after fuel, data read, charged"
   | .undec => "undecided run, full weight"
 
+/-! ## Why a data leaf is wide -/
+
+/-- How `sureCharge` went at a configuration. -/
+inductive SureSt where
+  /-- Not tried: the lower end is not within the slack below `potD`, and `sureCheck` fails or the
+  upper end is below `potD`. -/
+  | far
+  /-- Not tried: the lower end is not within the slack below `potD`, but `sureCheck` holds. -/
+  | slack
+  /-- Not tried: the gate (`sureGate`) does not hold for the program. -/
+  | gated
+  /-- Tried, and `sureCheck` failed. -/
+  | missed
+  /-- `sureCheck` held, so the charge is `(potD, potD)`. -/
+  | held
+  deriving DecidableEq, Inhabited, Repr
+
+/-- A short name, for the TSV. -/
+def SureSt.tag : SureSt → String
+  | .far => "-" | .slack => "slack" | .gated => "gated" | .missed => "missed" | .held => "held"
+
+/-- Why a `choice` node may fail (`bstep`): an `=` whose target register is known only as `≥` a
+value, an `=` whose target is exactly a label past the program, or a label past the program. -/
+inductive FailAt where
+  | ge
+  | label
+  | past
+  deriving DecidableEq
+
+/-- Why the `choice` node `a` of the program `P` may fail. -/
+def failAt (P : Program) (a : DConf) : FailAt :=
+  match P.body[a.pc]? with
+  | some (.eq _ _ t) =>
+    match a.get t with
+    | .exact _ => .label
+    | .ge _ => .ge
+  | _ => .past
+
+/-- The successors of a node past the end of a graph of `N` nodes: they did not fit the budget. -/
+def unknownSuccs (N : Nat) : GKind → Nat
+  | .halt => 0
+  | .read i j => (if N ≤ i then 1 else 0) + (if N ≤ j then 1 else 0)
+  | .choice js _ => js.countP (N ≤ ·)
+
+/-- The value is known only as a lower bound (the cap was hit). -/
+def isGe : DVal → Bool
+  | .ge _ => true
+  | .exact _ => false
+
+/-- The data-mode graph that the charger builds from a configuration (`bBuild`, as `mkTable`),
+and what came of its bounds. -/
+structure Diag where
+  /-- The nodes. -/
+  nodes : Nat
+  /-- The edges to a node that did not fit the budget (value unknown). -/
+  unknown : Nat
+  /-- The nodes with a register known only as `≥` the cap. -/
+  geNodes : Nat
+  /-- The `choice` nodes that may fail, by `FailAt`: target `≥`, exact bad label, past the end. -/
+  failGe : Nat
+  /-- See `failGe`. -/
+  failLabel : Nat
+  /-- See `failGe`. -/
+  failPast : Nat
+  /-- The graph passes `DGraph.ok`. -/
+  ok : Bool
+  /-- The lower iteration reached a fixed point within its sweeps. -/
+  loConv : Bool
+  /-- The upper iteration reached a fixed point within its sweeps. -/
+  hiConv : Bool
+  /-- The upper bound passed `hiOk` (else it fell back to `potD`). -/
+  hiOk : Bool
+  /-- `dataBound` at the configuration, per unit of weight. -/
+  bound : Nat × Nat
+  /-- How `sureCharge` went. -/
+  sure : SureSt
+  /-- The charges with the parameters of `probeParams`, if probed. -/
+  probes : List (Nat × Nat)
+  deriving Inhabited
+
+/-- The charge per unit of weight: `bound`, or `(potD, potD)` where `sureCheck` held. -/
+def Diag.charge (d : Diag) : Nat × Nat := if d.sure == .held then (potD, potD) else d.bound
+
+/-- The diagnosis of the charger with the parameters `prm`, the gate `gate` and the slack `slack`
+of `sureCharge` at the configuration `c` of `P`, with the charges for each of `probes`. -/
+def diagnose (prm : DBParams) (gate : Program → Bool) (slack : Nat) (probes : List DBParams)
+    (P : Program) (c : Config) : Diag :=
+  let a0 := DConf.ofConcrete prm.cap c.pc c.regs
+  let G := (bBuild P prm.cap prm.budget a0).1
+  let N := G.nodes.size
+  let ok := G.ok P prm.cap
+  let lo := G.loIter prm.loRounds (Array.replicate N 0)
+  let hi := G.hiIter prm.hiRounds (G.reach.map fun b => if b then potD else 0)
+  let hiOk := G.hiOk hi
+  let fails := (List.range N).filterMap fun i =>
+    match G.kinds[i]?, G.nodes[i]? with
+    | some (.choice _ true), some a => some (failAt P a)
+    | _, _ => none
+  let bound := if ok then (lo.getD 0 0, if hiOk then hi.getD 0 potD else potD) else (0, potD)
+  let sure :=
+    if ¬(bound.1 < potD ∧ potD ≤ bound.1 + slack) then
+      if bound.1 < potD ∧ bound.2 = potD ∧ sureCheck P prm c.pc c.regs then .slack else .far
+    else if !gate P then .gated
+    else if sureCheck P prm c.pc c.regs then .held
+    else .missed
+  { nodes := N
+    unknown := G.kinds.foldl (fun n k => n + unknownSuccs N k) 0
+    geNodes := G.nodes.foldl (fun n a => if a.regs.any isGe then n + 1 else n) 0
+    failGe := fails.count .ge
+    failLabel := fails.count .label
+    failPast := fails.count .past
+    ok := ok
+    loConv := !(G.loSweepW (fun _ => potD) N lo false).2
+    hiConv := !(G.hiSweepF N hi false).2
+    hiOk := hiOk
+    bound := bound
+    sure := sure
+    probes := probes.map fun q =>
+      sureCharge P q (fun _ => true) slack c (dataBound P q c.pc c.regs) }
+
+/-- The parameters of `--probe`: `dbDefault` with the cap 2 and 4 times larger, and 4 times the
+budget and the sweeps. -/
+def probeParams : List DBParams :=
+  [2, 4].map fun k =>
+    ⟨k * dbDefault.cap, 4 * dbDefault.budget, 4 * dbDefault.loRounds, 4 * dbDefault.hiRounds⟩
+
+/-- `diagnose` with the charger of `u2-run` at depth `R` (`u2ChargerAt R`), probing if `probe`. -/
+def u2Diagnose (R : Nat) (probe : Bool) (P : Program) (c : Config) : Diag :=
+  diagnose dbDefault (sureGate R) 1 (if probe then probeParams else []) P c
+
+/-- The cause of a data leaf's width, the first that holds in this order. -/
+inductive Cause where
+  /-- The lower end is within the slack of `potD` (the mass may be 1, rounded down) and
+  `sureGate` does not hold. -/
+  | sureGated
+  /-- The lower end is within the slack and `sureCheck` failed. -/
+  | sureMissed
+  /-- The lower end is below the slack, but `sureCheck` holds: the mass is 1, rounded down by
+  more than the slack. -/
+  | sureSlack
+  /-- The graph fails `DGraph.ok` (never expected). -/
+  | graph
+  /-- The budget was hit: some successor is unknown. -/
+  | budget
+  /-- A choice may fail at an `=` whose target is known only as `≥` the cap. -/
+  | failGe
+  /-- A choice may fail at an `=` whose target is exactly a label past the program. -/
+  | failLabel
+  /-- A choice may fail past the last instruction. -/
+  | failPast
+  /-- A bound did not reach its fixed point within its sweeps. -/
+  | rounds
+  /-- The upper bound failed `hiOk` and fell back to `potD`. -/
+  | hiCheck
+  /-- None of these: the width comes from the abstraction (the minimum and maximum at a choice
+  over values `≥` the cap) or is intrinsic. -/
+  | unexplained
+  deriving DecidableEq, Inhabited, Repr
+
+/-- The causes, in the order of `Cause.idx`. -/
+def causes : List Cause :=
+  [.sureGated, .sureMissed, .sureSlack, .graph, .budget, .failGe, .failLabel, .failPast, .rounds,
+    .hiCheck, .unexplained]
+
+/-- The index of a cause in `causes`. -/
+def Cause.idx : Cause → Nat
+  | .sureGated => 0 | .sureMissed => 1 | .sureSlack => 2 | .graph => 3 | .budget => 4
+  | .failGe => 5 | .failLabel => 6 | .failPast => 7 | .rounds => 8 | .hiCheck => 9
+  | .unexplained => 10
+
+/-- A short name of the cause. -/
+def Cause.tag : Cause → String
+  | .sureGated => "sure-gated" | .sureMissed => "sure-missed" | .sureSlack => "sure-slack"
+  | .graph => "graph"
+  | .budget => "budget" | .failGe => "fail-ge" | .failLabel => "fail-label"
+  | .failPast => "fail-past" | .rounds => "rounds" | .hiCheck => "hi-check"
+  | .unexplained => "none"
+
+/-- The cause of the width of a leaf with the diagnosis `d`. -/
+def Diag.cause (d : Diag) : Cause :=
+  match d.sure with
+  | .gated => .sureGated
+  | .missed => .sureMissed
+  | .slack => .sureSlack
+  | .far | .held =>
+    if !d.ok then .graph
+    else if d.unknown > 0 then .budget
+    else if d.failGe > 0 then .failGe
+    else if d.failLabel > 0 then .failLabel
+    else if d.failPast > 0 then .failPast
+    else if !(d.loConv && d.hiConv) then .rounds
+    else if !d.hiOk then .hiCheck
+    else .unexplained
+
+/-- `b` as `1` or `0`. -/
+def bit (b : Bool) : String := if b then "1" else "0"
+
+/-- The registers, separated by commas. -/
+def regsText (regs : List Nat) : String := ",".intercalate (regs.map toString)
+
+/-- The TSV fields of a diagnosis, after the configuration, with `same` when its charge is the
+leaf's. -/
+def Diag.tsv (d : Diag) (same : Bool) : String :=
+  let pr := (List.range probeParams.length).map fun i =>
+    match d.probes[i]? with
+    | some (l, h) => s!"{l}\t{h}"
+    | none => "-\t-"
+  "\t".intercalate ([d.cause.tag, toString d.nodes, toString d.unknown, toString d.geNodes,
+    toString d.failGe, toString d.failLabel, toString d.failPast, bit d.loConv, bit d.hiConv,
+    bit d.hiOk, d.sure.tag, bit same] ++ pr)
+
+/-- The TSV columns of `Diag.tsv`, after `pc` and `regvals`. -/
+def diagHeader : List String :=
+  ["cause", "nodes", "unknown", "ge_nodes", "fail_ge", "fail_label", "fail_past", "lo_conv",
+    "hi_conv", "hi_ok", "sure", "same"] ++
+    (List.range probeParams.length).flatMap fun i => [s!"probe{i + 1}_lower", s!"probe{i + 1}_pot"]
+
 /-- A leaf: its kind, text (last symbol first), data bits (last first), bits left and charges, in
 units of `2^{-R} / potD`, and the parser mode and the registers at it (`.data []` and the
-program's registers past the text). -/
+program's registers past the text); for a data leaf, its program and configuration and their
+diagnosis. -/
 structure Rec where
   /-- The kind. -/
   kind : Kind
@@ -82,6 +315,10 @@ structure Rec where
   mode : Mode := .data []
   /-- The registers. -/
   nregs : Nat := 0
+  /-- The program and the configuration of a data leaf. -/
+  site : Option (Program × Config) := none
+  /-- The diagnosis of a data leaf. -/
+  diag : Option Diag := none
   deriving Inhabited
 
 /-- The width of a leaf. -/
@@ -112,11 +349,18 @@ def Rec.relGt (x y : Rec) : Bool :=
 
 /-- The leaf of an event, if it is one with charges. -/
 def leafOf : Ev → Option Rec
-  | .text c s _ lo hi => some ⟨.text, c.rpath, c.rdata, c.bits, lo, hi, s.mode, s.nregs⟩
-  | .data c P k lo hi =>
-    some ⟨match k with | .zero => .zero | .cut => .cut | .run => .run, c.rpath, c.rdata, c.bits,
-      lo, hi, .data [], P.nregs⟩
-  | .undec c P w => some ⟨.undec, c.rpath, c.rdata, c.bits, 0, potD * w, .data [], P.nregs⟩
+  | .text c s _ lo hi => some ⟨.text, c.rpath, c.rdata, c.bits, lo, hi, s.mode, s.nregs, none, none⟩
+  | .data c P cf k lo hi =>
+    some
+      { kind := match k with | .zero => .zero | .cut => .cut | .run => .run
+        rpath := c.rpath
+        rdata := c.rdata
+        bits := c.bits
+        lo := lo
+        hi := hi
+        nregs := P.nregs
+        site := some (P, cf) }
+  | .undec c P w => some ⟨.undec, c.rpath, c.rdata, c.bits, 0, potD * w, .data [], P.nregs, none, none⟩
   | _ => none
 
 /-- What the walk of one job collects. -/
@@ -148,9 +392,40 @@ def obs (a : Acc) (e : Ev) : Acc :=
         else a
       else a
 
+/-- The key of a data leaf's program and configuration: the text (last symbol first), the label
+and the registers. -/
+abbrev SiteKey := List Nat × Nat × List Nat
+
+/-- The data leaves with a positive width at one program and configuration. -/
+structure Group where
+  /-- The leaves. -/
+  leaves : Nat
+  /-- Their width. -/
+  width : Nat
+  /-- The diagnosis at the configuration. -/
+  diag : Diag
+  deriving Inhabited
+
+/-- The diagnosis of the data leaves of `recs` with the charger at depth `R`, one `u2Diagnose`
+per program and configuration, and their groups. -/
+def diagRecs (R : Nat) (probe : Bool) (recs : Array Rec) : Array Rec × Std.HashMap SiteKey Group :=
+  recs.foldl (init := (#[], {})) fun (rs, m) r =>
+    match r.site with
+    | some (P, c) =>
+      let k : SiteKey := (r.rpath, c.pc, c.regs.toList)
+      let (d, m) := match m[k]? with
+        | some g => (g.diag, m.insert k { g with leaves := g.leaves + 1, width := g.width + r.width })
+        | none =>
+          let d := u2Diagnose R probe P c
+          (d, m.insert k ⟨1, r.width, d⟩)
+      (rs.push { r with diag := some d }, m)
+    | none => (rs.push r, m)
+
 /-- The result of one job: its leaves (all of them, or none when not kept), its `top` widest
 leaves and programs, the widths and leaves by kind, its tally and its leaves with `hi < lo`. -/
 structure JobGap where
+  /-- The data leaves by program and configuration. -/
+  groups : Array (SiteKey × Group)
   /-- All the leaves with a positive width, if kept. -/
   recs : Array Rec
   /-- The widest leaves. -/
@@ -184,10 +459,12 @@ def addAt (a : Array (Nat × Nat)) (i : Nat) (nw : Nat × Nat) : Array (Nat × N
   let a := if i < a.size then a else a ++ Array.replicate (i + 1 - a.size) (0, 0)
   a.modify i fun (n, x) => (n + nw.1, x + nw.2)
 
-/-- The walk of the job `j` of `u2-run R t td` (fuel `fuel`), keeping all its leaves when `keep`
-holds. -/
-def gapJob (R t td fuel top : Nat) (keep : Bool) (j : Job) : JobGap :=
+/-- The walk of the job `j` of `u2-run R t td` (fuel `fuel`), with its data leaves diagnosed
+(`diagRecs`, probed if `probe`), keeping all its leaves when `keep` holds. -/
+def gapJob (R t td fuel top : Nat) (keep probe : Bool) (j : Job) : JobGap :=
   let a := jobAcc R t td fuel j
+  let (recs, groups) := diagRecs j.depth probe a.recs
+  let a := { a with recs }
   let byKind := a.recs.foldl (init := Array.replicate kinds.length (0, 0)) fun k r =>
     k.modify r.kind.idx fun (n, w) => (n + 1, w + r.width)
   let byBits := a.recs.foldl (init := #[]) fun k r => addAt k r.bits (1, r.width)
@@ -200,7 +477,8 @@ def gapJob (R t td fuel top : Nat) (keep : Bool) (j : Job) : JobGap :=
   let wide := a.progs.filter (·.2.1 > 0)
   let progs := (wide.qsort fun x y => x.2.1 > y.2.1).extract 0 top
   let progsByLen := wide.foldl (init := #[]) fun k (p, w, _) => addAt k p.length (1, w)
-  { recs := if keep then a.recs else #[], top := top', topRel, progs, progsByLen, byKind, byBits,
+  { groups := groups.toArray, recs := if keep then a.recs else #[], top := top', topRel, progs,
+    progsByLen, byKind, byBits,
     byPrefix, tally := a.tally, neg := a.neg }
 
 /-- The text of the symbols `p`, first first. -/
@@ -234,14 +512,70 @@ def modeKey : Mode → String
 
 /-- The columns of the TSV. -/
 def tsvHeader : String :=
-  "kind\twidth\tlo\thi\tbits_left\tdata\ttext\tmode\tregs\tpot\tlower\tstop"
+  "\t".intercalate (["kind", "width", "lo", "hi", "bits_left", "data", "text", "mode", "regs",
+    "pot", "lower", "stop", "pc", "regvals"] ++ diagHeader)
 
-/-- The TSV line of a leaf. -/
+/-- The TSV line of a leaf, with `-` in the columns of the diagnosis where it has none. -/
 def Rec.tsv (r : Rec) : String :=
-  s!"{r.kind.tag}\t{r.width}\t{r.lo}\t{r.hi}\t{r.bits}\t{dataOf r.rdata}\t{textOf r.rpath}\t{modeKey r.mode}\t{r.nregs}\t{r.perUnit.2}\t{r.perUnit.1}\t{r.stop}"
+  let site := match r.site with
+    | some (_, c) => s!"{c.pc}\t{regsText c.regs.toList}"
+    | none => "-\t-"
+  let diag := match r.diag with
+    | some d => d.tsv (d.charge == r.perUnit)
+    | none => "\t".intercalate (diagHeader.map fun _ => "-")
+  s!"{r.kind.tag}\t{r.width}\t{r.lo}\t{r.hi}\t{r.bits}\t{dataOf r.rdata}\t{textOf r.rpath}\t{modeKey r.mode}\t{r.nregs}\t{r.perUnit.2}\t{r.perUnit.1}\t{r.stop}\t{site}\t{diag}"
+
+/-- The cause of a leaf, `-` if it has no diagnosis. -/
+def Rec.causeTag (r : Rec) : String := (r.diag.map (·.cause.tag)).getD "-"
+
+/-- The report of `u2-gap` on the data leaves by cause, from their groups by program and
+configuration `gs`, with `total` the width of all leaves and `dataW` that of the data leaves; it
+tells whether the causes' widths sum to `dataW`. -/
+def diagReport (R top : Nat) (total : Nat) (gs : Std.HashMap SiteKey Group) (dataW : Nat) :
+    IO Bool := do
+  let gs := gs.toArray
+  let share (w : Nat) := pct w.toFloat total.toFloat
+  let wd (w : Nat) := s!"{pad 10 (fmtF (u w) 2)} {pad 15 (toString w)}"
+  let wu := s!"width (units 2^-{R}, then 2^-{R} / {potD})"
+  let byCause := gs.foldl (init := Array.replicate causes.length (0, 0, 0)) fun a (_, g) =>
+    a.modify g.diag.cause.idx fun (c, n, w) => (c + 1, n + g.leaves, w + g.width)
+  let sumW := byCause.foldl (· + ·.2.2) 0
+  IO.println s!"data leaves by cause (the first that holds at the leaf's configuration, for the charger of u2-run from there): configurations, leaves, {wu}, share of the data leaves, share of the gap"
+  for c in causes do
+    let (k, n, w) := byCause[c.idx]!
+    if k > 0 then
+      IO.println s!"  {pad 11 c.tag} {pad 7 (toString k)} {pad 9 (toString n)} {wd w} {pad 7 (pct w.toFloat sumW.toFloat)} {pad 7 (share w)}"
+  let ok := sumW == dataW
+  IO.println s!"check: the causes' widths {if ok then "sum to" else "DO NOT sum to"} the width of the data leaves, {dataW}"
+  let byProg := gs.foldl (init := ({} : Std.HashMap (List Nat × Nat) (Nat × Nat × Nat)))
+    fun m ((rp, _, _), g) =>
+      let k := (rp, g.diag.cause.idx)
+      let (c, n, w) := m.getD k (0, 0, 0)
+      m.insert k (c + 1, n + g.leaves, w + g.width)
+  let progs := byProg.toArray.qsort fun x y => x.2.2.2 > y.2.2.2
+  let k := min top 5
+  IO.println s!"the {k} programs per cause with the widest data leaves: {wu}, share of the gap, configurations, leaves, text"
+  for c in causes do
+    let ps := (progs.filter (·.1.2 == c.idx)).extract 0 k
+    if !ps.isEmpty then
+      IO.println s!"  {c.tag}"
+      for ((rp, _), (cs, n, w)) in ps do
+        IO.println s!"    {wd w} {pad 7 (share w)} {pad 6 (toString cs)} {pad 7 (toString n)}  {textOf rp}"
+  let tops := (gs.qsort fun x y => x.2.width > y.2.width).extract 0 top
+  let f (q : Nat × Nat) := s!"{fmtF (q.1.toFloat / potD.toFloat) 6}+{q.2 - q.1}"
+  let probes := if gs.all (·.2.diag.probes.isEmpty) then "" else
+    String.join (probeParams.map fun q =>
+      s!", the same at cap {q.cap}, budget {q.budget} and {q.loRounds} sweeps, sureCheck ungated")
+  IO.println s!"the {tops.size} of {gs.size} programs and configurations with the widest data leaves: {wu}, share of the gap, leaves, cause, nodes, unknown edges, nodes with a register ≥ cap, choices that may fail (ge/label/past), lo and hi converged, hiOk, sure, lower per unit + width per unit (units 1/{potD}){probes}, text, pc, registers"
+  for ((rp, pc, regs), g) in tops do
+    let d := g.diag
+    let pr := String.join (d.probes.map fun q => s!" {pad 12 (f q)}")
+    IO.println s!"  {wd g.width} {pad 7 (share g.width)} {pad 6 (toString g.leaves)} {pad 11 d.cause.tag} {pad 5 (toString d.nodes)} {pad 4 (toString d.unknown)} {pad 5 (toString d.geNodes)} {pad 8 s!"{d.failGe}/{d.failLabel}/{d.failPast}"} {bit d.loConv}{bit d.hiConv} {bit d.hiOk} {pad 6 d.sure.tag} {pad 12 (f d.charge)}{pr}  {textOf rp} pc {pc} [{regsText regs}]"
+  return ok
 
 /-- `u2-gap`: see the module docstring. -/
-def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : IO UInt32 := do
+def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) (probe : Bool) :
+    IO UInt32 := do
   let fuel := 1000
   let m : ChunkGen.ChunkCert := ⟨"", fuel, R, t, td, slices⟩
   let (some p, _) ← Run.obtainPlan m (← Run.openCache cache) false
@@ -252,7 +586,7 @@ def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : 
   (← IO.getStdout).flush
   let t0 ← IO.monoMsNow
   let keep := file != ""
-  let res := (parMap (fun j => gapJob R t td fuel top keep (freshJob j)) jobs).toArray
+  let res := (parMap (fun j => gapJob R t td fuel top keep probe (freshJob j)) jobs).toArray
   let tally := res.foldl (· + ·.tally) 0
   let byKind := res.foldl (init := Array.replicate kinds.length (0, 0)) fun k g =>
     (k.zip g.byKind).map fun ((n, w), (n', w')) => (n + n', w + w')
@@ -286,16 +620,21 @@ def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : 
     for (p, w) in ps.extract 0 top do
       IO.println s!"  {pad 10 (fmtF (u w) 1)} {pad 7 (pct w.toFloat total.toFloat)}  {textOf p.reverse}"
   let tops := (res.flatMap (·.top)).qsort fun x y => x.width > y.width
-  IO.println s!"the {top} widest leaves: width, share, kind, bits left, lo, hi (units 2^-{R}), text [data bits]"
+  IO.println s!"the {top} widest leaves: width, share, kind, cause, bits left, lo, hi (units 2^-{R}), text [data bits]"
   for r in tops.extract 0 top do
     let d := if r.rdata.isEmpty then "" else s!" [{dataOf r.rdata}]"
-    IO.println s!"  {pad 10 (fmtF (u r.width) 1)} {pad 6 (pct r.width.toFloat total.toFloat)} {pad 7 r.kind.tag} {pad 3 (toString r.bits)} {pad 10 (fmtF (u r.lo) 1)} {pad 10 (fmtF (u r.hi) 1)}  {textOf r.rpath}{d}"
+    IO.println s!"  {pad 10 (fmtF (u r.width) 1)} {pad 6 (pct r.width.toFloat total.toFloat)} {pad 7 r.kind.tag} {pad 11 r.causeTag} {pad 3 (toString r.bits)} {pad 10 (fmtF (u r.lo) 1)} {pad 10 (fmtF (u r.hi) 1)}  {textOf r.rpath}{d}"
   let rel := (res.flatMap (·.topRel)).qsort Rec.relGt
-  IO.println s!"the {top} data leaves widest for their weight 2^bits: width / weight (units 1/{potD}), lower / weight, upper / weight (units 1), width (units 2^-{R} / {potD}), kind, stop, bits left, text [data bits]"
+  IO.println s!"the {top} data leaves widest for their weight 2^bits: width / weight (units 1/{potD}), lower / weight, upper / weight (units 1), width (units 2^-{R} / {potD}), kind, stop, cause, bits left, text [data bits]"
   for r in rel.extract 0 top do
     let f (x : Nat) := fmtF (x.toFloat / potD.toFloat) 6
     let (l, h) := r.perUnit
-    IO.println s!"  {pad 10 (toString (h - l))} {pad 8 (f l)} {pad 8 (f h)} {pad 16 (toString r.width)} {pad 7 r.kind.tag} {pad 9 r.stop} {pad 3 (toString r.bits)}  {textOf r.rpath} [{dataOf r.rdata}]"
+    IO.println s!"  {pad 10 (toString (h - l))} {pad 8 (f l)} {pad 8 (f h)} {pad 16 (toString r.width)} {pad 7 r.kind.tag} {pad 9 r.stop} {pad 11 r.causeTag} {pad 3 (toString r.bits)}  {textOf r.rpath} [{dataOf r.rdata}]"
+  let okDiag ← diagReport R top total ((res.flatMap (·.groups)).foldl (init := {}) fun m (k, g) =>
+    match m[k]? with
+    | some g' => m.insert k { g' with leaves := g'.leaves + g.leaves, width := g'.width + g.width }
+    | none => m.insert k g)
+    (byKind.foldl (· + ·.2) 0 - byKind[Kind.text.idx]!.2 - byKind[Kind.undec.idx]!.2)
   let progs := (res.flatMap (·.progs)).qsort fun x y => x.2.1 > y.2.1
   let pw := progs.foldl (· + ·.2.1) 0
   IO.println s!"the {top} complete programs with the widest data leaves (of {fmtF (u pw) 1} / 2^{R} in data leaves and runs): width, share of the gap, leaves, text"
@@ -316,15 +655,16 @@ def gapCmd (R t td top : Nat) (file : String) (slices : Nat) (cache : String) : 
       for r in g.recs do h.putStrLn r.tsv
     h.flush
     IO.println s!"wrote {res.foldl (· + ·.recs.size) 0} leaves to {file}"
-  return if okRun && okSum then 0 else 1
+  return if okRun && okSum && okDiag then 0 else 1
 
 /-- The command of this module. -/
 def commands : List Command := [
   { names := ["u2-gap"]
     params := [req "R", opt "t" "R", opt "td" "0"]
     flags := [opt "slices" "0", opt "cache" Run.defaultCache .str, opt "top" "30",
-      opt "file" "" .str]
-    help := "the leaves of u2-run R t td (its frontier for --slices and --cache) by their width (their share of the gap), the --top ones, by kind and by program, optionally all as TSV to --file (untrusted)"
-    run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 5) (a.str 6) (a.nat 3) (a.str 4) }]
+      opt "file" "" .str, opt "probe" "no" .str]
+    help := "the leaves of u2-run R t td (its frontier for --slices and --cache) by their width (their share of the gap), the --top ones, by kind, by program and the data leaves by the cause of their width (--probe yes: also charged with larger caps and budgets), optionally all as TSV to --file (untrusted)"
+    run := fun a => gapCmd (a.nat 0) (a.nat 1) (a.nat 2) (a.nat 5) (a.str 6) (a.nat 3) (a.str 4)
+      (a.str 7 == "yes") }]
 
 end Chaitin.U2.Gap

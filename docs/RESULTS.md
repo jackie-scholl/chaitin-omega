@@ -374,14 +374,20 @@ not a result.
 * `omega u2-study R …` counts the events of the job value on the jobs of `u2-run R` and splits
   the gap and the work by kind; with `--extra`, it also measures how much of the open text charge
   is real halting mass (`Chaitin/U2/Study.lean`).
-* `omega u2-gap R [t] [td] [--slices k] [--cache DIR] [--top n] [--file F]` lists the leaves of the jobs
-  of `u2-run R t td` whose charges differ: the ones that make up the gap. It uses the same
-  frontier, from the same plan. It lists the widest, and the data leaves widest for their
-  weight, and groups them by kind, by bits left, by text prefix, by program and by program
-  length; with `--file`, it writes all of them as TSV, with the parser mode, the registers, the
-  charges per unit of weight and whether the leaf stopped at the threshold or at the depth. It
-  checks that their tally is the run's and that their widths add up to the gap
-  (`Chaitin/U2/Gap.lean`).
+* `omega u2-gap R [t] [td] [--slices k] [--cache DIR] [--top n] [--file F] [--probe yes]` lists the
+  leaves of the jobs of `u2-run R t td` whose charges differ: the ones that make up the gap. It
+  uses the same frontier, from the same plan. It lists the widest, and the data leaves widest for
+  their weight, and groups them by kind, by bits left, by text prefix, by program and by program
+  length. It diagnoses each data leaf by building the charger's graph again from its
+  configuration: the nodes, the edges past the budget, the choices that may fail and why, whether
+  the bounds converged and the upper check held, and how the check of halting with probability 1
+  went. It sums the data leaves by the first of these causes, and lists the widest programs per
+  cause and the widest programs and configurations; with `--probe yes`, it also charges them with
+  larger caps, budgets and sweeps. With `--file`, it writes all the leaves as TSV, with the parser
+  mode, the registers, the charges per unit of weight, whether the leaf stopped at the threshold
+  or at the depth, and the configuration and diagnosis of each data leaf. It checks that their
+  tally is the run's, that their widths add up to the gap and that the causes' widths add up to
+  those of the data leaves (`Chaitin/U2/Gap.lean`).
 * `omega u2-study-time R [--cfg C] [--every n] [--seed s]` times the jobs of `u2-run R` under
   `u2JobVal` (`--cfg jobval`, the default) or a `u2-compare` configuration, and their schedules on the
   hardware threads.

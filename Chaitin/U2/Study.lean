@@ -274,7 +274,7 @@ def sEv (env : Env) : Ev → SM Unit
   | .dnode .. => modify fun st => { st with dnodes := st.dnodes + 1, brentS := st.brentS + 1 }
   | .halt _ _ w => modify fun st => { st with w.halt := st.w.halt + w }
   | .dead .. => modify fun st => { st with dead := st.dead + 1 }
-  | .data c _ k lo hi => modify fun st =>
+  | .data c _ _ k lo hi => modify fun st =>
     match k with
     | .zero =>
       { st with data0 := st.data0 + 1, width0 := st.width0 + (hi - lo) }.dataLeaf 1 lo hi
