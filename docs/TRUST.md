@@ -89,11 +89,12 @@ code: a line's check only catches damage. Facts of one cell that do not intersec
 producer was unsound; they are reported and left out, and `u2-store-purge` drops the facts of a
 code key.
 
-`u2-seal` is a proved-program run. From the store it reads only the partition's splits and the
-settings of each cell's deepest fact, not their values. It rebuilds the cells from the splits
-with the frontier code (`Partition.ofSplits`), recomputes every cell's value at its settings with
-the current code, and sums them with `sealOf`, which is `Partition.valueAt` of the assignment
-(`sealOf_eq`). So `Ω_U2_bounds_cells` proves the bounds it prints, whatever the store held, on the
+`u2-seal` is a proved-program run. From the store it reads only the partition's splits and cells
+and the settings of each cell's deepest fact, not their values. The partition of those splits and
+cells is checked in the proof: `sealOf` sums only if the cells cover the frontier of the splits
+with the current code (`Partition.Covers`, computed), and it recomputes every live cell's value at
+its settings with the current code, so its sum is `Partition.coverValueAt` of the assignment
+(`sealOf_eq`). So `Ω_U2_bounds_cover` proves the bounds it prints, whatever the store held, on the
 partition and the assignment file that it names.
 
 ## Chunked certificates: `u2_slice%` and `u2_total%`

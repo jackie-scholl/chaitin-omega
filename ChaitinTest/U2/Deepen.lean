@@ -7,7 +7,8 @@ a run gives bounds that tighten after every batch and end at the intersection of
 at every depth; a run stopped after some batches and resumed gives the same bounds without
 recomputing a cell; facts of another code are used and intersected; two processes on one store
 split the cells; and the seal is `Partition.valueAt` of the assignment it writes. Also the
-conventions that `cellsFormat` covers, pinned.
+conventions that `cellsFormat` covers, pinned (`ChaitinTest/U2/DeepenCover.lean` tests stores whose
+cells are not the frontier of their splits).
 -/
 
 namespace Chaitin.U2.DeepenTests
@@ -71,10 +72,10 @@ example (c : Cell) (st : Settings) (j : Job) (h : c.job st = some j) :
   | none => false
 #guard (parseAssignment "default R 1 t 1 td 0 fuel 9\ncell 1 R 2 t 2 td x fuel 9\n").isNone
 
-/-- The seal's glue, on a list of computed values: `sealOf` of each cell's value at its settings is
-`Partition.valueAt`. -/
+/-- The seal's glue, on a list of computed values: `sealOf` of each live cell's value at its
+settings is `Partition.coverValueAt`. -/
 example (P : Partition) (A : Assignment) :
-    sealOf P (P.cells.map fun c => c.val (A c)) = P.valueAt A :=
+    sealOf P (P.live.map fun c => c.val (A c)) = P.coverValueAt A :=
   sealOf_eq (by simp) fun i _ _ => by simp
 
 /-! ### Runs -/
@@ -143,6 +144,7 @@ run_cmd do
       | throw (IO.userError s!"the assignment {sd.file} does not read back")
     let A := assignmentOf m dflt
     unless dflt == at32 && P.cells.map A == sd.settings && sd.value == P.valueAt A &&
+        sd.value == P.coverValueAt A &&
         sd.stored == r.value && sd.partition == "u2Partition 1000 32 32 0 32" &&
         sd.hash == Store.checkOf (assignmentText dflt (P.cells.map fun c => (c, A c))) do
       throw (IO.userError s!"the seal gives {repr sd.value}")
