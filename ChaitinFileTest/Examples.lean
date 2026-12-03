@@ -5,7 +5,7 @@ import Chaitin.U2.Asm
 /-!
 # The example programs assemble
 
-Every `.u2a` file in `examples/u2/` must assemble (`Chaitin.U2.Asm.assemble`). The three examples
+Every `.u2a` file in `examples/u2/` must assemble (`Chaitin.U2.Asm.assemble`). The four examples
 there also have their text and length in bits pinned (derived by hand from their sources), and
 halt on their data. The library `ChaitinExamples` depends on `examples/`, so a change to an example
 reruns this check.
@@ -19,7 +19,8 @@ open Lean Chaitin.U2 Chaitin.U2.Asm
 def pinned : List (String × String × Nat) := [
   ("until-one.u2a", "!a=a,0,a%", 39),
   ("equal-bits.u2a", "!a!b&c,101=a,b,c!a%", 78),
-  ("count.u2a", "&a,11&b,110&c,11=d,a,b+d,1=d,d,c%", 132)]
+  ("count.u2a", "&a,11&b,110&c,11=d,a,b+d,1=d,d,c%", 132),
+  ("sum.u2a", "&a,0&b,0&c,100&d,1000=b,100,d+b,1+a,b=a,a,c%", 176)]
 
 run_cmd do
   let dir := (← Chaitin.Cli.repoRoot (← getFileName)) / "examples" / "u2"

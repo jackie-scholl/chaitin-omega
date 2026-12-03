@@ -245,6 +245,20 @@ def s5 : Session := match Asm.assemble src with
 -- `!a` reads 1, `a ≠ 0` goes on to `%`: halt after 3 steps.
 #guard s5.cont.1.final == some .halt && s5.cont.1.steps == 3
 
+/-! A source with a named label: `end` is label 1, so `@end` is the constant `1`. The listing gets
+a name column, 4 wide (`name`, `end:`), before the instruction. -/
+
+def sNamed : Session := match Asm.assemble "&a,@end\nend: %\n" with
+  | .ok a => Session.ofAssembled a 10000
+  | .error _ => s1
+
+#guard sNamed.names == #["", "end:"]
+#guard sNamed.listing == "   label  name  instruction  source\n" ++
+  ">      0" ++ sp 8 ++ "&a,1" ++ sp 9 ++ "line 1: &a,@end\n" ++
+  "       1  end:  %" ++ sp 12 ++ "line 2: end: %"
+-- Without names there is no name column, as in `s5`.
+#guard s5.names == #[]
+
 /-! ## Reloading a source
 
 `s5` after 2 steps (at `%`, label 2, `a = 1`), with breakpoints at labels 0 and 2. -/

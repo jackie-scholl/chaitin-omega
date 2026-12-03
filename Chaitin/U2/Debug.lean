@@ -116,6 +116,8 @@ structure Session where
   breaks : List Nat
   /-- The last nonempty command, which an empty line repeats. -/
   last : String
+  /-- The names of each label (`loop:`), `""` for none, when the source names any. -/
+  names : Array String := #[]
 
 /-- The source of a label: `line N: …`, its lines joined by ` / ` and trimmed. -/
 def labelSource (l : Asm.Label) : String :=
@@ -137,7 +139,10 @@ def Session.ofProgram (P : Program) (d : List Bool) (fuel : Nat) : Session :=
 
 /-- A session for an assembled source. -/
 def Session.ofAssembled (a : Assembled) (fuel : Nat) : Session :=
-  Session.mk' a.program a.data fuel (a.labels.map (·.text)) (a.labels.map (some ∘ labelSource))
+  let s := Session.mk' a.program a.data fuel (a.labels.map (·.text))
+    (a.labels.map (some ∘ labelSource))
+  if a.labels.any (!·.names.isEmpty) then { s with names := a.labels.map (Asm.nameCol ·.names) }
+  else s
 
 /-- Back at the start of the run, keeping the breakpoints. -/
 def Session.restart (s : Session) : Session :=
@@ -238,13 +243,16 @@ def Session.traceLine (s : Session) : String :=
 per label. -/
 def Session.listingLines (s : Session) : List String :=
   let w := s.textWidth
+  let nw := s.names.foldl (fun m n => max m n.length) 4
+  let nameCell (n : String) : String := if s.names.isEmpty then "" else padR nw n ++ "  "
   let rows := (List.range s.prog.body.size).map fun i =>
     let m := (if i == s.cur.pc then ">" else " ") ++ (if s.breaks.contains i then "*" else " ")
     let ins := match s.sources[i]? with
       | some (some l) => padR w (s.textAt i) ++ "  " ++ l
       | _ => s.textAt i
-    s!"{m} {padL 5 (toString i)}  {ins}"
-  let head := if s.sources.any Option.isSome then s!"   label  {padR w "instruction"}  source"
+    s!"{m} {padL 5 (toString i)}  {nameCell (s.names.getD i "")}{ins}"
+  let head := if s.sources.any Option.isSome then
+      s!"   label  {nameCell "name"}{padR w "instruction"}  source"
     else "   label  instruction"
   head :: rows
 
