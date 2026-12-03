@@ -206,33 +206,41 @@ structure View where
   /-- The facts of keys outside the partition, ignored. -/
   unknown : Nat := 0
 
-/-- The view `v` with the lines appended to the store's logs since it was read. When the purged
-codes changed, every log is read again from its start. A log rewritten by a compaction is read
-again; its facts are the same, so only the counts of facts change. -/
-def View.refresh (v : View) (s : Store.Store) (warn : Bool := true) : IO View := do
+/-- The view `v` with the facts `fs` of the store `s`, but those of purged codes and of keys
+outside the partition, which it counts. -/
+def View.add (v : View) (s : Store.Store) (fs : Array Store.Fact) : View := Id.run do
+  let mut ok := #[]
+  let mut np := 0
+  let mut nu := 0
+  for f in fs do
+    if v.purged.contains f.code then np := np + 1
+    else if s.keys.contains f.key then ok := ok.push f
+    else nu := nu + 1
+  return { v with
+    best := Store.intersectAll v.best ok
+    deepest := Store.deepestAll v.deepest ok
+    facts := v.facts + ok.size
+    byDepth := ok.foldl (fun m f => m.insert f.R (m.getD f.R 0 + 1)) v.byDepth
+    byCode := ok.foldl (fun m f => m.insert f.code (m.getD f.code 0 + 1)) v.byCode
+    purgedFacts := v.purgedFacts + np
+    unknown := v.unknown + nu }
+
+/-- The view `v` with the lines appended to the store's logs since it was read, but the log
+`own`, whose facts the caller adds (`View.add`) as it appends them. When the purged codes
+changed, every log is read again from its start (the facts of `own` then too). A log rewritten by
+a compaction is read again; its facts are the same, so only the counts of facts change. -/
+def View.refresh (v : View) (s : Store.Store) (warn : Bool := true)
+    (own : Option System.FilePath := none) : IO View := do
   let purged ← s.purgedCodes
   let same := purged.size == v.purged.size && purged.toList.all v.purged.contains
   let mut v := if same then v else { purged }
   let mut torn := 0
   for p in ← s.logs do
+    if same && own == some p then continue
     let (r, k) ← s.readLogFrom p (v.read.getD p.toString 0) warn
-    let mut fs := #[]
-    let mut np := 0
-    let mut nu := 0
-    for f in r.facts do
-      if v.purged.contains f.code then np := np + 1
-      else if s.keys.contains f.key then fs := fs.push f
-      else nu := nu + 1
-    v := { v with
-      best := Store.intersectAll v.best fs
-      deepest := Store.deepestAll v.deepest fs
+    v := { v.add s r.facts with
       read := v.read.insert p.toString k
-      facts := v.facts + fs.size
-      byDepth := fs.foldl (fun m f => m.insert f.R (m.getD f.R 0 + 1)) v.byDepth
-      byCode := fs.foldl (fun m f => m.insert f.code (m.getD f.code 0 + 1)) v.byCode
-      damaged := v.damaged + r.damaged
-      purgedFacts := v.purgedFacts + np
-      unknown := v.unknown + nu }
+      damaged := v.damaged + r.damaged }
     if r.torn then torn := torn + 1
   return { v with torn }
 
@@ -295,11 +303,56 @@ def claimCell (s : Store.Store) (key : String) (now : Nat) : IO Bool := do
     s.release key
   s.tryClaim key
 
-/-- Runs `act` holding the claims `files`, rewriting them every `cl.beatMs`, and then releases
-them. -/
-def withClaims {α : Type} (files : Array System.FilePath) (cl : Claims) (act : IO α) : IO α := do
-  let stop ← IO.mkRef false
-  let task ← IO.asTask (prio := .dedicated) do
+/-- A cell to compute: its index in the partition, the depth, the batch and the estimated
+nanoseconds. -/
+structure Item where
+  /-- The index of the cell. -/
+  i : Nat
+  /-- The depth. -/
+  d : Nat
+  /-- The batch. -/
+  batch : Nat
+  /-- The estimated nanoseconds. -/
+  est : Float
+  /-- The cell. -/
+  cell : Cell
+  /-- The settings of its value. -/
+  st : Settings
+
+/-- A computed cell: its item, the nanoseconds it took and its value. -/
+structure Done where
+  /-- The item. -/
+  item : Item
+  /-- The nanoseconds. -/
+  ns : Nat
+  /-- The value, `Cell.val item.cell item.st`. -/
+  val : CellVal
+
+/-- `n` worker threads: each takes the next item of `queue`, computes its value (`Cell.val`) and
+pushes it to `results`, until `stop` is set and the queue is empty. -/
+def startWorkers (n : Nat) (queue : IO.Ref (List Item)) (results : IO.Ref (Array Done))
+    (stop : IO.Ref Bool) : IO (Array (Task (Except IO.Error Unit))) :=
+  (Array.range n).mapM fun _ => IO.asTask (prio := .dedicated) do
+    repeat
+      let next ← queue.modifyGet fun
+        | [] => (none, [])
+        | x :: r => (some x, r)
+      match next with
+      | some it =>
+        let t0 ← IO.monoNanosNow
+        let v := it.cell.val it.st
+        discard <| forceIO (fun x => decide (x.lo ≤ x.hi)) v
+        let t1 ← IO.monoNanosNow
+        results.modify (·.push { item := it, ns := t1 - t0, val := v })
+      | none =>
+        if ← stop.get then break
+        IO.sleep 5
+
+/-- A task that rewrites each claim file in `held` every `cl.beatMs`, until `stop` is set. It opens
+a claim without creating it, so that it never brings back a released one. -/
+def startHeldBeat (held : IO.Ref (Std.HashSet String)) (cl : Claims) (stop : IO.Ref Bool) :
+    IO (Task (Except IO.Error Unit)) :=
+  IO.asTask (prio := .dedicated) do
     let mut n := 0
     let mut last ← IO.monoMsNow
     repeat
@@ -308,12 +361,12 @@ def withClaims {α : Type} (files : Array System.FilePath) (cl : Claims) (act : 
       if (← IO.monoMsNow) - last ≥ cl.beatMs then
         n := n + 1
         last ← IO.monoMsNow
-        for q in files do
-          try IO.FS.writeFile q (← claimText n) catch _ => pure ()
-  try act finally
-    stop.set true
-    discard <| IO.wait task
-    for q in files do release q
+        for q in ← held.get do
+          try
+            let h ← IO.FS.Handle.mk q .readWrite
+            h.putStr (← claimText n)
+            h.flush
+          catch _ => pure ()
 
 /-! ### `u2-deepen` -/
 
@@ -413,109 +466,150 @@ def deepen (cfg : Config) : IO Report := do
       IO.println msg
       (← IO.getStdout).flush
   say s!"the store {s.dir}: {cells.size} cells of u2Partition {o.fuel} {o.R0} {o.R0} 0 {o.share} (partition {s.part.id}); depths {o.R0}, {o.R0 + cfg.step}, … to {(cfg.to.map toString).getD "none"}, on {threads} threads, code {cfg.code}"
+  let budget := threads.toFloat * cfg.batchMs.toFloat * 1e6
+  let unknown := budget / (4 * threads).toFloat
   s.withLog fun log => do
-    let mut v ← View.refresh {} s cfg.verbose
-    if v.facts > 0 then
-      let (bd, nf) := byDepth v P.cells
-      say s!"resuming: {v.facts} facts in the store; cells at each depth: {depthText bd nf}"
-    let mut statuses : Array Status := #[]
-    let mut measured : Std.HashMap String (Nat × Nat) := {}
-    let mut costs : Std.HashMap Nat DepthCost := {}
-    let mut nb := 0
-    let mut computed := 0
-    let mut told := false
-    let mut done := false
-    repeat
-      if cfg.batches.any (nb ≥ ·) then break
-      if let some sec := cfg.seconds then
-        if nb > 0 && (← IO.monoMsNow) ≥ t0 + 1000 * sec then break
-      -- The candidates, with their depths and estimated nanoseconds.
-      let mean (d : Nat) : Option Float :=
-        (costs[d]?).bind fun c => if c.cells == 0 then none else some (c.ns.toFloat / c.cells.toFloat)
-      let grow (k : Nat) : Float := Float.pow costGrowth (k.toFloat / 4)
-      let est (c : Cell) (d : Nat) : Option Float :=
-        match measured[c.key]? with
-        | some (r, ns) => some (ns.toFloat * grow (d - r))
-        | none => (mean d).orElse fun _ => (mean (d - cfg.step)).map (· * grow cfg.step)
-      let mut cands : Array (Nat × Nat × Option Float) := #[]
-      for h : i in [0:cells.size] do
-        let d := nextDepth o.R0 cfg.step (v.depth? cells[i])
-        if cfg.to.all (d ≤ ·) && !v.exact cells[i] then cands := cands.push (i, d, est cells[i] d)
-      if cands.isEmpty then
-        done := true
-        break
-      let sorted := cands.qsort fun (i, d, e) (j, d', e') =>
-        d < d' || (d == d' && (e.getD 0 > e'.getD 0 ||
-          (e.getD 0 == e'.getD 0 && (weights[i]! > weights[j]! ||
-            (weights[i]! == weights[j]! && i < j)))))
-      -- Claim a batch: about `batchMs` of work per thread.
-      let budget := threads.toFloat * cfg.batchMs.toFloat * 1e6
-      let unknown := budget / (4 * threads).toFloat
-      let now ← Store.fsNowMs s.dir
-      let mut acc : Float := 0
-      let mut claimed : Array (Nat × Nat) := #[]
-      for (i, d, e) in sorted do
-        if acc ≥ budget then break
-        if ← claimCell s (claimKey d cells[i]!) now then
-          claimed := claimed.push (i, d)
-          acc := acc + e.getD unknown
-      if claimed.isEmpty then
-        unless told do
-          say s!"waiting for {sorted.size} cells that other processes claimed"
-          told := true
-        IO.sleep cfg.cl.pollMs.toUInt32
-        v ← v.refresh s cfg.verbose
-        continue
-      told := false
-      -- Read again: another process may have stored some of them and released its claims.
-      v ← v.refresh s cfg.verbose
-      let mut batch : Array (Nat × Nat) := #[]
-      for (i, d) in claimed do
-        if (v.depth? cells[i]!).all (· < d) then batch := batch.push (i, d)
-        else s.release (claimKey d cells[i]!)
-      if batch.isEmpty then continue
-      let files := batch.map fun (i, d) => s.claimFile (claimKey d cells[i]!)
-      let items := batch.map fun (i, d) => (cells[i]!, settingsAt o.fuel d)
-      let tb ← IO.monoMsNow
-      let vals ← withClaims files cfg.cl do
-        let far := tb + 1000000000000
-        let (out, _) ← pool threads items (fun (c, st) => c.val st) (fun x => decide (x.lo ≤ x.hi))
-          far far
-        let some vals := out.mapM id | throw (IO.userError "a cell of the batch was not computed")
-        log.append ((items.zip vals).toList.map fun ((c, st), (_, x)) => factOf c st x cfg.code)
-        pure vals
-      let wall := (← IO.monoMsNow) - tb
-      let mut cpu := 0
-      for ((i, d), (ns, _)) in batch.zip vals do
-        measured := measured.insert cells[i]!.key (d, ns)
-        costs := costs.insert d ((costs.getD d {}).add cells[i]!.key ns)
-        cpu := cpu + ns
-      computed := computed + batch.size
-      nb := nb + 1
-      v ← v.refresh s cfg.verbose
-      let (bd, nf) := byDepth v P.cells
-      let depths := ((Std.HashSet.ofArray (batch.map (·.2))).toArray.qsort (· < ·)).toList
-      let value := P.value v.val
-      let ms := (← IO.monoMsNow) - t0
-      let st : Status :=
-        { batch := nb, ms, cells := batch.size, depths, byDepth := bd, missing := nf,
-          exact := (P.cells.filter v.exact).length, value }
-      statuses := statuses.push st
-      say s!"batch {nb} at {fmtF (st.ms.toFloat / 1000) 1} s: {batch.size} cells at depth {", ".intercalate (depths.map toString)} in {fmtF (wall.toFloat / 1000) 1} s ({fmtF (cpu.toFloat / 1e9) 1} s of CPU); cells at each depth: {depthText bd nf}, {st.exact} of them exact"
-      if let some x := value then
-        for l in valueLines x do say s!"  {l}"
-      say s!"  untrusted: facts from the store {s.dir}"
-    let bad := v.inconsistent
-    unless bad.isEmpty do
-      IO.eprintln s!"error: the facts of {bad.size} cells do not intersect, so a producer is unsound (`u2-store-status` lists them): their values are left out"
-    let byCost := (costs.toArray.qsort (·.1 < ·.1)).toList
-    for (d, c) in byCost do
-      say s!"depth {d}: {c.cells} cells computed here, {fmtF (c.ns.toFloat / 1e9) 1} s of CPU; the largest, {c.maxKey}, {fmtF (c.maxNs.toFloat / 1e9) 2} s ({pct c.maxNs.toFloat c.ns.toFloat} of the depth's CPU)"
-    if done then
-      say s!"every cell has a fact at depth {(cfg.to.map toString).getD "none"}"
-    else
-      say s!"stopped after {nb} batches: rerun to resume"
-    return { done, statuses, computed, costs := byCost, value := P.value v.val }
+    let queue ← IO.mkRef ([] : List Item)
+    let results ← IO.mkRef (#[] : Array Done)
+    let stop ← IO.mkRef false
+    let held ← IO.mkRef ({} : Std.HashSet String)
+    let workers ← startWorkers threads queue results stop
+    let beat ← startHeldBeat held cfg.cl stop
+    try
+      let mut v ← View.refresh {} s cfg.verbose log.path
+      if v.facts > 0 then
+        let (bd, nf) := byDepth v P.cells
+        say s!"resuming: {v.facts} facts in the store; cells at each depth: {depthText bd nf}"
+      let mut statuses : Array Status := #[]
+      let mut measured : Std.HashMap String (Nat × Nat) := {}
+      let mut costs : Std.HashMap Nat DepthCost := {}
+      -- The batches claimed and not finished: their cells left, cells, depths, nanoseconds and
+      -- start (ms).
+      let mut open_ : Std.HashMap Nat (Nat × Nat × List Nat × Nat × Nat) := {}
+      let mut pending : Std.HashSet (Nat × Nat) := {}
+      let mut nb := 0
+      let mut computed := 0
+      let mut told := false
+      let mut done := false
+      let mut claiming := true
+      let mut nextTry := 0
+      repeat
+        -- Store what the workers computed, and release its claims.
+        let res ← results.modifyGet fun r => (r, #[])
+        if !res.isEmpty then
+          let fs := res.map fun r => factOf r.item.cell r.item.st r.val cfg.code
+          log.append fs.toList
+          v := v.add s fs
+          for r in res do
+            let q := s.claimFile (claimKey r.item.d r.item.cell)
+            held.modify (·.erase q.toString)
+            release q
+            pending := pending.erase (r.item.i, r.item.d)
+            measured := measured.insert r.item.cell.key (r.item.d, r.ns)
+            costs := costs.insert r.item.d ((costs.getD r.item.d {}).add r.item.cell.key r.ns)
+            if let some (n, k, ds, ns, t) := open_[r.item.batch]? then
+              open_ := open_.insert r.item.batch (n - 1, k, ds, ns + r.ns, t)
+          computed := computed + res.size
+          -- Print the bounds after each batch that is done.
+          let fin := ((open_.toArray.filter fun (_, (n, _)) => n == 0).qsort (·.1 < ·.1))
+          unless fin.isEmpty do
+            v ← v.refresh s cfg.verbose log.path
+            let (bd, nf) := byDepth v P.cells
+            let value := P.value v.val
+            let ms := (← IO.monoMsNow) - t0
+            let exact := (P.cells.filter v.exact).length
+            for (b, (_, k, ds, ns, tb)) in fin do
+              open_ := open_.erase b
+              let st : Status :=
+                { batch := b, ms, cells := k, depths := ds, byDepth := bd, missing := nf, exact, value }
+              statuses := statuses.push st
+              say s!"batch {b} at {fmtF (ms.toFloat / 1000) 1} s: {k} cells at depth {", ".intercalate (ds.map toString)} in {fmtF ((t0 + ms - tb).toFloat / 1000) 1} s ({fmtF (ns.toFloat / 1e9) 1} s of CPU); cells at each depth: {depthText bd nf}, {exact} of them exact"
+            if let some x := value then
+              for l in valueLines x do say s!"  {l}"
+            say s!"  untrusted: facts from the store {s.dir}"
+        if claiming then
+          if cfg.batches.any (nb ≥ ·) then claiming := false
+          else if let some sec := cfg.seconds then
+            if nb > 0 && (← IO.monoMsNow) ≥ t0 + 1000 * sec then claiming := false
+        -- Claim a batch once the cells waiting for a thread are less than half a batch of work.
+        let now ← IO.monoMsNow
+        let queued := (← queue.get).foldl (fun a it => a + it.est) 0
+        if claiming && now ≥ nextTry && queued < budget / 2 then
+          v ← v.refresh s cfg.verbose log.path
+          -- The candidates, with their depths and estimated nanoseconds.
+          let mean (d : Nat) : Option Float := (costs[d]?).bind fun c =>
+            if c.cells == 0 then none else some (c.ns.toFloat / c.cells.toFloat)
+          let grow (k : Nat) : Float := Float.pow costGrowth (k.toFloat / 4)
+          let est (c : Cell) (d : Nat) : Option Float :=
+            match measured[c.key]? with
+            | some (r, ns) => some (ns.toFloat * grow (d - r))
+            | none => (mean d).orElse fun _ => (mean (d - cfg.step)).map (· * grow cfg.step)
+          let mut cands : Array (Nat × Nat × Option Float) := #[]
+          for h : i in [0:cells.size] do
+            let d := nextDepth o.R0 cfg.step (v.depth? cells[i])
+            if cfg.to.all (d ≤ ·) && !v.exact cells[i] && !pending.contains (i, d) then
+              cands := cands.push (i, d, est cells[i] d)
+          if cands.isEmpty then
+            if pending.isEmpty then
+              done := true
+              claiming := false
+            else nextTry := now + 50
+          else
+            let sorted := cands.qsort fun (i, d, e) (j, d', e') =>
+              d < d' || (d == d' && (e.getD 0 > e'.getD 0 ||
+                (e.getD 0 == e'.getD 0 && (weights[i]! > weights[j]! ||
+                  (weights[i]! == weights[j]! && i < j)))))
+            -- Claim about `batchMs` of work per thread.
+            let fsNow ← Store.fsNowMs s.dir
+            let mut acc : Float := 0
+            let mut claimed : Array (Nat × Nat × Float) := #[]
+            for (i, d, e) in sorted do
+              if acc ≥ budget then break
+              if ← claimCell s (claimKey d cells[i]!) fsNow then
+                claimed := claimed.push (i, d, e.getD unknown)
+                acc := acc + e.getD unknown
+            if claimed.isEmpty then
+              if pending.isEmpty && !told then
+                say s!"waiting for {sorted.size} cells that other processes claimed"
+                told := true
+              nextTry := now + (if pending.isEmpty then cfg.cl.pollMs else 50)
+            else
+              told := false
+              -- Read again: another process may have stored some of them and released its claims.
+              v ← v.refresh s cfg.verbose log.path
+              let mut kept : Array (Nat × Nat × Float) := #[]
+              for (i, d, e) in claimed do
+                if (v.depth? cells[i]!).all (· < d) then kept := kept.push (i, d, e)
+                else release (s.claimFile (claimKey d cells[i]!))
+              unless kept.isEmpty do
+                nb := nb + 1
+                -- The most expensive first, whatever their depth, so that the batch ends evenly.
+                let items := (kept.qsort fun a b => a.2.2 > b.2.2).map fun (i, d, e) =>
+                  ({ i, d, batch := nb, est := e, cell := cells[i]!, st := settingsAt o.fuel d } : Item)
+                held.modify fun h => items.foldl (fun h it => h.insert (s.claimFile (claimKey it.d it.cell)).toString) h
+                pending := items.foldl (fun p it => p.insert (it.i, it.d)) pending
+                let ds := ((Std.HashSet.ofArray (items.map (·.d))).toArray.qsort (· < ·)).toList
+                open_ := open_.insert nb (items.size, items.size, ds, 0, ← IO.monoMsNow)
+                queue.modify (· ++ items.toList)
+        if !claiming && pending.isEmpty then break
+        IO.sleep 5
+      let bad := v.inconsistent
+      unless bad.isEmpty do
+        IO.eprintln s!"error: the facts of {bad.size} cells do not intersect, so a producer is unsound (`u2-store-status` lists them): their values are left out"
+      let byCost := (costs.toArray.qsort (·.1 < ·.1)).toList
+      for (d, c) in byCost do
+        say s!"depth {d}: {c.cells} cells computed here, {fmtF (c.ns.toFloat / 1e9) 1} s of CPU; the largest, {c.maxKey}, {fmtF (c.maxNs.toFloat / 1e9) 2} s ({pct c.maxNs.toFloat c.ns.toFloat} of the depth's CPU)"
+      if done then
+        say s!"every cell has a fact at depth {(cfg.to.map toString).getD "none"}"
+      else
+        say s!"stopped after {nb} batches: rerun to resume"
+      return { done, statuses, computed, costs := byCost, value := P.value v.val }
+    finally
+      queue.set []
+      stop.set true
+      for w in workers do discard <| IO.wait w
+      discard <| IO.wait beat
+      for q in ← held.get do release q
 
 /-- The number of `s`, or `none` for `"none"`; anything else is an error naming the option
 `flag`. -/
