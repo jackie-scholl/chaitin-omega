@@ -339,17 +339,39 @@ theorem loInv_sweepW {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW 
   | 0, _, _, h => h
   | n + 1, _, _, h => loInv_sweepW hW n _ _ (loInv_setW hW h n)
 
-theorem loInv_iterW {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w) :
-    ∀ n v, LoInv P G v → LoInv P G (G.loIterW w n v)
+theorem loInv_pass {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w)
+    (ord : Array Nat) (k : Nat) : ∀ m v ch, LoInv P G v → LoInv P G (G.loPass w ord k m v ch).1
+  | 0, _, _, h => h
+  | m + 1, _, _, h => loInv_pass hW ord k m _ _ (loInv_setW hW h _)
+
+theorem loInv_block {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w)
+    (ord : Array Nat) (k m : Nat) : ∀ n v, LoInv P G v → LoInv P G (G.loBlock w ord k m n v)
   | 0, _, h => h
   | n + 1, v, h => by
-    have hs := loInv_sweepW hW G.nodes.size v false h
-    simp only [DGraph.loIterW]
-    generalize G.loSweepW w G.nodes.size v false = r at hs ⊢
+    have hs := loInv_pass hW ord k m v false h
+    simp only [DGraph.loBlock]
+    generalize G.loPass w ord k m v false = r at hs ⊢
     obtain ⟨v', b⟩ := r
     cases b
     · exact hs
-    · exact loInv_iterW hW n v' hs
+    · exact loInv_block hW ord k m n v' hs
+
+theorem loInv_sccGo {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w)
+    (n N : Nat) : ∀ f r cnt nl st cs v, LoInv P G v → LoInv P G (G.sccGo w n N f r cnt nl st cs v)
+  | 0, _, _, _, _, _, _, h => h
+  | f + 1, r, cnt, nl, st, cs, v, h => by
+    have ih := loInv_sccGo hW n N f
+    simp only [DGraph.sccGo]
+    repeat' split
+    all_goals first
+      | exact h
+      | exact ih _ _ _ _ _ _ h
+      | exact ih _ _ _ _ _ _ (loInv_setW hW h _)
+      | exact ih _ _ _ _ _ _ (loInv_block hW _ _ _ _ _ h)
+
+theorem loInv_iterW {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w)
+    (n : Nat) (v : Array Nat) (h : LoInv P G v) : LoInv P G (G.loIterW w n v) :=
+  loInv_sccGo hW n _ _ _ _ _ _ _ v h
 
 theorem loInv_iter {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) (n : Nat)
     (v : Array Nat) (h : LoInv P G v) : LoInv P G (G.loIter n v) :=
