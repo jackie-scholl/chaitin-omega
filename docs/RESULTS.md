@@ -457,6 +457,14 @@ not a result.
   interval, with the undecided runs counted as halting for its upper end. Its `sampleLeaf` is the
   ground truth for the bounds that the data charger gives a data leaf of `u2-gap`
   (`Chaitin/U2/Sample.lean`).
+* `omega u2-table-profile R CELL [--fuel f] [--top n]` values one cell of a store (its key, as
+  `u2-store-status` and the facts logs write it) at the settings of `u2-deepen` at depth `R`, and
+  builds each data table its walk builds a second time to measure it: where the walk built it
+  (the lower potential `qOf` of a finished code, or the charger at a program's first read past the
+  data or outside its table), its nodes and whether they filled the budget, the sweeps of each
+  bound and whether the lower ones settled before `loRounds`, the time of the graph, the lower and
+  the upper phase, how many tables share a graph (what a cache of tables would save), and the
+  graphs of the most time (`Chaitin/U2/TableProfile.lean`).
 * `omega u2-study-time R [--cfg C] [--every n] [--seed s]` times the jobs of `u2-run R` under
   `u2JobVal` (`--cfg jobval`, the default) or a `u2-compare` configuration, and their schedules on the
   hardware threads.
