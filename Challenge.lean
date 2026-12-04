@@ -109,11 +109,11 @@ theorem Ω_U2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo, 
 `u2Bounds 1000 56 0 0`, with the raw literals that the elaboration of `Ω_U2_bounds 1000 56 0 0 _ _`
 leaves in the pair. -/
 axiom Ω_U2_bounds_56._native.native_decide.ax_1_1 :
-  decide (u2Bounds 1000 56 0 0 = (nat_lit 4521910968409030, nat_lit 4521910968410062)) = true
+  decide (u2Bounds 1000 56 0 0 = (nat_lit 4521910968409030, nat_lit 4521910968410052)) = true
 
 /-- Every word of at most 56 bits: the deepest certificate of the default build. -/
 theorem Ω_U2_bounds_56 :
-    (4521910968409030 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410062 / 2 ^ 56 := sorry
+    (4521910968409030 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410052 / 2 ^ 56 := sorry
 
 /-- A certificate checked by the kernel alone. -/
 theorem Ω_U2_bounds_plain_36 :
@@ -222,17 +222,17 @@ theorem Ω_U2_bounds_run_40 :
 bound of the call that `omega u2-run 60` prints, with a raw literal as above. -/
 axiom Ω_U2_bounds_run_60._native.native_decide.ax_1_1 :
   decide ((u2JobsFrom 1000 (u2Thresh 60 60) (u2Thresh 60 0) 60 (u2ChunkSplits 1000 60 60 0 32)
-    0).lo potD = nat_lit 72350575494543739) = true
+    0).lo potD = nat_lit 72350575494543738) = true
 
 /-- The statement of the second axiom that `native_decide` adds to `Ω_U2_bounds_run_60`: the upper
 bound of the same call. -/
 axiom Ω_U2_bounds_run_60._native.native_decide.ax_1_2 :
   decide ((u2JobsFrom 1000 (u2Thresh 60 60) (u2Thresh 60 0) 60 (u2ChunkSplits 1000 60 60 0 32)
-    0).hi potD = nat_lit 72350575494545356) = true
+    0).hi potD = nat_lit 72350575494545207) = true
 
 /-- The bounds of the call that `omega u2-run 60` prints. -/
 theorem Ω_U2_bounds_run_60 :
-    (72350575494543739 : ℝ≥0∞) / 2 ^ 60 ≤ Ω_U2 ∧ Ω_U2 ≤ 72350575494545356 / 2 ^ 60 := sorry
+    (72350575494543738 : ℝ≥0∞) / 2 ^ 60 ≤ Ω_U2 ∧ Ω_U2 ≤ 72350575494545207 / 2 ^ 60 := sorry
 
 /-- The first 49 bits of `Ω_U2`. -/
 theorem Ω_U2_pre_49 :
@@ -559,7 +559,7 @@ example :
     (4521910968409030 : ℝ≥0∞) / 2 ^ 56 ≤
         ∑' w : List Bool, (if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0) ∧
       ∑' w : List Bool, (if Halts w then (2⁻¹ : ℝ≥0∞) ^ w.length else 0) ≤
-        (4521910968410062 : ℝ≥0∞) / 2 ^ 56 :=
+        (4521910968410052 : ℝ≥0∞) / 2 ^ 56 :=
   Ω_U2_bounds_56
 
 /-- `Ω_U2_pre_44`: the first 44 bits of `Ω_U2`, bit `n` being `⌊2^{n+1} Ω_U2⌋ mod 2`. -/

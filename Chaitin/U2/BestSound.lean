@@ -191,7 +191,8 @@ structure Kit (α : Type) extends Parts α where
   potL_ok : Pot.LowerSound potL
 
 /-- The default kit at depth `R`: `u2Parts R` (`u2Dead`, `textCheck`, `dataBound` with one table
-per program and `sureCheck` (`u2ChargerAt R`), `u2EqPot`, `potLo`). -/
+per program and `sureCheck` (`u2ChargerAt R`), `u2EqPot`, `potLo`, with `exit` on, which
+`u2KitX` uses). -/
 def u2Kit (R : Nat) : Kit BTable where
   toParts := u2Parts R
   dead_ok := u2Dead_sound

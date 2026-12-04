@@ -14,13 +14,13 @@ namespace Chaitin.U2
 
 /-- Depth at most 44, text stopping below `2^{-44}` and data below `2^{-48}`. -/
 theorem Ω_U2_bounds_44_thresh :
-    (1103982170013 : ℝ≥0∞) / 2 ^ 44 ≤ Ω_U2 ∧ Ω_U2 ≤ (1103982170029 : ℝ≥0∞) / 2 ^ 44 :=
+    (1103982170013 : ℝ≥0∞) / 2 ^ 44 ≤ Ω_U2 ∧ Ω_U2 ≤ (1103982170028 : ℝ≥0∞) / 2 ^ 44 :=
   Ω_U2_bounds 1000 44 (2 ^ 32) (2 ^ 28) _ _ (by native_decide)
 
 /-- The bounds of `u2Bounds 1000 48 (2 ^ 34) (2 ^ 28)` from 5 jobs, split at the root and
 below `!`. -/
 theorem Ω_U2_bounds_48_jobs :
-    (17663714720250 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ (17663714720443 : ℝ≥0∞) / 2 ^ 48 :=
+    (17663714720250 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ (17663714720442 : ℝ≥0∞) / 2 ^ 48 :=
   Ω_U2_bounds_jobs (t := u2JobsFrom 1000 (2 ^ 34) (2 ^ 28) 48 [[], [12]] 0) rfl
     (by native_decide) (by native_decide)
 

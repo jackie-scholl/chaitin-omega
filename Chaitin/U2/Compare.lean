@@ -86,7 +86,7 @@ structure Variant where
   /-- `DGraph.relHi` only for programs whose text leaves at least this many bits (`0`: all). -/
   relSlack : Nat := Chaitin.U2.relSlack
   /-- Whether the upper charge of open text is scaled by `exitOf` of its finished code (`hiX`). -/
-  exit : Bool := false
+  exit : Bool := true
 
 /-- The named configurations: name, what it changes, and the change. -/
 def variants : List (String × String × (Variant → Variant)) := [
@@ -108,8 +108,8 @@ def variants : List (String × String × (Variant → Variant)) := [
   ("nosure", "no sureCheck: the charger chargerTable", fun c => { c with sure := none }),
   ("norelhi", "no DGraph.relHi: dataBound's upper bound without the nodes aDeadD proves dead (relhi=0)",
     fun c => { c with db.relTests := 0 }),
-  ("exithi", "open text charged pot times the bound exitOf on leaving the finished code (hiX)",
-    fun c => { c with exit := true })]
+  ("noexithi", "open text charged pot, not scaled by exitOf of its finished code (hiX)",
+    fun c => { c with exit := false })]
 
 /-- The knobs `key=value`. -/
 def knobs : List (String × String × (Variant → Nat → Variant)) := [

@@ -129,23 +129,21 @@ versions are the worklist search of `Chaitin/U2/ClosedSearch.lean`, generic over
 abstract configurations.
 
 The plain certificates are `Ω_U2_bounds_plain_20`, `_28`, `_36` and `Ω_U2_bounds_plain_28_dead`
-in `KernelPlain`, and `Ω_U2_bounds_plain_44` and `Ω_U2_bounds_plain_44_dead` in
-`ChaitinDeep`, all checked by the kernel. The check "dead" is `deadFrom`; the gap is in units of
-`2^{-r}`. Deeper plain certificates exist only at an archive tag ([`HISTORY.md`](HISTORY.md)).
+in `KernelPlain`, all checked by the kernel. The check "dead" is `deadFrom`; the gap is in units
+of `2^{-r}`. Deeper plain certificates exist only at archive tags and commits
+([`HISTORY.md`](HISTORY.md)).
 
 | depth | check | certificate | lower bound | upper bound | gap | precision | fixed bits |
 |---|---|---|---|---|---|---|---|
 | 20 | none | `Ω_U2_bounds_plain_20` | `65800/2^20` | `65858/2^20` | 58 | 14.14 | 13 |
 | 28 | none | `Ω_U2_bounds_plain_28` | `16845386/2^28` | `16845813/2^28` | 427 | 19.26 | 19 |
 | 36 | none | `Ω_U2_bounds_plain_36` | `4312430100/2^36` | `4312433510/2^36` | 3410 | 24.26 | 20 |
-| 44 | none | `Ω_U2_bounds_plain_44` | `1103982166984/2^44` | `1103982199914/2^44` | 32930 | 28.99 | 28 |
 | 28 | dead | `Ω_U2_bounds_plain_28_dead` | `16845386/2^28` | `16845813/2^28` | 427 | 19.26 | 19 |
-| 44 | dead | `Ω_U2_bounds_plain_44_dead` | `1103982166984/2^44` | `1103982197781/2^44` | 30797 | 29.09 | 29 |
 
 ### The combined explorer
 
 The combined explorer (`exploreText` in `Chaitin/U2/Best.lean`, sound by `Ω_U2_bounds` in
-`Chaitin/U2/BestSound.lean`) adds six bounds to the plain one. Each module's docstring explains
+`Chaitin/U2/BestSound.lean`) adds these bounds to the plain one. Each module's docstring explains
 its bound.
 
 * *A potential on open text* (`Chaitin/U2/Potential.lean`, `tailOf_le_pot`). A table with one
@@ -192,6 +190,12 @@ its bound.
   closed text is dead. The potential `u2EqPot` looks 3 symbols ahead there: it charges each child
   its own look-ahead, a child that closes the `=` nothing where the text check's `textDead` holds
   at the closed instruction, and takes the smaller of their sum and `u2Pot`.
+* *Leaving the finished code* (`exitOf` in `Chaitin/U2/LowPot.lean`, `exitOf_sound` in
+  `Chaitin/U2/ExitSound.lean`). A run of a program whose body starts with the finished code `B`
+  must reach a label of at least `|B|` before it can halt. Where the data-mode graph of `B %`
+  from its first read is closed (no illegal branch, no successor outside it), every such run
+  reaches that `%` first, so the halting mass below the open text is at most that of `B %`, the
+  upper end of `dataBound`'s table. The upper charge of open text is scaled by it (`hiX`).
 * *Runs that halt with probability 1* (`Chaitin/U2/SureHalt.lean`, `sureCheck_sound` in
   `Chaitin/U2/SureHaltSound.lean`). The lower iteration of `dataBound` rounds down, so where the
   halting mass is exactly 1, as for a program that reads until it gets a `1`, it stops one unit
@@ -224,8 +228,8 @@ Its certificates are in `Examples`, and `BestExamples` has two with thresholds a
 | 36 | `Ω_U2_bounds_36` | `4312430351/2^36` | `4312430353/2^36` | 2 | 35.00 | 31 |
 | 44 | `Ω_U2_bounds_44` | `1103982170021/2^44` | `1103982170030/2^44` | 9 | 40.83 | 40 |
 | 48 | `Ω_U2_bounds_48` | `17663714720347/2^48` | `17663714720430/2^48` | 83 | 41.62 | 40 |
-| 52 | `Ω_U2_bounds_52` | `282619435525562/2^52` | `282619435525665/2^52` | 103 | 45.31 | 42 |
-| 56 | `Ω_U2_bounds_56` | `4521910968409030/2^56` | `4521910968410062/2^56` | 1032 | 45.99 | 45 |
+| 52 | `Ω_U2_bounds_52` | `282619435525562/2^52` | `282619435525664/2^52` | 102 | 45.33 | 42 |
+| 56 | `Ω_U2_bounds_56` | `4521910968409030/2^56` | `4521910968410052/2^56` | 1022 | 46.00 | 45 |
 
 ### Fixed bits
 
@@ -276,7 +280,7 @@ The runs at depths 60 to 80, with the default settings (`t = R`, `td = 0`, fuel 
 
 | depth | lower bound | upper bound | gap | precision | fixed bits | record |
 |---|---|---|---|---|---|---|
-| 60 | `72350575494543739/2^60` | `72350575494545356/2^60` | 1617 | 49.34 | 49 | [`u2-run-60.txt`](runs/u2-run-60.txt) |
+| 60 | `72350575494543738/2^60` | `72350575494545207/2^60` | 1469 | 49.48 | 49 | [`u2-run-60.txt`](runs/u2-run-60.txt) |
 | 64 | `1157609207912708302/2^64` | `1157609207912714442/2^64` | 6140 | 51.42 | 49 | [`u2-run-64.txt`](runs/u2-run-64.txt) |
 | 68 | `18521747326603396028/2^68` | `18521747326603416027/2^68` | 19999 | 53.71 | 53 | [`u2-run-68.txt`](runs/u2-run-68.txt) |
 | 72 | `296347957225654443114/2^72` | `296347957225654514522/2^72` | 71408 | 55.88 | 54 | [`u2-run-72.txt`](runs/u2-run-72.txt) |
@@ -284,7 +288,8 @@ The runs at depths 60 to 80, with the default settings (`t = R`, `td = 0`, fuel 
 | 80 | `75865077049767550130681/2^80` | `75865077049767551104273/2^80` | 973592 | 60.11 | 58 | [`u2-run-80.txt`](runs/u2-run-80.txt) |
 
 These runs use the lower bounds on open text, inside `=` too, the upper bound inside `=` and
-`sureCheck`, but not yet the dead nodes of `DGraph.relHi`. The same depths without some of them, from older code, are in
+`sureCheck`, but not yet the dead nodes of `DGraph.relHi` or the bound `exitOf` on open text
+(the run at 60 does). The same depths without some of them, from older code, are in
 [`HISTORY.md`](HISTORY.md).
 
 Each record names the commit its `omega` was built from. CI does not rerun these: they are too
@@ -453,7 +458,8 @@ not a result.
   depth too deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
   `noeqclose` and `nosure` are the default without the upper bound inside `=` or `sureCheck`, and
   `noeqclose,nosure` the job value before both; `norelhi` is the default without the dead nodes
-  of `DGraph.relHi`, and `noeqfull` the default without `qOfN` inside `=`.
+  of `DGraph.relHi`, `noeqfull` the default without `qOfN` inside `=`, and `noexithi` the
+  default without `exitOf` on open text.
   `omega u2-compare-cell R CELL A B` values one cell under both.
 * `omega u2-hfrac L extra` measures how much of the mass of the complete texts of each length is
   real halting mass.

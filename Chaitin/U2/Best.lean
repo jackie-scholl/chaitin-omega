@@ -41,7 +41,8 @@ The explorers take their parts bundled (`Parts`: dead check, text check, charger
 potentials; `Chaitin.U2.Kit` adds their soundness). The
 default parts at depth `R` are `u2Parts R` (`u2Dead`, `textCheck`, `dataBound` with `dbAt R`, which
 tightens the upper bound where `aDeadD` proves graph nodes dead (`DGraph.relHi`),
-and `sureCheck` where the text leaves at least 32 bits (`u2ChargerAt R`), `u2EqPot`, `potLo`),
+and `sureCheck` where the text leaves at least 32 bits (`u2ChargerAt R`), `u2EqPot` scaled at
+open text by `exitOf` of its finished code (`hiX`, `Chaitin.U2.exitOf_sound`), `potLo`),
 the default tally `u2Tally`, and
 `u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of `Chaitin.U2.Jobs` with them, for chunked
 certificates.
@@ -311,13 +312,15 @@ def u2Pot : PState → Nat :=
 the text check's cap and budget. -/
 def u2EqPot : PState → Nat := eqPot (textDead textCap textBudget) u2Pot 3
 
-/-- The default parts at depth `R`: `u2Dead`, `textCheck`, `u2ChargerAt R`, `u2EqPot`, `potLo`. -/
+/-- The default parts at depth `R`: `u2Dead`, `textCheck`, `u2ChargerAt R`, `u2EqPot`, `potLo`,
+with open text's upper charge scaled by `exitOf` (`exit`). -/
 def u2Parts (R : Nat) : Parts BTable where
   dead := u2Dead
   chk := textCheck
   ch := u2ChargerAt R
   pot := u2EqPot
   potL := potLo
+  exit := true
 
 /-- The default tally: `u2TallyWith (u2Parts R)` with the bound inside `=` at the open leaves
 (`eqDefault`), with `qOf` cached and shared among siblings (`Chaitin.U2.exploreTextQ_sound`,

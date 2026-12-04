@@ -16,7 +16,5 @@ the fixed bits they give, checked by the kernel (`Certificates.KernelPlain`,
 print (`Certificates.Run40`, `Certificates.Run60`), the final interval of §6 of Calude &
 Dinneen (2007) (in `Certificates.Examples`), and Table 2 and the partial sums of §6
 (`Certificates.Paper`). The
-modules import none of each other, so that Lake checks them in parallel. The slow kernel-checked
-certificates in `Certificates/Deep/` are the library `ChaitinDeep`, outside the default build:
-`lake build ChaitinDeep`.
+modules import none of each other, so that Lake checks them in parallel.
 -/

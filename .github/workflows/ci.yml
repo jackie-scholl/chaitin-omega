@@ -50,15 +50,15 @@ jobs:
       # Replays each built module's declarations in the toolchain's kernel checker, one process
       # per module: `leanchecker` given two modules that import Mathlib segfaults. It reads each
       # argument as a module prefix, so a module that prefixes others (`Chaitin`, `Certificates`)
-      # would check them together and is left out. The modules of `ChaitinDeep` and
-      # `ChaitinChunks` are not built by default, so they are left out too. It is the slowest step,
-      # so it runs on pushes to `main` and on manual runs, not on pull requests.
+      # would check them together and is left out. The modules of `ChaitinChunks` are not built by
+      # default, so they are left out too. It is the slowest step, so it runs on pushes to `main`
+      # and on manual runs, not on pull requests.
       - name: leanchecker
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           git ls-files 'Chaitin/*.lean' 'Certificates/*.lean' 'ChaitinTest/*.lean' \
               'ChaitinFileTest/*.lean' Statements.lean \
-            | grep -v -e '^Certificates/Deep/' -e '^Certificates/Chunks/' \
+            | grep -v -e '^Certificates/Chunks/' \
             | sed -e 's/\.lean$//' -e 's|/|.|g' > modules.txt
           awk 'NR == FNR { all[$0]; next }
                { for (m in all) if (index(m, $0 ".") == 1) next; print }' \
