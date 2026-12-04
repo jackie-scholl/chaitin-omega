@@ -121,14 +121,13 @@ info: 'Chaitin.U2.paper_upper_bound' depends on axioms: [propext,
 info: 'Chaitin.U2.paper_lower_bound' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_1,
- Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_2]
+ Chaitin.U2.Ω_U2_bounds_48._native.native_decide.ax_1_1]
 ---
 info: 'Chaitin.U2.paper_bounds' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_1,
- Chaitin.U2.Ω_U2_bounds_run_60._native.native_decide.ax_1_2]
+ Chaitin.U2.Ω_U2_bounds_48._native.native_decide.ax_1_1,
+ Chaitin.U2.Ω_U2_bounds_56._native.native_decide.ax_1_1]
 ---
 info: 'Chaitin.U2.countU2_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
 ---

@@ -39,14 +39,14 @@ example : u2EqPot (stateOf "&a,b&b,c!c!d=e,f") = 0 ∧ u2Pot (stateOf "&a,b&b,c!
 
 example : u2EqPot (stateOf "!a&b,1") = u2Pot (stateOf "!a&b,1") := rfl
 
-example : u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0) = (68998885622, 68998885630) := by
+example : u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0) = (68998885623, 68998885630) := by
   native_decide
 
 example :
     let t := exploreTextS { u2Parts 40 with pot := u2Pot } 1000 slTable dbDefault eqDefault
       (u2Thresh 40 40) (u2Thresh 40 0) 40 ([], qOf dbDefault [])
       (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
-    (t.lo potD, t.hi potD) = (68998885622, 68998885642) := by
+    (t.lo potD, t.hi potD) = (68998885623, 68998885642) := by
   native_decide
 
 end Chaitin.U2.EqCloseTests

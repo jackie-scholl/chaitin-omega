@@ -787,8 +787,8 @@ structure EqLook where
   deriving Repr
 
 /-- The settings of the certificates: completions of up to 4 symbols, at the open leaves of upper
-charge at least `E / 8`. -/
-def eqDefault : EqLook := { depth := 4, min := 3 }
+charge at least `E / 8`, with `qOfN` on graphs of at most 200 nodes. -/
+def eqDefault : EqLook := { depth := 4, min := 3, full := true, fullBudget := 200 }
 
 /-- The lower charge of an open leaf with `n` bits left, upper charge `hi` and the threshold `E`:
 `potLoE` where `E ≤ 2^(n + min) · hi` (with `qOfN` where `full` and `E ≤ 2^(n + fullMin) · hi`),

@@ -174,7 +174,10 @@ its bound.
   `Chaitin/U2/EqLowSound.lean`). An open leaf inside `=` whose upper charge is at least `E / 8`
   is charged from below by its completions of up to 4 symbols (`eqDefault`): where the `=` is finished, the straight-line bound after it, with the
   halting mass of `B (=r,x,t) %` bounded by the lower iteration of `dataBound` on one graph per
-  finished code `B`, that of `B % %` (`eqGraph`), whose first `%` stands for the `=`.
+  finished code `B`, that of `B % %` (`eqGraph`), whose first `%` stands for the `=`. That graph
+  counts every run the `=` sends back into `B` as failing, so where the graph has such a jump
+  (`eqBack`) the bound also takes `dataBound` on the graph of `B (=r,x,t) %` itself, of at most
+  200 nodes (`qOfN`, `qOfN_qsound` in `Chaitin/U2/LowPotSound.lean`).
 * *An upper bound inside `=`* (`Chaitin/U2/EqClose.lean`, `eqPot_sound` in
   `Chaitin/U2/EqCloseSound.lean`). At an open leaf `=R1,X`, the `=` cannot close before `,R3`,
   and it is often a jump to a small label inside the finished code, so that for most `R3` the
@@ -211,10 +214,10 @@ Its certificates are in `Examples`, and `BestExamples` has two with thresholds a
 |---|---|---|---|---|---|---|
 | 28 | `Ω_U2_bounds_28` | `16845431/2^28` | `16845432/2^28` | 1 | 28.00 | 24 |
 | 36 | `Ω_U2_bounds_36` | `4312430351/2^36` | `4312430353/2^36` | 2 | 35.00 | 31 |
-| 44 | `Ω_U2_bounds_44` | `1103982170019/2^44` | `1103982170030/2^44` | 11 | 40.54 | 40 |
-| 48 | `Ω_U2_bounds_48` | `17663714720319/2^48` | `17663714720430/2^48` | 111 | 41.21 | 40 |
-| 52 | `Ω_U2_bounds_52` | `282619435525543/2^52` | `282619435525665/2^52` | 122 | 45.07 | 42 |
-| 56 | `Ω_U2_bounds_56` | `4521910968408782/2^56` | `4521910968410062/2^56` | 1280 | 45.68 | 45 |
+| 44 | `Ω_U2_bounds_44` | `1103982170021/2^44` | `1103982170030/2^44` | 9 | 40.83 | 40 |
+| 48 | `Ω_U2_bounds_48` | `17663714720347/2^48` | `17663714720430/2^48` | 83 | 41.62 | 40 |
+| 52 | `Ω_U2_bounds_52` | `282619435525562/2^52` | `282619435525665/2^52` | 103 | 45.31 | 42 |
+| 56 | `Ω_U2_bounds_56` | `4521910968409030/2^56` | `4521910968410062/2^56` | 1032 | 45.99 | 45 |
 
 ### Fixed bits
 
@@ -238,9 +241,8 @@ that the first 40 bits of `Ω_U2` are exactly these. The 58 bits fixed by the in
 The paper's two bounds are `paperUpper` and `paperLower` in `Chaitin/U2/Paper.lean`, as printed.
 Its upper bound `Ω^85_U2(ub)` is above the upper bound of `Ω_U2_bounds_56`, so
 `paper_upper_bound` (`Certificates/Examples.lean`) proves `Ω_U2 ≤ Ω^85_U2(ub)`. Its lower bound
-`Ω^84_U2(lb)` is above the lower bound of `Ω_U2_bounds_56`, but below that of
-`Ω_U2_bounds_run_60`, the bounds of `omega u2-run 60` (`Certificates/Run60.lean`), so
-`paper_lower_bound` proves `Ω^84_U2(lb) ≤ Ω_U2`, and `paper_bounds` the whole final interval of
+`Ω^84_U2(lb)` is below the lower bound of `Ω_U2_bounds_48`, so `paper_lower_bound`
+(`Certificates/Examples.lean`) proves `Ω^84_U2(lb) ≤ Ω_U2`, and `paper_bounds` the whole final interval of
 §6. The lower bound of every recorded run in the table below is above it too.
 
 ## Proved-program runs
@@ -266,7 +268,7 @@ The runs at depths 60 to 80, with the default settings (`t = R`, `td = 0`, fuel 
 
 | depth | lower bound | upper bound | gap | precision | fixed bits | record |
 |---|---|---|---|---|---|---|
-| 60 | `72350575494543672/2^60` | `72350575494545356/2^60` | 1684 | 49.28 | 49 | [`u2-run-60.txt`](runs/u2-run-60.txt) |
+| 60 | `72350575494543739/2^60` | `72350575494545356/2^60` | 1617 | 49.34 | 49 | [`u2-run-60.txt`](runs/u2-run-60.txt) |
 | 64 | `1157609207912708302/2^64` | `1157609207912714442/2^64` | 6140 | 51.42 | 49 | [`u2-run-64.txt`](runs/u2-run-64.txt) |
 | 68 | `18521747326603396028/2^68` | `18521747326603416027/2^68` | 19999 | 53.71 | 53 | [`u2-run-68.txt`](runs/u2-run-68.txt) |
 | 72 | `296347957225654443114/2^72` | `296347957225654514522/2^72` | 71408 | 55.88 | 54 | [`u2-run-72.txt`](runs/u2-run-72.txt) |
@@ -442,7 +444,8 @@ not a result.
   compares two configurations of the job value on paired samples, to judge an optimization at a
   depth too deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
   `noeqclose` and `nosure` are the default without the upper bound inside `=` or `sureCheck`, and
-  `noeqclose,nosure` the job value before both.
+  `noeqclose,nosure` the job value before both; `noeqfull` is the default without `qOfN` inside
+  `=`.
 * `omega u2-hfrac L extra` measures how much of the mass of the complete texts of each length is
   real halting mass.
 * `omega u2-study R …` counts the events of the job value on the jobs of `u2-run R` and splits

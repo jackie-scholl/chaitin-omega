@@ -40,7 +40,8 @@ other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
 #u2_recheck Chaitin.U2.paper_partial_sums
 
 -- The other `native_decide` axioms that `comparator.json` permits: those of `Ω_U2_bounds_44`
--- (behind `Ω_U2_pre_40`), `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40` and `Ω_U2_bounds_run_60`.
+-- (behind `Ω_U2_pre_40`), `Ω_U2_bounds_48` (behind `paper_lower_bound`), `Ω_U2_bounds_56`,
+-- `Ω_U2_bounds_run_40` and `Ω_U2_bounds_run_60`.
 /--
 info: Chaitin.U2.Ω_U2_pre_40: rechecked 0 axioms of `u2_slice%`: []
 rechecked 1 axioms of `native_decide`: [Chaitin.U2.Ω_U2_bounds_44._native.native_decide.ax_1_1]
@@ -48,6 +49,14 @@ other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #u2_recheck Chaitin.U2.Ω_U2_pre_40
+
+/--
+info: Chaitin.U2.paper_lower_bound: rechecked 0 axioms of `u2_slice%`: []
+rechecked 1 axioms of `native_decide`: [Chaitin.U2.Ω_U2_bounds_48._native.native_decide.ax_1_1]
+other axioms, not rechecked: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#u2_recheck Chaitin.U2.paper_lower_bound
 
 /--
 info: Chaitin.U2.Ω_U2_bounds_56: rechecked 0 axioms of `u2_slice%`: []

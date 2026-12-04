@@ -131,7 +131,7 @@ An axiom named like a `u2_slice%` one could be written by hand. `#u2_recheck <th
 
 `ChaitinTest/U2/Recheck.lean` runs it on `ChaitinTest.Chunks.B32T32D0`, `Ω_U2_bounds_28`,
 `paper_partial_sums` (the axiom of `countU2_61`), `Ω_U2_pre_40` (the axiom of `Ω_U2_bounds_44`),
-`Ω_U2_bounds_56`, `Ω_U2_bounds_run_40` and `Ω_U2_bounds_run_60`, so `lake test` evaluates again
+`paper_lower_bound` (the axiom of `Ω_U2_bounds_48`), `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40` and `Ω_U2_bounds_run_60`, so `lake test` evaluates again
 every `native_decide` axiom that `comparator.json` permits.
 
 ## The statements, checked from outside the project
@@ -197,8 +197,8 @@ its own process, it checks:
   parameters, type and value) in both, down to Mathlib and Lean's core;
 * that the proofs use only the axioms `propext`, `Classical.choice`, `Quot.sound` and the
   `native_decide` axioms of `Ω_U2_bounds_56`, `Ω_U2_bounds_44` (for `Ω_U2_pre_40`),
-  `Ω_U2_bounds_run_40`, `Ω_U2_bounds_run_60` and `countU2_61`, whose statements `Challenge.lean`
-  gives: `decide (u2Bounds 1000 56 0 0 = (…, …)) = true`, the same at depth 44,
+  `Ω_U2_bounds_48` (for `paper_lower_bound`), `Ω_U2_bounds_run_40`, `Ω_U2_bounds_run_60` and `countU2_61`, whose statements `Challenge.lean`
+  gives: `decide (u2Bounds 1000 56 0 0 = (…, …)) = true`, the same at depths 44 and 48,
   `decide ((u2JobsFrom 1000 (u2Thresh 40 40) … 0).lo potD = …) = true` and the same for `hi`, the
   same two at depth 60, and
   `decide (… countU2 61 10000 …) = true`;
@@ -206,7 +206,8 @@ its own process, it checks:
 
 A forged axiom, of that name but another statement or of another name, is rejected.
 `#u2_recheck` evaluates the permitted ones again: the tests run it on each of them (on
-`paper_partial_sums` for `countU2_61`, on `Ω_U2_pre_40` for `Ω_U2_bounds_44`, and on
+`paper_partial_sums` for `countU2_61`, on `Ω_U2_pre_40` for `Ω_U2_bounds_44`, on
+`paper_lower_bound` for `Ω_U2_bounds_48`, and on
 `Ω_U2_bounds_56`, `Ω_U2_bounds_run_40` and `Ω_U2_bounds_run_60`). `lake build ComparatorTest`
 (`ComparatorTest.lean`) runs the comparator on exports of `Challenge` and `Statements`, then on
 the cases of `ComparatorCases/`: a bound off by one, an `Ω_U2` summed over other words, a forged

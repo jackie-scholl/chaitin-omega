@@ -8,9 +8,8 @@ import Chaitin.U2.Paper
 count of Table 2 (`u2Paper`), and `paper_partial_sums` that each line of §6 (`paperLines`), read
 as a binary fraction, is the sum of `2^{-|w|}` over the halting words of at most `k` bits. Both
 rest on one `native_decide` evaluation of `countU2 61 10000` (`countU2_61`), by `countU2_halts`.
-The upper bound that ends §6 (`paper_upper_bound`) is in `Certificates.Examples`, and the lower
-bound (`paper_lower_bound`) and both (`paper_bounds`) in `Certificates.Run60`, next to the
-certificates they follow from.
+The bounds that end §6 (`paper_upper_bound`, `paper_lower_bound`, `paper_bounds`) are in
+`Certificates.Examples`, next to the certificates they follow from.
 -/
 
 namespace Chaitin.U2

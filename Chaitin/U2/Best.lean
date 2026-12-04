@@ -33,7 +33,7 @@ ahead inside an unfinished `=`: `Chaitin.U2.EqClose`), and the lower
 potential `potL` is `potLo` of `Chaitin.U2.LowPot`, whose `qOf` depends only on the finished code
 `s.done`: `exploreTextQ` keeps it down the tree. At an open leaf inside `=` whose upper charge is
 at least `E / 2^min`, the lower charge is the bound over the completions of the `=`
-(`EqLook.leafLo`, with `eqDefault`). Both are `exploreTextWith`, the walk of the text
+(`EqLook.leafLo`, with `eqDefault`, which also runs `B (=r,x,t) %` itself: `qOfN`). Both are `exploreTextWith`, the walk of the text
 (`walkText`) with a state carried down.
 Soundness: `Chaitin.U2.Ω_U2_bounds_with`, `Chaitin.U2.Ω_U2_bounds`.
 
