@@ -89,9 +89,9 @@ example (P : Partition) (A : Assignment) :
 
 /-! ### Runs -/
 
-def at32 : Settings := ⟨32, 32, 0, 1000⟩
-def at36 : Settings := ⟨36, 36, 0, 1000⟩
-def at40 : Settings := ⟨40, 40, 0, 1000⟩
+def at32 : Settings := ⟨32, 32, 32, 1000⟩
+def at36 : Settings := ⟨36, 36, 36, 1000⟩
+def at40 : Settings := ⟨40, 40, 40, 1000⟩
 
 def P : Partition := u2Partition 1000 32 32 0 Run.autoShare
 

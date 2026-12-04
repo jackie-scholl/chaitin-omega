@@ -252,8 +252,12 @@ def settingsOf (f : Store.Fact) : Settings := ⟨f.R, f.t, f.td, f.fuel⟩
 /-- The value of a bound: its ends, at its exponent. -/
 def valOfBound (b : Store.Bound) : CellVal := ⟨b.exp, b.lo, b.hi⟩
 
-/-- The settings of `u2-deepen` at the depth `R`: the thresholds `R` and `0`. -/
-def settingsAt (fuel R : Nat) : Settings := ⟨R, R, 0, fuel⟩
+/-- The settings of `u2-deepen` at the depth `R`: text and data share the threshold `2^-R`, so a
+read past the data is split on its next bit whenever an open text leaf of the same width would be
+expanded. With data never split (`td = 0`), the program `!a+b,a+c,1=b,c,a%`, which halts on the
+data bit `0` and loops on `1`, kept a fixed gap of `2^-69` at every depth: about a third of the gap
+at depth 92. -/
+def settingsAt (fuel R : Nat) : Settings := ⟨R, R, R, fuel⟩
 
 /-- The next depth of a cell whose deepest fact is at `d`: `R0` if it has none (or none as deep),
 or else the first depth `R0 + k · step` past `d`. -/
