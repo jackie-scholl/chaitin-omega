@@ -1,6 +1,7 @@
 module
 
 public import Chaitin.U2.Frontier
+public import Chaitin.U2.Observe
 
 /-!
 # Cells: a fixed partition of the text tree, each part valued at settings of its own
@@ -13,6 +14,9 @@ and its parser state, at the thresholds `u2Thresh R t` and `u2Thresh R td`, as e
 `lo` and `hi` in units of `2^{-exp} / potD`, where `exp` is the depth of the job. A value states
 that the halting mass of the programs extending the cell's prefix lies in `[lo, hi]` in those
 units (`Chaitin.U2.CellVal.Holds`, true of every `Cell.val`: `Chaitin.U2.Cell.val_holds`).
+`Cell.valWith` computes the same value (`Cell.valWith_fst`) by the observer walk `u2JobO`, which
+hands every node and leaf of the walk to a second observer too, as `u2-deepen` does to sample the
+cell's leaves.
 
 A `Partition` is a list of cells that is the frontier of its splits at depth `R0`
 (`Partition.Tiles`); `u2Partition` is the frontier that `u2-run` values at depth `R0`. The
@@ -167,6 +171,34 @@ def Cell.val (c : Cell) (st : Settings) : CellVal :=
   match c.job st with
   | some j => .ofTally j.depth (st.jobVal j)
   | none => .trivial
+
+/-- The observer that sums the tally in the first part of its state, as `tallyObs`, and hands
+every event to `obs` in the second. -/
+def pairObs {β : Type} (obs : β → Ev → β) (a : Tally × β) (e : Ev) : Tally × β :=
+  (a.1 + e.tally, obs a.2 e)
+
+/-- The value of a cell at settings `st` from one observer walk (`u2JobO`) of its job `j` that
+also hands every event to `obs`, from the state `init j`: the value, which is `Cell.val`
+(`Cell.valWith_fst`), and the state `obs` ends in, `none` where the path does not parse. -/
+def Cell.valWith {β : Type} (obs : β → Ev → β) (init : Job → β) (c : Cell) (st : Settings) :
+    CellVal × Option β :=
+  match c.job st with
+  | some j =>
+    let r := u2JobO (pairObs obs) st.fuel (u2Thresh st.R st.t) (u2Thresh st.R st.td) j
+      (0, init j)
+    (.ofTally j.depth r.1, some r.2)
+  | none => (.trivial, none)
+
+/-- The value of `Cell.valWith` is `Cell.val`, whatever the other observer does. -/
+theorem Cell.valWith_fst {β : Type} (obs : β → Ev → β) (init : Job → β) (c : Cell)
+    (st : Settings) : (c.valWith obs init st).1 = c.val st := by
+  unfold Cell.valWith Cell.val
+  cases c.job st with
+  | none => rfl
+  | some j =>
+    show CellVal.ofTally _ (u2JobO (pairObs obs) _ _ _ j (0, init j)).1 = _
+    rw [u2JobO_map (pairObs obs) tallyObs Prod.fst (fun _ _ => rfl)]
+    exact congrArg _ (u2JobO_tally ..)
 
 /-- The lower end at the exponent `E` (at least `exp`). -/
 def CellVal.loAt (E : Nat) (v : CellVal) : Nat := v.lo * 2 ^ (E - v.exp)

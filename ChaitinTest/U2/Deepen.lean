@@ -46,10 +46,10 @@ example (c : Cell) (st : Settings) (j : Job) (h : c.job st = some j) :
     valOfBound (.ofFact f) == v && settingsOf f == ⟨36, 36, 0, 1000⟩
 
 /- The code key covers `Cells` and what it imports, and not the store or the commands. -/
-#guard ["Chaitin.U2.Cells", "Chaitin.U2.Best", "Chaitin.U2.Machine", "Chaitin.U2.Frontier"].all
-  cellModules.contains
-#guard !["Chaitin.U2.Deepen", "Chaitin.U2.Store", "Chaitin.U2.Run", "Chaitin.Cli"].any
-  cellModules.contains
+#guard ["Chaitin.U2.Cells", "Chaitin.U2.Best", "Chaitin.U2.Machine", "Chaitin.U2.Frontier",
+  "Chaitin.U2.Observe"].all cellModules.contains
+#guard !["Chaitin.U2.Deepen", "Chaitin.U2.Store", "Chaitin.U2.Run", "Chaitin.Cli",
+  "Chaitin.U2.LeafSample", "Chaitin.U2.Gap"].any cellModules.contains
 #guard cellCode != Run.codeKey && cellCode.startsWith s!"lean-{Lean.versionString}-"
 
 /-! ### The partition's note and the depths -/
@@ -270,9 +270,9 @@ def parsed (name : String) (args : List String) : Option (List String) :=
   (parseArgs (cmd name) args).toOption.map (·.vals.toList)
 
 #guard parsed "u2-deepen" [] ==
-  some ["60", "none", "4", "none", "none", ".lake/omega-store", "0", "1000"]
-#guard parsed "u2-deepen" ["--from", "64", "--to=80", "--threads", "8"] ==
-  some ["64", "80", "4", "none", "none", ".lake/omega-store", "8", "1000"]
+  some ["60", "none", "4", "none", "none", ".lake/omega-store", "0", "1000", "70"]
+#guard parsed "u2-deepen" ["--from", "64", "--to=80", "--threads", "8", "--sample-mass", "none"] ==
+  some ["64", "80", "4", "none", "none", ".lake/omega-store", "8", "1000", "none"]
 #guard parsed "u2-deepen" ["60"] == none
 #guard parsed "u2-deepen" ["--from", "x"] == none
 #guard parsed "u2-seal" ["--store", "d"] == some ["d", "0"]
@@ -286,7 +286,8 @@ open Lean Elab Command in
 run_cmd withTemp fun root => do
   let run (args : List String) : IO UInt32 := dispatch "omega" Deepen.commands args
   let base := ["u2-deepen", "--from", "32", "--threads", "2", s!"--store={root}"]
-  for bad in [["--to", "x"], ["--seconds", "-1"], ["--step", "0"], ["--batches", "y"]] do
+  for bad in [["--to", "x"], ["--seconds", "-1"], ["--step", "0"], ["--batches", "y"],
+      ["--sample-mass", "z"]] do
     unless (← run (base ++ bad)) == 2 do throw (IO.userError s!"{bad} does not exit with 2")
   unless (← (run ["u2-store-status", s!"--store={root}"]).toBaseIO) matches .error _ do
     throw (IO.userError "the status of no store did not fail")

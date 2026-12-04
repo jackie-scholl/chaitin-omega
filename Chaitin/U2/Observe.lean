@@ -283,4 +283,93 @@ theorem u2JobO_tally (fuel E Ed : Nat) (j : Job) :
   rw [u2JobO, jobO_tally, Tally.zero_add]
   rfl
 
+/-! ## A map of the states that commutes with the observers commutes with the walks
+
+So the part of a state that an observer computes from that part alone is the same whatever the
+rest of the state does: `Chaitin.U2.Cell.valWith_fst`, for the tally of an observer that pairs
+`tallyObs` with another. -/
+
+section Map
+
+variable {σ τ : Type} (obs : σ → Ev → σ) (obs' : τ → Ev → τ) (f : σ → τ)
+
+theorem dataO_map (hf : ∀ s e, f (obs s e) = obs' (f s) e) {α : Type} (dead : DeadCheck)
+    (D : Nat) (ch : Charger α) (Ed : Nat) (P : Program) (rp : List Nat) :
+    ∀ (b : Nat) (x : Option α) (rd : List Bool) (n : Nat) (sp c : Config) (pow lam : Nat)
+      (acc : σ),
+      f (dataO obs dead D ch Ed P rp x b rd n sp c pow lam acc) =
+        dataO obs' dead D ch Ed P rp x b rd n sp c pow lam (f acc) := by
+  intro b
+  induction b with
+  | zero =>
+    intro x rd n sp c pow lam acc
+    rw [dataO, dataO]
+    cases brentS P n sp c pow lam <;> simp only [] <;> repeat' split
+    all_goals simp_all
+  | succ b ih =>
+    intro x rd n sp c pow lam acc
+    rw [dataO, dataO]
+    cases brentS P n sp c pow lam <;> simp only [] <;> repeat' split
+    all_goals simp_all
+
+theorem dataMO_map (hf : ∀ s e, f (obs s e) = obs' (f s) e) (K : Parts BTable) (fuel Ed : Nat)
+    (m : Option Memo) (P : Program) (rp : List Nat) (b : Nat) (d : List Bool) (acc : σ) :
+    f (dataMO obs K fuel Ed m P rp b d acc) = dataMO obs' K fuel Ed m P rp b d (f acc) := by
+  simp only [dataMO, dataO_map obs obs' f hf, hf]
+
+theorem dataSO_map (hf : ∀ s e, f (obs s e) = obs' (f s) e) {α : Type} (dead : DeadCheck)
+    (D : Nat) (ch : Charger α) (Ed : Nat) (P : Program) (rp : List Nat) (fuel b : Nat)
+    (d : List Bool) (acc : σ) :
+    f (dataSO obs dead D ch Ed P rp fuel b d acc) = dataSO obs' dead D ch Ed P rp fuel b d (f acc) := by
+  simp only [dataSO, dataO_map obs obs' f hf, hf]
+
+theorem textSO_map (hf : ∀ s e, f (obs s e) = obs' (f s) e) (K : Parts BTable) (fuel : Nat)
+    (F : Array Nat) (prm : DBParams) (e : EqLook) (E Ed : Nat) :
+    ∀ (b : Nat) (rp : List Nat) (qc : List Instr × Nat) (g : Thunk (Option DGraph)) (s : PState)
+      (acc : σ),
+      f (textSO obs K fuel F prm e E Ed b rp qc g s acc) =
+        textSO obs' K fuel F prm e E Ed b rp qc g s (f acc) := by
+  intro b
+  induction b using Nat.strongRecOn with
+  | _ b ih =>
+  intro rp qc g s acc
+  match b with
+  | 0 | 1 | 2 | 3 => simp only [textSO, hf]
+  | b + 4 =>
+    rw [textSO, textSO]
+    simp only []
+    split
+    · rw [hf, ← List.foldl_hom f]
+      intro a c
+      cases feed s c with
+      | none => rfl
+      | some s' =>
+        simp only []
+        cases s'.finish with
+        | some Pd => exact (dataMO_map obs obs' f hf ..).symm
+        | none =>
+          simp only []
+          split
+          all_goals
+            split
+            · exact (hf ..).symm
+            · exact (ih b (by omega) ..).symm
+    · exact hf ..
+
+theorem jobO_map (hf : ∀ s e, f (obs s e) = obs' (f s) e) (K : Parts BTable) (F : Array Nat)
+    (prm : DBParams) (e : EqLook) (fuel E Ed : Nat) (j : Job) (acc : σ) :
+    f (jobO obs K F prm e fuel E Ed j acc) = jobO obs' K F prm e fuel E Ed j (f acc) := by
+  unfold jobO
+  split
+  · exact dataSO_map obs obs' f hf ..
+  · split
+    · exact hf ..
+    · exact textSO_map obs obs' f hf ..
+
+theorem u2JobO_map (hf : ∀ s e, f (obs s e) = obs' (f s) e) (fuel E Ed : Nat) (j : Job)
+    (acc : σ) : f (u2JobO obs fuel E Ed j acc) = u2JobO obs' fuel E Ed j (f acc) :=
+  jobO_map obs obs' f hf ..
+
+end Map
+
 end Chaitin.U2

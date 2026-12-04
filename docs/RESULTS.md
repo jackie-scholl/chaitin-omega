@@ -324,8 +324,8 @@ in use by a run, and kept. It only lists them, unless given `--delete yes`.
 ### Deepening a fixed partition
 
 `omega u2-deepen [--from 60] [--to none] [--step 4] [--seconds S] [--batches N] [--store DIR]
-[--threads 0] [--fuel 1000]` deepens the cells of one fixed partition, the frontier of
-`u2-run <R0>` for `R0` the depth `--from` (`u2Partition fuel R0 R0 0 32`, `Chaitin/U2/Cells.lean`),
+[--threads 0] [--fuel 1000] [--sample-mass 70]` deepens the cells of one fixed partition, the
+frontier of `u2-run <R0>` for `R0` the depth `--from` (`u2Partition fuel R0 R0 0 32`, `Chaitin/U2/Cells.lean`),
 at the depths `R0`, `R0 + 4`, … up to `--to`, or until it is stopped, and prints bounds on `Ω_U2`
 after every batch of cells. A cell's value at a depth (`Cell.val`) is a fact: the halting mass of
 the programs that extend the cell's text lies between two exact dyadics. It is a statement about
@@ -356,6 +356,14 @@ store: each claims a cell at a depth before computing it, as `u2-run` claims sli
 cell is computed twice at a depth. A store created with another `--from` or `--fuel` is refused.
 From 60 to 80 it ends at the bounds of the run at depth 80 above, with the bounds of every depth
 on the way.
+
+The walk that values a cell also samples its leaves with a positive width, those that `u2-gap`
+reports: each leaf of mass `m` is kept on its own with the probability `min(1, m · 2^B)`, for
+`--sample-mass B` (`none` turns it off), from a generator seeded by the cell and its settings. The
+kept leaves, with `u2-gap`'s detail, go to a samples log beside the process's facts log
+(`Chaitin/U2/LeafSample.lean`). So the leaves of each cell's deepest fact, weighted by `1/p`,
+estimate the store's gap without bias. The value is `Cell.val` whether or not it samples
+(`LeafSample.sampleCell_fst`), and the samples are untrusted diagnostics.
 
 `omega u2-seal [--store DIR] [--threads 0]` turns a store into proved bounds. It takes for each
 live cell the settings of its deepest fact, writes this assignment to a file in the store named by
