@@ -258,7 +258,7 @@ def sLeaf (env : Env) (n q : Nat) (s : PState) (lo hi : Nat) : SM Unit := do
     let seq := (← get).leafSeq
     modify fun st => { st with leafSeq := st.leafSeq + 1 }
     if seq % env.msample == 0 then
-      let t := exploreTextQ (u2Parts (env.R + env.extra)) env.fuel slTable dbDefault eqDefault 0 0
+      let t := exploreTextQ (u2Parts (env.R + env.extra)) env.fuel slTable (dbAt (env.R + env.extra)) eqDefault 0 0
         (n + env.extra) (s.done, q) s
       let m : MassEntry := ⟨1, 2 ^ env.extra * hi, 2 ^ env.extra * lo, t.loS potD, t.hiS potD⟩
       modify fun st => { st with

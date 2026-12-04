@@ -2,6 +2,7 @@ module
 
 public import Chaitin.U2.DataBound
 public import Chaitin.U2.DeadSound
+public import Chaitin.U2.RelDeadSound
 public import Chaitin.U2.HaltMass
 public import Chaitin.Computability.Brackets
 public import Chaitin.Computability.ListFacts
@@ -17,6 +18,9 @@ is that of the concrete successor, which `dsucc` covers (`bstep_choice`).
   `potD · hmass` there (`DGraph.WOk`); `DGraph.loIter` takes `potD` (`loInv_iter`);
 * `hiInv_all`: a table that passes `DGraph.hiOk` bounds `potD · hmassN P n` for every `n`, by
   induction on `n`, and so `potD · hmass` (`mul_hmass_le`);
+* `hiInv_kill`: the same for the graph with the nodes that `aDeadD` proves dead turned into
+  choices without successors (`DGraph.kill`), since `hmass = 0` there (`aDeadD_hmass`); so
+  `DGraph.relHi` keeps the upper bound sound (`relHi_good`);
 * `dataBound_sound` and `mkTable_sound`.
 -/
 
@@ -265,6 +269,113 @@ theorem hiInv_all {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) {v
         refine (hi_succ hsz ih he hr').trans ?_
         exact_mod_cast hc j' hj'
 
+/-! ## Dead nodes -/
+
+theorem aDeadD_hmass {P : Program} {T budget : Nat} {a : DConf} (h : aDeadD P T budget a = true)
+    {c : Config} (hc : a.Rel c) : hmass P c = 0 :=
+  hmassOf_zero _ c fun x ⟨n, hn⟩ => aDeadD_sound h (hc.input x) n hn
+
+/-- Every node marked in `z` is proved dead by `aDeadD`. -/
+def ZOk (P : Program) (T budget : Nat) (G : DGraph) (z : Array Bool) : Prop :=
+  ∀ i, z.getD i false = true → G.nodes[i]?.any (aDeadD P T budget) = true
+
+theorem relScanGo_ok {P : Program} {T budget k : Nat} {G : DGraph} {lo hi : Array Nat} :
+    ∀ f i t rch z, ZOk P T budget G z →
+      ZOk P T budget G (G.relScanGo P T budget k lo hi f i t rch z)
+  | 0, _, _, _, _, h => h
+  | f + 1, i, t, rch, z, h => by
+    have ih := relScanGo_ok (P := P) (T := T) (budget := budget) (k := k) (G := G) (lo := lo)
+      (hi := hi) f
+    simp only [DGraph.relScanGo]
+    split
+    · exact h
+    · split
+      · split
+        · next hc =>
+          refine ih _ _ _ _ fun j hj => ?_
+          by_cases hij : i = j
+          · subst hij
+            simp only [Bool.and_eq_true] at hc
+            exact hc.2
+          · apply h j
+            simpa [Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds, hij] using hj
+        · exact ih _ _ _ _ h
+      · exact ih _ _ _ _ h
+
+theorem relScan_ok (P : Program) (T budget k : Nat) (G : DGraph) (lo hi : Array Nat) :
+    ZOk P T budget G (G.relScan P T budget k lo hi) :=
+  relScanGo_ok _ _ _ _ _ fun i hi => by
+    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] at hi
+    split at hi <;> simp at hi
+
+theorem DGraph.kill_kinds (G : DGraph) (z : Array Bool) (i : Nat) (hz : z.getD i false = false) :
+    (G.kill z).kinds[i]? = G.kinds[i]? := by
+  rw [Array.getD_eq_getD_getElem?] at hz
+  simp [DGraph.kill, Array.getElem?_mapIdx, hz]
+
+/-- `hiInv_all` for the graph with the nodes marked in `z` killed, where `aDeadD` proves them
+dead. -/
+theorem hiInv_kill {P : Program} {T T' budget : Nat} {G : DGraph} (hG : G.ok P T = true)
+    {z : Array Bool} (hz : ZOk P T' budget G z) {v : Array Nat}
+    (hok : (G.kill z).hiOk v = true) : ∀ n, HiInv P G v n := by
+  obtain ⟨hsz, hchk⟩ := hiOk_at hok
+  have hsz : v.size = G.nodes.size := hsz
+  intro n
+  induction n with
+  | zero => intro j a c _ _; simp [hmassN_zero]
+  | succ n ih =>
+    intro j a c ha hac
+    have hj : j < G.nodes.size := by
+      rcases Nat.lt_or_ge j G.nodes.size with h | h
+      · exact h
+      · simp [Array.getElem?_eq_none h] at ha
+    cases hzj : z.getD j false with
+    | true =>
+      have hd := hz j hzj
+      rw [ha] at hd
+      calc (potD : ℝ≥0∞) * hmassN P (n + 1) c ≤ potD * hmass P c := by
+            gcongr; exact hmassN_le_hmass P _ c
+        _ = 0 := by rw [aDeadD_hmass (by simpa using hd) hac, mul_zero]
+        _ ≤ _ := zero_le
+    | false =>
+    have hc := hchk j hj
+    rw [G.kill_kinds z j hzj] at hc
+    have hS := stepOf_run P n
+    rcases G.node_cases hG ha with ⟨hk, hb⟩ | ⟨j0, j1, r, hk, hr, he0, he1⟩ |
+        ⟨js, f, L, hk, hbs, hes⟩ <;> rw [hk] at hc <;> simp only at hc
+    · rw [hmassN, hmassOf_halt hS (hac.pc ▸ hb), mul_one]
+      exact_mod_cast hc
+    · rw [hmassN, hmassOf_read hS (hac.pc ▸ hr)]
+      have h0 := hi_succ hsz ih he0 (bstep_read_rel hac r 0)
+      have h1 := hi_succ hsz ih he1 (bstep_read_rel hac r 1)
+      rw [mul_left_comm, mul_add]
+      refine two_inv_mul_le ((add_le_add h0 h1).trans ?_)
+      exact_mod_cast hc
+    · rcases bstep_choice hS hac hbs with ⟨-, hm⟩ | ⟨c', a', ha', hr', hm⟩
+      · rw [hmassN, hm]; simp
+      · obtain ⟨j', hj', he⟩ := G.edgesOk_mem hes ha'
+        rw [hmassN, hm]
+        refine (hi_succ hsz ih he hr').trans ?_
+        exact_mod_cast hc j' hj'
+
+/-- `v` bounds `potD · hmass P` at every node, with `potD` past the end. -/
+def HiGood (P : Program) (G : DGraph) (v : Array Nat) : Prop :=
+  ∀ j a c, G.nodes[j]? = some a → a.Rel c → (potD : ℝ≥0∞) * hmass P c ≤ v.getD j potD
+
+theorem relHi_good {P : Program} {prm : DBParams} {G : DGraph} (hG : G.ok P prm.cap = true)
+    {lo hi : Array Nat} (h : HiGood P G hi) : HiGood P G (G.relHi P prm lo hi) := by
+  unfold DGraph.relHi
+  split
+  · exact h
+  · dsimp only
+    split
+    · split
+      · next hok =>
+        exact fun j a c ha hac => mul_hmass_le fun n =>
+          hiInv_kill hG (relScan_ok _ _ _ _ _ _ _) hok n j a c ha hac
+      · exact h
+    · exact h
+
 /-! ## The lower bound -/
 
 /-- `v` is below `potD · hmass P` at every node, and `0` past the nodes. -/
@@ -415,11 +526,13 @@ theorem mkTable_sound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Na
     obtain ⟨i, hi', rfl, rfl⟩ := BTable.find_some h
     have hrel := DConf.ofConcrete_rel prm.cap pc' regs' []
     refine ⟨(loInv_iter hG _ _ (loInv_init P G)).2 i _ _ hi' hrel, ?_⟩
-    simp only
+    unfold DGraph.hiTab
+    refine relHi_good hG ?_ i _ _ hi' hrel
     split
     · next hok =>
-      exact mul_hmass_le fun n => hiInv_all hG hok n i _ _ hi' hrel
-    · simpa using mul_hmass_le_self potD P ⟨pc', regs', []⟩
+      exact fun j a c ha hac => mul_hmass_le fun n => hiInv_all hG hok n j a c ha hac
+    · intro j a c _ _
+      simpa using mul_hmass_le_self potD P c
   · obtain ⟨i, hi', -, -⟩ := BTable.find_some h
     simp at hi'
 

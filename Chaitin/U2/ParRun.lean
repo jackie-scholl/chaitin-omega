@@ -111,7 +111,7 @@ theorem u2RunValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) :
   have hp := List.mergeSort_perm (u2Jobs splits R) fun a b => decide (b.weight ≤ a.weight)
   simp only [u2RunValue, parMap_eq, u2JobsFrom, List.drop_zero, runOrder]
   rw [Tally.sum_perm (hp.map _)]
-  congr 2
+  refine congrArg (fun l : List Tally => l.sum.weights) ?_
   exact List.map_congr_left fun j hj => by rw [freshJob_of_mem hj]
 
 /-- The slice of the jobs `jobs` from `a` to `a + n - 1`, valued as `u2RunValue` values all the
@@ -130,7 +130,7 @@ theorem u2SliceValue_eq (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Na
     fun a b => decide (b.weight ≤ a.weight)
   simp only [u2SliceValue, u2SliceValueOf, parMap_eq, u2ChunkSum, runOrder]
   rw [Tally.sum_perm (hp.map _)]
-  congr 2
+  refine congrArg (fun l : List Tally => l.sum.weights) ?_
   exact List.map_congr_left fun j hj =>
     by rw [freshJob_of_mem (List.mem_of_mem_drop (List.mem_of_mem_take hj))]
 

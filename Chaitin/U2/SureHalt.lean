@@ -55,24 +55,6 @@ def sureCheck (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Boo
   let G := (bBuild P prm.cap prm.budget a0).1
   G.nodes[0]? == some a0 && G.ok P prm.cap && G.sure
 
-/-- The symbols of a register name: `a`–`h`, then two letters, and so on (at least). -/
-def nameSyms (i : Nat) : Nat := if i < 8 then 1 else if i < 72 then 2 else 3
-
-/-- The symbols of an argument. -/
-def Arg.syms : Arg → Nat
-  | .reg s => nameSyms s
-  | .const n => if n = 0 then 1 else Nat.log2 n + 1
-
-/-- The symbols of an instruction (at least). -/
-def Instr.syms : Instr → Nat
-  | .eq r x t => 3 + nameSyms r + x.syms + nameSyms t
-  | .set r x | .add r x => 2 + nameSyms r + x.syms
-  | .read r => 1 + nameSyms r
-  | .halt => 1
-
-/-- The bits of the text of `P` (at least). -/
-def Program.textBits (P : Program) : Nat := 4 * P.body.foldl (fun n i => n + i.syms) 0
-
 /-- `q`, or `(potD, potD)` where `gate P` holds, the lower end is below `potD` by at most `slack`
 and the run from `c` halts with probability `1`. -/
 def sureCharge (P : Program) (prm : DBParams) (gate : Program → Bool) (slack : Nat) (c : Config)

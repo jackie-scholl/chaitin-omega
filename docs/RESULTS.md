@@ -166,6 +166,14 @@ its bound.
   `(0, hi)` with `hi > 0` or missing: elsewhere it could not change the tally. Runs resume where
   they read past their data (`exploreData`, with Brent's cycle detection in `brentS`; Brent 1980)
   instead of restarting.
+* *Dead nodes in the data-mode graph* (`DGraph.relHi` in `Chaitin/U2/DataBound.lean`,
+  `hiInv_kill` and `relHi_good` in `Chaitin/U2/DataBoundSound.lean`). Past the cap the graph's
+  values forget that two registers move in step, so a loop such as that of `!a+b,1+c,a=b,c,a%`
+  (`b = c` forever once `a = 1`) seems to reach `%`, and the upper bound stays at the full weight.
+  Where `hi − lo ≥ potD / 2` at the first node and the text leaves at least 12 of the `R` bits
+  (`dbAt R`), the relational check (`aDeadD`, `aDead` from a node) is tried at the first node
+  with `lo = 0 < hi` and only exact values; a node it proves dead loses its successors, and the
+  upper bound is computed and checked again (`hiOk`).
 * *A lower bound on open text* (`Chaitin/U2/LowPot.lean`, `tailOf_ge_potLo`). Completing a text
   with straight-line code (no `=`) and `%` halts with at least the mass of the program that ends
   the text right there (`hmass_straight`). So the open text is charged from below too (`potLo`).
@@ -274,7 +282,7 @@ The runs at depths 60 to 80, with the default settings (`t = R`, `td = 0`, fuel 
 | 80 | `75865077049767550130681/2^80` | `75865077049767551104273/2^80` | 973592 | 60.11 | 58 | [`u2-run-80.txt`](runs/u2-run-80.txt) |
 
 These runs use the lower bounds on open text, inside `=` too, the upper bound inside `=` and
-`sureCheck`. The same depths without some of them, from older code, are in
+`sureCheck`, but not yet the dead nodes of `DGraph.relHi`. The same depths without some of them, from older code, are in
 [`HISTORY.md`](HISTORY.md).
 
 Each record names the commit its `omega` was built from. CI does not rerun these: they are too
@@ -442,7 +450,8 @@ not a result.
   compares two configurations of the job value on paired samples, to judge an optimization at a
   depth too deep to run (`Chaitin/U2/Compare.lean`; a new variant is one line in its `variants`).
   `noeqclose` and `nosure` are the default without the upper bound inside `=` or `sureCheck`, and
-  `noeqclose,nosure` the job value before both.
+  `noeqclose,nosure` the job value before both; `norelhi` is the default without the dead nodes
+  of `DGraph.relHi`. `omega u2-compare-cell R CELL A B` values one cell under both.
 * `omega u2-hfrac L extra` measures how much of the mass of the complete texts of each length is
   real halting mass.
 * `omega u2-study R …` counts the events of the job value on the jobs of `u2-run R` and splits

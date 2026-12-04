@@ -181,7 +181,8 @@ def diagnose (prm : DBParams) (gate : Program → Bool) (slack : Nat) (probes : 
     match G.kinds[i]?, G.nodes[i]? with
     | some (.choice _ true), some a => some (failAt P a)
     | _, _ => none
-  let bound := if ok then (lo.getD 0 0, if hiOk then hi.getD 0 potD else potD) else (0, potD)
+  let bound := if ok then
+      (lo.getD 0 0, (G.relHi P prm lo (if hiOk then hi else #[])).getD 0 potD) else (0, potD)
   let sure :=
     if ¬(bound.1 < potD ∧ potD ≤ bound.1 + slack) then
       if bound.1 < potD ∧ bound.2 = potD ∧ sureCheck P prm c.pc c.regs then .slack else .far
@@ -207,12 +208,13 @@ def diagnose (prm : DBParams) (gate : Program → Bool) (slack : Nat) (probes : 
 budget and the sweeps. -/
 def probeParams : List DBParams :=
   [2, 4].map fun k =>
-    ⟨k * dbDefault.cap, 4 * dbDefault.budget, 4 * dbDefault.loRounds, 4 * dbDefault.hiRounds⟩
+    { cap := k * dbDefault.cap, budget := 4 * dbDefault.budget,
+      loRounds := 4 * dbDefault.loRounds, hiRounds := 4 * dbDefault.hiRounds }
 
 /-- `diagnose` with the charger of `u2-run` at depth `R` (`u2ChargerAt R`), probing if `probe`,
 and with `samples` runs on random data if it is positive. -/
 def u2Diagnose (R : Nat) (probe : Bool) (samples : Nat) (P : Program) (c : Config) : Diag :=
-  let d := diagnose dbDefault (sureGate R) 1 (if probe then probeParams else []) P c
+  let d := diagnose (dbAt R) (sureGate R) 1 (if probe then probeParams else []) P c
   if samples == 0 then d else { d with sample := some (Sample.sampleHalt P c samples 1000 1000 2026) }
 
 /-- How a configuration's sampled interval compares with its charge. -/

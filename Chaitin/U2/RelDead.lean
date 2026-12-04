@@ -184,4 +184,18 @@ def aDeadWith (P : Program) (T budget pc : Nat) (regs : Array Nat) : Bool :=
 def aDead (P : Program) (budget pc : Nat) (regs : Array Nat) : Bool :=
   aDeadWith P deadCap budget pc regs
 
+/-- The abstract configuration of `a`, with the difference of every two exact values that is
+within the cap `T`. -/
+def AConf.ofD (T : Nat) (a : DConf) : AConf :=
+  let n := a.regs.size
+  ⟨a.pc, a.regs, (Array.range (n * n)).map fun k =>
+    match a.get (k / n), a.get (k % n) with
+    | .exact p, .exact q => capDiff T (some ((q : Int) - p))
+    | _, _ => none⟩
+
+/-- `aDeadWith` from an abstract configuration of `deadFrom`: no run from a configuration that
+`a` describes halts, for any data (`Chaitin.U2.aDeadD_sound`). -/
+def aDeadD (P : Program) (T budget : Nat) (a : DConf) : Bool :=
+  P.body.all (·.regsBelow a.regs.size) && closedFromHF (asucc T P) budget (AConf.ofD T a)
+
 end Chaitin.U2
