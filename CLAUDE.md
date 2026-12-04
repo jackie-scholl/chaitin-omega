@@ -22,8 +22,8 @@ guess.
 
 The project's machine is U2 (`Chaitin/U2/`), with the machine-independent theory in
 `Chaitin/Computability/` and the machine-independent compiler pieces (TM2 stacks, the
-`PartrecToTM2` layout) in `Chaitin/Compile/`. The certificates are in `Certificates/` (the slow
-ones in `Certificates/Deep/`, library `ChaitinDeep`, not built by default), the tests in
+`PartrecToTM2` layout) in `Chaitin/Compile/`. The certificates are in `Certificates/` (only ones that
+are fast to regenerate: a slow one is removed), the tests in
 `ChaitinTest/` and `ChaitinFileTest/`, the headline statements over Mathlib alone in
 `Challenge.lean` and `Challenge/`, and the solution that `lake comparator` checks against them,
 with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean`. The
