@@ -329,6 +329,54 @@ otherwise read `b` again; on `1` jump back to label 0 (in `c`); on `0` set `d :=
 /- `=a,a,a%`, from label 0, jumps to label `a = 0` forever: `h = 0`, as `deadFrom` shows. -/
 #guard dataBound (prog u2!"=a,a,a%") dbDefault 0 #[0] == (0, 0)
 
+/- `DGraph.loIterW` settles a graph component by component, `DGraph.loIterS` sweeps it whole:
+from `0`, where both settle, they reach the least fixed point of the same updates, so they
+agree. `loAgree` checks it where the sweeps settle within 200 (one more changes nothing). -/
+def loAgree (G : DGraph) : Bool :=
+  let v0 := Array.replicate G.nodes.size 0
+  let s := G.loIterS (fun _ => potD) 200 v0
+  (G.loSweepW (fun _ => potD) G.nodes.size s false).2 || G.loIter 200 v0 == s
+
+/-- The graph of `P` from label 0 with the registers `regs`. -/
+def graphOf (P : Program) (regs : Array Nat) : DGraph :=
+  (bBuild P dbDefault.cap dbDefault.budget (DConf.ofConcrete dbDefault.cap 0 regs)).1
+
+#guard loAgree (graphOf (prog u2!"!a%") #[0])
+#guard loAgree (graphOf (prog u2!"!a=a,0,b%") #[0, 0])
+#guard loAgree (graphOf (prog u2!"&a,10!b=b,1,a%") #[0, 0])
+#guard loAgree (graphOf (prog u2!"&a,111!b=b,0,a!b=b,1,c&d,110=d,d,d%") #[0, 0, 0, 0])
+
+/- A graph whose components are not in the order of the nodes: the cycle `0 ↔ 1` (a read and a
+choice) reads the cycle `2 ↔ 4` (two reads, one with an unknown successor `8`); `6` reads `0` and
+the choice `5` that loops on itself (value `0`); `3` is `%` and `7` may fail. -/
+#guard loAgree ⟨Array.ofFn (n := 8) fun i => { pc := i, regs := #[] },
+  #[.read 3 1, .choice [2, 0] false, .read 3 4, .halt, .read 2 8, .choice [5, 3] false,
+    .read 5 0, .choice [3] true]⟩
+
+/-- A pseudo-random graph of `n` nodes from `seed` (a linear congruential generator), with
+successors up to `n`, the unknown node. Of the 300 below, the sweeps of seed 256 do not settle
+within 200. -/
+def rndGraph (seed n : Nat) : DGraph := Id.run do
+  let mut s := seed * 2654435761 + 1
+  let mut ks : Array GKind := #[]
+  for _ in [0:n] do
+    s := (s * 6364136223846793005 + 1442695040888963407) % 2 ^ 64
+    let r := s / 2 ^ 33
+    let a := r / 8 % (n + 1)
+    let b := r / 1024 % (n + 1)
+    ks := ks.push <| match r % 8 with
+      | 0 => .halt
+      | 1 | 2 | 3 => .read a b
+      | 4 | 5 => .choice [a, b] false
+      | 6 => .choice [a] false
+      | _ => .choice [a] (r / 2 ^ 20 % 2 == 0)
+  return ⟨Array.ofFn (n := n) fun i => { pc := i, regs := #[] }, ks⟩
+
+#guard (List.range 300).all fun s => loAgree (rndGraph s (4 + s % 20))
+#guard
+  let G := rndGraph 256 20
+  (G.loSweepW (fun _ => potD) 20 (G.loIterS (fun _ => potD) 200 (Array.replicate 20 0)) false).2
+
 /- The data walk below `!a=a,0,b%` with no data: the run reads past the data at once, at
 label 0 with `a = b = 0`, where the table is built. With no bits left it adds the bounds above;
 with one bit left they are exact up to rounding (`lo + 1 = hi`), so it stops and adds twice the

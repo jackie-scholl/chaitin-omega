@@ -381,13 +381,133 @@ def DGraph.loSweepW (G : DGraph) (w : Nat → Nat) : Nat → Array Nat → Bool 
     G.loSweepW w i (v.setIfInBounds i x) ch
 
 /-- At most `n` sweeps, stopping after one that changes nothing. It returns the swept array,
-equal to the old one, so that the old one is not kept alive and copied. -/
-def DGraph.loIterW (G : DGraph) (w : Nat → Nat) : Nat → Array Nat → Array Nat
+equal to the old one, so that the old one is not kept alive and copied. `DGraph.loIterW` makes
+the same updates, skipping those that cannot change anything. -/
+def DGraph.loIterS (G : DGraph) (w : Nat → Nat) : Nat → Array Nat → Array Nat
   | 0, v => v
   | n + 1, v =>
     match G.loSweepW w G.nodes.size v false with
-    | (v', true) => G.loIterW w n v'
+    | (v', true) => G.loIterS w n v'
     | (v', false) => v'
+
+/-- The number of nodes whose values `loAtW` reads at a node of this kind. -/
+def GKind.loDeg : GKind → Nat
+  | .read _ _ => 2
+  | .choice js false => js.length
+  | _ => 0
+
+/-- The `p`-th of the nodes whose values `loAtW` reads at a node of this kind. -/
+def GKind.loSuccAt : GKind → Nat → Nat
+  | .read j0 j1, p => if p == 0 then j0 else j1
+  | .choice js _, p => js.getD p 0
+  | .halt, _ => 0
+
+/-- Whether `loAtW` at node `u` of this kind reads node `u`. -/
+def GKind.loSelf (u : Nat) : GKind → Bool
+  | .read j0 j1 => j0 == u || j1 == u
+  | .choice js false => js.contains u
+  | _ => false
+
+/-- Update the nodes `ord[k + m - 1], …, ord[k]` in place by `loAtW`, in this order, also telling
+whether an entry changed (or `ch` held). -/
+def DGraph.loPass (G : DGraph) (w : Nat → Nat) (ord : Array Nat) (k : Nat) :
+    Nat → Array Nat → Bool → Array Nat × Bool
+  | 0, v, ch => (v, ch)
+  | m + 1, v, ch =>
+    let i := ord.getD (k + m) 0
+    let x := G.loAtW w v i
+    let ch := ch || v.getD i x != x
+    G.loPass w ord k m (v.setIfInBounds i x) ch
+
+/-- At most `n` passes of `loPass` over `ord[k], …, ord[k + m - 1]`, stopping after one that
+changes nothing. -/
+def DGraph.loBlock (G : DGraph) (w : Nat → Nat) (ord : Array Nat) (k m : Nat) :
+    Nat → Array Nat → Array Nat
+  | 0, v => v
+  | n + 1, v =>
+    match G.loPass w ord k m v false with
+    | (v', true) => G.loBlock w ord k m n v'
+    | (v', false) => v'
+
+/-- The position of `u` in `st` below `i`, scanning down (`0` if none). -/
+def stPos (st : Array Nat) (u : Nat) : Nat → Nat
+  | 0 => 0
+  | i + 1 => if st.getD i u == u then i else stPos st u i
+
+/-- Set `nl[2 x]` to `B` for the nodes `x = st[k], …, st[k + m - 1]`. -/
+def closeGo (st : Array Nat) (B : Nat) : Nat → Nat → Array Nat → Array Nat
+  | 0, _, nl => nl
+  | m + 1, k, nl => closeGo st B m (k + 1) (nl.set! (2 * st.getD k 0) B)
+
+/-- Pop `m` entries. -/
+def popN : Nat → Array Nat → Array Nat
+  | 0, st => st
+  | m + 1, st => popN m st.pop
+
+/-- Tarjan's algorithm on the graph of the nodes below `N` that `loAtW` reads, settling each
+strongly connected component of `v` by `loAtW` as it closes, when the components it reads are
+settled: a component without a cycle by one update, the others by `loBlock` with `n` passes, in
+decreasing order of the nodes.
+`nl[2 u]` is the number of `u` (from `1`; `0` unvisited, `N + 2` once its component closed) and
+`nl[2 u + 1]` its low number, `st` the stack of open nodes, `cs` the call stack in frames of three
+(the node, the position of its next successor, its number of successors), `r` the next candidate
+root and `cnt` the next number. -/
+def DGraph.sccGo (G : DGraph) (w : Nat → Nat) (n N : Nat) :
+    Nat → Nat → Nat → Array Nat → Array Nat → Array Nat → Array Nat → Array Nat
+  | 0, _, _, _, _, _, v => v
+  | f + 1, r, cnt, nl, st, cs, v =>
+    if cs.size == 0 then
+      if r < N then
+        if nl.getD (2 * r) 0 == 0 then
+          G.sccGo w n N f (r + 1) (cnt + 1) ((nl.set! (2 * r) cnt).set! (2 * r + 1) cnt)
+            (st.push r) (((cs.push r).push 0).push (G.kinds.getD r .halt).loDeg) v
+        else G.sccGo w n N f (r + 1) cnt nl st cs v
+      else v
+    else
+      let t := cs.size
+      let u := cs.getD (t - 3) 0
+      let p := cs.getD (t - 2) 0
+      if p < cs.getD (t - 1) 0 then
+        let cs := cs.set! (t - 2) (p + 1)
+        let j := (G.kinds.getD u .halt).loSuccAt p
+        if N ≤ j then G.sccGo w n N f r cnt nl st cs v
+        else
+          let nj := nl.getD (2 * j) 0
+          if nj == 0 then
+            G.sccGo w n N f r (cnt + 1) ((nl.set! (2 * j) cnt).set! (2 * j + 1) cnt)
+              (st.push j) (((cs.push j).push 0).push (G.kinds.getD j .halt).loDeg) v
+          else
+            G.sccGo w n N f r cnt (nl.set! (2 * u + 1) (min (nl.getD (2 * u + 1) 0) nj)) st cs
+              v
+      else
+        let cs := cs.pop.pop.pop
+        let lu := nl.getD (2 * u + 1) 0
+        let nl := if cs.size == 0 then nl else
+          let q := cs.getD (cs.size - 3) 0
+          nl.set! (2 * q + 1) (min (nl.getD (2 * q + 1) 0) lu)
+        if lu == nl.getD (2 * u) 0 then
+          let k := stPos st u st.size
+          let m := st.size - k
+          let nl := closeGo st (N + 2) m k nl
+          if m == 1 && !(G.kinds.getD u .halt).loSelf u then
+            G.sccGo w n N f r cnt nl st.pop cs (v.setIfInBounds u (G.loAtW w v u))
+          else
+            let st := st.qsort (· < ·) k (st.size - 1)
+            let v := G.loBlock w st k m n v
+            G.sccGo w n N f r cnt nl (popN m st) cs v
+        else G.sccGo w n N f r cnt nl st cs v
+
+/-- The lower bound: `loIterS`, by strongly connected components (`sccGo`), each settled after
+the ones it reads, so that a node outside a cycle is updated once and a cycle is swept alone, in
+the order of the sweeps. Each step is an update by `loAtW`, which is
+all that its soundness uses (`Chaitin.U2.loInv_iterW`). Started from `0`, where every component
+settles within `n` passes and `loIterS` within `n` sweeps, both reach the least fixed point of
+the updates, and so the same values. The fuel `2 ^ 62` is more than the `2 N + 1` steps and one
+per edge that the search takes. -/
+def DGraph.loIterW (G : DGraph) (w : Nat → Nat) (n : Nat) (v : Array Nat) : Array Nat :=
+  let N := G.nodes.size
+  G.sccGo w n N (2 ^ 62) 0 1 (Array.replicate (2 * N) 0) (Array.emptyWithCapacity N)
+    (Array.emptyWithCapacity (3 * N)) v
 
 /-- `loIterW` with `potD` at every `%`. -/
 def DGraph.loIter (G : DGraph) : Nat → Array Nat → Array Nat := G.loIterW fun _ => potD
