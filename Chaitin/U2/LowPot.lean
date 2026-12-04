@@ -463,15 +463,30 @@ theorem sumCodes_expand (f : Code → Nat) : sumCodes f = f 0 + f 1 + f 2 + f 3 
 /-- The `%` nodes of `G` at the label `len`: the nodes where `eqPass` can fail. -/
 def eqPivots (G : DGraph) (len : Nat) : List DConf := (G.nodes.filter (·.pc == len)).toList
 
-/-- `eqW` where the nodes of `pl` at the label `len` pass as `pl` says. -/
-def eqWL (G : DGraph) (len : Nat) (pl : List (DConf × Bool)) (k : Nat) : Nat :=
-  match G.nodes[k]? with
-  | some a => if a.pc != len || (pl.lookup a).getD false then potD else 0
-  | none => 0
+/-- The values of `eqW` at the nodes `ns`, where the `%` nodes at the label `len` pass, in order,
+as the flags `L` say (`eqWs_eq`). -/
+def eqWs (len : Nat) : List DConf → List Bool → List Nat
+  | [], _ => []
+  | a :: ns, L =>
+    if a.pc != len then potD :: eqWs len ns L
+    else match L with
+      | b :: L => (if b then potD else 0) :: eqWs len ns L
+      | [] => 0 :: eqWs len ns []
 
-/-- `eqQ` where the nodes `piv` pass as `L` says (`eqVal_eq`). -/
-def eqVal (prm : DBParams) (G : DGraph) (len : Nat) (piv : List DConf) (L : List Bool) : Nat :=
-  (G.loIterW (eqWL G len (piv.zip L)) prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
+theorem eqWs_eq (len : Nat) (f : DConf → Bool) : ∀ ns : List DConf,
+    eqWs len ns ((ns.filter (·.pc == len)).map f) =
+      ns.map fun a => if a.pc != len || f a then potD else 0
+  | [] => rfl
+  | a :: ns => by
+    by_cases h : a.pc = len
+    · simp [eqWs, h, eqWs_eq len f ns]
+    · simp [eqWs, h, eqWs_eq len f ns]
+
+/-- `eqQ` where the nodes `eqPivots G len` pass as `L` says (`eqVal_eq`), with the values at the
+nodes computed once. -/
+def eqVal (prm : DBParams) (G : DGraph) (len : Nat) (L : List Bool) : Nat :=
+  let ws := (eqWs len G.nodes.toList L).toArray
+  (G.loIterW (fun k => ws.getD k 0) prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
 
 /-- The number with the binary digits `L`, lowest first. -/
 def bitsNat : List Bool → Nat
@@ -522,34 +537,26 @@ def eqQM (prm : DBParams) (len : Nat) (tb : Thunk (Option EqTab)) (B : List Inst
         match m.lookup p with
         | some v => (v, m)
         | none =>
-          let v := eqVal prm T.G len T.piv (T.piv.map (eqPass len r x t))
+          let v := eqVal prm T.G len (T.piv.map (eqPass len r x t))
           (v, (p, v) :: m)
       else (eqQ prm (some T.G) (.eq r x t :: B), m)
     | none => (0, m)
   | _ => (0, m)
 
-theorem lookup_zip_map {α β : Type} [BEq α] [LawfulBEq α] (f : α → β) {a : α} :
-    ∀ {l : List α}, a ∈ l → (l.zip (l.map f)).lookup a = some (f a)
-  | b :: l, h => by
-    by_cases hab : a = b
-    · subst hab; simp
-    · have : a ∈ l := by simpa [hab] using h
-      simp [List.lookup, beq_false_of_ne hab, lookup_zip_map f this]
-
 theorem eqVal_eq (prm : DBParams) (G : DGraph) (r : Nat) (x : Arg) (t : Nat) (B : List Instr) :
-    eqVal prm G B.length (eqPivots G B.length) ((eqPivots G B.length).map (eqPass B.length r x t)) =
+    eqVal prm G B.length ((eqPivots G B.length).map (eqPass B.length r x t)) =
       eqQ prm (some G) (.eq r x t :: B) := by
   simp only [eqVal, eqQ]
   congr 2
   funext k
-  rw [eqWL, eqW]
-  cases h : G.nodes[k]? with
+  rw [eqPivots, Array.toList_filter, eqWs_eq, eqW]
+  simp only [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map,
+    Array.getElem?_toList]
+  cases G.nodes[k]? with
   | none => rfl
   | some a =>
     by_cases hpc : a.pc = B.length
-    · have ha : a ∈ eqPivots G B.length := by
-        simp [eqPivots, hpc, Array.mem_of_getElem? h]
-      simp [hpc, lookup_zip_map _ ha]
+    · simp [hpc]
     · simp [hpc, eqPass]
 
 theorem map_eqPass_of_patBits {len r r' t t' : Nat} {x x' : Arg} {piv : List DConf}
@@ -565,7 +572,7 @@ theorem map_eqPass_of_patBits {len r r' t t' : Nat} {x x' : Arg} {piv : List DCo
 def EqMemoOk (prm : DBParams) (len : Nat) (tb : Thunk (Option EqTab)) (m : List (Nat × Nat)) :
     Prop :=
   ∀ T, tb.get = some T → ∀ p v, m.lookup p = some v → ∀ r x t, patBits len r x t T.piv = p →
-    v = eqVal prm T.G len T.piv (T.piv.map (eqPass len r x t))
+    v = eqVal prm T.G len (T.piv.map (eqPass len r x t))
 
 theorem eqQM_ok (prm : DBParams) (len : Nat) (g : Option DGraph) (B : List Instr)
     {m : List (Nat × Nat)} (hm : EqMemoOk prm len (Thunk.mk fun _ => g.map (eqTab · len)) m) :
