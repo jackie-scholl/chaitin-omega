@@ -176,7 +176,7 @@ def jobO (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook) (fuel 
 
 /-- `u2JobVal` with the observer `obs`. -/
 def u2JobO (fuel E Ed : Nat) (j : Job) (acc : σ) : σ :=
-  jobO obs (u2Parts j.depth) slTable dbDefault eqDefault fuel E Ed j acc
+  jobO obs (u2Parts j.depth) slTable (dbAt j.depth) eqDefault fuel E Ed j acc
 
 end Walks
 

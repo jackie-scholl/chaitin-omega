@@ -182,10 +182,10 @@ def profileCell (c : Cell) (st : Settings) : IO (Option (CellVal × Array TableS
   | none => return none
   | some j =>
     let ref ← IO.mkRef #[]
-    let K := profParts ref dbDefault (u2Parts j.depth)
+    let K := profParts ref (dbAt j.depth) (u2Parts j.depth)
     let t0 ← IO.monoNanosNow
     let t ← IO.lazyPure fun _ =>
-      jobValS K slTable dbDefault eqDefault st.fuel (u2Thresh st.R st.t) (u2Thresh st.R st.td) j
+      jobValS K slTable (dbAt j.depth) eqDefault st.fuel (u2Thresh st.R st.t) (u2Thresh st.R st.td) j
     let t1 ← IO.monoNanosNow
     return some (.ofTally j.depth t, ← ref.get, t1 - t0)
 

@@ -34,7 +34,7 @@ search passes whenever `0 < budget` (`bBuild_ok`).
 * **hi** (`hiIter`): `0` at the nodes that cannot reach `%` or an unknown node, `potD`
   elsewhere, then updates rounding up, taking the maximum at a choice. `hiOk` checks that the
   result is a *super-solution*; then `hi ≥ potD · h`, by induction on the number of steps.
-* **dead nodes** (`DGraph.relHi`, off by default): where the relational dead check `aDeadD`
+* **dead nodes** (`DGraph.relHi`, off in `dbDefault`, on in `dbAt R`): where the relational dead check `aDeadD`
   proves a node dead, the node loses its successors (`DGraph.kill`) and `hi` is computed again.
 
 The combined explorer (`Chaitin.U2.Best`) charges its data leaves with these bounds, building
@@ -841,6 +841,15 @@ structure DBParams where
 
 /-- The parameters the explorers use unless told otherwise: the cap and budget of `deadFrom`. -/
 def dbDefault : DBParams := { cap := deadCap, budget := deadBudget, loRounds := 200, hiRounds := 200 }
+
+/-- The bits of text that `dbAt R` leaves to a program for `DGraph.relHi`. -/
+def relSlack : Nat := 12
+
+/-- The parameters of the combined explorer at depth `R`: `dbDefault` with `DGraph.relHi`, one try
+of `aDeadD` with the budget `1000` where `hi − lo ≥ potD / 2` at the first node, for programs whose
+text leaves at least `relSlack` of the `R` bits (any program if `R ≤ relSlack`). -/
+def dbAt (R : Nat) : DBParams :=
+  { dbDefault with relTests := 1, relGate := 1, relBudget := 1000, relBits := R - relSlack }
 
 /-- The upper bound `hi` (checked by `hiOk`, or empty) tightened where the relational dead check
 proves nodes dead (`DGraph.kill`, `DGraph.relScan`), if `prm.relTests > 0`, the text of `P` has

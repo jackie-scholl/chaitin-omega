@@ -39,7 +39,8 @@ Soundness: `Chaitin.U2.Ω_U2_bounds_with`, `Chaitin.U2.Ω_U2_bounds`.
 
 The explorers take their parts bundled (`Parts`: dead check, text check, charger and the two
 potentials; `Chaitin.U2.Kit` adds their soundness). The
-default parts at depth `R` are `u2Parts R` (`u2Dead`, `textCheck`, `dataBound` with `dbDefault`
+default parts at depth `R` are `u2Parts R` (`u2Dead`, `textCheck`, `dataBound` with `dbAt R`, which
+tightens the upper bound where `aDeadD` proves graph nodes dead (`DGraph.relHi`),
 and `sureCheck` where the text leaves at least 32 bits (`u2ChargerAt R`), `u2EqPot`, `potLo`),
 the default tally `u2Tally`, and
 `u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of `Chaitin.U2.Jobs` with them, for chunked
@@ -284,10 +285,10 @@ def u2Charger : Charger BTable := chargerTable dbDefault
 data leaf one unit of `1 / potD` wide can still be `2^{-R}` wide. -/
 def sureGate (R : Nat) (P : Program) : Bool := decide (P.textBits + 32 ≤ R)
 
-/-- The default charger at depth `R`: `u2Charger`, with the charge `(potD, potD)` where its lower
-end is `potD − 1`, `sureGate R` holds and `sureCheck` proves that the run halts with probability
+/-- The default charger at depth `R`: `dataBound` with `dbAt R`, one table per program, with the
+charge `(potD, potD)` where its lower end is `potD − 1`, `sureGate R` holds and `sureCheck` proves that the run halts with probability
 `1`. -/
-def u2ChargerAt (R : Nat) : Charger BTable := chargerSure dbDefault (sureGate R) 1
+def u2ChargerAt (R : Nat) : Charger BTable := chargerSure (dbAt R) (sureGate R) 1
 
 /-- The potential of the table `mkPotTable`. -/
 def u2Pot : PState → Nat :=
@@ -311,8 +312,8 @@ def u2Parts (R : Nat) : Parts BTable where
 (`eqDefault`), with `qOf` cached and shared among siblings (`Chaitin.U2.exploreTextQ_sound`,
 `Chaitin.U2.exploreTextS_eq`). -/
 def u2Tally (fuel R E Ed : Nat) : Tally :=
-  exploreTextS (u2Parts R) fuel slTable dbDefault eqDefault E Ed R ([], qOf dbDefault [])
-    (Thunk.mk fun _ => eqGraph dbDefault []) PState.init
+  exploreTextS (u2Parts R) fuel slTable (dbAt R) eqDefault E Ed R ([], qOf (dbAt R) [])
+    (Thunk.mk fun _ => eqGraph (dbAt R) []) PState.init
 
 /-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.Ω_U2_bounds`). -/
 def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
@@ -349,7 +350,7 @@ def Job.depth (j : Job) : Nat := 4 * j.path.length + j.bits
 
 /-- The tally of a job with the default instance of the combined explorer, at its depth. -/
 def u2JobVal (fuel E Ed : Nat) (j : Job) : Tally :=
-  jobValS (u2Parts j.depth) slTable dbDefault eqDefault fuel E Ed j
+  jobValS (u2Parts j.depth) slTable (dbAt j.depth) eqDefault fuel E Ed j
 
 /-- The weights of the jobs `a` to `a + n - 1`: what a slice certificate states. -/
 def u2ChunkSum (fuel E Ed R : Nat) (splits : List (List Nat)) (a n : Nat) : Weights :=

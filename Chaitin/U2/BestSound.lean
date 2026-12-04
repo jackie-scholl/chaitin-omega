@@ -516,10 +516,10 @@ theorem Ω_U2_bounds (fuel R E Ed lo hi : Nat) (h : u2Bounds fuel R E Ed = (lo, 
     (lo : ℝ≥0∞) / 2 ^ R ≤ Ω_U2 ∧ Ω_U2 ≤ (hi : ℝ≥0∞) / 2 ^ R := by
   simp only [u2Bounds, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  have hs := exploreTextQ_sound (u2Kit R) slTable_loSoundN dbDefault eqDefault fuel E Ed R _
+  have hs := exploreTextQ_sound (u2Kit R) slTable_loSoundN (dbAt R) eqDefault fuel E Ed R _
     PState.init [] rfl OpenText.init
   rw [u2Kit_parts, ← exploreTextS_eq rfl textCheck_keyed fuel slTable eqDefault E Ed R _
-    (Thunk.mk fun _ => eqGraph dbDefault []) _ rfl rfl] at hs
+    (Thunk.mk fun _ => eqGraph (dbAt R) []) _ rfl rfl] at hs
   exact Ω_U2_bounds_of_root (by simp [potD]) hs
 
 /-! ## Jobs -/
@@ -553,7 +553,7 @@ theorem jobValS_eq {K : Parts BTable} {prm : DBParams}
     · exact exploreTextS_eq hch hchk fuel F e E Ed _ _ _ _ rfl rfl
 
 theorem u2JobVal_eq (fuel E Ed : Nat) (j : Job) :
-    u2JobVal fuel E Ed j = jobValQ (u2Parts j.depth) slTable dbDefault eqDefault fuel E Ed j :=
+    u2JobVal fuel E Ed j = jobValQ (u2Parts j.depth) slTable (dbAt j.depth) eqDefault fuel E Ed j :=
   jobValS_eq rfl textCheck_keyed slTable eqDefault fuel E Ed j
 
 /-- The values `f` of the jobs of any frontier bound the mass below its root, if each bounds the
@@ -584,7 +584,7 @@ theorem Ω_U2_bounds_jobs {fuel E Ed R : Nat} {splits : List (List Nat)} {t : We
   have hj : ∀ path b s p, parse p = some ⟨s, 0, 0⟩ →
       (u2JobVal fuel E Ed ⟨path, b, s⟩).Bounds potD p (p.length + b) := fun path b s p hp => by
     rw [u2JobVal_eq, ← u2Kit_parts]
-    exact jobValQ_sound (u2Kit _) slTable_loSoundN dbDefault eqDefault fuel E Ed path b s p hp
+    exact jobValQ_sound (u2Kit _) slTable_loSoundN _ eqDefault fuel E Ed path b s p hp
   have hs := frontier_bounds textCheck_sound hj splits R [] PState.init [] OpenText.init
   rw [u2JobsFrom, List.drop_zero] at h
   subst h hlo hhi

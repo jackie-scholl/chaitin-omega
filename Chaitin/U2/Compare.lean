@@ -68,7 +68,7 @@ structure Variant where
   /-- Whether `dataBound` charges reads past the data; otherwise they count their full weight. -/
   data : Bool := true
   /-- The parameters of `dataBound`. -/
-  db : DBParams := dbDefault
+  db : DBParams := dbAt 0
   /-- Whether open text gets a lower bound (`potL`); otherwise `potL = 0`. -/
   low : Bool := true
   /-- Whether the text check, `qOf` and the table of `%` are shared among the children at an
@@ -84,7 +84,7 @@ structure Variant where
   /-- `chargerSure` only for programs whose text leaves at least this many bits. -/
   sgate : Nat := 32
   /-- `DGraph.relHi` only for programs whose text leaves at least this many bits (`0`: all). -/
-  relSlack : Nat := 0
+  relSlack : Nat := Chaitin.U2.relSlack
 
 /-- The named configurations: name, what it changes, and the change. -/
 def variants : List (String × String × (Variant → Variant)) := [
@@ -102,8 +102,8 @@ def variants : List (String × String × (Variant → Variant)) := [
   ("noeqclose", "the potential u2Pot, not looking ahead inside = (eqclose=0)",
     fun c => { c with potLook := 0 }),
   ("nosure", "no sureCheck: the charger chargerTable", fun c => { c with sure := none }),
-  ("relhi", "dataBound's upper bound with nodes proved dead by aDeadD (relhi=1,relgate=1,relbudget=1000,relslack=12)",
-    fun c => { c with db.relTests := 1, db.relGate := 1, db.relBudget := 1000, relSlack := 12 })]
+  ("norelhi", "no DGraph.relHi: dataBound's upper bound without the nodes aDeadD proves dead (relhi=0)",
+    fun c => { c with db.relTests := 0 })]
 
 /-- The knobs `key=value`. -/
 def knobs : List (String × String × (Variant → Nat → Variant)) := [
@@ -190,7 +190,7 @@ shared among siblings (`jobValS`) or not (`jobValQ`). -/
 def Variant.val (c : Variant) (R : Nat) (j : Job) : Tally :=
   let E := u2Thresh R (c.t.getD R)
   let Ed := u2Thresh R c.td
-  let c := if c.relSlack = 0 then c else { c with db.relBits := R - c.relSlack }
+  let c := { c with db.relBits := R - c.relSlack }
   let ch := match c.sure with
     | some k => chargerSure c.db (fun P => decide (P.textBits + c.sgate ≤ R)) (2 ^ k)
     | none => chargerTable c.db
