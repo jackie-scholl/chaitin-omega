@@ -20,7 +20,8 @@ example : u2Tally 1000 36 (2 ^ 30) (2 ^ 28) =
     exploreTextQ (u2Parts 36) 1000 slTable dbDefault eqDefault (2 ^ 30) (2 ^ 28) 36
       ([], qOf dbDefault []) PState.init := by native_decide
 
-example : exploreTextS (u2Parts 36) 1000 slTable dbDefault ⟨0, 3⟩ (2 ^ 30) (2 ^ 28) 36
+example : exploreTextS (u2Parts 36) 1000 slTable dbDefault { eqDefault with depth := 0 } (2 ^ 30)
+      (2 ^ 28) 36
       ([], qOf dbDefault []) (Thunk.mk fun _ => eqGraph dbDefault []) PState.init =
     u2TallyWith (u2Parts 36) 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
 

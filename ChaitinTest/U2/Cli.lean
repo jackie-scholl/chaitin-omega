@@ -151,7 +151,7 @@ example : (u2Jobs (refineUniform 36 100 []) 36).map
 
 -- The lower bound inside `=` only raises `lo`: `noeq` has the same `hi`.
 example : let a := ((u2Jobs (refineUniform 40 300 []) 40).map
-      ((({ eq := ⟨0, 3⟩ } : Compare.Variant).val 40))).sum
+      ((({ eq := { eqDefault with depth := 0 } } : Compare.Variant).val 40))).sum
     let b := ((u2Jobs (refineUniform 40 300 []) 40).map
       (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
     ((a.lo potD, a.hi potD), (b.lo potD, b.hi potD)) =
@@ -438,7 +438,7 @@ run_cmd do
 /-- Without the bound inside `=`, any splits give the bounds of the unsplit explorer: the frontier
 drops the children on which the text check holds, as the explorer does. -/
 example :
-    let off : EqLook := ⟨0, 3⟩
+    let off : EqLook := { eqDefault with depth := 0 }
     let t := ((u2Jobs (refineUniform 40 300 []) 40).map
       (jobValS (u2Parts 40) slTable dbDefault off 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
     let u := exploreTextS (u2Parts 40) 1000 slTable dbDefault off (u2Thresh 40 40)

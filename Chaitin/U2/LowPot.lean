@@ -119,6 +119,9 @@ def regsNeeded (B : List Instr) : Nat := B.foldr (fun i m => max i.regsTop m) 0
 registers. -/
 def progQ (B : List Instr) : Program := ⟨(Instr.halt :: B).reverse.toArray, regsNeeded B⟩
 
+/-- `Q = B %` with `n` registers (`progQ B` for `n = regsNeeded B`). -/
+def progQN (B : List Instr) (n : Nat) : Program := ⟨(Instr.halt :: B).reverse.toArray, n⟩
+
 /-- The lower end of `dataBound` alone: the graph from `(pc, regs)`, checked, and `loIter`
 (`Chaitin.U2.dataLo_sound`). -/
 def dataLo (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat :=
@@ -259,6 +262,11 @@ lower iteration of `dataBound` with the value `potD` at the `%` nodes that pass 
 others (`DGraph.loIterW`), sound by the argument of `Chaitin.U2.dataLo_sound`
 (`Chaitin.U2.eqQ_sound`).
 
+`eqQ` counts every run that the `=` sends back into `B` as failing, which loses half the mass
+where the test passes on half the data and the target holds a small label. Where `EqLook.full`
+holds, `eqQF` also takes `qOfN`, the bound from the graph of `B (=r,x,t) %` itself, at the codes
+where `eqBack` says the graph of `B % %` has such a jump.
+
 The combined explorer (`Chaitin.U2.Best`) takes the bound at its open text leaves inside `=` whose
 upper charge is at least `E / 2^min` (`EqLook.leafLo`), building the graph of `B` when a leaf
 first needs it. -/
@@ -316,6 +324,41 @@ def eqQ (prm : DBParams) (G : Option DGraph) : List Instr → Nat
       (G.loIterW (eqW G B.length r x t) prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
     | none => 0
   | _ => 0
+
+/-- `qOf` of `B %` with `n` registers in place of `regsNeeded B`: for the code `(=r,x,t) :: B`
+with the registers of `B`, where the `=` may name a register of its own (it reads `0` there, as
+it does in `B (=r,x,t) %` with more registers, since nothing writes it). It runs the program
+itself, so it counts the runs that the `=` sends back into `B`, which `eqQ` counts as failing.
+`0` unless every instruction other than `=` names only registers below `n`, and none is `%`. -/
+def qOfN (prm : DBParams) (n : Nat) (B : List Instr) : Nat :=
+  let Q := progQN B n
+  if B.all fun i => (i.isEq || i.regsBelow n) && i != .halt then
+    match outcome Q qFuel [] with
+    | .halt => potD
+    | .eof c =>
+      if (Q.body.toList.drop c.pc).all (!·.isEq) then potD else dataLo Q prm c.pc c.regs
+    | _ => 0
+  else 0
+
+/-- Whether `qOfN` can do better than `eqQ` at `(=r,x,t) :: B`, from the graph `G` of `B % %`
+(`len = |B|`): some node at the `=` fails `eqPass` with a target that may be a label of `B`, or
+the label `len + 1` without being certainly it. A target that is certainly the `=` itself loops
+(the test passes again), and one past `len + 1` is an illegal branch. A heuristic: it only
+decides where `eqQF` runs `qOfN`. -/
+def eqBack (G : Option DGraph) (len : Nat) : List Instr → Bool
+  | .eq r x t :: _ =>
+    match G with
+    | some G => G.nodes.any fun a => a.pc == len && !eqPass len r x t a &&
+        match a.get t with
+        | .exact v => v < len
+        | .ge v => v ≤ len + 1
+    | none => true
+  | _ => false
+
+/-- The bound `e` on `potD` times the halting mass of `B %` with `n` registers, raised to `qOfN`
+where `full` holds and `e` is below `potD` (`Chaitin.U2.eqQF_qsound`). -/
+def eqQF (prm : DBParams) (full : Bool) (n e : Nat) (B : List Instr) : Nat :=
+  if full && e < potD then max e (qOfN prm n B) else e
 
 /-- The symbols that finish an instruction in progress: the opcodes and `%`. -/
 def closers : List Nat := [8, 10, 11, 12, 13]
@@ -678,33 +721,51 @@ theorem potLoEqM_spec {σ : Type} (F : Array Nat) {qf : List Instr → Nat}
         omega
 
 /-- The lower bound at open text with parser state `s`, in units of `2^{-|p|} / potD`: inside `=`
-(for `d > 0`) `potLoEq` with `eqQ` and the graph `g` of `s.done`, elsewhere `potLoQ F s q`. -/
-def potLoE (F : Array Nat) (prm : DBParams) (d : Nat) (g : Thunk (Option DGraph)) (s : PState)
-    (q : Nat) : Nat :=
+(for `d > 0`) `potLoEq` with `eqQ` and the graph `g` of `s.done` (raised by `eqQF` with the parameters `fprm` where `full`),
+elsewhere `potLoQ F s q`. -/
+def potLoE (F : Array Nat) (prm fprm : DBParams) (full : Bool) (d : Nat) (g : Thunk (Option DGraph))
+    (s : PState) (q : Nat) : Nat :=
   match d, s.mode with
   | d + 1, .ops .eq _ _ =>
-    if regsNeeded s.done ≤ s.nregs then potLoEq F (fun B => eqQ prm g.get B) (d + 1) s else 0
+    if regsNeeded s.done ≤ s.nregs then
+      potLoEq F (fun B => eqQF fprm (full && eqBack g.get s.done.length B) (regsNeeded s.done)
+        (eqQ prm g.get B) B) (d + 1) s
+    else 0
   | _, _ => potLoQ F s q
 
 /-- `potLoE` keeping a memo of `eqQ` at the leaf (`potLoE_eq_fast`). -/
-def potLoEF (F : Array Nat) (prm : DBParams) (d : Nat) (g : Thunk (Option DGraph)) (s : PState)
-    (q : Nat) : Nat :=
+def potLoEF (F : Array Nat) (prm fprm : DBParams) (full : Bool) (d : Nat) (g : Thunk (Option DGraph))
+    (s : PState) (q : Nat) : Nat :=
   match d, s.mode with
   | d + 1, .ops .eq _ _ =>
     if regsNeeded s.done ≤ s.nregs then
       let len := s.done.length
-      (potLoEqM F (eqQM prm len (Thunk.mk fun _ => g.get.map (eqTab · len))) (d + 1) s []).1
+      let tb : Thunk (Option EqTab) := Thunk.mk fun _ => g.get.map (eqTab · len)
+      if full then
+        let n := regsNeeded s.done
+        (potLoEqM F (fun B m =>
+          let r := eqQM prm len tb B m; (eqQF fprm (eqBack g.get len B) n r.1 B, r.2)) (d + 1) s []).1
+      else (potLoEqM F (eqQM prm len tb) (d + 1) s []).1
     else 0
   | _, _ => potLoQ F s q
 
 @[csimp] theorem potLoE_eq_fast : @potLoE = @potLoEF := by
-  funext F prm d g s q
+  funext F prm fprm full d g s q
   unfold potLoE potLoEF
   split
   · split
     · rw [potLoEq_eq_fast]
-      exact ((potLoEqM_spec F (fun B m hm => eqQM_ok prm _ g.get B hm) _ s []
-        (fun _ _ _ _ h => by simp at h)).1).symm
+      cases full
+      · simp only [eqQF, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+        exact ((potLoEqM_spec F (fun B m hm => eqQM_ok prm _ g.get B hm) _ s []
+          (fun _ _ _ _ h => by simp at h)).1).symm
+      · refine ((potLoEqM_spec F
+          (qf := fun B => eqQF fprm (true && eqBack g.get s.done.length B) (regsNeeded s.done)
+            (eqQ prm g.get B) B)
+          (I := EqMemoOk prm s.done.length (Thunk.mk fun _ => g.get.map (eqTab · s.done.length)))
+          (fun B m hm => ?_) _ s [] (fun _ _ _ _ h => by simp at h)).1).symm
+        obtain ⟨h1, h2⟩ := eqQM_ok prm s.done.length g.get B hm
+        exact ⟨by simp only [h1, Bool.true_and], h2⟩
     · rfl
   · rfl
 
@@ -714,17 +775,29 @@ structure EqLook where
   depth : Nat
   /-- Only at open leaves of upper charge at least `E / 2^min`. -/
   min : Nat
+  /-- Whether a completion that finishes the `=` also gets `qOfN`, the bound from the run of
+  `B (=r,x,t) %` itself (`eqQF`). -/
+  full : Bool := false
+  /-- `full` only at open leaves of upper charge at least `E / 2^fullMin`. -/
+  fullMin : Nat := 3
+  /-- The node budget of the graphs of `qOfN`. -/
+  fullBudget : Nat := 2000
+  /-- The sweeps of the lower iteration of `qOfN`. -/
+  fullRounds : Nat := 200
   deriving Repr
 
 /-- The settings of the certificates: completions of up to 4 symbols, at the open leaves of upper
 charge at least `E / 8`. -/
-def eqDefault : EqLook := ⟨4, 3⟩
+def eqDefault : EqLook := { depth := 4, min := 3 }
 
 /-- The lower charge of an open leaf with `n` bits left, upper charge `hi` and the threshold `E`:
-`potLoE` where `E ≤ 2^(n + min) · hi`, else `potLoQ F s q`. -/
+`potLoE` where `E ≤ 2^(n + min) · hi` (with `qOfN` where `full` and `E ≤ 2^(n + fullMin) · hi`),
+else `potLoQ F s q`. -/
 def EqLook.leafLo (e : EqLook) (F : Array Nat) (prm : DBParams) (E n hi : Nat)
     (g : Thunk (Option DGraph)) (s : PState) (q : Nat) : Nat :=
-  if E ≤ 2 ^ (n + e.min) * hi then potLoE F prm e.depth g s q else potLoQ F s q
+  if E ≤ 2 ^ (n + e.min) * hi then
+    potLoE F prm { prm with budget := e.fullBudget, loRounds := e.fullRounds } (e.full && decide (E ≤ 2 ^ (n + e.fullMin) * hi)) e.depth g s q
+  else potLoQ F s q
 
 /-- `g` if `qc` is for `B`, else the graph of `B`, computed when first needed. -/
 def gCache (prm : DBParams) (qc : List Instr × Nat) (g : Thunk (Option DGraph)) (B : List Instr) :

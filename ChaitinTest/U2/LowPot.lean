@@ -23,6 +23,12 @@ in units of `1 / potD`, `potD = 2^32`.
   completion.
 * At the text `!a!` (finished `!a`, then `!` in progress) `q = potD`, so `potLo` is `F` itself;
   at `=a,a,a!`, `q = 0` and `potLo = 0`.
+* Inside `=` after `!a`, the code `=a,1,b` names the new register `b`, which reads 0. In
+  `!a=a,1,b%` the run on `a = 1` jumps back to label 0 and reads again, so its mass is 1 (as for
+  `qOf` above). `eqQ` counts the jump back as failing: of the two nodes at the `=`, `a = 0`
+  falls through and `a = 1` jumps to `b = 0`, not to the label 2 of `%`, so `eqQ = potD / 2`.
+  `qOfN` with the one register of `!a` runs the program itself and gets it as `qOf` does, and
+  `eqQF` takes it where `full` holds.
 -/
 
 namespace Chaitin.U2.LowPotTests
@@ -48,5 +54,16 @@ def doneOf (s : String) : List Instr := (stateOf s).done
 #guard potLo (stateOf "!a!") == slAt slTable (stateOf "!a!")
 #guard potLo (stateOf "!a!") > 0
 #guard potLo (stateOf "=a,a,a!") == 0
+
+#guard eqQ dbDefault (eqGraph dbDefault [.read 0]) (doneOf "!a=a,1,b!") == potD / 2
+#guard potD - 400 ≤ qOfN dbDefault 1 (doneOf "!a=a,1,b!") &&
+  qOfN dbDefault 1 (doneOf "!a=a,1,b!") ≤ potD
+#guard eqQF dbDefault false 1 (potD / 2) (doneOf "!a=a,1,b!") == potD / 2
+#guard eqQF dbDefault true 1 (potD / 2) (doneOf "!a=a,1,b!") ==
+  qOfN dbDefault 1 (doneOf "!a=a,1,b!")
+#guard potLoE slTable dbDefault dbDefault true 4 (Thunk.mk fun _ => eqGraph dbDefault [.read 0])
+    (stateOf "!a=a,1,") potD >
+  potLoE slTable dbDefault dbDefault false 4 (Thunk.mk fun _ => eqGraph dbDefault [.read 0])
+    (stateOf "!a=a,1,") potD
 
 end Chaitin.U2.LowPotTests

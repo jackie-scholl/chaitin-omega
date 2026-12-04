@@ -182,9 +182,6 @@ theorem qOf_sound (prm : DBParams) (B : List Instr) :
 /-- The finished instructions of `s` are `B` followed by instructions without `=`. -/
 def SLFrom (B : List Instr) (s : PState) : Prop := ∃ R, s.done = R ++ B ∧ ∀ i ∈ R, i.isEq = false
 
-/-- `Q = B %` with `n` registers (`progQ B` for `n = regsNeeded B`). -/
-def progQN (B : List Instr) (n : Nat) : Program := ⟨(Instr.halt :: B).reverse.toArray, n⟩
-
 /-- `q` is a lower bound on `potD` times the halting mass of `B %` with `n` registers, and is `0`
 unless `B` writes only registers below `n` and has no `%`. -/
 def QSound (B : List Instr) (n q : Nat) : Prop :=
@@ -199,6 +196,77 @@ theorem qOf_qsound (prm : DBParams) (B : List Instr) : QSound B (regsNeeded B) (
     have := List.all_eq_true.mp h i hi
     simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at this
     exact ⟨Instr.writesBelow_of_regsBelow this.1, this.2⟩
+
+/-- **`qOfN` is sound**: a lower bound on `potD` times the halting mass of `B %` with `n`
+registers, as `qOf_sound`. -/
+theorem qOfN_sound (prm : DBParams) (n : Nat) (B : List Instr) :
+    (qOfN prm n B : ℝ≥0∞) ≤ potD * hmass (progQN B n) ((progQN B n).start []) := by
+  classical
+  unfold qOfN
+  simp only
+  split
+  · split
+    · next hh =>
+      obtain ⟨j, hj⟩ := Outcome.holds_of_eq hh
+      have h1 : 1 ≤ hmass (progQN B n) ((progQN B n).start []) := by
+        unfold hmass hmassOf
+        refine le_trans ?_ (le_tsum _ [])
+        have : HaltsFrom (progQN B n) { (progQN B n).start [] with input := [] } := ⟨j, hj⟩
+        simp [this, weight]
+      calc (potD : ℝ≥0∞) = potD * 1 := by simp
+        _ ≤ _ := by gcongr
+    · next c hc =>
+      obtain ⟨j, hj, hs⟩ := Outcome.holds_of_eq hc
+      rw [hmass_start_of_next hj (step_eof_input hs)]
+      split
+      · next hne =>
+        have hbody : (progQN B n).body.toList = B.reverse ++ [.halt] := by simp [progQN]
+        have hsize : (progQN B n).body.size = B.length + 1 := by simp [progQN]
+        have hlast : (progQN B n).body[B.length]? = some .halt := by
+          rw [← Array.getElem?_toList, hbody, List.getElem?_append_right (by simp)]
+          simp
+        have hlt : c.pc < (progQN B n).body.size := by
+          unfold step at hs
+          split at hs
+          · cases hs
+          · next h => exact (Array.getElem?_eq_some_iff.mp h).1
+        have hR : ∀ i, c.pc ≤ i → ∀ ins, (progQN B n).body[i]? = some ins → ins.isEq = false := by
+          intro i hi ins h
+          have hm : ins ∈ (progQN B n).body.toList.drop c.pc := by
+            rw [List.mem_iff_getElem?]
+            refine ⟨i - c.pc, ?_⟩
+            rw [List.getElem?_drop, Nat.add_sub_cancel' hi, Array.getElem?_toList, h]
+          simpa using List.all_eq_true.mp hne ins hm
+        rw [hmass_straight_one hsize hlast hR (B.length - c.pc) c (by omega) (Nat.le_refl _)]
+        simp
+      · exact dataLo_sound _ _ _ _
+    · simp
+  · simp
+
+theorem qOfN_qsound (prm : DBParams) (n : Nat) (B : List Instr) : QSound B n (qOfN prm n B) := by
+  refine ⟨qOfN_sound prm n B, ?_⟩
+  unfold qOfN
+  simp only
+  split
+  · next h =>
+    refine .inr fun i hi => ?_
+    have := List.all_eq_true.mp h i hi
+    simp only [Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq] at this
+    refine ⟨?_, this.2⟩
+    rcases this.1 with h1 | h1
+    · cases i <;> simp_all [Instr.isEq, Instr.writesBelow]
+    · exact Instr.writesBelow_of_regsBelow h1
+  · exact .inl rfl
+
+/-- The bound `eqQF` keeps `QSound`. -/
+theorem eqQF_qsound (prm : DBParams) (full : Bool) {n e : Nat} {B : List Instr}
+    (he : QSound B n e) : QSound B n (eqQF prm full n e B) := by
+  unfold eqQF
+  split
+  · rcases le_total e (qOfN prm n B) with h | h
+    · rw [max_eq_right h]; exact qOfN_qsound prm n B
+    · rw [max_eq_left h]; exact he
+  · exact he
 
 /-- `F` bounds the straight-line mass below every text prefix whose finished code extends `B`
 and that has at least `n` registers, given a lower bound `q` on the halting mass of `B %` with
