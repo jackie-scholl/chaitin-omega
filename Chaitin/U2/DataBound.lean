@@ -1,7 +1,6 @@
 module
 
 public import Chaitin.U2.DeadFast
-public import Std.Data.HashMap
 public import Chaitin.U2.Tally
 
 /-!
@@ -25,7 +24,8 @@ node by its instruction:
 `bBuild` collects up to `budget` nodes reachable from the start into a `DGraph`, in breadth-first
 order, with each node's successors as indices; a successor that did not fit gets an index past
 the end and counts as unknown (value in `[0, 1]`). `DGraph.ok` checks the graph against `bstep`,
-so the proof does not rely on the search.
+so the soundness proof does not rely on the search; compiled code skips the check, which the
+search passes whenever `0 < budget` (`bBuild_ok`).
 
 * **lo** (`loIter`): starting from `0`, update nodes in place by the Bellman operator rounding
   down, taking the minimum at a choice (`0` if it may fail). Every update keeps
@@ -106,31 +106,73 @@ def DGraph.ok (P : Program) (T : Nat) (G : DGraph) : Bool :=
       | some a, some k => G.kindOk P T a k
       | _, _ => false
 
-/-- The initial capacity of the index of `bBuild`, which holds most graphs. -/
-def bCapacity : Nat := 32
+/-! The index of the nodes is a table of slots, open addressed: a power of two of them, at most
+half full, slot `s` holding `(i + 1) · 2^31 + h` for node `i` with the low 31 bits `h` of its hash
+(`bHash`), and `0` when empty; a node goes in the first empty slot from slot `h` (modulo the number of
+slots) on. The slots grow
+from the hashes they keep, without the nodes. The index is untrusted: whoever uses an index it
+gives checks the node. -/
 
-/-- The index of `nodes`, with room for `budget` of them. -/
-def bRegrow (budget : Nat) (nodes : Array DConf) : Std.HashMap DConf Nat :=
-  (nodes.foldl (init := ((Std.HashMap.emptyWithCapacity budget : Std.HashMap DConf Nat), 0))
-    fun (m, i) a => (m.insert a i, i + 1)).1
+/-- The initial number of slots of `bBuild`'s index. -/
+def bSlots : Nat := 64
+
+/-- The low 31 bits of the hash of `a`. -/
+@[inline] def bHash (a : DConf) : Nat :=
+  let h := hash a
+  let h := h ^^^ (h >>> 32)
+  ((h ^^^ (h >>> 16)) &&& 0x7FFFFFFF).toNat
+
+/-- Look for `a`, of `bHash` `h`, from slot `s` on, for at most `f` slots: `2 j + 1` if node `j`
+is `a`, else `2 s` for the empty slot `s` where it would go (or `2 sl.size` if there is none). -/
+def bProbe (nodes : Array DConf) (sl : Array Nat) (a : DConf) (h : Nat) : Nat → Nat → Nat
+  | 0, _ => 2 * sl.size
+  | f + 1, s =>
+    let v := sl.getD s 0
+    if v == 0 then 2 * s
+    else
+      let s' := (s + 1) &&& (sl.size - 1)
+      if v % 2147483648 == h then
+        let k := v / 2147483648 - 1
+        match nodes[k]? with
+        | some c => if c == a then 2 * k + 1 else bProbe nodes sl a h f s'
+        | none => bProbe nodes sl a h f s'
+      else bProbe nodes sl a h f s'
+
+/-- `bProbe` from the slot of `a`, over all the slots. -/
+@[inline] def bFind (nodes : Array DConf) (sl : Array Nat) (a : DConf) (h : Nat) : Nat :=
+  bProbe nodes sl a h sl.size (h &&& (sl.size - 1))
+
+/-- The first empty slot from `s` on, looking at most at `f` slots (`sl.size` if none). -/
+def bEmpty (sl : Array Nat) : Nat → Nat → Nat
+  | 0, _ => sl.size
+  | f + 1, s => if sl.getD s 0 == 0 then s else bEmpty sl f ((s + 1) &&& (sl.size - 1))
+
+/-- The entries of the slots `old` in `m` slots. -/
+def bRegrow (m : Nat) (old : Array Nat) : Array Nat :=
+  old.foldl (init := Array.replicate m 0) fun sl v =>
+    if v == 0 then sl else sl.set! (bEmpty sl m (v &&& (m - 1))) v
 
 /-- The index of `b`, adding it if it is new and there is room for it, with one lookup. An index
-that would grow past `bCapacity` is made at once with room for `budget` nodes. -/
+that would be more than half full is made again with eight times the slots. -/
 @[inline] def bIntern (budget : Nat) (b : DConf) (nodes : Array DConf)
-    (idx : Std.HashMap DConf Nat) : Nat × Array DConf × Std.HashMap DConf Nat :=
+    (idx : Array Nat) : Nat × Array DConf × Array Nat :=
   let n := nodes.size
-  if n < budget then
-    match idx.getThenInsertIfNew? b n with
-    | (some j, idx) => (j, nodes, idx)
-    | (none, idx) =>
-      let nodes := nodes.push b
-      (n, nodes, if n + 1 = bCapacity * 3 / 2 then bRegrow budget nodes else idx)
-  else (idx.getD b budget, nodes, idx)
+  let h := bHash b
+  let r := bFind nodes idx b h
+  if r % 2 = 1 then (r / 2, nodes, idx)
+  else if n < budget then
+    let nodes := nodes.push b
+    let idx := idx.set! (r / 2) ((n + 1) * 2147483648 + h)
+    (n, nodes, if idx.size < 2 * (n + 1) then bRegrow (8 * idx.size) idx else idx)
+  else (budget, nodes, idx)
+
+/-- The index of the start `a0` alone. -/
+def bIdx0 (a0 : DConf) : Array Nat := bRegrow bSlots #[2147483648 + bHash a0]
 
 /-- `bIntern` of each configuration of the list in turn, with their indices. -/
 def bInternAll (budget : Nat) :
-    List DConf → Array DConf → Std.HashMap DConf Nat →
-      List Nat × Array DConf × Std.HashMap DConf Nat
+    List DConf → Array DConf → Array Nat →
+      List Nat × Array DConf × Array Nat
   | [], nodes, idx => ([], nodes, idx)
   | b :: L, nodes, idx =>
     let (j, nodes, idx) := bIntern budget b nodes idx
@@ -139,8 +181,8 @@ def bInternAll (budget : Nat) :
 
 /-- Breadth-first: node `kinds.size` is the next one to expand. -/
 def bBuildGo (P : Program) (T budget : Nat) :
-    Nat → Array DConf → Array GKind → Std.HashMap DConf Nat →
-      DGraph × Std.HashMap DConf Nat
+    Nat → Array DConf → Array GKind → Array Nat →
+      DGraph × Array Nat
   | 0, nodes, kinds, idx => (⟨nodes, kinds⟩, idx)
   | f + 1, nodes, kinds, idx =>
     match nodes[kinds.size]? with
@@ -157,111 +199,23 @@ def bBuildGo (P : Program) (T budget : Nat) :
         bBuildGo P T budget f nodes (kinds.push (.choice js fl)) idx
 
 /-- The graph of up to `budget` nodes reachable from `a0`, and the index of each node. -/
-def bBuild (P : Program) (T budget : Nat) (a0 : DConf) : DGraph × Std.HashMap DConf Nat :=
+def bBuild (P : Program) (T budget : Nat) (a0 : DConf) : DGraph × Array Nat :=
   bBuildGo P T budget (budget + 1) #[a0] #[]
-    ((Std.HashMap.emptyWithCapacity bCapacity : Std.HashMap DConf Nat).insert a0 0)
-
-/-! ## One `bstep` per node
-
-`bBuild` runs `bstep` at every node it expands and `DGraph.ok` runs it again. Compiled code keeps
-the first results (`bBuildS`) and checks the graph against them (`DGraph.okS`), which is `ok`
-since they are `bstep` of the nodes (`bBuildS_spec`); `mkTable`, `dataLo` and `eqGraph` run so
-(`mkTable_eq_fast`, `Chaitin.U2.dataLo_eq_fast`, `Chaitin.U2.eqGraph_eq_fast`). -/
-
-/-- `bBuildGo`, also keeping `bstep` of each node it expands. -/
-def bBuildGoS (P : Program) (T budget : Nat) :
-    Nat → Array DConf → Array GKind → Array BStep → Std.HashMap DConf Nat →
-      DGraph × Std.HashMap DConf Nat × Array BStep
-  | 0, nodes, kinds, st, idx => (⟨nodes, kinds⟩, idx, st)
-  | f + 1, nodes, kinds, st, idx =>
-    match nodes[kinds.size]? with
-    | none => (⟨nodes, kinds⟩, idx, st)
-    | some a =>
-      let b := bstep P T a
-      match b with
-      | .halt => bBuildGoS P T budget f nodes (kinds.push .halt) (st.push b) idx
-      | .read a0 a1 =>
-        let (i, nodes, idx) := bIntern budget a0 nodes idx
-        let (j, nodes, idx) := bIntern budget a1 nodes idx
-        bBuildGoS P T budget f nodes (kinds.push (.read i j)) (st.push b) idx
-      | .choice L fl =>
-        let (js, nodes, idx) := bInternAll budget L nodes idx
-        bBuildGoS P T budget f nodes (kinds.push (.choice js fl)) (st.push b) idx
-
-/-- `bBuild`, also keeping `bstep` of each node. -/
-def bBuildS (P : Program) (T budget : Nat) (a0 : DConf) :
-    DGraph × Std.HashMap DConf Nat × Array BStep :=
-  bBuildGoS P T budget (budget + 1) #[a0] #[] #[]
-    ((Std.HashMap.emptyWithCapacity bCapacity : Std.HashMap DConf Nat).insert a0 0)
-
-/-- `edgeOk`, first comparing pointers: a new node is the very successor that `bBuildS` kept. -/
-def DGraph.edgeOkP (G : DGraph) (b : DConf) (j : Nat) : Bool :=
-  match G.nodes[j]? with
-  | some c => withPtrEq c b (fun _ => c == b) fun h => by simp [h]
-  | none => true
-
-/-- `edgesOk` by `edgeOkP`. -/
-def DGraph.edgesOkP (G : DGraph) : List DConf → List Nat → Bool
-  | [], [] => true
-  | b :: L, j :: js => G.edgeOkP b j && G.edgesOkP L js
-  | _, _ => false
-
-theorem DGraph.edgeOkP_eq (G : DGraph) (b : DConf) (j : Nat) : G.edgeOkP b j = G.edgeOk b j := by
-  unfold edgeOkP edgeOk
-  split <;> rfl
-
-theorem DGraph.edgesOkP_eq (G : DGraph) : ∀ L js, G.edgesOkP L js = G.edgesOk L js
-  | [], [] | [], _ :: _ | _ :: _, [] => rfl
-  | b :: L, j :: js => by rw [edgesOkP, edgesOk, edgeOkP_eq, edgesOkP_eq G L js]
-
-/-- `kindOk` with the step `b` of the node. -/
-def DGraph.kindOkB (G : DGraph) (b : BStep) (k : GKind) : Bool :=
-  match b, k with
-  | .halt, .halt => true
-  | .read a0 a1, .read i j => G.edgeOkP a0 i && G.edgeOkP a1 j
-  | .choice L f, .choice js f' => f == f' && G.edgesOkP L js
-  | _, _ => false
-
-theorem DGraph.kindOk_eq (P : Program) (T : Nat) (G : DGraph) (a : DConf) (k : GKind) :
-    G.kindOk P T a k = G.kindOkB (bstep P T a) k := by
-  unfold kindOk kindOkB
-  split <;> simp [edgeOkP_eq, edgesOkP_eq]
-
-/-- `ok` with the steps `st` of the nodes. -/
-def DGraph.okS (G : DGraph) (st : Array BStep) : Bool :=
-  G.kinds.size == G.nodes.size &&
-    G.nodes.size.all fun i _ =>
-      match st[i]?, G.kinds[i]? with
-      | some b, some k => G.kindOkB b k
-      | _, _ => false
-
-theorem DGraph.okS_eq (P : Program) (T : Nat) (G : DGraph) (st : Array BStep)
-    (hs : st.size = G.kinds.size)
-    (hst : ∀ i < st.size, st[i]? = G.nodes[i]?.map (bstep P T)) :
-    G.okS st = G.ok P T := by
-  unfold okS ok
-  by_cases hk : G.kinds.size = G.nodes.size
-  · rw [hk]
-    congr 2
-    funext i hi
-    rw [hst i (by omega), Array.getElem?_eq_getElem hi]
-    cases G.kinds[i]? <;> simp [DGraph.kindOk_eq]
-  · have : (G.kinds.size == G.nodes.size) = false := by simpa using hk
-    simp [this]
+    (bIdx0 a0)
 
 theorem bIntern_prefix (budget : Nat) (b : DConf) (nodes : Array DConf)
-    (idx : Std.HashMap DConf Nat) :
+    (idx : Array Nat) :
     nodes.size ≤ (bIntern budget b nodes idx).2.1.size ∧
       ∀ i < nodes.size, (bIntern budget b nodes idx).2.1[i]? = nodes[i]? := by
   simp only [bIntern]
   split
-  · split
-    · exact ⟨Nat.le_refl _, fun _ _ => rfl⟩
-    · exact ⟨by simp, fun i hi => by simp [Array.getElem?_push, Nat.ne_of_lt hi]⟩
   · exact ⟨Nat.le_refl _, fun _ _ => rfl⟩
+  · split
+    · exact ⟨by simp, fun i hi => by simp [Array.getElem?_push, Nat.ne_of_lt hi]⟩
+    · exact ⟨Nat.le_refl _, fun _ _ => rfl⟩
 
 theorem bInternAll_prefix (budget : Nat) :
-    ∀ (L : List DConf) (nodes : Array DConf) (idx : Std.HashMap DConf Nat),
+    ∀ (L : List DConf) (nodes : Array DConf) (idx : Array Nat),
       nodes.size ≤ (bInternAll budget L nodes idx).2.1.size ∧
         ∀ i < nodes.size, (bInternAll budget L nodes idx).2.1[i]? = nodes[i]?
   | [], _, _ => ⟨Nat.le_refl _, fun _ _ => rfl⟩
@@ -271,68 +225,205 @@ theorem bInternAll_prefix (budget : Nat) :
       (bIntern budget b nodes idx).2.2
     exact ⟨Nat.le_trans h1 h3, fun i hi => (h4 i (by omega)).trans (h2 i hi)⟩
 
-theorem bBuildGoS_spec (P : Program) (T budget : Nat) :
-    ∀ (f : Nat) (nodes : Array DConf) (kinds : Array GKind) (st : Array BStep)
-      (idx : Std.HashMap DConf Nat), st.size = kinds.size → kinds.size ≤ nodes.size →
-      (∀ i < st.size, st[i]? = nodes[i]?.map (bstep P T)) →
-      ((bBuildGoS P T budget f nodes kinds st idx).1,
-          (bBuildGoS P T budget f nodes kinds st idx).2.1) =
-        bBuildGo P T budget f nodes kinds idx ∧
-      (bBuildGoS P T budget f nodes kinds st idx).2.2.size =
-        (bBuildGoS P T budget f nodes kinds st idx).1.kinds.size ∧
-      ∀ i < (bBuildGoS P T budget f nodes kinds st idx).2.2.size,
-        (bBuildGoS P T budget f nodes kinds st idx).2.2[i]? =
-          (bBuildGoS P T budget f nodes kinds st idx).1.nodes[i]?.map (bstep P T)
-  | 0, _, _, _, _, hs, _, hst => ⟨rfl, hs, hst⟩
-  | f + 1, nodes, kinds, st, idx, hs, hk, hst => by
-    have push : ∀ (a : DConf) (nodes' : Array DConf) (k : GKind),
-        nodes[kinds.size]? = some a → nodes.size ≤ nodes'.size →
-        (∀ i < nodes.size, nodes'[i]? = nodes[i]?) →
-        (st.push (bstep P T a)).size = (kinds.push k).size ∧
-          (kinds.push k).size ≤ nodes'.size ∧
-          ∀ i < (st.push (bstep P T a)).size,
-            (st.push (bstep P T a))[i]? = nodes'[i]?.map (bstep P T) := by
-      intro a nodes' k ha h1 h2
-      have hlt : kinds.size < nodes.size := by
-        rcases Nat.lt_or_ge kinds.size nodes.size with h | h
-        · exact h
-        · simp [Array.getElem?_eq_none h] at ha
-      refine ⟨by simp [hs], by simp; omega, fun i hi => ?_⟩
-      rw [Array.getElem?_push]
-      split
-      · next he => subst he; rw [hs, h2 _ hlt, ha]; rfl
-      · have : i < st.size := by simp at hi; omega
-        rw [hst i this, h2 i (by omega)]
-    simp only [bBuildGoS, bBuildGo]
+/-! ## The graph passes `DGraph.ok` by construction
+
+`bBuild` gives each successor the index of a node that equals it (the index checks the node it
+finds) or the index `budget`, past the end of a graph of at most `budget` nodes. So its graph
+passes `DGraph.ok` whenever `0 < budget` (`bBuild_ok`), and compiled code skips the check
+(`mkTable_eq_fast`, `Chaitin.U2.dataLo_eq_fast`, `Chaitin.U2.eqGraph_eq_fast`). -/
+
+/-- Index `j` stands for `b` in every extension of `nodes` with at most `budget` nodes. -/
+def EdgeS (budget : Nat) (nodes : Array DConf) (b : DConf) (j : Nat) : Prop :=
+  nodes[j]? = some b ∨ budget ≤ j
+
+/-- `EdgeS` for each successor and its index. -/
+def EdgesS (budget : Nat) (nodes : Array DConf) : List DConf → List Nat → Prop
+  | [], [] => True
+  | b :: L, j :: js => EdgeS budget nodes b j ∧ EdgesS budget nodes L js
+  | _, _ => False
+
+/-- `k` is `bstep` of `a`, with indices that stand for its successors in every extension of
+`nodes`. -/
+def KindS (P : Program) (T budget : Nat) (nodes : Array DConf) (a : DConf) (k : GKind) : Prop :=
+  match bstep P T a, k with
+  | .halt, .halt => True
+  | .read a0 a1, .read i j => EdgeS budget nodes a0 i ∧ EdgeS budget nodes a1 j
+  | .choice L f, .choice js f' => f = f' ∧ EdgesS budget nodes L js
+  | _, _ => False
+
+/-- `nodes'` extends `nodes`. -/
+def BExt (nodes nodes' : Array DConf) : Prop :=
+  nodes.size ≤ nodes'.size ∧ ∀ i < nodes.size, nodes'[i]? = nodes[i]?
+
+theorem BExt.refl (nodes : Array DConf) : BExt nodes nodes := ⟨Nat.le_refl _, fun _ _ => rfl⟩
+
+theorem BExt.trans {n1 n2 n3 : Array DConf} (h1 : BExt n1 n2) (h2 : BExt n2 n3) : BExt n1 n3 :=
+  ⟨Nat.le_trans h1.1 h2.1, fun i hi => (h2.2 i (by have := h1.1; omega)).trans (h1.2 i hi)⟩
+
+theorem lt_of_getElem?_some {nodes : Array DConf} {j : Nat} {b : DConf}
+    (h : nodes[j]? = some b) : j < nodes.size := by
+  rcases Nat.lt_or_ge j nodes.size with hj | hj
+  · exact hj
+  · simp [Array.getElem?_eq_none hj] at h
+
+theorem EdgeS.mono {budget : Nat} {nodes nodes' : Array DConf} (he : BExt nodes nodes')
+    {b : DConf} {j : Nat} : EdgeS budget nodes b j → EdgeS budget nodes' b j
+  | .inl h => .inl ((he.2 j (lt_of_getElem?_some h)).trans h)
+  | .inr h => .inr h
+
+theorem EdgesS.mono {budget : Nat} {nodes nodes' : Array DConf} (he : BExt nodes nodes') :
+    ∀ {L : List DConf} {js : List Nat}, EdgesS budget nodes L js → EdgesS budget nodes' L js
+  | [], [], _ => trivial
+  | _ :: _, _ :: _, ⟨h1, h2⟩ => ⟨h1.mono he, EdgesS.mono he h2⟩
+
+theorem KindS.mono {P : Program} {T budget : Nat} {nodes nodes' : Array DConf}
+    (he : BExt nodes nodes') {a : DConf} {k : GKind} (h : KindS P T budget nodes a k) :
+    KindS P T budget nodes' a k := by
+  unfold KindS at h ⊢
+  split at h
+  · trivial
+  · exact ⟨h.1.mono he, h.2.mono he⟩
+  · exact ⟨h.1, h.2.mono he⟩
+  · exact h.elim
+
+theorem EdgeS.ok {budget : Nat} {G : DGraph} (hs : G.nodes.size ≤ budget) {b : DConf} {j : Nat}
+    (h : EdgeS budget G.nodes b j) : G.edgeOk b j = true := by
+  unfold DGraph.edgeOk
+  rcases h with h | h
+  · simp [h]
+  · simp [Array.getElem?_eq_none (Nat.le_trans hs h)]
+
+theorem EdgesS.ok {budget : Nat} {G : DGraph} (hs : G.nodes.size ≤ budget) :
+    ∀ {L : List DConf} {js : List Nat}, EdgesS budget G.nodes L js → G.edgesOk L js = true
+  | [], [], _ => rfl
+  | _ :: _, _ :: _, ⟨h1, h2⟩ => by
+    rw [DGraph.edgesOk, h1.ok hs, EdgesS.ok hs h2]; rfl
+
+theorem KindS.ok {P : Program} {T budget : Nat} {G : DGraph} (hs : G.nodes.size ≤ budget)
+    {a : DConf} {k : GKind} (h : KindS P T budget G.nodes a k) : G.kindOk P T a k = true := by
+  unfold KindS at h
+  unfold DGraph.kindOk
+  split at h
+  · rfl
+  · rw [h.1.ok hs, h.2.ok hs]; rfl
+  · rw [h.1, h.2.ok hs]; simp
+  · exact h.elim
+
+theorem bProbe_found (nodes : Array DConf) (sl : Array Nat) (a : DConf) (h : Nat) :
+    ∀ f s, bProbe nodes sl a h f s % 2 = 1 →
+      ∃ k, bProbe nodes sl a h f s = 2 * k + 1 ∧ nodes[k]? = some a
+  | 0, s, hr => by simp only [bProbe] at hr; omega
+  | f + 1, s, hr => by
+    revert hr
+    rw [bProbe]
+    dsimp only
     split
-    · exact ⟨rfl, hs, hst⟩
+    · intro hr; omega
+    · split
+      · split
+        · next c hc =>
+          split
+          · next he => intro _; exact ⟨_, rfl, by rw [hc, beq_iff_eq.mp he]⟩
+          · exact bProbe_found nodes sl a h f _
+        · exact bProbe_found nodes sl a h f _
+      · exact bProbe_found nodes sl a h f _
+
+theorem bIntern_spec (budget : Nat) (b : DConf) (nodes : Array DConf) (idx : Array Nat)
+    (hs : nodes.size ≤ budget) :
+    BExt nodes (bIntern budget b nodes idx).2.1 ∧ (bIntern budget b nodes idx).2.1.size ≤ budget ∧
+      EdgeS budget (bIntern budget b nodes idx).2.1 b (bIntern budget b nodes idx).1 := by
+  have hp := bIntern_prefix budget b nodes idx
+  refine ⟨hp, ?_⟩
+  simp only [bIntern] at hp ⊢
+  split
+  · next hr =>
+    obtain ⟨k, hk, hk'⟩ := bProbe_found nodes idx b _ _ _ hr
+    exact ⟨hs, .inl (by unfold bFind; rw [hk, show (2 * k + 1) / 2 = k by omega]; exact hk')⟩
+  · split
+    · next hn => exact ⟨by simp; omega, .inl (by simp)⟩
+    · exact ⟨hs, .inr (Nat.le_refl _)⟩
+
+theorem bInternAll_spec (budget : Nat) :
+    ∀ (L : List DConf) (nodes : Array DConf) (idx : Array Nat), nodes.size ≤ budget →
+      BExt nodes (bInternAll budget L nodes idx).2.1 ∧
+        (bInternAll budget L nodes idx).2.1.size ≤ budget ∧
+        EdgesS budget (bInternAll budget L nodes idx).2.1 L (bInternAll budget L nodes idx).1
+  | [], nodes, _, hs => ⟨BExt.refl _, hs, trivial⟩
+  | b :: L, nodes, idx, hs => by
+    obtain ⟨e1, s1, h1⟩ := bIntern_spec budget b nodes idx hs
+    obtain ⟨e2, s2, h2⟩ := bInternAll_spec budget L _ (bIntern budget b nodes idx).2.2 s1
+    exact ⟨e1.trans e2, s2, h1.mono e2, h2⟩
+
+/-- The invariant of `bBuildGo`: the expanded nodes come first, there are at most `budget`
+nodes, and each expanded node's kind is right. -/
+def BInv (P : Program) (T budget : Nat) (nodes : Array DConf) (kinds : Array GKind) : Prop :=
+  kinds.size ≤ nodes.size ∧ nodes.size ≤ budget ∧
+    ∀ i < kinds.size, ∃ a k, nodes[i]? = some a ∧ kinds[i]? = some k ∧ KindS P T budget nodes a k
+
+theorem BInv.push {P : Program} {T budget : Nat} {nodes nodes' : Array DConf}
+    {kinds : Array GKind} (h : BInv P T budget nodes kinds) (he : BExt nodes nodes')
+    (hs : nodes'.size ≤ budget) {a : DConf} (ha : nodes[kinds.size]? = some a) {k : GKind}
+    (hk : KindS P T budget nodes' a k) : BInv P T budget nodes' (kinds.push k) := by
+  have hlt := lt_of_getElem?_some ha
+  refine ⟨by simp; have := he.1; omega, hs, fun i hi => ?_⟩
+  rw [Array.size_push] at hi
+  rcases Nat.lt_or_ge i kinds.size with hi' | hi'
+  · obtain ⟨a', k', h1, h2, h3⟩ := h.2.2 i hi'
+    exact ⟨a', k', (he.2 i (by omega)).trans h1, by simpa [Array.getElem?_push, Nat.ne_of_lt hi'] using h2,
+      h3.mono he⟩
+  · have : i = kinds.size := by omega
+    subst this
+    exact ⟨a, k, (he.2 _ hlt).trans ha, by simp, hk⟩
+
+theorem bBuildGo_inv (P : Program) (T budget : Nat) :
+    ∀ (f : Nat) (nodes : Array DConf) (kinds : Array GKind) (idx : Array Nat),
+      BInv P T budget nodes kinds → kinds.size + f = budget + 1 →
+      (bBuildGo P T budget f nodes kinds idx).1.kinds.size =
+          (bBuildGo P T budget f nodes kinds idx).1.nodes.size ∧
+        BInv P T budget (bBuildGo P T budget f nodes kinds idx).1.nodes
+          (bBuildGo P T budget f nodes kinds idx).1.kinds
+  | 0, _, _, _, h, hf => by have := h.1; have := h.2.1; omega
+  | f + 1, nodes, kinds, idx, h, hf => by
+    unfold bBuildGo
+    split
+    · next hn =>
+      have : nodes.size ≤ kinds.size := by
+        rcases Nat.lt_or_ge kinds.size nodes.size with hl | hl
+        · simp [Array.getElem?_eq_getElem hl] at hn
+        · exact hl
+      exact ⟨by have := h.1; simp only; omega, h⟩
     · next a ha =>
       split
       · next hb =>
-        obtain ⟨p1, p2, p3⟩ := push a nodes .halt ha (Nat.le_refl _) (fun _ _ => rfl)
-        exact bBuildGoS_spec P T budget f nodes _ _ idx p1 p2 p3
+        exact bBuildGo_inv P T budget f _ _ _
+          (h.push (BExt.refl _) h.2.1 ha (by unfold KindS; rw [hb]; trivial)) (by simp; omega)
       · next a0 a1 hb =>
-        obtain ⟨q1, q2⟩ := bIntern_prefix budget a0 nodes idx
-        obtain ⟨q3, q4⟩ := bIntern_prefix budget a1 (bIntern budget a0 nodes idx).2.1
-          (bIntern budget a0 nodes idx).2.2
-        obtain ⟨p1, p2, p3⟩ := push a _ (.read (bIntern budget a0 nodes idx).1
-          (bIntern budget a1 (bIntern budget a0 nodes idx).2.1 (bIntern budget a0 nodes idx).2.2).1)
-          ha (Nat.le_trans q1 q3) (fun i hi => (q4 i (by omega)).trans (q2 i hi))
-        exact bBuildGoS_spec P T budget f _ _ _ _ p1 p2 p3
+        obtain ⟨e1, s1, h1⟩ := bIntern_spec budget a0 nodes idx h.2.1
+        obtain ⟨e2, s2, h2⟩ := bIntern_spec budget a1 _ (bIntern budget a0 nodes idx).2.2 s1
+        exact bBuildGo_inv P T budget f _ _ _
+          (h.push (e1.trans e2) s2 ha (by unfold KindS; rw [hb]; exact ⟨h1.mono e2, h2⟩))
+          (by simp; omega)
       · next L fl hb =>
-        obtain ⟨q1, q2⟩ := bInternAll_prefix budget L nodes idx
-        obtain ⟨p1, p2, p3⟩ := push a _ (.choice (bInternAll budget L nodes idx).1 fl) ha q1 q2
-        exact bBuildGoS_spec P T budget f _ _ _ _ p1 p2 p3
+        obtain ⟨e1, s1, h1⟩ := bInternAll_spec budget L nodes idx h.2.1
+        exact bBuildGo_inv P T budget f _ _ _
+          (h.push e1 s1 ha (by unfold KindS; rw [hb]; exact ⟨rfl, h1⟩)) (by simp; omega)
 
-/-- `bBuildS` is `bBuild` and its steps check as `ok` does. -/
-theorem bBuildS_spec (P : Program) (T budget : Nat) (a0 : DConf) :
-    ((bBuildS P T budget a0).1, (bBuildS P T budget a0).2.1) = bBuild P T budget a0 ∧
-      (bBuildS P T budget a0).1.okS (bBuildS P T budget a0).2.2 =
-        (bBuildS P T budget a0).1.ok P T := by
-  obtain ⟨h1, h2, h3⟩ := bBuildGoS_spec P T budget (budget + 1) #[a0] #[] #[]
-    ((Std.HashMap.emptyWithCapacity bCapacity : Std.HashMap DConf Nat).insert a0 0) rfl
-    (by simp) (fun i h => by simp at h)
-  exact ⟨h1, DGraph.okS_eq P T _ _ h2 h3⟩
+/-- **The graph of `bBuild` passes `DGraph.ok`** when the budget is positive. -/
+theorem bBuild_ok (P : Program) (T budget : Nat) (a0 : DConf) (hb : 0 < budget) :
+    (bBuild P T budget a0).1.ok P T = true := by
+  obtain ⟨hsz, hinv⟩ := bBuildGo_inv P T budget (budget + 1) #[a0] #[] (bIdx0 a0)
+    ⟨by simp, by simp; omega, fun i hi => by simp at hi⟩ (by simp)
+  unfold bBuild
+  generalize bBuildGo P T budget (budget + 1) #[a0] #[] (bIdx0 a0) = r at hsz hinv
+  obtain ⟨G, idx⟩ := r
+  simp only at hsz hinv ⊢
+  unfold DGraph.ok
+  simp only [hsz, beq_self_eq_true, Bool.true_and, Nat.all_eq_finRange_all, List.all_eq_true,
+    List.mem_finRange, true_implies]
+  intro ⟨i, hi⟩
+  obtain ⟨a, k, h1, h2, h3⟩ := hinv.2.2 i (by omega)
+  simp only [h1, h2]
+  exact h3.ok hinv.2.1
 
 /-! ## The lower bound -/
 
@@ -647,7 +738,7 @@ def DGraph.reach (G : DGraph) : Array Bool :=
 `2 · hi ≥` the sum of the two successors at a read, with unknown nodes at `potD`. -/
 def DGraph.hiOk (G : DGraph) (v : Array Nat) : Bool :=
   v.size == G.nodes.size &&
-    (List.range G.nodes.size).all fun i =>
+    G.nodes.size.all fun i _ =>
       match G.kinds[i]? with
       | some .halt => decide (potD ≤ v.getD i potD)
       | some (.read j0 j1) => decide (v.getD j0 potD + v.getD j1 potD ≤ 2 * v.getD i potD)
@@ -677,8 +768,8 @@ def dbDefault : DBParams := ⟨deadCap, deadBudget, 200, 200⟩
 structure BTable where
   /-- The cap on abstract values that the nodes were built with. -/
   cap : Nat
-  /-- The index of each node (untrusted: `find` checks the node). -/
-  idx : Std.HashMap DConf Nat
+  /-- The slots of the index of the nodes (untrusted: `find` checks the node). -/
+  idx : Array Nat
   /-- The abstract configuration of each node. -/
   nodes : Array DConf
   /-- The lower bound at each node. -/
@@ -688,9 +779,11 @@ structure BTable where
 
 /-- The bounds `(lo, hi)` at node `a`, if the table has it. -/
 def BTable.find (tb : BTable) (a : DConf) : Option (Nat × Nat) :=
-  match tb.idx[a]? with
-  | some i => if tb.nodes[i]? == some a then some (tb.lo.getD i 0, tb.hi.getD i potD) else none
-  | none => none
+  let r := bFind tb.nodes tb.idx a (bHash a)
+  if r % 2 = 1 then
+    let i := r / 2
+    if tb.nodes[i]? == some a then some (tb.lo.getD i 0, tb.hi.getD i potD) else none
+  else none
 
 /-- The bounds for the concrete `(pc, regs)`, if the table has its node. -/
 def BTable.findC (tb : BTable) (pc : Nat) (regs : Array Nat) : Option (Nat × Nat) :=
@@ -707,30 +800,30 @@ def mkTable (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTabl
     let hi0 := r.map fun b => if b then potD else 0
     let hi := G.hiIter prm.hiRounds hi0
     ⟨prm.cap, idx, G.nodes, lo, if G.hiOk hi then hi else #[]⟩
-  else ⟨prm.cap, ∅, #[], #[], #[]⟩
+  else ⟨prm.cap, #[], #[], #[], #[]⟩
 
-/-- `mkTable` with one `bstep` per node (`mkTable_eq_fast`). -/
+/-- `mkTable` without the check where the budget is positive (`mkTable_eq_fast`). -/
 def mkTableF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTable :=
   let a0 := DConf.ofConcrete prm.cap pc regs
-  let (G, idx, st) := bBuildS P prm.cap prm.budget a0
-  if G.okS st then
+  let (G, idx) := bBuild P prm.cap prm.budget a0
+  if 0 < prm.budget || G.ok P prm.cap then
     let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
     let r := G.reach
     let hi0 := r.map fun b => if b then potD else 0
     let hi := G.hiIter prm.hiRounds hi0
     ⟨prm.cap, idx, G.nodes, lo, if G.hiOk hi then hi else #[]⟩
-  else ⟨prm.cap, ∅, #[], #[], #[]⟩
+  else ⟨prm.cap, #[], #[], #[], #[]⟩
 
 @[csimp] theorem mkTable_eq_fast : @mkTable = @mkTableF := by
   funext P prm pc regs
-  obtain ⟨h1, h2⟩ := bBuildS_spec P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs)
+  have h := bBuild_ok P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs)
   unfold mkTable mkTableF
-  simp only []
-  rw [← h1]
-  generalize bBuildS P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs) = r at h2
-  obtain ⟨G, idx, st⟩ := r
-  simp only at h2 ⊢
-  rw [h2]
+  dsimp only
+  generalize bBuild P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs) = r at h
+  obtain ⟨G, idx⟩ := r
+  by_cases hb : 0 < prm.budget
+  · simp [hb, h hb]
+  · simp [hb]
 
 /-- `(lo, hi)` with `lo ≤ potD · h(pc, regs) ≤ hi` (`Chaitin.U2.dataBound_sound`), and
 `(0, potD)` when the graph is not usable. -/

@@ -128,24 +128,21 @@ def dataLo (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat :=
     (G.loIter prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
   else 0
 
-/-- `dataLo` with one `bstep` per node (`dataLo_eq_fast`). -/
+/-- `dataLo` without the check where the budget is positive (`dataLo_eq_fast`). -/
 def dataLoF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat :=
   let a0 := DConf.ofConcrete prm.cap pc regs
-  let (G, _, st) := bBuildS P prm.cap prm.budget a0
-  if G.nodes[0]? == some a0 && G.okS st then
+  let G := (bBuild P prm.cap prm.budget a0).1
+  if G.nodes[0]? == some a0 && (0 < prm.budget || G.ok P prm.cap) then
     (G.loIter prm.loRounds (Array.replicate G.nodes.size 0)).getD 0 0
   else 0
 
 @[csimp] theorem dataLo_eq_fast : @dataLo = @dataLoF := by
   funext P prm pc regs
-  obtain ⟨h1, h2⟩ := bBuildS_spec P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs)
+  have h := bBuild_ok P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs)
   unfold dataLo dataLoF
-  simp only []
-  rw [← h1]
-  generalize bBuildS P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs) = r at h2
-  obtain ⟨G, idx, st⟩ := r
-  simp only at h2 ⊢
-  rw [h2]
+  by_cases hb : 0 < prm.budget
+  · simp [hb, h hb]
+  · simp [hb]
 
 /-- Whether an instruction is a conditional jump `=`. -/
 def Instr.isEq : Instr → Bool
@@ -280,29 +277,23 @@ def eqGraph (prm : DBParams) (B : List Instr) : Option DGraph :=
     if G.nodes[0]? == some a0 && G.ok Q prm.cap then some G else none
   else none
 
-/-- `eqGraph` with one `bstep` per node (`eqGraph_eq_fast`). -/
+/-- `eqGraph` without the check where the budget is positive (`eqGraph_eq_fast`). -/
 def eqGraphF (prm : DBParams) (B : List Instr) : Option DGraph :=
   let Q := progQ2 B
   if B.all fun i => i.regsBelow Q.nregs && i != .halt then
     let a0 := DConf.ofConcrete prm.cap 0 (Array.replicate Q.nregs 0)
-    let (G, _, st) := bBuildS Q prm.cap prm.budget a0
-    if G.nodes[0]? == some a0 && G.okS st then some G else none
+    let G := (bBuild Q prm.cap prm.budget a0).1
+    if G.nodes[0]? == some a0 && (0 < prm.budget || G.ok Q prm.cap) then some G else none
   else none
 
 @[csimp] theorem eqGraph_eq_fast : @eqGraph = @eqGraphF := by
   funext prm B
   unfold eqGraph eqGraphF
-  simp only []
-  split
-  · obtain ⟨h1, h2⟩ := bBuildS_spec (progQ2 B) prm.cap prm.budget
-      (DConf.ofConcrete prm.cap 0 (Array.replicate (progQ2 B).nregs 0))
-    rw [← h1]
-    generalize bBuildS (progQ2 B) prm.cap prm.budget
-      (DConf.ofConcrete prm.cap 0 (Array.replicate (progQ2 B).nregs 0)) = r at h2
-    obtain ⟨G, idx, st⟩ := r
-    simp only at h2 ⊢
-    rw [h2]
-  · rfl
+  have h := bBuild_ok (progQ2 B) prm.cap prm.budget
+    (DConf.ofConcrete prm.cap 0 (Array.replicate (progQ2 B).nregs 0))
+  by_cases hb : 0 < prm.budget
+  · simp [hb, h hb]
+  · simp [hb]
 
 /-- At a `%` node `a` of the graph of `B % %` (`len = |B|`), every run of `B (=r,x,t) %` from a
 configuration that `a` describes halts: it is at the last `%`, or at the `=` where the test

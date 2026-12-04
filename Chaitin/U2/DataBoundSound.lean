@@ -228,9 +228,10 @@ theorem hiOk_at {G : DGraph} {v : Array Nat} (h : G.hiOk v = true) :
       | some (.choice js _) => ∀ j ∈ js, v.getD j potD ≤ v.getD i potD
       | none => False := by
   unfold DGraph.hiOk at h
-  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at h
+  simp only [Bool.and_eq_true, beq_iff_eq, Nat.all_eq_finRange_all, List.all_eq_true,
+    List.mem_finRange, true_implies] at h
   refine ⟨h.1, fun i hi => ?_⟩
-  have := h.2 i hi
+  have := h.2 ⟨i, hi⟩
   split at this <;> simp_all
 
 theorem hiInv_all {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) {v : Array Nat}
@@ -392,12 +393,12 @@ theorem BTable.find_some {tb : BTable} {a : DConf} {lo hi : Nat}
     (h : tb.find a = some (lo, hi)) :
     ∃ i, tb.nodes[i]? = some a ∧ lo = tb.lo.getD i 0 ∧ hi = tb.hi.getD i potD := by
   unfold BTable.find at h
+  simp only at h
   split at h
-  · next i _ =>
-    split at h
+  · split at h
     · next he =>
       simp only [Option.some.injEq, Prod.mk.injEq] at h
-      exact ⟨i, by simpa using he, h.1.symm, h.2.symm⟩
+      exact ⟨_, by simpa using he, h.1.symm, h.2.symm⟩
     · cases h
   · cases h
 

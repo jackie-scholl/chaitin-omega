@@ -47,7 +47,7 @@ info: 'Chaitin.U2.walkText_bounds' depends on axioms: [propext, Classical.choice
 #print axioms walkText_bounds
 
 /--
-info: 'Chaitin.U2.exploreTextS_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Chaitin.U2.exploreTextS_eq' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms exploreTextS_eq

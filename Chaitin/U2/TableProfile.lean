@@ -64,7 +64,8 @@ structure TableStat where
   nodes : Nat := 0
   /-- Whether the graph filled the node budget. -/
   full : Bool := false
-  /-- Whether the graph passed its check (`DGraph.okS`); without it there are no sweeps. -/
+  /-- Whether the graph passed its check (`DGraph.ok`, skipped where the budget is positive);
+  without it there are no sweeps. -/
   ok : Bool := false
   /-- The sweeps of the lower bound. -/
   loSweeps : Nat := 0
@@ -110,8 +111,8 @@ def measure (src : Source) (P : Program) (prm : DBParams) (pc : Nat) (regs : Arr
     IO TableStat := do
   let a0 := DConf.ofConcrete prm.cap pc regs
   let t0 ← IO.monoNanosNow
-  let (G, _, st) ← IO.lazyPure fun _ => bBuildS P prm.cap prm.budget a0
-  let ok ← IO.lazyPure fun _ => G.okS st
+  let (G, _) ← IO.lazyPure fun _ => bBuild P prm.cap prm.budget a0
+  let ok ← IO.lazyPure fun _ => 0 < prm.budget || G.ok P prm.cap
   let t1 ← IO.monoNanosNow
   let n := G.nodes.size
   let base : TableStat :=
