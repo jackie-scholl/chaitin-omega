@@ -31,6 +31,9 @@ A configuration is a comma-separated list of names from `variants` and `key=valu
 `knobs`, applied in order to the default (the job value `u2JobVal` of the certificates), e.g.
 `nolow`, `dbbudget=500` or `notext,tcap=4`. To test a new optimization, add its variant to
 `variants`, in one line.
+
+`u2-cell R CELLS` values each of the cells `CELLS` (comma-separated keys) at depth `R` as
+`u2-deepen` does and prints its value and time: a benchmark of the code on chosen deep cells.
 -/
 
 @[expose] public section
@@ -423,8 +426,22 @@ def compareCell (R : Nat) (key a b : String) : IO UInt32 := do
       IO.println s!"{s}: lo {lo} hi {hi} width {hi - lo} in {(← IO.monoNanosNow) - t0} ns"
   return 0
 
+/-- `u2-cell R CELLS`: the value `Cell.val` of each cell of the comma-separated list `cells` at
+depth `R` with the settings of `u2-deepen` (`t = td = R`), and the time of each. -/
+def cellVals (R : Nat) (cells : String) : IO UInt32 := do
+  for key in cells.splitOn "," do
+    let some c := Cell.ofKey? key | do IO.eprintln s!"not a cell key: {key}"; return 2
+    let t0 ← IO.monoNanosNow
+    let v ← IO.lazyPure fun _ => c.val ⟨R, R, R, 1000⟩
+    IO.println s!"{key} R {R}: exp {v.exp} lo {v.lo} hi {v.hi} in {((← IO.monoNanosNow) - t0) / 1000000} ms"
+  return 0
+
 /-- The commands of this module. -/
 def commands : List Command := [
+  { names := ["u2-cell"]
+    params := [req "R", req "CELLS" .str]
+    help := "the value of each cell of the comma-separated list CELLS at depth R with u2-deepen's settings, and its time (untrusted)"
+    run := fun a => cellVals (a.nat 0) (a.str 1) },
   { names := ["u2-compare-cell"]
     params := [req "R", req "CELL" .str, req "A" .str, req "B" .str]
     help := "the value of one cell at depth R under configurations A and B, as u2-compare runs them (untrusted)"

@@ -52,14 +52,16 @@ theorem closedFrom_eq_fast' (succ : DConf → Option (List DConf)) (budget : Nat
   funext succ budget a0
   exact closedFrom_eq_fast' succ budget a0
 
-/-- `deadFrom` by `closedFromFast`. -/
+/-- `deadFrom` by `closedFromHFWith`, from a set with room for `budgetCapacity budget`
+configurations. -/
 def deadFromFast (P : Program) (T budget pc : Nat) (regs : Array Nat) : Bool :=
-  closedFromFast (dsucc P T) budget (DConf.ofConcrete T pc regs)
+  closedFromHFWith (budgetCapacity budget) (dsucc P T) budget (DConf.ofConcrete T pc regs)
 
 /-- Compiled code runs `deadFromFast` for `deadFrom`, which was compiled before
 `closedFrom_eq_fast`. -/
 @[csimp] theorem deadFrom_eq_fast : @deadFrom = @deadFromFast := by
   funext P T budget pc regs
-  exact closedFrom_eq_fast' _ _ _
+  exact (closedFromK_eq_H (fun _ _ => DConf.key_inj) _ budget _).trans
+    (closedFromHFWith_eq _ _ budget _).symm
 
 end Chaitin.U2

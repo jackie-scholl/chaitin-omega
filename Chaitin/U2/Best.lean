@@ -267,11 +267,25 @@ def deadRetryCap : Nat := 8
 
 /-- A dead check: `deadFrom` at the cap `cap` with the budget `budget`; where that fails, at
 `deadRetryCap`; and where that fails too and `rel` holds, the relational check `aDeadWith` at the
-cap `rcap` with the budget `rbudget`. Running `deadRetryCap` first is no faster. -/
+cap `rcap` with the budget `rbudget`. Compiled code runs `deadWithF`, which tries the two caps in
+the other order. -/
 def deadWith (cap budget : Nat) (rel : Bool) (rcap rbudget : Nat) : DeadCheck :=
   fun P pc regs =>
     deadFrom P cap budget pc regs || deadFrom P deadRetryCap budget pc regs ||
       (rel && aDeadWith P rcap rbudget pc regs)
+
+/-- `deadWith`, trying `deadRetryCap` before `cap` (`deadWith_eq_fast`). In the data walks of
+deep jobs a search at `deadCap` that `deadRetryCap` closes runs out of its budget, and one that
+`deadRetryCap` does not close hardly ever closes at `deadCap`, so this order spends less. -/
+def deadWithF (cap budget : Nat) (rel : Bool) (rcap rbudget : Nat) : DeadCheck :=
+  fun P pc regs =>
+    deadFrom P deadRetryCap budget pc regs || deadFrom P cap budget pc regs ||
+      (rel && aDeadWith P rcap rbudget pc regs)
+
+@[csimp] theorem deadWith_eq_fast : @deadWith = @deadWithF := by
+  funext cap budget rel rcap rbudget P pc regs
+  simp only [deadWith, deadWithF]
+  cases deadFrom P cap budget pc regs <;> cases deadFrom P deadRetryCap budget pc regs <;> rfl
 
 /-- The dead check of the combined explorer: `deadWith` with the default caps and budgets and
 the relational check `aDead`, which keeps exact differences between registers and so closes

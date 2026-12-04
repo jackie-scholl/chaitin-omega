@@ -118,6 +118,17 @@ def hCapacity : Nat := 64
     (a0 : α) : Bool :=
   hSearchF succ budget [a0] ((Std.HashSet.emptyWithCapacity hCapacity : Std.HashSet α).insert a0)
 
+/-- `closedFromHF` from a set with room for `cap` configurations (`closedFromHFWith_eq`): a
+search that fills its budget saves the rehashing of every resize when `cap` is about its size. -/
+@[inline] def closedFromHFWith [BEq α] [Hashable α] (cap : Nat) (succ : α → Option (List α))
+    (budget : Nat) (a0 : α) : Bool :=
+  hSearchF succ budget [a0] ((Std.HashSet.emptyWithCapacity cap : Std.HashSet α).insert a0)
+
+/-- Room for the configurations of a search that fills its budget of `budget` steps: under the
+steps of `deadFrom` and `aDeadWith` it holds about `1.2 · budget` of them, and each resize of the
+set rehashes all it holds, which costs more than the room. -/
+def budgetCapacity (budget : Nat) : Nat := budget + budget / 2
+
 /-! ## The invariants -/
 
 /-- The fold of `hSearch`. -/
@@ -306,6 +317,11 @@ theorem hSearchF_eq (succ : α → Option (List α)) : ∀ (n : Nat) (stack : Li
 
 theorem closedFromHF_eq (succ : α → Option (List α)) (budget : Nat) (a0 : α) :
     closedFromHF succ budget a0 = closedFromH succ budget a0 :=
+  hSearchF_eq succ budget [a0] _ _ fun x => by
+    simp [Std.HashSet.contains_insert, Std.HashSet.contains_emptyWithCapacity]
+
+theorem closedFromHFWith_eq (cap : Nat) (succ : α → Option (List α)) (budget : Nat) (a0 : α) :
+    closedFromHFWith cap succ budget a0 = closedFromH succ budget a0 :=
   hSearchF_eq succ budget [a0] _ _ fun x => by
     simp [Std.HashSet.contains_insert, Std.HashSet.contains_emptyWithCapacity]
 

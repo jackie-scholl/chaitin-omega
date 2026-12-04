@@ -554,7 +554,7 @@ theorem AConf.ofConcrete_rel (T pc : Nat) (regs : Array Nat) (input : List Bool)
 theorem aDeadWith_sound {P : Program} {T budget pc : Nat} {regs : Array Nat}
     (h : aDeadWith P T budget pc regs = true) (input : List Bool) (m : Nat) :
     run P m ⟨pc, regs, input⟩ ≠ .halt := by
-  simp only [aDeadWith, Bool.and_eq_true, Array.all_eq_true', closedFromHF_eq] at h
+  simp only [aDeadWith, Bool.and_eq_true, Array.all_eq_true', closedFromHFWith_eq] at h
   obtain ⟨hP, h⟩ := h
   refine closedFromH_never_halts
     (R := fun a c => a.Rel c ∧ ∀ i ∈ P.body, i.regsBelow c.regs.size = true) ?_ h
