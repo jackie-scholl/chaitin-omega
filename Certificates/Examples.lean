@@ -9,12 +9,11 @@ import Chaitin.U2.Paper
 
 Every word of at most `r` bits. The certificates checked by the kernel are in
 `Certificates.KernelPlain` (the plain ones, at depths 20 to 36) and `Certificates.KernelExamples`
-(`Ω_U2_bounds_kernel_36`). `Ω_U2_bounds_28`, `Ω_U2_bounds_36` and the certificates
-from 44 bits on use
-the combined explorer with both thresholds `0`, so that every word of at most `R` bits is walked
-(`Ω_U2_bounds`), and `native_decide`; the deeper certificates are in `Certificates/Deep/`, and
-`omega u2-chunks-best` writes chunked ones (`ChaitinTest/Chunks/` holds a small one). Ω_U2
-starts with 3 zeros (`%` alone has 4 bits), so the significant bits are the fixed bits after them.
+(`Ω_U2_bounds_kernel_36`). `Ω_U2_bounds_28`, `Ω_U2_bounds_36` and the certificates from 44 bits
+on use the combined explorer with both thresholds `0`, so that every word of at most `R` bits is
+walked (`Ω_U2_bounds`), and `native_decide`; `omega u2-chunks-best` writes chunked ones
+(`ChaitinTest/Chunks/` holds a small one). Ω_U2 starts with 3 zeros (`%` alone has 4 bits), so
+the significant bits are the fixed bits after them.
 
 `paper_upper_bound` proves the upper bound `Ω^85_U2(ub)` that ends §6 of Calude & Dinneen (2007)
 (`paperUpper`), from `Ω_U2_bounds_56`, whose upper bound is below it, and `paper_lower_bound` the
@@ -55,19 +54,19 @@ theorem Ω_U2_bounds_48 :
 /-- Every word of at most 52 bits with the combined explorer. Fixes 42 bits (39 significant):
 `0.000100000001000010100111011100001111101001`. -/
 theorem Ω_U2_bounds_52 :
-    (282619435525562 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525665 / 2 ^ 52 :=
+    (282619435525562 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525664 / 2 ^ 52 :=
   Ω_U2_bounds 1000 52 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 56 bits with the combined explorer. Fixes 45 bits (42 significant):
 `0.000100000001000010100111011100001111101001011`. -/
 theorem Ω_U2_bounds_56 :
-    (4521910968409030 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410062 / 2 ^ 56 :=
+    (4521910968409030 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410052 / 2 ^ 56 :=
   Ω_U2_bounds 1000 56 0 0 _ _ (by native_decide)
 
 /-- **The upper bound of §6**: `Ω_U2` is at most the paper's `Ω^85_U2(ub)`. -/
 theorem paper_upper_bound : Ω_U2.toReal ≤ binValue paperUpper.toList := by
   have hq : binValue paperUpper.toList = 2427682465598577471340664 / 2 ^ 85 := by decide +kernel
-  have h : Ω_U2.toReal ≤ ((4521910968410062 : ℝ≥0∞) / 2 ^ 56).toReal :=
+  have h : Ω_U2.toReal ≤ ((4521910968410052 : ℝ≥0∞) / 2 ^ 56).toReal :=
     ENNReal.toReal_mono (ENNReal.div_ne_top (by simp) (by simp)) Ω_U2_bounds_56.2
   refine h.trans ?_
   rw [hq, ENNReal.toReal_div]

@@ -41,7 +41,8 @@ The explorers take their parts bundled (`Parts`: dead check, text check, charger
 potentials; `Chaitin.U2.Kit` adds their soundness). The
 default parts at depth `R` are `u2Parts R` (`u2Dead`, `textCheck`, `dataBound` with `dbAt R`, which
 tightens the upper bound where `aDeadD` proves graph nodes dead (`DGraph.relHi`),
-and `sureCheck` where the text leaves at least 32 bits (`u2ChargerAt R`), `u2EqPot`, `potLo`),
+and `sureCheck` where the text leaves at least 32 bits (`u2ChargerAt R`), `u2EqPot` scaled at
+open text by `exitOf` of its finished code (`hiX`, `Chaitin.U2.exitOf_sound`), `potLo`),
 the default tally `u2Tally`, and
 `u2JobVal`, `u2ChunkSum`, `u2JobsFrom` are the jobs of `Chaitin.U2.Jobs` with them, for chunked
 certificates.
@@ -149,6 +150,9 @@ structure Parts (α : Type) where
   pot : PState → Nat
   /-- The lower potential: a lower bound below open text. -/
   potL : PState → Nat
+  /-- Whether `exploreTextS` scales the upper charge of open text by `exitOf` of its finished
+  code (`hiX`). -/
+  exit : Bool := false
 
 /-- The combined walk of the text (`walkText`) with the parts `K`, except that the lower potential
 is `potL x s` in the test for expanding and `leafL n x s` at an open leaf with `n` bits left, with
@@ -200,6 +204,8 @@ structure Memo where
   q : Nat × Option (Config × BTable)
   /-- `eqGraph` of its finished code. -/
   g : Thunk (Option DGraph)
+  /-- `exitOf` of its finished code where the text check fails (`potD` where it holds). -/
+  x : Nat
 
 /-- The memo of the children of `s`: that of its first child after an opcode (`+ = & !`) at an
 instruction boundary. -/
@@ -207,8 +213,13 @@ def memoAt (chk : TextCheck) (prm : DBParams) (s : PState) : Option Memo :=
   (([8, 10, 11, 12] : List Code).findSome? fun c =>
       (feed s c).filter fun s' => s'.finish.isNone && s'.atBoundary).map fun s0 =>
     let dead := chk s0
-    ⟨(s0.done, s0.nregs), dead, if dead then (0, none) else qOfTab prm s0.done,
-      Thunk.mk fun _ => eqGraph prm s0.done⟩
+    let qx := if dead then ((0, none), potD) else qxOfTab prm s0.done
+    ⟨(s0.done, s0.nregs), dead, qx.1, Thunk.mk fun _ => eqGraph prm s0.done, qx.2⟩
+
+/-- The parts `K` with the upper potential that `exploreTextS` charges: `K.pot` scaled by `exitOf`
+of the finished code where `K.exit` (`hiX`), and `K.pot` otherwise (`Parts.withX_of_not`). -/
+def Parts.withX {α : Type} (K : Parts α) (prm : DBParams) : Parts α :=
+  { K with pot := fun s => hiX K.exit (K.pot s) (exitOf prm s.done) s, exit := false }
 
 /-- The memo, if it is for the child `s'`. -/
 def Memo.for (m : Option Memo) (s' : PState) : Option Memo :=
@@ -231,9 +242,9 @@ def exploreDataM (K : Parts BTable) (fuel Ed : Nat) (m : Option Memo) (P : Progr
 among the children at an instruction boundary, and the graph `g` of `s.done` kept down the tree
 (`Chaitin.U2.exploreTextS_eq`). -/
 def exploreTextS (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (e : EqLook)
-    (E Ed : Nat) : Nat → List Instr × Nat → Thunk (Option DGraph) → PState → Tally
-  | b + 4, qc, g, s =>
-    let hi := K.pot s
+    (E Ed : Nat) : Nat → List Instr × Nat → Nat → Thunk (Option DGraph) → PState → Tally
+  | b + 4, qc, xc, g, s =>
+    let hi := hiX K.exit (K.pot s) xc s
     let lo := potLoQ F s qc.2
     if expands E (b + 4) hi lo then
       let m := memoAt K.chk prm s
@@ -247,14 +258,15 @@ def exploreTextS (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams
               match (if s'.atBoundary then Memo.for m s' else none) with
               | some mm =>
                 if mm.dead then 0
-                else exploreTextS K fuel F prm e E Ed b (mm.key.1, mm.q.1) mm.g s'
+                else exploreTextS K fuel F prm e E Ed b (mm.key.1, mm.q.1) mm.x mm.g s'
               | none =>
                 if K.chk s' then 0
                 else exploreTextS K fuel F prm e E Ed b (qCache prm qc s'.done)
-                  (gCache prm qc g s'.done) s') + acc
+                  (xCache K.exit prm qc xc s'.done) (gCache prm qc g s'.done) s') + acc
     else .tnode + .ofText (2 ^ (b + 4) * e.leafLo F prm E (b + 4) hi g s qc.2) (2 ^ (b + 4) * hi)
-  | b, qc, g, s =>
-    .tnode + .ofText (2 ^ b * e.leafLo F prm E b (K.pot s) g s qc.2) (2 ^ b * K.pot s)
+  | b, qc, xc, g, s =>
+    .tnode + .ofText (2 ^ b * e.leafLo F prm E b (hiX K.exit (K.pot s) xc s) g s qc.2)
+      (2 ^ b * hiX K.exit (K.pot s) xc s)
 
 /-- The combined tally of `Ω_U2` with depth at most `R`, for any parts, in units of
 `1 / potD`. -/
@@ -314,20 +326,22 @@ def u2Pot : PState → Nat :=
 the text check's cap and budget. -/
 def u2EqPot : PState → Nat := eqPot (textDead textCap textBudget) u2Pot 3
 
-/-- The default parts at depth `R`: `u2Dead`, `textCheck`, `u2ChargerAt R`, `u2EqPot`, `potLo`. -/
+/-- The default parts at depth `R`: `u2Dead`, `textCheck`, `u2ChargerAt R`, `u2EqPot`, `potLo`,
+with open text's upper charge scaled by `exitOf` (`exit`). -/
 def u2Parts (R : Nat) : Parts BTable where
   dead := u2Dead
   chk := textCheck
   ch := u2ChargerAt R
   pot := u2EqPot
   potL := potLo
+  exit := true
 
 /-- The default tally: `u2TallyWith (u2Parts R)` with the bound inside `=` at the open leaves
 (`eqDefault`), with `qOf` cached and shared among siblings (`Chaitin.U2.exploreTextQ_sound`,
 `Chaitin.U2.exploreTextS_eq`). -/
 def u2Tally (fuel R E Ed : Nat) : Tally :=
   exploreTextS (u2Parts R) fuel slTable (dbAt R) eqDefault E Ed R ([], qOf (dbAt R) [])
-    (Thunk.mk fun _ => eqGraph (dbAt R) []) PState.init
+    (xOf (u2Parts R).exit (dbAt R) []) (Thunk.mk fun _ => eqGraph (dbAt R) []) PState.init
 
 /-- `(lo, hi)`: `lo / 2^R ≤ Ω_U2 ≤ hi / 2^R` (`Chaitin.U2.Ω_U2_bounds`). -/
 def u2Bounds (fuel R E Ed : Nat) : Nat × Nat :=
@@ -356,7 +370,7 @@ def jobValS (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook) (fu
   | none =>
     if K.chk j.state then 0
     else exploreTextS K fuel F prm e E Ed j.bits (j.state.done, qOf prm j.state.done)
-      (Thunk.mk fun _ => eqGraph prm j.state.done) j.state
+      (xOf K.exit prm j.state.done) (Thunk.mk fun _ => eqGraph prm j.state.done) j.state
 
 /-- The depth of the words of a job of `u2Jobs splits R`: `R`, the bits of its path of symbols
 and its bits left. -/

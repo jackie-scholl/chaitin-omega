@@ -11,16 +11,15 @@ Reads `README.md`, `docs/RESULTS.md`, `docs/HISTORY.md` and the recorded runs in
 the repository root, `Chaitin.Cli.repoRoot`) while this module is built, and checks the numbers
 the docs state against the theorems and the recorded runs. No number of the docs is written here:
 each is derived from a theorem's statement (read from its type, not recomputed), from a recorded
-run, or from the source text of a theorem outside the default build. So when a certificate or a
-recorded run changes, updating the docs is enough.
+run, or from the source text of a theorem. So when a certificate or a recorded run changes,
+updating the docs is enough.
 
 * The tables of `docs/RESULTS.md` with bounds: each row names its theorem (a column
   `certificate`) or its recorded run (a column `record`), and its cells are the depth, bounds,
   gap, precision and fixed bits of that theorem or run. The check `none` or `dead` of the plain
   explorer is the theorem its proof applies, and the plain certificates are checked by the
-  kernel alone, the others by `native_decide`. A certificate of the default build is read from
-  its type, with `bitString_binPrefix_Ω_U2` applied to it so that the fixed bits are bits of
-  `Ω_U2`; one of `ChaitinDeep` (outside the default build) from its source text. The table of
+  kernel alone, the others by `native_decide`. A certificate is read from its type, with
+  `bitString_binPrefix_Ω_U2` applied to it so that the fixed bits are bits of `Ω_U2`. The table of
   exact counts is the recorded `u2-table` above the range of `halts_counts_61`.
 * The certificates, prefix theorems and recorded runs are found, not listed: every theorem of
   `Certificates` with bounds, every `binPrefix Ω_U2` theorem, every `docs/runs/u2-run-<R>.txt`.
@@ -51,7 +50,7 @@ command lines of `omega` in `CommandLines.lean`.
 Line breaks and indentation of the docs are ignored. The check reads the recorded files and does
 not run `omega`. A changed certificate or recorded run without a docs update fails `lake test`,
 and so does a docs edit that breaks a row or a stated number (the library `ChaitinReadme` depends
-on `README.md`, `docs/` and `Certificates/Deep/`, and imports `Certificates`).
+on `README.md` and `docs/`, and imports `Certificates`).
 -/
 
 namespace Chaitin.U2.ReadmeTests
@@ -151,8 +150,7 @@ def boundsText (s : String) : Option (Nat × Nat × Nat) :=
 /-! ### The certificates
 
 The theorems `lo / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ hi / 2 ^ r` of the modules `Certificates.*` that this
-module imports, read from their types, and those of `ChaitinDeep` (`Certificates/Deep/`), outside
-the default build, read from their source text. -/
+module imports, read from their types. -/
 
 /-- A certificate: a theorem `lo / 2 ^ r ≤ Ω_U2 ∧ Ω_U2 ≤ hi / 2 ^ r`. -/
 structure Cert where
@@ -170,8 +168,6 @@ structure Cert where
   proof : String
   /-- Its docstring. -/
   doc : String
-  /-- In the default build, not read from the source of `ChaitinDeep`. -/
-  built : Bool
 
 /-- The fixed bits of a certificate, as `omega` prints them. -/
 def Cert.k (c : Cert) : Nat := Chaitin.sharedBits c.r c.lo c.hi
@@ -209,14 +205,14 @@ def certificateTheorems : MetaM (List Name) := do
 def succeeds {α : Type} (x : MetaM α) : MetaM Bool := do
   try discard x; return true catch _ => return false
 
-/-- The theorem `thm` of the default build in the source text of its module (a module imported
-here, so that a change to the source rebuilds this module). -/
+/-- The theorem `thm` in the source text of its module (a module imported here, so that a change
+to the source rebuilds this module). -/
 def builtSource (thm : Name) : MetaM SrcThm := do
   let some m ← moduleOf thm | throwError "{thm}: no module"
   sourceTheorem (("/".intercalate (m.components.map (·.toString))) ++ ".lean")
     thm.lastComponentAsString
 
-/-- The certificates in the default build, after checking that `bitString_binPrefix_Ω_U2`
+/-- The certificates, after checking that `bitString_binPrefix_Ω_U2`
 applies to each, so that its fixed bits are the first bits of `Ω_U2`. -/
 def builtCerts (thms : List Name) : MetaM (List Cert) := do
   let thms ← thms.filterM fun n => succeeds (boundsOf n)
@@ -229,20 +225,8 @@ def builtCerts (thms : List Name) : MetaM (List Cert) := do
     unless ← isDefEq (← inferType pf) want do
       throwError "{thm}: bitString_binPrefix_Ω_U2 gives {← inferType pf}"
     let t ← builtSource thm
-    return { name := thm.lastComponentAsString, r, lo, hi, built := true, doc := t.doc,
+    return { name := thm.lastComponentAsString, r, lo, hi, doc := t.doc,
              kernel := !has t.pf "native_decide", proof := (words t.pf).headD "" }
-
-/-- The certificates of `ChaitinDeep`, read from the source text of `Certificates/Deep/`. -/
-def deepCerts : MetaM (List Cert) := do
-  let mut out := #[]
-  for f in ← filesIn "Certificates/Deep" do
-    unless f.endsWith ".lean" do continue
-    for t in sourceTheorems (← readRel ("Certificates/Deep" / f)) do
-      let some (r, lo, hi) := boundsText t.st
-        | throwError "Certificates/Deep/{f}: {t.name} is not a bounds theorem: {t.st}"
-      out := out.push { name := t.name, r, lo, hi, built := false, doc := t.doc,
-                        kernel := !has t.pf "native_decide", proof := (words t.pf).headD "" }
-  return out.toList
 
 /-- The one of `cs` that `better` prefers to every other. -/
 def bestOf (what : String) (cs : List Cert) (better : Cert → Cert → Bool) : MetaM Cert := do
@@ -539,7 +523,7 @@ def check : MetaM Unit := do
     if len ≤ paper61 && c != t then bad := bad.push s!"{tableFile}: {len} bits differ from Table 2"
   -- The certificates and prefix theorems.
   let thms ← certificateTheorems
-  let certs := (← builtCerts thms) ++ (← deepCerts)
+  let certs ← builtCerts thms
   let (b, tableCerts, tableRuns) ← checkTables resultsMd certs runs
   bad := bad ++ b
   let (b, omegas) ← checkHistory historyMd (rows.map fun (len, _, _, _, sum) => (len, sum))
@@ -562,7 +546,7 @@ def check : MetaM Unit := do
   let paperK := commonPrefix paperUpper.toList paperLower.toList
   let paperBits := String.ofList (paperUpper.toList.take paperK)
   unless pre40 == paperBits do bad := bad.push s!"Ω_U2_pre_40 is not the paper's {paperK} bits"
-  let built := certs.filter (·.built)
+  let built := certs
   let best ← bestOf "built" built narrower
   let kernel ← bestOf "kernel" (certs.filter (·.kernel)) fun c b =>
     c.k > b.k || (c.k == b.k && narrower c b)

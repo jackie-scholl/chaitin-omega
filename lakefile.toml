@@ -126,14 +126,6 @@ path = "Chaitin"
 text = true
 filter = {extension = ["lean"]}
 
-# The certificates of `ChaitinDeep`, outside the default build: `ChaitinReadme` reads their
-# statements from the source.
-[[input_dir]]
-name = "deepCertificates"
-path = "Certificates/Deep"
-text = true
-filter = {extension = ["lean"]}
-
 [[lean_lib]]
 name = "ChaitinDocText"
 roots = ["ChaitinFileTest.DocText"]
@@ -142,7 +134,7 @@ roots = ["ChaitinFileTest.DocText"]
 name = "ChaitinReadme"
 leanOptions = {weak.linter.hashCommand = false}
 roots = ["ChaitinFileTest.Readme"]
-needs = ["readme", "docs", "deepCertificates"]
+needs = ["readme", "docs"]
 
 [[lean_lib]]
 name = "ChaitinVersions"
@@ -213,13 +205,6 @@ globs = ["ComparatorCases.+"]
 name = "ComparatorTest"
 leanOptions = {weak.linter.hashCommand = false}
 needs = ["Challenge", "ComparatorCases", "Statements", "comparatorConfig"]
-
-# U2 certificates too slow for the default build: `lake build ChaitinDeep`. One module per
-# certificate, so that Lake checks them in parallel. Listed after `Certificates`, so it owns them.
-[[lean_lib]]
-name = "ChaitinDeep"
-leanOptions = {weak.linter.hashCommand = false}
-globs = ["Certificates.Deep.+"]
 
 # U2's chunked certificates (see `Chaitin/U2/Jobs.lean`): empty until `omega u2-chunks-best` writes
 # one into `Certificates/Chunks/`, one directory per depth and thresholds (ignored by git). Not built

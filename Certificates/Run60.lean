@@ -20,7 +20,7 @@ namespace Chaitin.U2
 (46 significant):
 `0.0001000000010000101001110111000011111010010110111`. -/
 theorem Ω_U2_bounds_run_60 :
-    (72350575494543739 : ℝ≥0∞) / 2 ^ 60 ≤ Ω_U2 ∧ Ω_U2 ≤ 72350575494545356 / 2 ^ 60 :=
+    (72350575494543738 : ℝ≥0∞) / 2 ^ 60 ≤ Ω_U2 ∧ Ω_U2 ≤ 72350575494545207 / 2 ^ 60 :=
   Ω_U2_bounds_jobs
     (t := u2JobsFrom 1000 (u2Thresh 60 60) (u2Thresh 60 0) 60 (u2ChunkSplits 1000 60 60 0 32) 0) rfl
     (by native_decide) (by native_decide)

@@ -930,6 +930,53 @@ def mkTableF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTab
   · simp [hb, h hb]
   · simp [hb]
 
+/-- Whether no run from a node of `G` leaves it or may take an illegal branch: every node is `%`,
+a read, or a choice that cannot fail, with every successor in `G`. -/
+def DGraph.closedOk (G : DGraph) : Bool :=
+  G.kinds.all fun k =>
+    match k with
+    | .halt => true
+    | .read i j => decide (i < G.nodes.size) && decide (j < G.nodes.size)
+    | .choice js f => !f && js.all (decide <| · < G.nodes.size)
+
+/-- `mkTable`, and whether its graph passes `DGraph.ok` and `DGraph.closedOk`
+(`mkTableX_fst`). -/
+def mkTableX (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTable × Bool :=
+  let a0 := DConf.ofConcrete prm.cap pc regs
+  let (G, idx) := bBuild P prm.cap prm.budget a0
+  if G.ok P prm.cap then
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    (⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩, G.closedOk)
+  else (⟨prm.cap, #[], #[], #[], #[]⟩, false)
+
+/-- `mkTableX` without the check where the budget is positive (`mkTableX_eq_fast`). -/
+def mkTableXF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTable × Bool :=
+  let a0 := DConf.ofConcrete prm.cap pc regs
+  let (G, idx) := bBuild P prm.cap prm.budget a0
+  if 0 < prm.budget || G.ok P prm.cap then
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    (⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩, G.closedOk)
+  else (⟨prm.cap, #[], #[], #[], #[]⟩, false)
+
+@[csimp] theorem mkTableX_eq_fast : @mkTableX = @mkTableXF := by
+  funext P prm pc regs
+  have h := bBuild_ok P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs)
+  unfold mkTableX mkTableXF
+  dsimp only
+  generalize bBuild P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs) = r at h
+  obtain ⟨G, idx⟩ := r
+  by_cases hb : 0 < prm.budget
+  · simp [hb, h hb]
+  · simp [hb]
+
+theorem mkTableX_fst (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) :
+    (mkTableX P prm pc regs).1 = mkTable P prm pc regs := by
+  unfold mkTableX mkTable
+  dsimp only
+  generalize bBuild P prm.cap prm.budget (DConf.ofConcrete prm.cap pc regs) = r
+  obtain ⟨G, idx⟩ := r
+  by_cases hG : G.ok P prm.cap = true <;> simp [hG]
+
 /-- `(lo, hi)` with `lo ≤ potD · h(pc, regs) ≤ hi` (`Chaitin.U2.dataBound_sound`), and
 `(0, potD)` when the graph is not usable. -/
 def dataBound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat × Nat :=

@@ -15,12 +15,12 @@ which it computes 43 bits of its Ω), is not formalized: only U2 and its results
   `0.0001000000010000101001110111000011111010010110111100101010`, which are the first bits of `Ω_U2`
   by `bitString_binPrefix_Ω_U2_jobs`. They begin with all 40 bits the paper claims.
 * **Certificates** (Lean theorems) go to depth 60: `Ω_U2_bounds_run_60`, the bounds of
-  `omega u2-run 60`, has precision 49.34 and fixes 49 bits (46 significant). `Ω_U2_pre_49` states
+  `omega u2-run 60`, has precision 49.48 and fixes 49 bits (46 significant). `Ω_U2_pre_49` states
   the first 49 as a theorem about `binPrefix Ω_U2 49`, and `Ω_U2_pre_40` states that the first 40
   are the 40 the paper claims (from `Ω_U2_bounds_44`). `paper_bounds` proves the paper's final
   interval, its lower bound at 84 bits and upper bound at 85.
-  The certificates checked by the kernel alone (no `native_decide`) go to depth 44 and fix 29
-  bits (`Ω_U2_bounds_plain_44_dead`).
+  The certificates checked by the kernel alone (no `native_decide`) go to depth 36 and fix 27
+  bits (`Ω_U2_bounds_kernel_36`).
 * **The halting counts match Table 2** of the paper at every length up to 61 bits
   (`halts_counts_61`), and are exact up to 75 bits (`omega u2-table 75`, by `countU2_halts`,
   recorded in [`docs/runs/u2-table-75.txt`](docs/runs/u2-table-75.txt)).
@@ -126,7 +126,6 @@ lake exe omega u2-deepen --to 80        # from 60 by 4, resumable; without --to 
 lake exe omega u2-best 68               # the combined explorer at depth 68
 lake exe omega u2-chunks-best 72       # a chunked certificate, then
                                         #   lake build Certificates.Chunks.B72T72D0.Total
-lake build ChaitinDeep                  # the kernel-checked certificates at depth 44
 ```
 
 ## Layout
@@ -184,8 +183,6 @@ every module in the tree belongs to one of them.
 * `ComparatorTest`: `ComparatorTest.lean`, which runs the comparator on the challenge and on the
   cases of the library `ComparatorCases` (`ComparatorCases/`), which it must reject; not in the
   default build: `lake build ComparatorTest`.
-* `ChaitinDeep`: the slow kernel-checked certificates at depth 44 in `Certificates/Deep/`, not
-  in the default build.
 * `ChaitinChunks`: the chunked certificates that `omega u2-chunks-best` writes on demand in
   `Certificates/Chunks/` (ignored by git; the one in the tree is the test
   `ChaitinTest.Chunks.B32T32D0`), not in the default build:

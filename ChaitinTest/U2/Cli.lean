@@ -442,7 +442,8 @@ example :
     let t := ((u2Jobs (refineUniform 40 300 []) 40).map
       (jobValS (u2Parts 40) slTable (dbAt 40) off 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
     let u := exploreTextS (u2Parts 40) 1000 slTable (dbAt 40) off (u2Thresh 40 40)
-      (u2Thresh 40 0) 40 ([], qOf (dbAt 40) []) (Thunk.mk fun _ => eqGraph (dbAt 40) []) PState.init
+      (u2Thresh 40 0) 40 ([], qOf (dbAt 40) []) (xOf true (dbAt 40) [])
+      (Thunk.mk fun _ => eqGraph (dbAt 40) []) PState.init
     (t.lo potD, t.hi potD) = (u.lo potD, u.hi potD) := by
   native_decide
 

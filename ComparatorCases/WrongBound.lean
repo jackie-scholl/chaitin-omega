@@ -18,6 +18,6 @@ namespace Chaitin.U2
 noncomputable def Ω_U2 : ℝ≥0∞ := tailOf Halts []
 
 theorem Ω_U2_bounds_56 :
-    (4521910968408783 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410062 / 2 ^ 56 := sorry
+    (4521910968409031 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410052 / 2 ^ 56 := sorry
 
 end Chaitin.U2

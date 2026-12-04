@@ -1,12 +1,12 @@
 # Command: lake exe omega u2-run 60 --cache none   (from the repository root)
 # Theorem: Ω_U2_bounds_jobs (Chaitin.U2), named in the last line of the output; Ω_U2_bounds_run_60 in Certificates/Run60.lean proves the same call
-# Lean 4.36.0, Mathlib v4.36.0, omega built from branch wave32/eqlabel (the lower bound inside `=` with `qOfN`)
+# Lean 4.36.0, Mathlib v4.36.0, omega built from branch wave33/exithi (open text's upper charge scaled by `exitOf`)
 # Output, with the running time removed:
 
 4173 jobs in 1 slices
   slice 0 done: 1 of 1
-72350575494543739 / 2^60 ≤ Ω_U2 ≤ 72350575494545356 / 2^60
-  gap 1617 / 2^60: open text and data leaves 1616 (open text above 223355315), undecided after 1000 steps 0
-  nodes: text 149814, data 24063
-  precision -log2(hi - lo) = 49.34; the endpoints share 49 leading bits, 46 significant: 0.0001000000010000101001110111000011111010010110111
+72350575494543738 / 2^60 ≤ Ω_U2 ≤ 72350575494545207 / 2^60
+  gap 1469 / 2^60: open text and data leaves 1468 (open text above 223424096), undecided after 1000 steps 0
+  nodes: text 149309, data 24022
+  precision -log2(hi - lo) = 49.48; the endpoints share 49 leading bits, 46 significant: 0.0001000000010000101001110111000011111010010110111
   by Ω_U2_bounds_jobs (in Chaitin.U2) on u2JobsFrom 1000 (u2Thresh 60 60) (u2Thresh 60 0) 60 (u2ChunkSplits 1000 60 60 0 32) 0, with Lean 4.36.0

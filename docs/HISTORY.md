@@ -4,6 +4,19 @@ These results are not on `main`. Each lives at the git tag or commit named with 
 the theorems were named `omega2_…` (on `main` they are `Ω_U2_…`). Check out the tag or commit to
 build them.
 
+## Kernel-checked plain certificates at depth 44: commit `355c119`
+
+The plain explorer at depth 44, without and with the dead check `deadFrom`, checked by the kernel
+(`decide +kernel`), with no axiom beyond the standard ones. The rows are the theorems
+`Ω_U2_bounds_plain_44` and `Ω_U2_bounds_plain_44_dead` of `Certificates/Deep/U2Omega44.lean`
+and `U2Omega44Dead.lean` at that commit (the library `ChaitinDeep`, outside the default
+build), removed as too slow to check:
+
+| depth | check | lower bound | upper bound | gap | precision | fixed bits |
+|---|---|---|---|---|---|---|
+| 44 | none | `1103982166984/2^44` | `1103982199914/2^44` | 32930 | 28.99 | 28 |
+| 44 | dead | `1103982166984/2^44` | `1103982197781/2^44` | 30797 | 29.09 | 29 |
+
 ## Plain certificates at depths 56 to 68: `archive/deep-56-68`
 
 The plain explorer with the dead check `deadFrom` (see

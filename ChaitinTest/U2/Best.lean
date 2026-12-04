@@ -13,16 +13,16 @@ namespace Chaitin.U2.BestTests
 
 open Chaitin.U2
 
-example : u2Bounds 1000 48 (2 ^ 34) (2 ^ 28) = (17663714720250, 17663714720443) := by
+example : u2Bounds 1000 48 (2 ^ 34) (2 ^ 28) = (17663714720250, 17663714720442) := by
   native_decide
 
 example : u2Tally 1000 36 (2 ^ 30) (2 ^ 28) =
-    exploreTextQ (u2Parts 36) 1000 slTable (dbAt 36) eqDefault (2 ^ 30) (2 ^ 28) 36
-      ([], qOf (dbAt 36) []) PState.init := by native_decide
+    exploreTextQ ((u2Parts 36).withX (dbAt 36)) 1000 slTable (dbAt 36) eqDefault (2 ^ 30)
+      (2 ^ 28) 36 ([], qOf (dbAt 36) []) PState.init := by native_decide
 
 example : exploreTextS (u2Parts 36) 1000 slTable (dbAt 36) { eqDefault with depth := 0 } (2 ^ 30)
-      (2 ^ 28) 36
-      ([], qOf (dbAt 36) []) (Thunk.mk fun _ => eqGraph (dbAt 36) []) PState.init =
-    u2TallyWith (u2Parts 36) 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
+      (2 ^ 28) 36 ([], qOf (dbAt 36) []) (xOf true (dbAt 36) [])
+      (Thunk.mk fun _ => eqGraph (dbAt 36) []) PState.init =
+    u2TallyWith ((u2Parts 36).withX (dbAt 36)) 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
 
 end Chaitin.U2.BestTests

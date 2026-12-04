@@ -116,7 +116,7 @@ depends on, Mathlib included. `nanoda_bin c.json` then checks it, where `c.json`
 It accepts those axioms without evaluating them. CI's `leanchecker` step
 (`.github/workflows/ci.yml`, on pushes to `main` and on manual runs) replays in the toolchain's
 `leanchecker`, Lean's kernel run again on the built `.olean`s, the declarations of each module of
-`Chaitin/`, of `Certificates/` outside `Deep/` and `Chunks/`, of the tests and of
+`Chaitin/`, of `Certificates/` outside `Chunks/`, of the tests and of
 `Statements.lean`, except the modules whose name prefixes another's; it too accepts the axioms
 without evaluating them.
 
@@ -233,5 +233,5 @@ from its text and fails unless every declaration in it has the type and value of
   `lake test`, for each permitted one).
 * Mathlib and Lean themselves.
 * Without the sandbox, that building the project did not tamper with the exports.
-* Theorems outside `comparator.json`, such as the chunked certificates and the certificates of
-  `ChaitinDeep` (`Ω_U2_bounds_plain_44_dead`), which are outside the default build.
+* Theorems outside `comparator.json`, such as the chunked certificates, which are outside the
+  default build.

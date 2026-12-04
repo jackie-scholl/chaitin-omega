@@ -224,6 +224,85 @@ theorem qOfTab_snd {prm : DBParams} {B : List Instr} {c : Config} {tb : BTable}
     · simp at h
   · simp at h
 
+/-! ## The probability that the finished code is left
+
+A run of any program whose body starts with the finished code `B` starts at label `0` inside `B`
+and must execute an instruction at a label of at least `|B|` before it can halt; until then it
+depends only on `B` and the data. In `Q = B%` that is the `%` at `|B|`, or an illegal branch past
+it. Where the graph of `Q` from its first read has no node that may take an illegal branch and no
+successor outside it (`DGraph.closedOk`), every such run reaches the `%` of `Q`, so the halting
+mass of the longer program is at most that of `Q`, which the upper end of `dataBound` bounds
+(`Chaitin.U2.exitOf_sound`). -/
+
+/-- An upper bound on `potD` times the halting mass of every program whose body starts with the
+finished code `B` (`Chaitin.U2.exitOf_sound`): the upper end of the table of `Q = B %` at its
+first read, where its graph passes `DGraph.closedOk`, and `potD` otherwise. -/
+def exitOf (prm : DBParams) (B : List Instr) : Nat :=
+  let Q := progQ B
+  if B.all fun i => i.regsBelow Q.nregs && i != .halt then
+    match outcome Q qFuel [] with
+    | .halt => potD
+    | .eof c =>
+      if (Q.body.toList.drop c.pc).all (!·.isEq) then potD
+      else
+        let r := mkTableX Q prm c.pc c.regs
+        if r.2 then
+          match r.1.findC c.pc c.regs with
+          | some q => min potD q.2
+          | none => potD
+        else potD
+    | _ => potD
+  else potD
+
+/-- `qOfTab` and `exitOf`, from one table (`qxOfTab_fst`, `qxOfTab_snd`). -/
+def qxOfTab (prm : DBParams) (B : List Instr) : (Nat × Option (Config × BTable)) × Nat :=
+  let Q := progQ B
+  if B.all fun i => i.regsBelow Q.nregs && i != .halt then
+    match outcome Q qFuel [] with
+    | .halt => ((potD, none), potD)
+    | .eof c =>
+      if (Q.body.toList.drop c.pc).all (!·.isEq) then ((potD, none), potD)
+      else
+        let r := mkTableX Q prm c.pc c.regs
+        let tb := r.1
+        ((tb.lo0 (DConf.ofConcrete prm.cap c.pc c.regs), some (c, tb)),
+          if r.2 then
+            match tb.findC c.pc c.regs with
+            | some q => min potD q.2
+            | none => potD
+          else potD)
+    | _ => ((0, none), potD)
+  else ((0, none), potD)
+
+theorem qxOfTab_fst (prm : DBParams) (B : List Instr) : (qxOfTab prm B).1 = qOfTab prm B := by
+  unfold qxOfTab qOfTab
+  simp only
+  split
+  · split <;> (try split) <;> simp [mkTableX_fst]
+  · rfl
+
+theorem qxOfTab_snd (prm : DBParams) (B : List Instr) : (qxOfTab prm B).2 = exitOf prm B := by
+  unfold qxOfTab exitOf
+  simp only
+  split
+  · split <;> (try split) <;> simp
+  · rfl
+
+/-- The upper charge `hi` of open text with parser state `s` whose finished code has the bound `x`
+from `exitOf`, where `on` and `s` has the registers that its finished code names:
+`hi · x / potD`, rounded up. -/
+def hiX (on : Bool) (hi x : Nat) (s : PState) : Nat :=
+  if on && decide (x < potD) && decide (regsNeeded s.done ≤ s.nregs) then
+    (hi * x + (potD - 1)) / potD
+  else hi
+
+/-- `exitOf` at `B` where `on`, else `potD`. -/
+def xOf (on : Bool) (prm : DBParams) (B : List Instr) : Nat := if on then exitOf prm B else potD
+
+/-- `x` if it is for `B` (`qc.1 = B`), else `exitOf` at `B`, where `on`. -/
+def xCache (on : Bool) (prm : DBParams) (qc : List Instr × Nat) (x : Nat) (B : List Instr) : Nat :=
+  if on then (if qc.1 = B then x else exitOf prm B) else x
+
 /-- The straight-line bound at `s` given `q`, the value of `qOf` at `s.done`. -/
 def potLoQ (F : Array Nat) (s : PState) (q : Nat) : Nat :=
   let f := slAt F s

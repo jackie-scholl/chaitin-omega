@@ -44,7 +44,7 @@ example : u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0) = (68998885623, 6899
 
 example :
     let t := exploreTextS { u2Parts 40 with pot := u2Pot } 1000 slTable (dbAt 40) eqDefault
-      (u2Thresh 40 40) (u2Thresh 40 0) 40 ([], qOf (dbAt 40) [])
+      (u2Thresh 40 40) (u2Thresh 40 0) 40 ([], qOf (dbAt 40) []) (xOf true (dbAt 40) [])
       (Thunk.mk fun _ => eqGraph (dbAt 40) []) PState.init
     (t.lo potD, t.hi potD) = (68998885623, 68998885642) := by
   native_decide
