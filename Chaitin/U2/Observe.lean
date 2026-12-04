@@ -136,9 +136,9 @@ def dataMO (K : Parts BTable) (fuel Ed : Nat) (m : Option Memo) (P : Program) (r
 
 /-- `exploreTextS` with the observer `obs`, at the text `rp` (last first). -/
 def textSO (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (e : EqLook)
-    (E Ed : Nat) : Nat → List Nat → List Instr × Nat → Thunk (Option DGraph) → PState → σ → σ
-  | b + 4, rp, qc, g, s, acc =>
-    let hi := K.pot s
+    (E Ed : Nat) : Nat → List Nat → List Instr × Nat → Nat → Thunk (Option DGraph) → PState → σ → σ
+  | b + 4, rp, qc, xc, g, s, acc =>
+    let hi := hiX K.exit (K.pot s) xc s
     let lo := potLoQ F s qc.2
     if expands E (b + 4) hi lo then
       let m := memoAt K.chk prm s
@@ -152,17 +152,18 @@ def textSO (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams) (e :
             match (if s'.atBoundary then Memo.for m s' else none) with
             | some mm =>
               if mm.dead then obs acc (.textDead ⟨c.val :: rp, [], b⟩ s')
-              else textSO K fuel F prm e E Ed b (c.val :: rp) (mm.key.1, mm.q.1) mm.g s' acc
+              else textSO K fuel F prm e E Ed b (c.val :: rp) (mm.key.1, mm.q.1) mm.x mm.g s' acc
             | none =>
               if K.chk s' then obs acc (.textDead ⟨c.val :: rp, [], b⟩ s')
               else textSO K fuel F prm e E Ed b (c.val :: rp) (qCache prm qc s'.done)
-                (gCache prm qc g s'.done) s' acc
+                (xCache K.exit prm qc xc s'.done) (gCache prm qc g s'.done) s' acc
       obs acc (.tnode ⟨rp, [], b + 4⟩ s)
     else obs acc (.text ⟨rp, [], b + 4⟩ s qc.2 (2 ^ (b + 4) * e.leafLo F prm E (b + 4) hi g s qc.2)
       (2 ^ (b + 4) * hi))
-  | b, rp, qc, g, s, acc =>
-    obs acc (.text ⟨rp, [], b⟩ s qc.2 (2 ^ b * e.leafLo F prm E b (K.pot s) g s qc.2)
-      (2 ^ b * K.pot s))
+  | b, rp, qc, xc, g, s, acc =>
+    obs acc (.text ⟨rp, [], b⟩ s qc.2
+      (2 ^ b * e.leafLo F prm E b (hiX K.exit (K.pot s) xc s) g s qc.2)
+      (2 ^ b * hiX K.exit (K.pot s) xc s))
 
 /-- `jobValS` with the observer `obs`, at the job's path. -/
 def jobO (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook) (fuel E Ed : Nat)
@@ -172,7 +173,7 @@ def jobO (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook) (fuel 
   | none =>
     if K.chk j.state then obs acc (.textDead ⟨j.path.reverse, [], j.bits⟩ j.state)
     else textSO obs K fuel F prm e E Ed j.bits j.path.reverse (j.state.done, qOf prm j.state.done)
-      (Thunk.mk fun _ => eqGraph prm j.state.done) j.state acc
+      (xOf K.exit prm j.state.done) (Thunk.mk fun _ => eqGraph prm j.state.done) j.state acc
 
 /-- `u2JobVal` with the observer `obs`. -/
 def u2JobO (fuel E Ed : Nat) (j : Job) (acc : σ) : σ :=
@@ -233,14 +234,14 @@ theorem foldl_add_eq {β : Type} (F : Tally → β → Tally) (g : β → Tally)
 
 theorem textSO_tally (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBParams)
     (e : EqLook) (E Ed : Nat) :
-    ∀ (b : Nat) (rp : List Nat) (qc : List Instr × Nat) (g : Thunk (Option DGraph)) (s : PState)
-      (acc : Tally),
-      textSO tallyObs K fuel F prm e E Ed b rp qc g s acc =
-        acc + exploreTextS K fuel F prm e E Ed b qc g s := by
+    ∀ (b : Nat) (rp : List Nat) (qc : List Instr × Nat) (xc : Nat) (g : Thunk (Option DGraph))
+      (s : PState) (acc : Tally),
+      textSO tallyObs K fuel F prm e E Ed b rp qc xc g s acc =
+        acc + exploreTextS K fuel F prm e E Ed b qc xc g s := by
   intro b
   induction b using Nat.strongRecOn with
   | _ b ih =>
-  intro rp qc g s acc
+  intro rp qc xc g s acc
   match b with
   | 0 | 1 | 2 | 3 => simp only [textSO, exploreTextS, tallyObs, Ev.tally]
   | b + 4 =>
@@ -264,7 +265,7 @@ theorem textSO_tally (K : Parts BTable) (fuel : Nat) (F : Array Nat) (prm : DBPa
             simp only [heq]
             split
             · simp [tallyObs, Ev.tally, Tally.add_zero]
-            · exact ih b (by omega) _ _ _ _ _
+            · exact ih b (by omega) _ _ _ _ _ _
     · rfl
 
 theorem jobO_tally (K : Parts BTable) (F : Array Nat) (prm : DBParams) (e : EqLook)
@@ -325,14 +326,14 @@ theorem dataSO_map (hf : ∀ s e, f (obs s e) = obs' (f s) e) {α : Type} (dead 
 
 theorem textSO_map (hf : ∀ s e, f (obs s e) = obs' (f s) e) (K : Parts BTable) (fuel : Nat)
     (F : Array Nat) (prm : DBParams) (e : EqLook) (E Ed : Nat) :
-    ∀ (b : Nat) (rp : List Nat) (qc : List Instr × Nat) (g : Thunk (Option DGraph)) (s : PState)
-      (acc : σ),
-      f (textSO obs K fuel F prm e E Ed b rp qc g s acc) =
-        textSO obs' K fuel F prm e E Ed b rp qc g s (f acc) := by
+    ∀ (b : Nat) (rp : List Nat) (qc : List Instr × Nat) (xc : Nat) (g : Thunk (Option DGraph))
+      (s : PState) (acc : σ),
+      f (textSO obs K fuel F prm e E Ed b rp qc xc g s acc) =
+        textSO obs' K fuel F prm e E Ed b rp qc xc g s (f acc) := by
   intro b
   induction b using Nat.strongRecOn with
   | _ b ih =>
-  intro rp qc g s acc
+  intro rp qc xc g s acc
   match b with
   | 0 | 1 | 2 | 3 => simp only [textSO, hf]
   | b + 4 =>

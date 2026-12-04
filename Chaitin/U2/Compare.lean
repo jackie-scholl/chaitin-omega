@@ -85,6 +85,8 @@ structure Variant where
   sgate : Nat := 32
   /-- `DGraph.relHi` only for programs whose text leaves at least this many bits (`0`: all). -/
   relSlack : Nat := Chaitin.U2.relSlack
+  /-- Whether the upper charge of open text is scaled by `exitOf` of its finished code (`hiX`). -/
+  exit : Bool := false
 
 /-- The named configurations: name, what it changes, and the change. -/
 def variants : List (String × String × (Variant → Variant)) := [
@@ -105,7 +107,9 @@ def variants : List (String × String × (Variant → Variant)) := [
     fun c => { c with potLook := 0 }),
   ("nosure", "no sureCheck: the charger chargerTable", fun c => { c with sure := none }),
   ("norelhi", "no DGraph.relHi: dataBound's upper bound without the nodes aDeadD proves dead (relhi=0)",
-    fun c => { c with db.relTests := 0 })]
+    fun c => { c with db.relTests := 0 }),
+  ("exithi", "open text charged pot times the bound exitOf on leaving the finished code (hiX)",
+    fun c => { c with exit := true })]
 
 /-- The knobs `key=value`. -/
 def knobs : List (String × String × (Variant → Nat → Variant)) := [
@@ -165,7 +169,7 @@ def parseVariant (s : String) : Except String Variant := do
 /-- The settings of `c`, in one line. -/
 def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} then {deadRetryCap} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}{if c.db.relTests > 0 then s!", aDeadD at up to {c.db.relTests} nodes where hi - lo ≥ potD / 2^{c.db.relGate}, budget {c.db.relBudget}{if c.relSlack > 0 then s!" where the text leaves {c.relSlack} bits" else ""}" else ""}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}{if c.eq.full then s!", with qOfN above E / 2^{c.eq.fullMin} budget {c.eq.fullBudget} sweeps {c.eq.fullRounds}" else ""}" else "off"}, potential {if c.potLook > 0 then s!"eqPot over {c.potLook} symbols" else "u2Pot"}{match c.sure with | some k => s!", sureCheck within 2^{k} where the text leaves {c.sgate} bits" | none => ""}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} then {deadRetryCap} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}{if c.db.relTests > 0 then s!", aDeadD at up to {c.db.relTests} nodes where hi - lo ≥ potD / 2^{c.db.relGate}, budget {c.db.relBudget}{if c.relSlack > 0 then s!" where the text leaves {c.relSlack} bits" else ""}" else ""}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}{if c.eq.full then s!", with qOfN above E / 2^{c.eq.fullMin} budget {c.eq.fullBudget} sweeps {c.eq.fullRounds}" else ""}" else "off"}, potential {if c.potLook > 0 then s!"eqPot over {c.potLook} symbols" else "u2Pot"}{match c.sure with | some k => s!", sureCheck within 2^{k} where the text leaves {c.sgate} bits" | none => ""}{if c.exit then ", open text scaled by exitOf" else ""}"
 
 /-- The dead check of `c`: `deadWith` with its knobs. -/
 def Variant.deadCheck (c : Variant) : DeadCheck :=
@@ -182,11 +186,12 @@ def Variant.pot (c : Variant) : PState → Nat :=
 
 /-- The parts of the explorer under `c` with the charger `ch`. -/
 def Variant.parts {α : Type} (c : Variant) (ch : Charger α) : Parts α :=
-  ⟨c.deadCheck, c.textCheck, ch, c.pot, if c.low then potLoWith slTable c.db else fun _ => 0⟩
+  ⟨c.deadCheck, c.textCheck, ch, c.pot, if c.low then potLoWith slTable c.db else fun _ => 0,
+    c.exit⟩
 
 /-- The job value of `c` with the charger `ch`: `jobValQ`, or with the lower potential 0. -/
 def valWith {α : Type} (c : Variant) (ch : Charger α) (E Ed : Nat) (j : Job) : Tally :=
-  let K := c.parts ch
+  let K := (c.parts ch).withX c.db
   if c.low then jobValQ K slTable c.db c.eq c.fuel E Ed j
   else
     match j.state.finish with

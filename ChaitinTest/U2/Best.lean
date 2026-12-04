@@ -22,7 +22,7 @@ example : u2Tally 1000 36 (2 ^ 30) (2 ^ 28) =
 
 example : exploreTextS (u2Parts 36) 1000 slTable (dbAt 36) { eqDefault with depth := 0 } (2 ^ 30)
       (2 ^ 28) 36
-      ([], qOf (dbAt 36) []) (Thunk.mk fun _ => eqGraph (dbAt 36) []) PState.init =
+      ([], qOf (dbAt 36) []) potD (Thunk.mk fun _ => eqGraph (dbAt 36) []) PState.init =
     u2TallyWith (u2Parts 36) 1000 36 (2 ^ 30) (2 ^ 28) := by native_decide
 
 end Chaitin.U2.BestTests

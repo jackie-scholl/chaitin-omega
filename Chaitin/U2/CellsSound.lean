@@ -77,11 +77,11 @@ theorem Cell.val_holds (c : Cell) (st : Settings) : (c.val st).Holds c := by
   split
   · next j hj =>
     obtain ⟨s, hs, rfl⟩ := Option.map_eq_some_iff.mp hj
-    have hb := jobValQ_sound (u2Kit (Job.depth ⟨c.path, st.R - 4 * c.path.length, s⟩))
+    have hb := jobValQ_sound (u2KitX (Job.depth ⟨c.path, st.R - 4 * c.path.length, s⟩))
       slTable_loSoundN (dbAt (Job.depth ⟨c.path, st.R - 4 * c.path.length, s⟩)) eqDefault st.fuel
       (u2Thresh st.R st.t) (u2Thresh st.R st.td) c.path (st.R - 4 * c.path.length) s c.word
       (Cell.parse_word hs)
-    rw [u2Kit_parts, ← u2JobVal_eq, Cell.word_length] at hb
+    rw [u2KitX_parts, ← u2JobVal_eq, Cell.word_length] at hb
     exact hb
   · exact CellVal.trivial_holds c
 
