@@ -1,6 +1,7 @@
 module
 
 public import Chaitin.U2.DeadFast
+public import Chaitin.U2.RelDead
 public import Chaitin.U2.Tally
 
 /-!
@@ -33,6 +34,8 @@ search passes whenever `0 < budget` (`bBuild_ok`).
 * **hi** (`hiIter`): `0` at the nodes that cannot reach `%` or an unknown node, `potD`
   elsewhere, then updates rounding up, taking the maximum at a choice. `hiOk` checks that the
   result is a *super-solution*; then `hi ≥ potD · h`, by induction on the number of steps.
+* **dead nodes** (`DGraph.relHi`, off by default): where the relational dead check `aDeadD`
+  proves a node dead, the node loses its successors (`DGraph.kill`) and `hi` is computed again.
 
 The combined explorer (`Chaitin.U2.Best`) charges its data leaves with these bounds, building
 one `BTable` per program (`Chaitin.U2.chargerTable`).
@@ -745,7 +748,75 @@ def DGraph.hiOk (G : DGraph) (v : Array Nat) : Bool :=
       | some (.choice js _) => js.all fun j => decide (v.getD j potD ≤ v.getD i potD)
       | none => false
 
+/-! ## Dead nodes
+
+The capped values of the nodes lose the relations between registers, so a loop that moves two
+registers in step past the cap seems to reach `%`. The relational check `aDeadD` (from the
+node's abstract configuration) can prove such a node dead, `h = 0` at every configuration it
+describes. `DGraph.kill` turns the nodes marked in `z` into choices without successors, and so
+with upper value `0`; `reach`, `hiIter` and `hiOk` then run on it unchanged. The marks are
+untrusted: `DGraph.relScan` marks a node only after `aDeadD` holds at it, which the soundness
+proof checks (`Chaitin.U2.relScan_ok`). -/
+
+/-- The graph with the nodes marked in `z` turned into choices without successors. -/
+def DGraph.kill (G : DGraph) (z : Array Bool) : DGraph :=
+  ⟨G.nodes, G.kinds.mapIdx fun i k => if z.getD i false then .choice [] false else k⟩
+
+/-- Mark each index below `N` among the successors of a node in `m`. -/
+def GKind.markIn (N : Nat) (m : Array Bool) : GKind → Array Bool
+  | .halt => m
+  | .read i j =>
+    let m := if i < N then m.set! i true else m
+    if j < N then m.set! j true else m
+  | .choice js _ => js.foldl (init := m) fun m j => if j < N then m.set! j true else m
+
+/-- Scan the nodes `i, …` in order (breadth-first order, so a node comes after the node that
+found it), going on from the reached nodes `rch` that are not marked dead: at a reached node
+with `lo = 0 < hi` and only exact values, while fewer than `k` nodes were tried (`t`), try `aDeadD` and mark the node
+in `z` where it holds. -/
+def DGraph.relScanGo (P : Program) (T budget k : Nat) (G : DGraph) (lo hi : Array Nat) :
+    Nat → Nat → Nat → Array Bool → Array Bool → Array Bool
+  | 0, _, _, _, z => z
+  | f + 1, i, t, rch, z =>
+    if k ≤ t then z
+    else if rch.getD i false then
+      let cand := lo.getD i 0 == 0 && hi.getD i potD != 0 &&
+        G.nodes[i]?.any fun a => a.regs.all fun | .exact _ => true | .ge _ => false
+      if cand && G.nodes[i]?.any (aDeadD P T budget) then
+        G.relScanGo P T budget k lo hi f (i + 1) (t + 1) rch (z.set! i true)
+      else
+        G.relScanGo P T budget k lo hi f (i + 1) (if cand then t + 1 else t)
+          ((G.kinds.getD i .halt).markIn G.nodes.size rch) z
+    else G.relScanGo P T budget k lo hi f (i + 1) t rch z
+
+/-- `relScanGo` from the first node, with at most `k` tries of `aDeadD` at the cap `T` and
+budget `budget`. -/
+def DGraph.relScan (P : Program) (T budget k : Nat) (G : DGraph) (lo hi : Array Nat) :
+    Array Bool :=
+  let N := G.nodes.size
+  G.relScanGo P T budget k lo hi N 0 0 ((Array.replicate N false).set! 0 true)
+    (Array.replicate N false)
+
 /-! ## Tables -/
+
+/-- The symbols of a register name: `a`–`h`, then two letters, and so on (at least). -/
+def nameSyms (i : Nat) : Nat := if i < 8 then 1 else if i < 72 then 2 else 3
+
+/-- The symbols of an argument. -/
+def Arg.syms : Arg → Nat
+  | .reg s => nameSyms s
+  | .const n => if n = 0 then 1 else Nat.log2 n + 1
+
+/-- The symbols of an instruction (at least). -/
+def Instr.syms : Instr → Nat
+  | .eq r x t => 3 + nameSyms r + x.syms + nameSyms t
+  | .set r x | .add r x => 2 + nameSyms r + x.syms
+  | .read r => 1 + nameSyms r
+  | .halt => 1
+
+/-- The bits of the text of `P` (at least). -/
+def Program.textBits (P : Program) : Nat := 4 * P.body.foldl (fun n i => n + i.syms) 0
+
 
 /-- The knobs of `dataBound`: the cap on abstract values, the node budget, and the most sweeps
 for each bound. -/
@@ -758,10 +829,34 @@ structure DBParams where
   loRounds : Nat
   /-- The most sweeps for the upper bound. -/
   hiRounds : Nat
+  /-- The most nodes at which `DGraph.relHi` tries the relational dead check (`0`: off). -/
+  relTests : Nat := 0
+  /-- `DGraph.relHi` only where `hi − lo ≥ potD / 2^relGate` at the first node. -/
+  relGate : Nat := 0
+  /-- The node budget of the relational dead check of `DGraph.relHi`. -/
+  relBudget : Nat := deadBudget
+  /-- `DGraph.relHi` only for programs of at most this many bits of text (`0`: any). -/
+  relBits : Nat := 0
   deriving Repr
 
 /-- The parameters the explorers use unless told otherwise: the cap and budget of `deadFrom`. -/
-def dbDefault : DBParams := ⟨deadCap, deadBudget, 200, 200⟩
+def dbDefault : DBParams := { cap := deadCap, budget := deadBudget, loRounds := 200, hiRounds := 200 }
+
+/-- The upper bound `hi` (checked by `hiOk`, or empty) tightened where the relational dead check
+proves nodes dead (`DGraph.kill`, `DGraph.relScan`), if `prm.relTests > 0`, the text of `P` has
+at most `prm.relBits` bits (if not `0`) and `hi − lo` at the first node is at least
+`potD / 2^prm.relGate`; the new bound is kept if it passes `hiOk`. -/
+def DGraph.relHi (G : DGraph) (P : Program) (prm : DBParams) (lo hi : Array Nat) : Array Nat :=
+  if prm.relTests == 0 || (prm.relBits != 0 && prm.relBits < P.textBits) ||
+      hi.getD 0 potD - lo.getD 0 0 < potD / 2 ^ prm.relGate then hi
+  else
+    let z := G.relScan P prm.cap prm.relBudget prm.relTests lo hi
+    if z.any id then
+      let G' := G.kill z
+      let hi0 := G'.reach.map fun b => if b then potD else 0
+      let hi' := G'.hiIter prm.hiRounds hi0
+      if G'.hiOk hi' then hi' else hi
+    else hi
 
 /-- Bounds at every node of a graph: `lo[i] ≤ potD · h ≤ hi[i]` for every configuration that
 `nodes[i]` describes, with `0` and `potD` past the ends of the arrays. -/
@@ -789,6 +884,13 @@ def BTable.find (tb : BTable) (a : DConf) : Option (Nat × Nat) :=
 def BTable.findC (tb : BTable) (pc : Nat) (regs : Array Nat) : Option (Nat × Nat) :=
   tb.find (DConf.ofConcrete tb.cap pc regs)
 
+/-- The upper bound of the table: `hiIter` from `reach`, checked by `hiOk` (empty if it fails),
+then `DGraph.relHi`. -/
+def DGraph.hiTab (G : DGraph) (P : Program) (prm : DBParams) (lo : Array Nat) : Array Nat :=
+  let hi0 := G.reach.map fun b => if b then potD else 0
+  let hi := G.hiIter prm.hiRounds hi0
+  G.relHi P prm lo (if G.hiOk hi then hi else #[])
+
 /-- The table of the graph reachable from the concrete `(pc, regs)`, empty if the graph fails
 `DGraph.ok`. -/
 def mkTable (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTable :=
@@ -796,10 +898,7 @@ def mkTable (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTabl
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if G.ok P prm.cap then
     let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
-    let r := G.reach
-    let hi0 := r.map fun b => if b then potD else 0
-    let hi := G.hiIter prm.hiRounds hi0
-    ⟨prm.cap, idx, G.nodes, lo, if G.hiOk hi then hi else #[]⟩
+    ⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩
   else ⟨prm.cap, #[], #[], #[], #[]⟩
 
 /-- `mkTable` without the check where the budget is positive (`mkTable_eq_fast`). -/
@@ -808,10 +907,7 @@ def mkTableF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTab
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if 0 < prm.budget || G.ok P prm.cap then
     let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
-    let r := G.reach
-    let hi0 := r.map fun b => if b then potD else 0
-    let hi := G.hiIter prm.hiRounds hi0
-    ⟨prm.cap, idx, G.nodes, lo, if G.hiOk hi then hi else #[]⟩
+    ⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩
   else ⟨prm.cap, #[], #[], #[], #[]⟩
 
 @[csimp] theorem mkTable_eq_fast : @mkTable = @mkTableF := by

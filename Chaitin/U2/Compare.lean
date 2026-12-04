@@ -1,6 +1,7 @@
 module
 
 public import Chaitin.U2.Estimate
+public import Chaitin.U2.Cells
 public import Chaitin.U2.EqClose
 public import Chaitin.U2.SureHalt
 
@@ -82,6 +83,8 @@ structure Variant where
   sure : Option Nat := some 0
   /-- `chargerSure` only for programs whose text leaves at least this many bits. -/
   sgate : Nat := 32
+  /-- `DGraph.relHi` only for programs whose text leaves at least this many bits (`0`: all). -/
+  relSlack : Nat := 0
 
 /-- The named configurations: name, what it changes, and the change. -/
 def variants : List (String × String × (Variant → Variant)) := [
@@ -98,7 +101,9 @@ def variants : List (String × String × (Variant → Variant)) := [
   ("noeq", "no lower bound inside = (eqlook=0)", fun c => { c with eq.depth := 0 }),
   ("noeqclose", "the potential u2Pot, not looking ahead inside = (eqclose=0)",
     fun c => { c with potLook := 0 }),
-  ("nosure", "no sureCheck: the charger chargerTable", fun c => { c with sure := none })]
+  ("nosure", "no sureCheck: the charger chargerTable", fun c => { c with sure := none }),
+  ("relhi", "dataBound's upper bound with nodes proved dead by aDeadD (relhi=1,relgate=1,relbudget=1000,relslack=12)",
+    fun c => { c with db.relTests := 1, db.relGate := 1, db.relBudget := 1000, relSlack := 12 })]
 
 /-- The knobs `key=value`. -/
 def knobs : List (String × String × (Variant → Nat → Variant)) := [
@@ -115,6 +120,13 @@ def knobs : List (String × String × (Variant → Nat → Variant)) := [
   ("dbbudget", "dataBound: node budget", fun c v => { c with db.budget := v }),
   ("dblo", "dataBound: sweeps for lo", fun c v => { c with db.loRounds := v }),
   ("dbhi", "dataBound: sweeps for hi", fun c v => { c with db.hiRounds := v }),
+  ("relhi", "dataBound: try aDeadD at up to this many nodes to tighten hi (0: off)",
+    fun c v => { c with db.relTests := v }),
+  ("relgate", "relhi: only where hi - lo at the first node is at least potD / 2^relgate",
+    fun c v => { c with db.relGate := v }),
+  ("relbudget", "relhi: node budget of aDeadD", fun c v => { c with db.relBudget := v }),
+  ("relslack", "relhi: only for programs whose text leaves at least this many bits (0: all)",
+    fun c v => { c with relSlack := v }),
   ("eqlook", "lower bound inside = over its completions of at most this many symbols (0: off)",
     fun c v => { c with eq.depth := v }),
   ("eqmin", "eqlook: only at open leaves of upper charge at least E / 2^eqmin",
@@ -145,7 +157,7 @@ def parseVariant (s : String) : Except String Variant := do
 /-- The settings of `c`, in one line. -/
 def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} then {deadRetryCap} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}" else "off"}, potential {if c.potLook > 0 then s!"eqPot over {c.potLook} symbols" else "u2Pot"}{match c.sure with | some k => s!", sureCheck within 2^{k} where the text leaves {c.sgate} bits" | none => ""}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} then {deadRetryCap} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}{if c.db.relTests > 0 then s!", aDeadD at up to {c.db.relTests} nodes where hi - lo ≥ potD / 2^{c.db.relGate}, budget {c.db.relBudget}{if c.relSlack > 0 then s!" where the text leaves {c.relSlack} bits" else ""}" else ""}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}" else "off"}, potential {if c.potLook > 0 then s!"eqPot over {c.potLook} symbols" else "u2Pot"}{match c.sure with | some k => s!", sureCheck within 2^{k} where the text leaves {c.sgate} bits" | none => ""}"
 
 /-- The dead check of `c`: `deadWith` with its knobs. -/
 def Variant.deadCheck (c : Variant) : DeadCheck :=
@@ -178,6 +190,7 @@ shared among siblings (`jobValS`) or not (`jobValQ`). -/
 def Variant.val (c : Variant) (R : Nat) (j : Job) : Tally :=
   let E := u2Thresh R (c.t.getD R)
   let Ed := u2Thresh R c.td
+  let c := if c.relSlack = 0 then c else { c with db.relBits := R - c.relSlack }
   let ch := match c.sure with
     | some k => chargerSure c.db (fun P => decide (P.textBits + c.sgate ≤ R)) (2 ^ k)
     | none => chargerTable c.db
@@ -386,8 +399,28 @@ def compare (R : Nat) (sa sb : String) (samples seed budgetS full threads : Nat)
   if !going.isEmpty || (← stragglers.get) then IO.Process.exit (if going.isEmpty then 0 else 1)
   return 0
 
-/-- The command of this module. -/
+/-- `u2-compare-cell R CELL A B`: the value of one cell at depth `R` (`t = R`, `td = 0`) under
+`A` and under `B`, with the width `hi − lo` in units of `2^{-R} / potD` and the time of each. -/
+def compareCell (R : Nat) (key a b : String) : IO UInt32 := do
+  let some c := Cell.ofKey? key | do IO.eprintln s!"not a cell key: {key}"; return 2
+  let some j := c.job ⟨R, R, 0, 1000⟩ | do IO.eprintln s!"{key}: its path does not parse"; return 2
+  for s in [a, b] do
+    match parseVariant s with
+    | .error e => IO.eprintln e; return 2
+    | .ok v =>
+      let t0 ← IO.monoNanosNow
+      let r ← IO.lazyPure fun _ => v.val R (freshJob j)
+      let lo := r.loS potD
+      let hi := r.hiS potD
+      IO.println s!"{s}: lo {lo} hi {hi} width {hi - lo} in {(← IO.monoNanosNow) - t0} ns"
+  return 0
+
+/-- The commands of this module. -/
 def commands : List Command := [
+  { names := ["u2-compare-cell"]
+    params := [req "R", req "CELL" .str, req "A" .str, req "B" .str]
+    help := "the value of one cell at depth R under configurations A and B, as u2-compare runs them (untrusted)"
+    run := fun a => compareCell (a.nat 0) (a.str 1) (a.str 2) (a.str 3) },
   { names := ["u2-compare"]
     params := [req "R", req "A" .str, req "B" .str]
     flags := [opt "samples" "256", opt "seed" "2026", opt "budget" "120", opt "full" "0",

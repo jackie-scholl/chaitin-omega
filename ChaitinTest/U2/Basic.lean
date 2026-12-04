@@ -326,6 +326,18 @@ otherwise read `b` again; on `1` jump back to label 0 (in `c`); on `0` set `d :=
   let (lo, hi) := dataBound (prog u2!"&a,111!b=b,0,a!b=b,1,c&d,110=d,d,d%") dbDefault 0 #[0, 0, 0, 0]
   3 * lo ≤ 2 * potD && 2 * potD ≤ 3 * hi && hi ≤ lo + 4
 
+/- `!a+b,1+c,a=b,c,a%`: read `a`, then `b := b + 1`, `c := c + a`, and jump to label `a` if
+`b = c`. On `a = 0`, `b = 1 ≠ 0 = c` falls through to `%`; on `a = 1`, `b = c` always, so it
+jumps to label 1 forever. So `h = 1/2`. Past the cap the nodes forget `b = c`, and the upper
+bound stays `potD`; `DGraph.relHi` (`relTests > 0`) proves the loop dead with `aDeadD`, which
+keeps `c - b = 0`, and the bound is exact. -/
+#guard dataBound (prog u2!"!a+b,1+c,a=b,c,a%") dbDefault 0 #[0, 0, 0] == (potD / 2, potD)
+#guard dataBound (prog u2!"!a+b,1+c,a=b,c,a%") { dbDefault with relTests := 2, relGate := 1 } 0
+  #[0, 0, 0] == (potD / 2, potD / 2)
+/- The gate: `hi − lo = potD / 2` at the first node is below `potD / 2^0`. -/
+#guard dataBound (prog u2!"!a+b,1+c,a=b,c,a%") { dbDefault with relTests := 2 } 0
+  #[0, 0, 0] == (potD / 2, potD)
+
 /- `=a,a,a%`, from label 0, jumps to label `a = 0` forever: `h = 0`, as `deadFrom` shows. -/
 #guard dataBound (prog u2!"=a,a,a%") dbDefault 0 #[0] == (0, 0)
 

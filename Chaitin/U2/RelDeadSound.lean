@@ -571,6 +571,43 @@ theorem aDead_sound {P : Program} {budget pc : Nat} {regs : Array Nat}
     run P m ⟨pc, regs, input⟩ ≠ .halt :=
   aDeadWith_sound h input m
 
+theorem AConf.ofD_rel {T : Nat} {a : DConf} {c : Config} (h : a.Rel c) :
+    (AConf.ofD T a).Rel c := by
+  refine ⟨h, ?_⟩
+  simp only [AConf.ofD]
+  intro i j hi hj _ k hk
+  have hlt : i * a.regs.size + j < a.regs.size * a.regs.size :=
+    (Nat.mul_add_lt_iff_of_lt (b := a.regs.size) (d := 0) hj (by omega)).2 (.inl hi)
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hlt,
+    ↓reduceIte, Option.map_some, Option.getD_some] at hk
+  obtain ⟨hd, hm⟩ := mixed_radix_two (a := i) hj
+  rw [hd, hm] at hk
+  split at hk
+  · next p q hp hq =>
+    have hk := capDiff_some hk
+    simp only [Option.some.injEq] at hk
+    have h1 := h.regs i
+    have h2 := h.regs j
+    rw [hp] at h1
+    rw [hq] at h2
+    simp only [DVal.Rel] at h1 h2
+    rw [← hk, h1, h2]
+  · cases hk
+
+/-- **`aDeadD` is sound**: no run from a configuration that `a` describes halts. -/
+theorem aDeadD_sound {P : Program} {T budget : Nat} {a : DConf} (h : aDeadD P T budget a = true)
+    {c : Config} (hc : a.Rel c) (m : Nat) : run P m c ≠ .halt := by
+  simp only [aDeadD, Bool.and_eq_true, Array.all_eq_true', closedFromHF_eq] at h
+  obtain ⟨hP, h⟩ := h
+  refine closedFromH_never_halts
+    (R := fun a c => a.Rel c ∧ ∀ i ∈ P.body, i.regsBelow c.regs.size = true) ?_ h
+    ⟨AConf.ofD_rel hc, by rw [hc.size]; exact hP⟩ m
+  rintro a L c hL ⟨hac, hPc⟩
+  obtain ⟨h1, h2⟩ := asucc_sound hac (by rw [← hac.size]; exact hPc) hL
+  refine ⟨h1, fun c' hc' => ?_⟩
+  obtain ⟨a', ha', hr⟩ := h2 c' hc'
+  exact ⟨a', ha', hr, by rw [step_regs_size hc']; exact hPc⟩
+
 theorem aDeadWith_check_sound {T budget : Nat} :
     DeadCheck.Sound fun P pc regs => aDeadWith P T budget pc regs :=
   fun _ _ _ h => aDeadWith_sound h

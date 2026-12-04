@@ -207,7 +207,8 @@ def diagnose (prm : DBParams) (gate : Program → Bool) (slack : Nat) (probes : 
 budget and the sweeps. -/
 def probeParams : List DBParams :=
   [2, 4].map fun k =>
-    ⟨k * dbDefault.cap, 4 * dbDefault.budget, 4 * dbDefault.loRounds, 4 * dbDefault.hiRounds⟩
+    { cap := k * dbDefault.cap, budget := 4 * dbDefault.budget,
+      loRounds := 4 * dbDefault.loRounds, hiRounds := 4 * dbDefault.hiRounds }
 
 /-- `diagnose` with the charger of `u2-run` at depth `R` (`u2ChargerAt R`), probing if `probe`,
 and with `samples` runs on random data if it is positive. -/
