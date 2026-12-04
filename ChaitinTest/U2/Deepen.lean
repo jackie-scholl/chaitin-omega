@@ -315,8 +315,8 @@ def parsed (name : String) (args : List String) : Option (List String) :=
   (parseArgs (cmd name) args).toOption.map (·.vals.toList)
 
 #guard parsed "u2-deepen" [] ==
-  some ["60", "none", "4", "none", "none", ".lake/omega-store", "0", "1000", "70"]
-#guard parsed "u2-deepen" ["--from", "64", "--to=80", "--threads", "8", "--sample-mass", "none"] ==
+  some ["60", "none", "4", "none", "none", ".lake/omega-store", "0", "1000", "0.5"]
+#guard parsed "u2-deepen" ["--from", "64", "--to=80", "--threads", "8", "--sample-rate", "none"] ==
   some ["64", "80", "4", "none", "none", ".lake/omega-store", "8", "1000", "none"]
 #guard parsed "u2-deepen" ["60"] == none
 #guard parsed "u2-deepen" ["--from", "x"] == none
@@ -332,7 +332,7 @@ run_cmd withTemp fun root => do
   let run (args : List String) : IO UInt32 := dispatch "omega" Deepen.commands args
   let base := ["u2-deepen", "--from", "32", "--threads", "2", s!"--store={root}"]
   for bad in [["--to", "x"], ["--seconds", "-1"], ["--step", "0"], ["--batches", "y"],
-      ["--sample-mass", "z"]] do
+      ["--sample-rate", "z"], ["--sample-rate", "0.5.1"]] do
     unless (← run (base ++ bad)) == 2 do throw (IO.userError s!"{bad} does not exit with 2")
   unless (← (run ["u2-store-status", s!"--store={root}"]).toBaseIO) matches .error _ do
     throw (IO.userError "the status of no store did not fail")

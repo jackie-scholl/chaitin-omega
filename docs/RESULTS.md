@@ -324,7 +324,7 @@ in use by a run, and kept. It only lists them, unless given `--delete yes`.
 ### Deepening a fixed partition
 
 `omega u2-deepen [--from 60] [--to none] [--step 4] [--seconds S] [--batches N] [--store DIR]
-[--threads 0] [--fuel 1000] [--sample-mass 70]` deepens the cells of one fixed partition, the
+[--threads 0] [--fuel 1000] [--sample-rate 0.5]` deepens the cells of one fixed partition, the
 frontier of `u2-run <R0>` for `R0` the depth `--from` (`u2Partition fuel R0 R0 0 32`, `Chaitin/U2/Cells.lean`),
 at the depths `R0`, `R0 + 4`, … up to `--to`, or until it is stopped, and prints a line after
 every batch of cells: the precision `-log2(hi − lo)` of its bounds on `Ω_U2` and its change since the
@@ -366,8 +366,12 @@ From 60 to 80 it ends at the bounds of the run at depth 80 above, with the bound
 on the way.
 
 The walk that values a cell also samples its leaves with a positive width, those that `u2-gap`
-reports: each leaf of mass `m` is kept on its own with the probability `min(1, m · 2^B)`, for
-`--sample-mass B` (`none` turns it off), from a generator seeded by the cell and its settings. The
+reports: each leaf of width `w` is kept on its own with the probability `min(1, w · M / 2^K)`,
+from a generator seeded by the cell, its settings and the rate. `M / 2^K` is set before the walk so
+that about `r` leaves are kept per CPU-second, for `--sample-rate r` (a decimal; `none` turns it
+off), whatever the depth: from the cell's estimated time and its estimated gap (its best bound in
+the store, shrunk by `2^{-0.8}` per 4 bits deepened). The estimates only change how many leaves are
+kept; `M` and `K` are on the cell's line, so each leaf's probability is exact. The
 kept leaves, with `u2-gap`'s detail, go to a samples log beside the process's facts log
 (`Chaitin/U2/LeafSample.lean`). So the leaves of each cell's deepest fact, weighted by `1/p`,
 estimate the store's gap without bias. The walk also adds up, over all the leaves, the width of the

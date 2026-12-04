@@ -66,11 +66,15 @@ progress, whose values are dropped. A second signal exits at once. Printing neve
 the claims are released when the reader of the output is gone. To log the output, pipe it to
 `tee -i -a deepen.log`: with `-i`, Ctrl-C leaves `tee` running, so the last lines reach the log.
 
-**Leaf samples.** With `--sample-mass B` (`defaultSampleMass`; `none` turns it off), a worker
+**Leaf samples.** With `--sample-rate r` (`defaultSampleRate`; `none` turns it off), a worker
 values a cell by one observer walk (`cellWork`, `LeafSample.sampleCell`) whose value is `Cell.val`
 (`cellWork_fst`), and which also keeps each of the cell's leaves with a positive width (those of
-`u2-gap`) independently, a leaf of mass `m` with the probability `min(1, m · 2^B)`, from a
-generator seeded by the cell, its settings and `B`, so a rerun keeps the same leaves. The kept
+`u2-gap`) independently, a leaf of width `w` with the probability `min(1, w · M / 2^K)`. The
+factor `M / 2^K` is set before the walk (`LeafSample.keepOf`) so that about `r` leaves are kept
+per CPU-second of the walk, whatever the depth: from the item's estimated nanoseconds (`Item.est`)
+and its cell's estimated gap at the new depth (`gapEst`: its best bound, shrunk by
+`gapShrink` per 4 bits deepened). The draws come from a generator seeded by the cell, its
+settings and `r`, so a rerun keeps the same leaves. The kept
 leaves get `u2-gap`'s detail (its TSV columns, the data leaves diagnosed), and go with a line per
 cell valued to the process's samples log `samples-<name>.log` beside its facts log
 `facts-<name>.log` (`samplesPath`; `Chaitin.U2.LeafSample` describes the lines). The facts and
@@ -525,6 +529,8 @@ structure Item where
   batch : Nat
   /-- The estimated nanoseconds. -/
   est : Float
+  /-- The estimated gap (a mass) of the cell at the depth (`gapEst`), if it has a fact. -/
+  gap : Option Float := none
   /-- The cell. -/
   cell : Cell
   /-- The settings of its value. -/
@@ -541,24 +547,26 @@ structure Done where
   /-- The sample of its leaves, if sampled. -/
   sample : Option LeafSample.CellSample := none
 
-/-- The value of a cell at `st` and, for `some B`, the sample of its leaves for the mass `2^{-B}`
-from the same walk (`LeafSample.sampleCell`); for `none`, `Cell.val` alone. The value is
-`Cell.val c st` either way (`cellWork_fst`). -/
-def cellWork (B : Option Nat) (c : Cell) (st : Settings) : CellVal × Option LeafSample.CellSample :=
-  match B with
-  | some B => LeafSample.sampleCell B c st
+/-- The value of a cell at `st` and, for `some r`, the sample of its leaves at the rate `r` from
+the same walk (`LeafSample.sampleCell`, `LeafSample.keepOf` for the estimated nanoseconds `est` and
+gap `gap`); for `none`, `Cell.val` alone. The value is `Cell.val c st` either way
+(`cellWork_fst`). -/
+def cellWork (r : Option LeafSample.Rate) (est : Float) (gap : Option Float) (c : Cell)
+    (st : Settings) : CellVal × Option LeafSample.CellSample :=
+  match r with
+  | some r => LeafSample.sampleCell r.text (LeafSample.keepOf r est gap) c st
   | none => (c.val st, none)
 
-theorem cellWork_fst (B : Option Nat) (c : Cell) (st : Settings) :
-    (cellWork B c st).1 = c.val st := by
-  cases B with
+theorem cellWork_fst (r : Option LeafSample.Rate) (est : Float) (gap : Option Float) (c : Cell)
+    (st : Settings) : (cellWork r est gap c st).1 = c.val st := by
+  cases r with
   | none => rfl
-  | some B => exact LeafSample.sampleCell_fst B c st
+  | some r => exact LeafSample.sampleCell_fst _ _ c st
 
 /-- `n` worker threads: each takes the next item of `queue`, computes its value (`Cell.val`, by
-`cellWork B`, with the sample of its leaves for `some B`) and pushes it to `results`, until `stop`
+`cellWork r`, with the sample of its leaves for `some r`) and pushes it to `results`, until `stop`
 is set and the queue is empty. -/
-def startWorkers (n : Nat) (B : Option Nat) (queue : IO.Ref (List Item))
+def startWorkers (n : Nat) (r : Option LeafSample.Rate) (queue : IO.Ref (List Item))
     (results : IO.Ref (Array Done)) (stop : IO.Ref Bool) : IO (Array (Task (Except IO.Error Unit))) :=
   (Array.range n).mapM fun _ => IO.asTask (prio := .dedicated) do
     repeat
@@ -568,7 +576,7 @@ def startWorkers (n : Nat) (B : Option Nat) (queue : IO.Ref (List Item))
       match next with
       | some it =>
         let t0 ← IO.monoNanosNow
-        let r := cellWork B it.cell it.st
+        let r := cellWork r it.est it.gap it.cell it.st
         discard <| forceIO (fun (x, _) => decide (x.lo ≤ x.hi)) r
         let t1 ← IO.monoNanosNow
         results.modify (·.push { item := it, ns := t1 - t0, val := r.1, sample := r.2 })
@@ -602,9 +610,18 @@ def startHeldBeat (held : IO.Ref (Std.HashSet String)) (cl : Claims) (stop : IO.
 (untrusted; only the size of its batches depends on it). -/
 def costGrowth : Float := 3
 
-/-- The default `B` of `--sample-mass`: a leaf of mass `2^{-B}` or more is always kept, and the
-leaves kept from a gap of mass `g` are about `g · 2^B` (about `2^14` for a gap of `2^{-56}`). -/
-def defaultSampleMass : Nat := 70
+/-- The default `--sample-rate`, 0.5: leaves kept per CPU-second of the walks, on average, so a
+few megabytes of samples per hour on 16 threads. -/
+def defaultSampleRate : LeafSample.Rate := ⟨5, 1⟩
+
+/-- The factor by which `u2-deepen` assumes a cell's gap shrinks per 4 bits of depth, for the rate
+of its leaf samples (untrusted; only how many leaves it keeps depends on it): `2^{-0.8}`. -/
+def gapShrink : Float := Float.exp2 (-0.8)
+
+/-- The estimated gap (a mass) of a cell at the depth `d` from its best value `v` in the store,
+from facts as deep as `d0`: `v`'s gap shrunk by `gapShrink` per 4 bits from `d0` to `d`. -/
+def gapEst (v : CellVal) (d0 d : Nat) : Float :=
+  gapOf v * Float.pow gapShrink ((d - d0).toFloat / 4)
 
 /-- The samples log beside the facts log `p`: `facts-<name>` becomes `samples-<name>`. -/
 def samplesPath (p : System.FilePath) : System.FilePath :=
@@ -612,11 +629,11 @@ def samplesPath (p : System.FilePath) : System.FilePath :=
   p.withFileName ("samples-" ++ ((n.dropPrefix? "facts-").map (·.toString)).getD n)
 
 /-- Opens the samples log of the facts log `log` and writes its first lines: what it is (with the
-store's semantics, partition and `B`) and the columns (`LeafSample.headerLines`). -/
-def openSamples (log : Store.Log) (B : Nat) : IO (System.FilePath × IO.FS.Handle) := do
+store's semantics, partition and rate) and the columns (`LeafSample.headerLines`). -/
+def openSamples (log : Store.Log) (r : LeafSample.Rate) : IO (System.FilePath × IO.FS.Handle) := do
   let p := samplesPath log.path
   let h ← IO.FS.Handle.mk p .writeNew
-  h.putStr (String.join (([s!"# u2-deepen leaf samples, semantics {log.store.sem} partition {log.store.part.id} host {log.host} pid {log.pid}, B {B}: a sample of each valued cell's leaves with a positive width"] ++
+  h.putStr (String.join (([s!"# u2-deepen leaf samples, semantics {log.store.sem} partition {log.store.part.id} host {log.host} pid {log.pid}, rate {r.text} kept leaves per CPU-second: a sample of each valued cell's leaves with a positive width"] ++
     LeafSample.headerLines).map (· ++ "\n")))
   h.flush
   return (p, h)
@@ -649,8 +666,9 @@ structure Config where
   cl : Claims := {}
   /-- Whether to print. -/
   verbose : Bool := true
-  /-- The mass `2^{-B}` of the leaf samples (`LeafSample`), or `none` for no samples. -/
-  sampleMass : Option Nat := some defaultSampleMass
+  /-- The rate of the leaf samples (`LeafSample`), kept leaves per CPU-second, or `none` for no
+  samples. -/
+  sampleRate : Option LeafSample.Rate := some defaultSampleRate
   /-- The flag of an interrupt (`Chaitin.Interrupt.watch`): once it holds a signal's number, the
   run stops at once, releasing its claims. -/
   interrupt : Option (IO.Ref (Option Nat)) := none
@@ -748,16 +766,16 @@ def deepen (cfg : Config) : IO Report := do
   let budget := threads.toFloat * cfg.batchMs.toFloat * 1e6
   let unknown := budget / (4 * threads).toFloat
   s.withLog fun log => do
-    let slog ← cfg.sampleMass.mapM (openSamples log)
+    let slog ← cfg.sampleRate.mapM (openSamples log)
     if let some (p, _) := slog then
-      say s!"leaf samples (untrusted), each leaf of mass m kept with probability min(1, m · 2^{cfg.sampleMass.getD 0}): {p}"
+      say s!"leaf samples (untrusted), about {(cfg.sampleRate.map (·.text)).getD ""} leaves kept per CPU-second, each with a probability proportional to its width: {p}"
     let queue ← IO.mkRef ([] : List Item)
     let results ← IO.mkRef (#[] : Array Done)
     let stop ← IO.mkRef false
     let held ← IO.mkRef ({} : Std.HashSet String)
     -- Set on an interrupt: the workers are left to the end of the process, not waited for.
     let abandon ← IO.mkRef false
-    let workers ← startWorkers threads cfg.sampleMass queue results stop
+    let workers ← startWorkers threads cfg.sampleRate queue results stop
     let beat ← startHeldBeat held cfg.cl stop
     try
       let mut sampled := 0
@@ -798,7 +816,9 @@ def deepen (cfg : Config) : IO Report := do
           v := v.add s fs
           if let some (_, h) := slog then
             let xs := res.filterMap (·.sample)
-            h.putStr (String.join (xs.flatMap (·.lines cfg.code) |>.toList.map (· ++ "\n")))
+            let ls := res.flatMap fun r =>
+              (r.sample.map (·.lines cfg.code r.item.est.toUInt64.toNat r.ns)).getD #[]
+            h.putStr (String.join (ls.toList.map (· ++ "\n")))
             h.flush
             sampled := sampled + xs.foldl (· + ·.recs.size) 0
             bdm := xs.foldl (fun m x => m.add x.cell.key x.st x.textWidth x.restWidth) bdm
@@ -890,8 +910,11 @@ def deepen (cfg : Config) : IO Report := do
               unless kept.isEmpty do
                 nb := nb + 1
                 -- The most expensive first, whatever their depth, so that the batch ends evenly.
+                let gap (c : Cell) (d : Nat) : Option Float :=
+                  (v.depth? c).map fun d0 => gapEst (v.val c) d0 d
                 let items := (kept.qsort fun a b => a.2.2 > b.2.2).map fun (i, d, e) =>
-                  ({ i, d, batch := nb, est := e, cell := cells[i]!, st := settingsAt o.fuel d } : Item)
+                  ({ i, d, batch := nb, est := e, gap := gap cells[i]! d, cell := cells[i]!,
+                     st := settingsAt o.fuel d } : Item)
                 held.modify fun h => items.foldl (fun h it => h.insert (s.claimFile (claimKey it.d it.cell)).toString) h
                 pending := items.foldl (fun p it => p.insert (it.i, it.d)) pending
                 let ds := ((Std.HashSet.ofArray (items.map (·.d))).toArray.qsort (· < ·)).toList
@@ -949,26 +972,33 @@ def optNat (flag s : String) : Except String (Option Nat) :=
     | some n => .ok (some n)
     | none => .error s!"--{flag} takes a number or `none`, not {s}"
 
+/-- The rate of `--sample-rate`: a decimal, or `none` for no samples. -/
+def optRate (s : String) : Except String (Option LeafSample.Rate) :=
+  if s == "none" then .ok none else
+    match LeafSample.Rate.parse? s with
+    | some r => .ok (some r)
+    | none => .error s!"--sample-rate takes a decimal or `none`, not {s}"
+
 /-- `u2-deepen` with its options: the exit code `0` when every cell has a fact at `--to`,
 `exitStopped` when it stopped by `--seconds` or `--batches`, and `Interrupt.exitSignal n` (`128 + n`)
 when the signal `n` (SIGINT, SIGTERM or SIGHUP) interrupted it. Then it exits the process at once,
 once the claims are released and the logs closed, without waiting for the cells in progress. -/
-def u2DeepenCmd (R0 step threads fuel : Nat) (to seconds batches store sampleMass : String) :
+def u2DeepenCmd (R0 step threads fuel : Nat) (to seconds batches store sampleRate : String) :
     IO UInt32 := do
   let opts := do
     return (← optNat "to" to, ← optNat "seconds" seconds, ← optNat "batches" batches,
-      ← optNat "sample-mass" sampleMass)
+      ← optRate sampleRate)
   match opts with
   | .error e =>
     IO.eprintln s!"omega u2-deepen: {e}"
     return exitUsage
-  | .ok (to, seconds, batches, sampleMass) =>
+  | .ok (to, seconds, batches, sampleRate) =>
     if step == 0 then
       IO.eprintln "omega u2-deepen: --step must be positive"
       return exitUsage
     let w ← Interrupt.watch
     let cfg : Config :=
-      { root := store, R0, to, step, seconds, batches, threads, fuel, sampleMass }
+      { root := store, R0, to, step, seconds, batches, threads, fuel, sampleRate }
     let r ← try deepen { cfg with interrupt := some w.flag } finally w.stop
     if let some n := r.interrupted then
       try (← IO.getStdout).flush catch _ => pure ()
@@ -1138,8 +1168,8 @@ def commands : List Command := [
   { names := ["u2-deepen"], params := []
     flags := [opt "from" "60", opt "to" "none" .str, opt "step" "4", opt "seconds" "none" .str,
       opt "batches" "none" .str, opt "store" Store.defaultStore .str, opt "threads" "0",
-      opt "fuel" "1000", opt "sample-mass" (toString defaultSampleMass) .str]
-    help := s!"deepen the cells of the fixed partition of u2-run <from> by --step, from --from to --to, in batches on --threads worker threads (0: all), keeping each cell's value in the store and printing a line after each batch: the precision -log2(hi - lo) of the bounds (untrusted) and its change, the round, and the share of the gap in open text leaves; --seconds S or --batches N stop it (exit {exitStopped}), SIGINT, SIGTERM or SIGHUP at once, releasing its claims (exit 128 + the signal's number), and a rerun resumes; several processes may share the store; each valued cell's leaves with a positive width are sampled to a samples log in the store (untrusted), each leaf of mass m kept independently with probability min(1, m · 2^B) for --sample-mass B (none: no samples)"
+      opt "fuel" "1000", opt "sample-rate" defaultSampleRate.text .str]
+    help := s!"deepen the cells of the fixed partition of u2-run <from> by --step, from --from to --to, in batches on --threads worker threads (0: all), keeping each cell's value in the store and printing a line after each batch: the precision -log2(hi - lo) of the bounds (untrusted) and its change, the round, and the share of the gap in open text leaves; --seconds S or --batches N stop it (exit {exitStopped}), SIGINT, SIGTERM or SIGHUP at once, releasing its claims (exit 128 + the signal's number), and a rerun resumes; several processes may share the store; each valued cell's leaves with a positive width are sampled to a samples log in the store (untrusted), each leaf kept independently with a probability proportional to its width, about --sample-rate r leaves per CPU-second (a decimal; none: no samples)"
     run := fun a => u2DeepenCmd (a.nat 0) (a.nat 2) (a.nat 6) (a.nat 7) (a.str 1) (a.str 3)
       (a.str 4) (a.str 5) (a.str 8) },
   { names := ["u2-seal"], params := []
