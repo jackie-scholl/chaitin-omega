@@ -129,8 +129,15 @@ run_cmd do
     let some v := r.value | throw (IO.userError "no bounds")
     unless same v all do throw (IO.userError s!"the run ends at {repr v}, not {repr all}")
     let some last := r.statuses.back? | throw (IO.userError "no status")
-    unless last.missing == 0 && last.value == r.value do
+    unless last.missing == 0 && last.value == r.value && last.progress.target.isNone &&
+        last.precision == r.value.bind precisionOf && r.start == sumOf P.live fun _ => .trivial do
       throw (IO.userError s!"the last status is {repr last}")
+    -- The rounds go up, and the share of the gap in open text leaves is known and a share.
+    let rounds := r.statuses.toList.filterMap (·.progress.target)
+    unless (rounds.zip rounds.tail).all (fun (a, b) => a ≤ b) && rounds.head? == some 32 &&
+        r.statuses.all (fun st => st.text.all fun (t, c) => 0 ≤ t && t ≤ 1 && 0 < c && c ≤ 1) &&
+        r.statuses.any (·.text.isSome) do
+      throw (IO.userError s!"the rounds are {rounds}")
     let n32 := (r.costs.lookup 32).map (·.cells)
     unless n32 == some 432 && r.computed < 3 * 432 && last.exact > 0 do
       throw (IO.userError s!"the run computed {r.computed} cells, {n32} at 32")
@@ -180,6 +187,27 @@ run_cmd do
       | .error e =>
         unless (toString e).startsWith "the store " && ((toString e).splitOn "--from 32 --fuel 1000").length > 1 do
           throw (IO.userError s!"the refusal says {e}")
+  -- Interrupted (the flag set once a claim is held): it stops at once with the signal, leaving no
+  -- claim, and a rerun resumes and ends at the bounds of one run, computing only the cells that
+  -- the first did not store.
+  withTemp fun root => do
+    let flag ← IO.mkRef (none : Option Nat)
+    let claims := root / storeKey / "claims"
+    let watcher ← IO.asTask (prio := .dedicated) do
+      repeat
+        -- Both nested: a `(← …)` in a condition runs before it.
+        if ← claims.pathExists then
+          if !(← claims.readDir).isEmpty then break
+        IO.sleep 1
+      flag.set (some 2)
+    let r1 ← deepen { cfg root with interrupt := some flag }
+    discard <| IO.wait watcher
+    unless r1.interrupted == some 2 && !r1.done && (← claims.readDir).isEmpty do
+      throw (IO.userError s!"the interrupted run gives {r1.interrupted}, done {r1.done}")
+    let r2 ← deepen (cfg root)
+    unless r2.done && r2.interrupted.isNone && r2.value == single.value &&
+        r1.computed + r2.computed == single.computed && (← claims.readDir).isEmpty do
+      throw (IO.userError s!"the resumed run computed {r1.computed} + {r2.computed} cells")
   -- Facts of another code are used: a store deepened to 36 by the code `old` and to 40 by `new`
   -- computes only the cells at 40, and ends at the same bounds. A fact by a third code, at 44, is
   -- intersected with them.
@@ -230,6 +258,23 @@ run_cmd do
       throw (IO.userError s!"the processes computed {ra.computed} and {rb.computed} cells of {single.computed}")
     let claims ← (s.dir / "claims").readDir
     unless claims.isEmpty do throw (IO.userError "claims left behind")
+
+/-! ### The lines of `u2-deepen` -/
+
+#guard (clock 0, clock 59999, clock 2372000, clock 3723000) == ("[0:00]", "[0:59]", "[39:32]", "[1:02:03]")
+#guard (precisionText (some 64.94121), precisionText (some (-8.75)), precisionText none) ==
+  ("64.9412", "-8.7500", "∞")
+#guard (changeText (some 56.13) (some 64.9412), changeText (some 3) (some 1), changeText none (some 1)) ==
+  ("+8.8112", "-2.0000", "")
+#guard precisionOf ⟨40, 0, potD⟩ == some 40 && precisionOf ⟨40, potD, potD⟩ == none
+#guard gapOf ⟨2, 0, potD⟩ == 0.25
+#guard batchLine 2372000 395 (some 56.13) (some 64.9412)
+    { target := some 92, openCells := 3484, reached := 708, below := 0.81 } (some (0.73, 0.41))
+    7 [88, 92] 12300 65000000000 ==
+  "[39:32] batch 395 · precision 64.9412 (+8.8112) · round →92: 708/3484 open cells (20%), 81% of gap left in cells below 92 · text 73.0% of gap (over cells holding 41% of it) · 7 cells at 88,92 in 12.3 s, 65.0 s CPU"
+#guard batchLine 0 1 none (some 31) { target := none, openCells := 3, reached := 3, below := 0 } none
+    2 [40] 0 0 ==
+  "[0:00] batch 1 · precision 31.0000 · no round left: 3 open cells, all at --to · 2 cells at 40 in 0.0 s, 0.0 s CPU"
 
 /-! ### A log followed as it grows -/
 

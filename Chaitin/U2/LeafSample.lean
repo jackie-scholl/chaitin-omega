@@ -19,7 +19,8 @@ during the walk; after it, they become the records of `u2-gap` (`Gap.leafOf`), w
 diagnosed (`Gap.diagRecs`), and the lines of the samples log (`CellSample.lines`).
 
 Each cell valued gives a `cell` line (its settings, `K`, its leaves with a positive width, their
-width, the kept ones and their width) and a `leaf` line per kept leaf, with the columns of
+width, the kept ones and their width, and the width of all its open text leaves and of all its
+other leaves, which sum to the cell's gap `hi − lo` whatever `B`) and a `leaf` line per kept leaf, with the columns of
 `u2-gap`'s TSV (`Gap.tsvHeader`). A leaf's keep probability `p = min(1, width / 2^K)` follows from
 its line, so `Σ width / p` over the kept leaves is an unbiased (Horvitz–Thompson) estimate of the
 cell's gap `hi − lo`. Untrusted: diagnostics, not facts.
@@ -90,6 +91,10 @@ structure St where
   leaves : Nat := 0
   /-- Their width. -/
   width : Nat := 0
+  /-- The width of the open text leaves among them (`Ev.text`). -/
+  textWidth : Nat := 0
+  /-- The width of the others: data leaves, runs going after the fuel, undecided runs. -/
+  restWidth : Nat := 0
   /-- The events of the kept leaves, in the order of the walk. -/
   kept : Array Ev := #[]
 
@@ -104,7 +109,9 @@ def obs (s : St) (e : Ev) : St :=
   let w := leafWidth e
   if w = 0 then s
   else
-    let s := { s with leaves := s.leaves + 1, width := s.width + w }
+    let s := match e with
+      | .text .. => { s with leaves := s.leaves + 1, width := s.width + w, textWidth := s.textWidth + w }
+      | _ => { s with leaves := s.leaves + 1, width := s.width + w, restWidth := s.restWidth + w }
     if s.cap ≤ w then { s with kept := s.kept.push e }
     else
       let (v, rng) := drawBits s.K.toNat s.rng
@@ -128,6 +135,10 @@ structure CellSample where
   leaves : Nat
   /-- Their width. -/
   width : Nat
+  /-- The width of the open text leaves among all of them, kept or not. -/
+  textWidth : Nat
+  /-- The width of the other leaves, kept or not. -/
+  restWidth : Nat
   /-- The kept leaves, as `u2-gap`'s records, the data leaves diagnosed. -/
   recs : Array Rec
 
@@ -137,6 +148,7 @@ def sampleCell (B : Nat) (c : Cell) (st : Settings) : CellVal × Option CellSamp
   let r := c.valWith obs (St.init c st B) st
   (r.1, r.2.map fun s =>
     { cell := c, st, B, exp := r.1.exp, K := s.K, leaves := s.leaves, width := s.width
+      textWidth := s.textWidth, restWidth := s.restWidth
       recs := (diagRecs r.1.exp false 0 (s.kept.filterMap leafOf)).1 })
 
 theorem sampleCell_fst (B : Nat) (c : Cell) (st : Settings) :
@@ -156,7 +168,7 @@ def CellSample.fields (x : CellSample) (code : String) : String :=
 leaf. -/
 def CellSample.lines (x : CellSample) (code : String) : Array String :=
   let f := x.fields code
-  #[s!"cell\t{f}\t{x.leaves}\t{x.width}\t{x.recs.size}\t{x.keptWidth}"] ++
+  #[s!"cell\t{f}\t{x.leaves}\t{x.width}\t{x.recs.size}\t{x.keptWidth}\t{x.textWidth}\t{x.restWidth}"] ++
     x.recs.map fun r => s!"leaf\t{f}\t{r.tsv}"
 
 /-- The columns before those of a line's own. -/
@@ -165,7 +177,16 @@ def fieldsHeader : String := "key\tR\tt\ttd\tfuel\tcode\texp\tB\tK"
 /-- The first lines of a samples log, after its first: the columns of the two kinds of line. -/
 def headerLines : List String :=
   ["# a leaf of width w (units 2^-exp / potD) is kept, independently of the others, with probability min(1, w / 2^K); K = exp + log2 potD - B, potD = " ++ toString potD ++ "; untrusted diagnostics",
-    s!"# cell\t{fieldsHeader}\tleaves\twidth\tkept\tkept_width",
+    s!"# cell\t{fieldsHeader}\tleaves\twidth\tkept\tkept_width\ttext_width\trest_width",
     s!"# leaf\t{fieldsHeader}\t{tsvHeader}"]
+
+/-- What a `cell` line of a samples log gives of the cell's gap: the cell's key, its settings, and
+the width of its open text leaves and of its other leaves; `none` for another line, or a `cell`
+line without these columns. -/
+def parseCellLine (l : String) : Option (String × Settings × Nat × Nat) := do
+  let ws := l.splitOn "\t"
+  let ["cell", key, R, t, td, fuel] := ws.take 6 | none
+  let [text, rest] := ws.drop 14 | none
+  return (key, ⟨← R.toNat?, ← t.toNat?, ← td.toNat?, ← fuel.toNat?⟩, ← text.toNat?, ← rest.toNat?)
 
 end Chaitin.U2.LeafSample

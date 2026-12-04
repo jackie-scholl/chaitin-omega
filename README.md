@@ -122,7 +122,7 @@ Deep commands; estimate them with `u2-estimate-best R t td` first:
 
 ```
 lake exe omega u2-run 80                # the headline bounds
-lake exe omega u2-deepen --to 80        # from 60 by 4, resumable; without --to until stopped
+lake exe omega u2-deepen --to 80        # from 60 by 4, resumable; without --to until stopped (Ctrl-C releases its claims)
 lake exe omega u2-best 68               # the combined explorer at depth 68
 lake exe omega u2-chunks-best 72       # a chunked certificate, then
                                         #   lake build Certificates.Chunks.B72T72D0.Total

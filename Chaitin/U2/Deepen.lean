@@ -3,6 +3,7 @@ module
 public import Chaitin.U2.Cells
 public import Chaitin.U2.LeafSample
 public import Chaitin.U2.Store
+public import Chaitin.Interrupt
 meta import Lean.Elab.Command
 meta import Chaitin.Cli
 meta import Chaitin.U2.Run
@@ -37,13 +38,33 @@ deepest fact) is at most `--to`, but those whose facts pin their mass exactly (`
 shallowest first and, at one depth, the most expensive first by this process's measurements
 (untrusted estimates, `costGrowth`). Whenever the queue holds less than half a batch of work, it
 claims the next batch, about `batchMs` of work per thread, and appends it to the queue, most
-expensive first; as cells finish it appends their facts to its log, and after each batch it prints
-the bounds: the sum of the best fact of each live cell (the intersection of its facts,
-`CellVal.trivial` for a cell with none), `Partition.coverValue` of the best facts. A cell claimed by another process (one claim per cell and
-depth) is skipped, and one whose fact appears after this process claims it is released, so two
-processes never compute the same cell at the same depth. It stops at `--to`, or once `--seconds`
-have passed or `--batches` batches were claimed, after finishing the batches claimed, with exit
-code `exitStopped`; facts appended before an interruption stay in the store, and a rerun resumes.
+expensive first; as cells finish it appends their facts to its log. Its bounds are the sum of the
+best fact of each live cell (the intersection of its facts, `CellVal.trivial` for a cell with
+none), `Partition.coverValue` of the best facts: untrusted, which it says once at the start. A cell
+claimed by another process (one claim per cell and depth) is skipped, and one whose fact appears
+after this process claims it is released, so two processes never compute the same cell at the same
+depth. It stops at `--to`, or once `--seconds` have passed or `--batches` batches were claimed,
+after finishing the batches claimed, with exit code `exitStopped`; a rerun resumes.
+
+**Output.** Every line after the first ones starts with the time since the start, `[m:ss]` (or
+`[h:mm:ss]`), then a word: `start` (the facts in the store, the precision `-log2(hi − lo)` of the
+bounds, `precisionOf`, and the cells at each depth of their deepest fact), `round` when the round
+changes, `batch` after each batch, `interrupted` and `end` (the precision at the start and the end,
+and the cells at each depth). The round is the shallowest next depth of an open cell (a live one
+that is not exact) up to `--to` (`progressOf`). A `batch` line (`batchLine`) gives the precision
+with its change since this process started, the round with how many open cells have a fact at its
+depth and the share of the gap still in the cells below it, the share of the gap in open text
+leaves when the samples know it (`textShare`), and the batch's cells, depths, time and CPU.
+
+**Interrupts.** On SIGINT, SIGTERM or SIGHUP (`Chaitin.Interrupt.watch`, which `u2DeepenCmd`
+installs and `Config.interrupt` passes on), the main loop, which wakes every few milliseconds, stops
+at once: it stops the claims' heartbeat and waits for it, so that it cannot rewrite a claim
+released, releases every claim held, prints an `interrupted` line with their number and the `end`
+line, closes its facts log (the facts appended stay) and its samples log, and exits with
+`128 + n` for the signal `n` (`Chaitin.Interrupt.exitSignal`), without waiting for the cells in
+progress, whose values are dropped. A second signal exits at once. Printing never fails, so that
+the claims are released when the reader of the output is gone. To log the output, pipe it to
+`tee -i -a deepen.log`: with `-i`, Ctrl-C leaves `tee` running, so the last lines reach the log.
 
 **Leaf samples.** With `--sample-mass B` (`defaultSampleMass`; `none` turns it off), a worker
 values a cell by one observer walk (`cellWork`, `LeafSample.sampleCell`) whose value is `Cell.val`
@@ -54,8 +75,10 @@ leaves get `u2-gap`'s detail (its TSV columns, the data leaves diagnosed), and g
 cell valued to the process's samples log `samples-<name>.log` beside its facts log
 `facts-<name>.log` (`samplesPath`; `Chaitin.U2.LeafSample` describes the lines). The facts and
 their format are the same with or without samples. Since each leaf is kept on its own, the leaves
-of the cells' deepest facts, each weighted by `1/p`, estimate the store's gap without bias.
-Untrusted: diagnostics, not facts; `u2-store-compact` and `u2-store-purge` leave them alone.
+of the cells' deepest facts, each weighted by `1/p`, estimate the store's gap without bias. The
+`cell` line also gives the width of all the cell's open text leaves and of all its other leaves,
+kept or not, which sum to its gap; at the start the process reads them back from the samples logs
+in the store (`readBreakdowns`), for the `text` share of its `batch` lines. Untrusted: diagnostics, not facts; `u2-store-compact` and `u2-store-purge` leave them alone.
 
 **`u2-seal`** takes, for each live cell, the settings of its deepest fact (`R0` for a cell with
 none), writes that assignment to a file in the store under its hash, and computes every live
@@ -340,6 +363,141 @@ def valueLines (v : CellVal) : List String :=
   let (lo, hi) := v.bounds
   [s!"{lo} / 2^{v.exp} ≤ Ω_U2 ≤ {hi} / 2^{v.exp}", ((sharedLine v.exp lo hi).drop 2).toString]
 
+/-! ### Progress of `u2-deepen` -/
+
+/-- The precision `-log2(hi − lo)` of the bounds of `v` on `Ω_U2` (`CellVal.bounds`), `none` when
+they meet. -/
+def precisionOf (v : CellVal) : Option Float :=
+  let (lo, hi) := v.bounds
+  if hi ≤ lo then none else some (v.exp.toFloat - Float.log2 (hi - lo).toFloat)
+
+/-- `x` with `d` decimals and its sign (`fmtF` prints negative numbers as `0`). -/
+def fmtSigned (x : Float) (d : Nat) (plus : Bool := false) : String :=
+  if x < 0 then "-" ++ fmtF (-x) d else (if plus then "+" else "") ++ fmtF x d
+
+/-- A precision with 4 decimals, `∞` for `none`. -/
+def precisionText : Option Float → String
+  | some p => fmtSigned p 4
+  | none => "∞"
+
+/-- The change of the precision from `p0` to `p`, with 4 decimals and its sign: empty when either
+is `∞`. -/
+def changeText (p0 p : Option Float) : String :=
+  match p0, p with
+  | some a, some b => fmtSigned (b - a) 4 true
+  | _, _ => ""
+
+/-- The gap `hi − lo` of a cell's value, as a real: its width over `potD · 2^exp`. -/
+def gapOf (v : CellVal) : Float :=
+  Float.scaleB (v.hi - v.lo).toFloat (-((v.exp + potD.log2 : Nat) : Int))
+
+/-- `x` as a percentage with no decimals. -/
+def pct0 (x : Float) : String := fmtF (100 * x) 0 ++ "%"
+
+/-- The time `ms` since the start as `[m:ss]`, or `[h:mm:ss]` from an hour on. -/
+def clock (ms : Nat) : String :=
+  let s := ms / 1000
+  if s < 3600 then s!"[{s / 60}:{padNum 2 (s % 60)}]"
+  else s!"[{s / 3600}:{padNum 2 (s / 60 % 60)}:{padNum 2 (s % 60)}]"
+
+/-- Where a run of `u2-deepen` stands, by the facts of a view. -/
+structure Progress where
+  /-- The round: the shallowest next depth (`nextDepth`), at most `--to`, of a live cell that is
+  not exact, if any is left to deepen. -/
+  target : Option Nat
+  /-- The open cells: the live cells whose facts do not pin their mass (`View.exact`). -/
+  openCells : Nat
+  /-- The open cells with a fact at the round's depth or deeper. -/
+  reached : Nat
+  /-- The share of the gap of the bounds in the open cells below the round's depth (with no fact
+  as deep). -/
+  below : Float
+  deriving Repr
+
+/-- The progress (`Progress`) of the live cells `live` by the view `v`, for the depths `R0`,
+`R0 + step`, … up to `to`. -/
+def progressOf (v : View) (live : List Cell) (R0 step : Nat) (to : Option Nat) : Progress := Id.run do
+  let opens := live.filter (!v.exact ·)
+  let mut target : Option Nat := none
+  for c in opens do
+    let d := nextDepth R0 step (v.depth? c)
+    if to.all (d ≤ ·) then target := some ((target.map (min d)).getD d)
+  let total := live.foldl (fun a c => a + gapOf (v.val c)) 0
+  let mut reached := 0
+  let mut below : Float := 0
+  if let some T := target then
+    for c in opens do
+      if (v.depth? c).any (T ≤ ·) then reached := reached + 1
+      else below := below + gapOf (v.val c)
+  return { target, openCells := opens.length, reached,
+           below := if total > 0 then below / total else 0 }
+
+/-- What the samples logs give of the gap of a cell (untrusted): the settings of the walk, and the
+width of its open text leaves and of its other leaves (`LeafSample.CellSample.textWidth`,
+`restWidth`). -/
+abbrev Breakdowns := Std.HashMap String (Settings × Nat × Nat)
+
+/-- The breakdowns `m` with one of the cell `key` at `st`, kept if it is at least as deep as the
+one `m` has. -/
+def Breakdowns.add (m : Breakdowns) (key : String) (st : Settings) (text rest : Nat) : Breakdowns :=
+  match m[key]? with
+  | some (st', _) => if st'.R ≤ st.R then m.insert key (st, text, rest) else m
+  | none => m.insert key (st, text, rest)
+
+/-- The breakdowns of the `cell` lines (`LeafSample.parseCellLine`) of the samples logs in the
+directory `dir`, each cell's deepest. -/
+def readBreakdowns (dir : System.FilePath) : IO Breakdowns := do
+  let mut m : Breakdowns := {}
+  for e in ← dir.readDir do
+    unless e.fileName.startsWith "samples-" && e.fileName.endsWith ".log" do continue
+    let h ← IO.FS.Handle.mk e.path .read
+    repeat
+      let l ← h.getLine
+      if l.isEmpty then break
+      if let some (k, st, t, r) := LeafSample.parseCellLine ((l.splitOn "\n").headD "") then
+        m := m.add k st t r
+  return m
+
+/-- The share of the gap of the bounds that the open text leaves hold, over the live cells `live`
+whose deepest fact in `v` has a breakdown in `bd` at its settings, each cell's share weighted by
+its gap in `v`; and the share of the gap that these cells hold. `none` when none of them has a
+gap. Untrusted: the breakdowns come from the samples logs. -/
+def textShare (v : View) (live : List Cell) (bd : Breakdowns) : Option (Float × Float) := Id.run do
+  let mut total : Float := 0
+  let mut covered : Float := 0
+  let mut text : Float := 0
+  for c in live do
+    let g := gapOf (v.val c)
+    total := total + g
+    if let some f := v.deepest[c.key]? then
+      if let some (st, t, r) := bd[c.key]? then
+        if st == settingsOf f && t + r > 0 then
+          covered := covered + g
+          text := text + g * t.toFloat / (t + r).toFloat
+  if covered > 0 && total > 0 then some (text / covered, covered / total) else none
+
+/-- The line that `u2-deepen` prints after the batch `b`, at `ms` since its start: the precision
+`p` and its change since `p0`, the round of `pr`, the share of the gap in open text leaves
+(`textShare`) if known, and the batch: its `k` cells at the depths `ds`, done `wallMs` after it was
+claimed, with `ns` nanoseconds of CPU. -/
+def batchLine (ms b : Nat) (p0 p : Option Float) (pr : Progress) (text : Option (Float × Float))
+    (k : Nat) (ds : List Nat) (wallMs ns : Nat) : String :=
+  let ch := changeText p0 p
+  let prec := s!"precision {precisionText p}{if ch.isEmpty then "" else s!" ({ch})"}"
+  let round := match pr.target with
+    | some T => s!"round →{T}: {pr.reached}/{pr.openCells} open cells ({pct0 (pr.reached.toFloat / (max pr.openCells 1).toFloat)}), {pct0 pr.below} of gap left in cells below {T}"
+    | none => s!"no round left: {pr.openCells} open cells, all at --to"
+  let text := match text with
+    | some (t, c) => [s!"text {fmtF (100 * t) 1}% of gap (over cells holding {pct0 c} of it)"]
+    | none => []
+  let batch := s!"{k} cells at {",".intercalate (ds.map toString)} in {fmtF (wallMs.toFloat / 1000) 1} s, {fmtF (ns.toFloat / 1e9) 1} s CPU"
+  " · ".intercalate ([s!"{clock ms} batch {b}", prec, round] ++ text ++ [batch])
+
+/-- The line that `u2-deepen` prints at the start of a round, and with its last line: the cells at
+each depth of their deepest fact, and how many are exact. -/
+def depthsLine (bd : List (Nat × Nat)) (nf exact : Nat) : String :=
+  s!"cells at each depth: {depthText bd nf}; {exact} exact"
+
 /-! ### Claims of cells -/
 
 /-- The claim of the cell `c` at the depth `R`. -/
@@ -493,6 +651,9 @@ structure Config where
   verbose : Bool := true
   /-- The mass `2^{-B}` of the leaf samples (`LeafSample`), or `none` for no samples. -/
   sampleMass : Option Nat := some defaultSampleMass
+  /-- The flag of an interrupt (`Chaitin.Interrupt.watch`): once it holds a signal's number, the
+  run stops at once, releasing its claims. -/
+  interrupt : Option (IO.Ref (Option Nat)) := none
 
 /-- What `u2-deepen` printed after a batch. -/
 structure Status where
@@ -512,6 +673,13 @@ structure Status where
   exact : Nat
   /-- The bounds: the sum of the best value of each live cell (`sumOf`). -/
   value : Option CellVal
+  /-- Their precision (`precisionOf`). -/
+  precision : Option Float
+  /-- The progress. -/
+  progress : Progress
+  /-- The share of the gap in open text leaves and the share of the gap it is known over
+  (`textShare`), if known. -/
+  text : Option (Float × Float)
   deriving Repr
 
 /-- The cost of one depth, in this process. -/
@@ -532,9 +700,15 @@ def DepthCost.add (d : DepthCost) (k : String) (ns : Nat) : DepthCost :=
 
 /-- What a run of `u2-deepen` did. -/
 structure Report where
-  /-- Whether every cell has a fact at `--to`; otherwise it stopped by `--seconds` or
-  `--batches`. -/
+  /-- Whether every cell has a fact at `--to`; otherwise it stopped by `--seconds`, `--batches`
+  or an interrupt. -/
   done : Bool
+  /-- The signal that interrupted it, if one did. -/
+  interrupted : Option Nat := none
+  /-- The claims it released when interrupted. -/
+  released : Nat := 0
+  /-- The bounds at the start. -/
+  start : Option CellVal := none
   /-- What it printed after each batch. -/
   statuses : Array Status
   /-- The cells computed here. -/
@@ -557,12 +731,20 @@ def deepen (cfg : Config) : IO Report := do
   let live := P.live
   let cells := live.toArray
   let weights := cells.map fun c => ((c.job (settingsAt o.fuel o.R0)).map Job.weight).getD 0
+  -- Printing never fails: after an interrupt the pipe to a `tee` may be gone, and the claims
+  -- must still be released.
   let say (msg : String) : IO Unit := do
     if cfg.verbose then
-      IO.println msg
-      (← IO.getStdout).flush
+      try
+        IO.println msg
+        (← IO.getStdout).flush
+      catch _ => pure ()
+  let interrupted : IO (Option Nat) := match cfg.interrupt with
+    | some r => r.get
+    | none => pure none
   if let some n := note then say s!"note: {n}"
   say s!"the store {s.dir}: {cells.size} cells of u2Partition {o.fuel} {o.R0} {o.R0} 0 {o.share} (partition {s.part.id}); depths {o.R0}, {o.R0 + cfg.step}, … to {(cfg.to.map toString).getD "none"}, on {threads} threads, code {cfg.code}"
+  say s!"untrusted: the precision -log2(hi - lo) below is that of the bounds from the facts in the store; `u2-seal` proves them"
   let budget := threads.toFloat * cfg.batchMs.toFloat * 1e6
   let unknown := budget / (4 * threads).toFloat
   s.withLog fun log => do
@@ -573,14 +755,22 @@ def deepen (cfg : Config) : IO Report := do
     let results ← IO.mkRef (#[] : Array Done)
     let stop ← IO.mkRef false
     let held ← IO.mkRef ({} : Std.HashSet String)
+    -- Set on an interrupt: the workers are left to the end of the process, not waited for.
+    let abandon ← IO.mkRef false
     let workers ← startWorkers threads cfg.sampleMass queue results stop
     let beat ← startHeldBeat held cfg.cl stop
     try
       let mut sampled := 0
       let mut v ← View.refresh {} s cfg.verbose log.path
-      if v.facts > 0 then
+      let mut bdm : Breakdowns ← if slog.isSome then readBreakdowns s.dir else pure {}
+      let value0 := sumOf live v.val
+      let p0 := value0.bind precisionOf
+      let depthsNow (v : View) : String :=
         let (bd, nf) := byDepth v live
-        say s!"resuming: {v.facts} facts in the store; cells at each depth: {depthText bd nf}"
+        depthsLine bd nf (live.filter v.exact).length
+      say s!"{clock 0} start · {v.facts} facts in the store · precision {precisionText p0} · {depthsNow v}"
+      let mut round := (progressOf v live o.R0 cfg.step cfg.to).target
+      if let some T := round then say s!"{clock 0} round →{T} · {depthsNow v}"
       let mut statuses : Array Status := #[]
       let mut measured : Std.HashMap String (Nat × Nat) := {}
       let mut costs : Std.HashMap Nat DepthCost := {}
@@ -594,7 +784,12 @@ def deepen (cfg : Config) : IO Report := do
       let mut done := false
       let mut claiming := true
       let mut nextTry := 0
+      let mut intr : Option Nat := none
       repeat
+        -- An interrupt: stop at once, dropping the cells in progress.
+        if let some n := (← interrupted) then
+          intr := some n
+          break
         -- Store what the workers computed, and release its claims.
         let res ← results.modifyGet fun r => (r, #[])
         if !res.isEmpty then
@@ -606,6 +801,7 @@ def deepen (cfg : Config) : IO Report := do
             h.putStr (String.join (xs.flatMap (·.lines cfg.code) |>.toList.map (· ++ "\n")))
             h.flush
             sampled := sampled + xs.foldl (· + ·.recs.size) 0
+            bdm := xs.foldl (fun m x => m.add x.cell.key x.st x.textWidth x.restWidth) bdm
           for r in res do
             let q := s.claimFile (claimKey r.item.d r.item.cell)
             held.modify (·.erase q.toString)
@@ -616,23 +812,27 @@ def deepen (cfg : Config) : IO Report := do
             if let some (n, k, ds, ns, t) := open_[r.item.batch]? then
               open_ := open_.insert r.item.batch (n - 1, k, ds, ns + r.ns, t)
           computed := computed + res.size
-          -- Print the bounds after each batch that is done.
+          -- A line after each batch that is done.
           let fin := ((open_.toArray.filter fun (_, (n, _)) => n == 0).qsort (·.1 < ·.1))
           unless fin.isEmpty do
             v ← v.refresh s cfg.verbose log.path
             let (bd, nf) := byDepth v live
             let value := sumOf live v.val
+            let precision := value.bind precisionOf
+            let progress := progressOf v live o.R0 cfg.step cfg.to
+            let text := if slog.isSome then textShare v live bdm else none
             let ms := (← IO.monoMsNow) - t0
             let exact := (live.filter v.exact).length
             for (b, (_, k, ds, ns, tb)) in fin do
               open_ := open_.erase b
               let st : Status :=
-                { batch := b, ms, cells := k, depths := ds, byDepth := bd, missing := nf, exact, value }
+                { batch := b, ms, cells := k, depths := ds, byDepth := bd, missing := nf, exact, value,
+                  precision, progress, text }
               statuses := statuses.push st
-              say s!"batch {b} at {fmtF (ms.toFloat / 1000) 1} s: {k} cells at depth {", ".intercalate (ds.map toString)} in {fmtF ((t0 + ms - tb).toFloat / 1000) 1} s ({fmtF (ns.toFloat / 1e9) 1} s of CPU); cells at each depth: {depthText bd nf}, {exact} of them exact"
-            if let some x := value then
-              for l in valueLines x do say s!"  {l}"
-            say s!"  untrusted: facts from the store {s.dir}"
+              say (batchLine ms b p0 precision progress text k ds (t0 + ms - tb) ns)
+            if progress.target != round then
+              round := progress.target
+              if let some T := round then say s!"{clock ms} round →{T} · {depthsNow v}"
         if claiming then
           if cfg.batches.any (nb ≥ ·) then claiming := false
           else if let some sec := cfg.seconds then
@@ -699,27 +899,47 @@ def deepen (cfg : Config) : IO Report := do
                 queue.modify (· ++ items.toList)
         if !claiming && pending.isEmpty then break
         IO.sleep 5
+      let mut released := 0
+      if let some n := intr then
+        -- Stop the heartbeat first, so that it cannot rewrite a claim after it is released, then
+        -- release every claim held; the workers are not waited for.
+        abandon.set true
+        queue.set []
+        stop.set true
+        discard <| IO.wait beat
+        let hs ← held.get
+        held.set {}
+        for q in hs do release q
+        released := hs.size
+        say s!"{clock ((← IO.monoMsNow) - t0)} interrupted by {Interrupt.signalName n}: released {released} claims, dropped the {pending.size} cells claimed and not stored; rerun to resume"
       let bad := v.inconsistent
       unless bad.isEmpty do
-        IO.eprintln s!"error: the facts of {bad.size} cells do not intersect, so a producer is unsound (`u2-store-status` lists them): their values are left out"
+        try IO.eprintln s!"error: the facts of {bad.size} cells do not intersect, so a producer is unsound (`u2-store-status` lists them): their values are left out"
+        catch _ => pure ()
       let byCost := (costs.toArray.qsort (·.1 < ·.1)).toList
-      for (d, c) in byCost do
-        say s!"depth {d}: {c.cells} cells computed here, {fmtF (c.ns.toFloat / 1e9) 1} s of CPU; the largest, {c.maxKey}, {fmtF (c.maxNs.toFloat / 1e9) 2} s ({pct c.maxNs.toFloat c.ns.toFloat} of the depth's CPU)"
+      if intr.isNone then
+        for (d, c) in byCost do
+          say s!"depth {d}: {c.cells} cells computed here, {fmtF (c.ns.toFloat / 1e9) 1} s of CPU; the largest, {c.maxKey}, {fmtF (c.maxNs.toFloat / 1e9) 2} s ({pct c.maxNs.toFloat c.ns.toFloat} of the depth's CPU)"
+      let value := sumOf live v.val
+      let p := value.bind precisionOf
+      let ch := changeText p0 p
+      say s!"{clock ((← IO.monoMsNow) - t0)} end · precision {precisionText p0} → {precisionText p}{if ch.isEmpty then "" else s!" ({ch})"} · {computed} cells computed here · {depthsNow v}"
       if done then
         say s!"every cell has a fact at depth {(cfg.to.map toString).getD "none"}"
-      else
+      else if intr.isNone then
         say s!"stopped after {nb} batches: rerun to resume"
       if let some (p, _) := slog then say s!"{sampled} leaves sampled to {p}"
       let samplesFile := slog.map (·.1)
-      let value := sumOf live v.val
-      return { done, statuses, computed, costs := byCost, value, samplesFile, sampled }
+      return { done, interrupted := intr, released, start := value0, statuses, computed,
+               costs := byCost, value, samplesFile, sampled }
     finally
       queue.set []
       stop.set true
-      for w in workers do discard <| IO.wait w
-      discard <| IO.wait beat
+      unless ← abandon.get do
+        for w in workers do discard <| IO.wait w
+        discard <| IO.wait beat
       for q in ← held.get do release q
-      if let some (_, h) := slog then h.flush
+      if let some (_, h) := slog then try h.flush catch _ => pure ()
 
 /-- The number of `s`, or `none` for `"none"`; anything else is an error naming the option
 `flag`. -/
@@ -729,8 +949,10 @@ def optNat (flag s : String) : Except String (Option Nat) :=
     | some n => .ok (some n)
     | none => .error s!"--{flag} takes a number or `none`, not {s}"
 
-/-- `u2-deepen` with its options: the exit code `0` when every cell has a fact at `--to`, and
-`exitStopped` when it stopped by `--seconds` or `--batches`. -/
+/-- `u2-deepen` with its options: the exit code `0` when every cell has a fact at `--to`,
+`exitStopped` when it stopped by `--seconds` or `--batches`, and `Interrupt.exitSignal n` (`128 + n`)
+when the signal `n` (SIGINT, SIGTERM or SIGHUP) interrupted it. Then it exits the process at once,
+once the claims are released and the logs closed, without waiting for the cells in progress. -/
 def u2DeepenCmd (R0 step threads fuel : Nat) (to seconds batches store sampleMass : String) :
     IO UInt32 := do
   let opts := do
@@ -744,7 +966,13 @@ def u2DeepenCmd (R0 step threads fuel : Nat) (to seconds batches store sampleMas
     if step == 0 then
       IO.eprintln "omega u2-deepen: --step must be positive"
       return exitUsage
-    let r ← deepen { root := store, R0, to, step, seconds, batches, threads, fuel, sampleMass }
+    let w ← Interrupt.watch
+    let cfg : Config :=
+      { root := store, R0, to, step, seconds, batches, threads, fuel, sampleMass }
+    let r ← try deepen { cfg with interrupt := some w.flag } finally w.stop
+    if let some n := r.interrupted then
+      try (← IO.getStdout).flush catch _ => pure ()
+      IO.Process.exit (Interrupt.exitSignal n).toUInt8
     return if r.done then 0 else exitStopped
 
 /-! ### `u2-seal` -/
@@ -911,7 +1139,7 @@ def commands : List Command := [
     flags := [opt "from" "60", opt "to" "none" .str, opt "step" "4", opt "seconds" "none" .str,
       opt "batches" "none" .str, opt "store" Store.defaultStore .str, opt "threads" "0",
       opt "fuel" "1000", opt "sample-mass" (toString defaultSampleMass) .str]
-    help := s!"deepen the cells of the fixed partition of u2-run <from> by --step, from --from to --to, in batches on --threads worker threads (0: all), keeping each cell's value in the store and printing the bounds (untrusted) after each batch; --seconds S or --batches N stop it (exit {exitStopped}) and a rerun resumes; several processes may share the store; each valued cell's leaves with a positive width are sampled to a samples log in the store (untrusted), each leaf of mass m kept independently with probability min(1, m · 2^B) for --sample-mass B (none: no samples)"
+    help := s!"deepen the cells of the fixed partition of u2-run <from> by --step, from --from to --to, in batches on --threads worker threads (0: all), keeping each cell's value in the store and printing a line after each batch: the precision -log2(hi - lo) of the bounds (untrusted) and its change, the round, and the share of the gap in open text leaves; --seconds S or --batches N stop it (exit {exitStopped}), SIGINT, SIGTERM or SIGHUP at once, releasing its claims (exit 128 + the signal's number), and a rerun resumes; several processes may share the store; each valued cell's leaves with a positive width are sampled to a samples log in the store (untrusted), each leaf of mass m kept independently with probability min(1, m · 2^B) for --sample-mass B (none: no samples)"
     run := fun a => u2DeepenCmd (a.nat 0) (a.nat 2) (a.nat 6) (a.nat 7) (a.str 1) (a.str 3)
       (a.str 4) (a.str 5) (a.str 8) },
   { names := ["u2-seal"], params := []

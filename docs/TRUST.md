@@ -81,8 +81,8 @@ claim file only decides which run computes a slice; it holds no value.
 
 ## The fact store and the seal
 
-The bounds that `u2-deepen` and `u2-store-status` print are untrusted: they add up what the
-store's logs say (see [`RESULTS.md`](RESULTS.md#deepening-a-fixed-partition)), and the output
+The bounds that `u2-store-status` prints, and the precision of those bounds that `u2-deepen`
+prints, are untrusted: they add up what the store's logs say (see [`RESULTS.md`](RESULTS.md#deepening-a-fixed-partition)), and the output
 says so. Each fact names the code key of its producer (a hash of `Chaitin/U2/Cells.lean` and of
 every module it imports) and its settings, but nothing checks that a line was written by that
 code: a line's check only catches damage. Facts of one cell that do not intersect mean that a

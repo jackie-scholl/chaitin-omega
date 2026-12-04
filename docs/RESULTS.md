@@ -326,8 +326,9 @@ in use by a run, and kept. It only lists them, unless given `--delete yes`.
 `omega u2-deepen [--from 60] [--to none] [--step 4] [--seconds S] [--batches N] [--store DIR]
 [--threads 0] [--fuel 1000] [--sample-mass 70]` deepens the cells of one fixed partition, the
 frontier of `u2-run <R0>` for `R0` the depth `--from` (`u2Partition fuel R0 R0 0 32`, `Chaitin/U2/Cells.lean`),
-at the depths `R0`, `R0 + 4`, … up to `--to`, or until it is stopped, and prints bounds on `Ω_U2`
-after every batch of cells. A cell's value at a depth (`Cell.val`) is a fact: the halting mass of
+at the depths `R0`, `R0 + 4`, … up to `--to`, or until it is stopped, and prints a line after
+every batch of cells: the precision `-log2(hi − lo)` of its bounds on `Ω_U2` and its change since the
+process started, and its progress. A cell's value at a depth (`Cell.val`) is a fact: the halting mass of
 the programs that extend the cell's text lies between two exact dyadics. It is a statement about
 U2 alone (`Cell.val_holds`), so it stays true when the deciders change, and the facts of one cell,
 from any depth or code, are intersected. The facts are kept in a store, the directory `DIR`
@@ -347,11 +348,18 @@ that no cell of the frontier extends carry no mass, and are left out of the boun
 deepened (`Partition.live`). A weaker one, whose frontier reaches text below no stored cell, is
 refused, naming that cell, as are cells of which one extends another.
 
-The bounds printed are the sum of the best fact of each live cell, the trivial bounds for a cell
-with none, and they tighten after every batch. A cell whose facts pin its mass
-exactly is not deepened further. A stop (an interrupt, or `--seconds S` or `--batches N`, which
-finish the batches claimed and exit with 3) loses only the cells being computed, and a rerun
-resumes. Several processes, on one machine or on several that share the directory, can deepen one
+Its bounds are the sum of the best fact of each live cell, the trivial bounds for a cell with none,
+and they tighten after every batch. A cell whose facts pin its mass exactly is not deepened
+further. Each line starts with the time since the start and a word (`start`, `round`, `batch`,
+`interrupted`, `end`). The round is the shallowest depth that a cell still has to reach; a `batch`
+line gives how many of the open cells (those not pinned exactly) have reached it, the share of the
+gap still in the cells below it, the share of the gap in open text leaves (below), and the batch's
+cells and CPU time. The cells at each depth are printed when a round starts and at the end, with
+the precision at the start and at the end. `--seconds S` or `--batches N` finish the batches
+claimed and exit with 3. SIGINT, SIGTERM or SIGHUP stop it at once: it releases the claims it
+holds, keeps the facts it stored, drops the cells being computed, and exits with 128 plus the
+signal's number (130 for Ctrl-C); a second signal exits at once. A rerun resumes. When the output
+goes through `tee`, `tee -i` keeps Ctrl-C from stopping `tee` before the last lines. Several processes, on one machine or on several that share the directory, can deepen one
 store: each claims a cell at a depth before computing it, as `u2-run` claims slices, so that no
 cell is computed twice at a depth. A store created with another `--from` or `--fuel` is refused.
 From 60 to 80 it ends at the bounds of the run at depth 80 above, with the bounds of every depth
@@ -362,7 +370,11 @@ reports: each leaf of mass `m` is kept on its own with the probability `min(1, m
 `--sample-mass B` (`none` turns it off), from a generator seeded by the cell and its settings. The
 kept leaves, with `u2-gap`'s detail, go to a samples log beside the process's facts log
 (`Chaitin/U2/LeafSample.lean`). So the leaves of each cell's deepest fact, weighted by `1/p`,
-estimate the store's gap without bias. The value is `Cell.val` whether or not it samples
+estimate the store's gap without bias. The walk also adds up, over all the leaves, the width of the
+open text leaves (text still being read when the bits ran out) and of the others (complete
+programs: data leaves, runs going after the fuel, undecided runs), which sum to the cell's gap; the
+`batch` lines give the share of the gap in open text leaves, over the cells whose deepest fact has
+this breakdown, and the share of the gap those cells hold. The value is `Cell.val` whether or not it samples
 (`LeafSample.sampleCell_fst`), and the samples are untrusted diagnostics.
 
 `omega u2-seal [--store DIR] [--threads 0]` turns a store into proved bounds. It takes for each

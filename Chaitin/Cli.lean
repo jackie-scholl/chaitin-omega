@@ -206,7 +206,9 @@ uncaught error), and one that succeeds with 0. -/
 def exitUsage : UInt32 := 2
 
 /-- The exit code of a command stopped by its time budget with work left, to rerun to resume
-(`u2-run --seconds`). -/
+(`u2-run --seconds`). A command stopped by the signal `n` (`u2-deepen`, on SIGINT, SIGTERM or
+SIGHUP) exits with `128 + n`, `Chaitin.Interrupt.exitSignal n`: 130 for SIGINT, 143 for SIGTERM,
+129 for SIGHUP. -/
 def exitStopped : UInt32 := 3
 
 /-- The argument in the usage text: `name`, or `[name=default]`. -/
@@ -230,7 +232,7 @@ def usage (prog : String) (cmds : List Command) : String :=
       | [] => ""
       | al => s!" (also {", ".intercalate al})"
     s!"  {c.synopsis}{aliases}\n      {c.help}\n") ++
-  s!"exit codes: 0 done, 1 error, {exitUsage} unknown command or bad arguments, {exitStopped} stopped by --seconds (rerun to resume)\n"
+  s!"exit codes: 0 done, 1 error, {exitUsage} unknown command or bad arguments, {exitStopped} stopped by --seconds (rerun to resume), 128 + n interrupted by the signal n (rerun to resume)\n"
 
 /-- The arguments of `c` from `argv`, or an error. -/
 def parseArgs (c : Command) (argv : List String) : Except String Args := do

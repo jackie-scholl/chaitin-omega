@@ -7,7 +7,8 @@ On the 432 cells of `u2Partition 1000 32 32 0 32` at depths 32 to 40: the walk t
 `Cell.val` (proved, `sampleCell_fst`, and checked); with a mass so large that `K < 0`, every leaf
 with a positive width is kept and their widths sum to `hi − lo` of the cell's value; the draws are
 uniform below `2^k`, the samples are the same on a rerun and differ with the seed, and the
-Horvitz–Thompson estimate `Σ width / p` lands near the gap. A run of `u2-deepen` writes a `cell`
+Horvitz–Thompson estimate `Σ width / p` lands near the gap; the widths of the open text leaves and
+of the others, over all leaves, sum to `hi − lo` whatever `B`. A run of `u2-deepen` writes a `cell`
 line per cell computed to its samples log, and none with `--sample-mass none`.
 -/
 
@@ -42,6 +43,23 @@ example (B : Option Nat) (c : Cell) (st : Settings) : (cellWork B c st).1 = c.va
       x.exp == v.exp
   | (_, none) => false
 
+/- The widths of a cell's open text leaves and of its other leaves, kept or not, sum to `hi − lo`
+of its value whatever `B`, since they count every leaf; some cells have both kinds. The `cell` line
+gives them back (`parseCellLine`), and a `leaf` line or a `cell` line without them gives none. -/
+#guard [0, 40, 66, 70, 1000].all fun B => [at32, at40].all fun st => P.cells.all fun c =>
+  match sampleCell B c st with
+  | (v, some x) => x.textWidth + x.restWidth == v.hi - v.lo && x.width == v.hi - v.lo
+  | (_, none) => false
+#guard P.cells.any fun c => match (sampleCell 70 c at40).2 with
+  | some x => x.textWidth > 0 && x.restWidth > 0
+  | none => false
+#guard P.cells.all fun c => match (sampleCell 66 c at40).2 with
+  | some x =>
+    let ls := x.lines "c"
+    parseCellLine ls[0]! == some (c.key, at40, x.textWidth, x.restWidth) &&
+      (ls.toList.drop 1).all (parseCellLine · |>.isNone)
+  | none => false
+#guard (parseCellLine "cell\t12\t40\t40\t0\t1000\tc\t32\t66\t6\t3\t9\t1\t5").isNone
 
 /-- The samples of the cells at 40 with `B = 66`, so `K = 6`: a leaf of width `w < 64` is kept with
 the probability `w / 64`. -/
