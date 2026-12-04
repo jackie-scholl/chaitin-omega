@@ -99,6 +99,8 @@ def variants : List (String × String × (Variant → Variant)) := [
   ("norel", "no relational dead check aDead where deadFrom fails",
     fun c => { c with rel := false }),
   ("noeq", "no lower bound inside = (eqlook=0)", fun c => { c with eq.depth := 0 }),
+  ("noeqfull", "inside =, no qOfN: eqQ alone, which counts the jumps back into B as failing",
+    fun c => { c with eq.full := false }),
   ("noeqclose", "the potential u2Pot, not looking ahead inside = (eqclose=0)",
     fun c => { c with potLook := 0 }),
   ("nosure", "no sureCheck: the charger chargerTable", fun c => { c with sure := none }),
@@ -129,6 +131,12 @@ def knobs : List (String × String × (Variant → Nat → Variant)) := [
     fun c v => { c with relSlack := v }),
   ("eqlook", "lower bound inside = over its completions of at most this many symbols (0: off)",
     fun c v => { c with eq.depth := v }),
+  ("eqfullmin", "qOfN inside = at open leaves of upper charge at least E / 2^eqfullmin",
+    fun c v => { c with eq.full := true, eq.fullMin := v }),
+  ("eqfullbudget", "qOfN inside = with this node budget for the graphs of qOfN",
+    fun c v => { c with eq.full := true, eq.fullBudget := v }),
+  ("eqfullsweeps", "qOfN inside = with this many sweeps of the lower iteration of qOfN",
+    fun c v => { c with eq.full := true, eq.fullRounds := v }),
   ("eqmin", "eqlook: only at open leaves of upper charge at least E / 2^eqmin",
     fun c v => { c with eq.min := v }),
   ("eqclose", "the potential eqPot: this many symbols ahead at =R1,X (0: u2Pot)",
@@ -157,7 +165,7 @@ def parseVariant (s : String) : Except String Variant := do
 /-- The settings of `c`, in one line. -/
 def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} then {deadRetryCap} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}{if c.db.relTests > 0 then s!", aDeadD at up to {c.db.relTests} nodes where hi - lo ≥ potD / 2^{c.db.relGate}, budget {c.db.relBudget}{if c.relSlack > 0 then s!" where the text leaves {c.relSlack} bits" else ""}" else ""}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}" else "off"}, potential {if c.potLook > 0 then s!"eqPot over {c.potLook} symbols" else "u2Pot"}{match c.sure with | some k => s!", sureCheck within 2^{k} where the text leaves {c.sgate} bits" | none => ""}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} then {deadRetryCap} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}{if c.db.relTests > 0 then s!", aDeadD at up to {c.db.relTests} nodes where hi - lo ≥ potD / 2^{c.db.relGate}, budget {c.db.relBudget}{if c.relSlack > 0 then s!" where the text leaves {c.relSlack} bits" else ""}" else ""}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}{if c.eq.full then s!", with qOfN above E / 2^{c.eq.fullMin} budget {c.eq.fullBudget} sweeps {c.eq.fullRounds}" else ""}" else "off"}, potential {if c.potLook > 0 then s!"eqPot over {c.potLook} symbols" else "u2Pot"}{match c.sure with | some k => s!", sureCheck within 2^{k} where the text leaves {c.sgate} bits" | none => ""}"
 
 /-- The dead check of `c`: `deadWith` with its knobs. -/
 def Variant.deadCheck (c : Variant) : DeadCheck :=

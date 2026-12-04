@@ -337,16 +337,17 @@ theorem potLoEq_sound {F : Array Nat} (hF : ∀ {B n q}, QSound B n q → LoSoun
 
 /-- **The bound at open text is sound**, with `g` the graph of `s.done` and `qOf` of `s.done`. -/
 theorem potLoE_sound {F : Array Nat} (hF : ∀ {B n q}, QSound B n q → LoSoundN B n q F)
-    (prm : DBParams) (d : Nat) {g : Thunk (Option DGraph)} {p : Word} {s : PState}
+    (prm fprm : DBParams) (full : Bool) (d : Nat) {g : Thunk (Option DGraph)} {p : Word}
+    {s : PState}
     (ho : OpenText p s) (hg : g.get = eqGraph prm s.done) :
-    weight p * potLoE F prm d g s (qOf prm s.done) ≤ tailOf Halts p * potD := by
+    weight p * potLoE F prm fprm full d g s (qOf prm s.done) ≤ tailOf Halts p * potD := by
   unfold potLoE
   split
   · split
     · next hn =>
       refine potLoEq_sound hF (fun i => ?_) _ p s ho rfl hn
       simp only [hg]
-      exact eqQ_qsound prm s.done i
+      exact eqQF_qsound fprm _ (eqQ_qsound prm s.done i)
     · simp
   · exact tailOf_ge_potLoWith (fun B => hF (qOf_qsound prm B)) ho
 
@@ -356,7 +357,7 @@ theorem leafLo_sound {F : Array Nat} (hF : ∀ {B n q}, QSound B n q → LoSound
     weight p * e.leafLo F prm E n hi g s (qOf prm s.done) ≤ tailOf Halts p * potD := by
   unfold EqLook.leafLo
   split
-  · exact potLoE_sound hF prm e.depth ho hg
+  · exact potLoE_sound hF prm _ _ e.depth ho hg
   · exact tailOf_ge_potLoWith (fun B => hF (qOf_qsound prm B)) ho
 
 end Chaitin.U2

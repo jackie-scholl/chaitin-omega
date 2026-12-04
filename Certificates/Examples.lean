@@ -17,9 +17,9 @@ the combined explorer with both thresholds `0`, so that every word of at most `R
 starts with 3 zeros (`%` alone has 4 bits), so the significant bits are the fixed bits after them.
 
 `paper_upper_bound` proves the upper bound `Ω^85_U2(ub)` that ends §6 of Calude & Dinneen (2007)
-(`paperUpper`), from `Ω_U2_bounds_56`, whose upper bound is below it. The paper's lower bound
-`Ω^84_U2(lb)` (`paperLower`) is above the lower bound of `Ω_U2_bounds_56`; `Certificates.Run60`
-proves it (`paper_lower_bound`), from the bounds of `omega u2-run 60`.
+(`paperUpper`), from `Ω_U2_bounds_56`, whose upper bound is below it, and `paper_lower_bound` the
+lower bound `Ω^84_U2(lb)` (`paperLower`), from `Ω_U2_bounds_48`, whose lower bound is above it;
+`paper_bounds` is both.
 -/
 
 open scoped ENNReal
@@ -43,25 +43,25 @@ theorem Ω_U2_bounds_36 :
 /-- Every word of at most 44 bits with the combined explorer. Fixes 40 bits (37 significant):
 `0.0001000000010000101001110111000011111010`. -/
 theorem Ω_U2_bounds_44 :
-    (1103982170019 : ℝ≥0∞) / 2 ^ 44 ≤ Ω_U2 ∧ Ω_U2 ≤ 1103982170030 / 2 ^ 44 :=
+    (1103982170021 : ℝ≥0∞) / 2 ^ 44 ≤ Ω_U2 ∧ Ω_U2 ≤ 1103982170030 / 2 ^ 44 :=
   Ω_U2_bounds 1000 44 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 48 bits with the combined explorer. Fixes 40 bits (37 significant):
 `0.0001000000010000101001110111000011111010`. -/
 theorem Ω_U2_bounds_48 :
-    (17663714720319 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714720430 / 2 ^ 48 :=
+    (17663714720347 : ℝ≥0∞) / 2 ^ 48 ≤ Ω_U2 ∧ Ω_U2 ≤ 17663714720430 / 2 ^ 48 :=
   Ω_U2_bounds 1000 48 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 52 bits with the combined explorer. Fixes 42 bits (39 significant):
 `0.000100000001000010100111011100001111101001`. -/
 theorem Ω_U2_bounds_52 :
-    (282619435525543 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525665 / 2 ^ 52 :=
+    (282619435525562 : ℝ≥0∞) / 2 ^ 52 ≤ Ω_U2 ∧ Ω_U2 ≤ 282619435525665 / 2 ^ 52 :=
   Ω_U2_bounds 1000 52 0 0 _ _ (by native_decide)
 
 /-- Every word of at most 56 bits with the combined explorer. Fixes 45 bits (42 significant):
 `0.000100000001000010100111011100001111101001011`. -/
 theorem Ω_U2_bounds_56 :
-    (4521910968408782 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410062 / 2 ^ 56 :=
+    (4521910968409030 : ℝ≥0∞) / 2 ^ 56 ≤ Ω_U2 ∧ Ω_U2 ≤ 4521910968410062 / 2 ^ 56 :=
   Ω_U2_bounds 1000 56 0 0 _ _ (by native_decide)
 
 /-- **The upper bound of §6**: `Ω_U2` is at most the paper's `Ω^85_U2(ub)`. -/
@@ -72,6 +72,20 @@ theorem paper_upper_bound : Ω_U2.toReal ≤ binValue paperUpper.toList := by
   refine h.trans ?_
   rw [hq, ENNReal.toReal_div]
   norm_num
+
+/-- **The lower bound of §6**: `Ω_U2` is at least the paper's `Ω^84_U2(lb)`. -/
+theorem paper_lower_bound : binValue paperLower.toList ≤ Ω_U2.toReal := by
+  have hq : binValue paperLower.toList = 1213841232796215342368656 / 2 ^ 84 := by decide +kernel
+  have h : ((17663714720347 : ℝ≥0∞) / 2 ^ 48).toReal ≤ Ω_U2.toReal :=
+    ENNReal.toReal_mono Ω_U2_lt_one.ne_top Ω_U2_bounds_48.1
+  refine le_trans ?_ h
+  rw [hq, ENNReal.toReal_div]
+  norm_num
+
+/-- **The final interval of §6**: `Ω^84_U2(lb) ≤ Ω_U2 ≤ Ω^85_U2(ub)`. -/
+theorem paper_bounds :
+    binValue paperLower.toList ≤ Ω_U2.toReal ∧ Ω_U2.toReal ≤ binValue paperUpper.toList :=
+  ⟨paper_lower_bound, paper_upper_bound⟩
 
 /-! The fixed bits as theorems about `binPrefix Ω_U2`, the first bits of Ω_U2
 (`binPrefix_Ω_U2_of_bounds`); `Ω_U2_pre_27` is in `Certificates.KernelExamples`. -/
@@ -273,5 +287,24 @@ info: 'Chaitin.U2.paper_upper_bound' depends on axioms: [propext,
 -/
 #guard_msgs in
 #print axioms paper_upper_bound
+
+/--
+info: 'Chaitin.U2.paper_lower_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Ω_U2_bounds_48._native.native_decide.ax_1_1]
+-/
+#guard_msgs in
+#print axioms paper_lower_bound
+
+/--
+info: 'Chaitin.U2.paper_bounds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Ω_U2_bounds_48._native.native_decide.ax_1_1,
+ Ω_U2_bounds_56._native.native_decide.ax_1_1]
+-/
+#guard_msgs in
+#print axioms paper_bounds
 
 end Chaitin.U2

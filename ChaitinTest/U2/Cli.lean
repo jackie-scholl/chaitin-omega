@@ -151,11 +151,11 @@ example : (u2Jobs (refineUniform 36 100 []) 36).map
 
 -- The lower bound inside `=` only raises `lo`: `noeq` has the same `hi`.
 example : let a := ((u2Jobs (refineUniform 40 300 []) 40).map
-      ((({ eq := ⟨0, 3⟩ } : Compare.Variant).val 40))).sum
+      ((({ eq := { eqDefault with depth := 0 } } : Compare.Variant).val 40))).sum
     let b := ((u2Jobs (refineUniform 40 300 []) 40).map
       (u2JobVal 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
     ((a.lo potD, a.hi potD), (b.lo potD, b.hi potD)) =
-      ((68998885614, 68998885630), (68998885624, 68998885630)) := by
+      ((68998885614, 68998885630), (68998885625, 68998885630)) := by
   native_decide
 
 -- The knobs `t`, `td` and `fuel` reach the job value as its arguments.
@@ -169,7 +169,7 @@ end Compare
 /-! ### `u2-run` -/
 
 -- The bounds that `omega u2-run 40` prints, proved on its call in `Certificates/Run40.lean`.
-example : (68998885623 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
+example : (68998885624 : ℝ≥0∞) / 2 ^ 40 ≤ Ω_U2 ∧ Ω_U2 ≤ 68998885642 / 2 ^ 40 :=
   Ω_U2_bounds_run_40
 
 /- The cache's key covers the sources of `Chaitin.U2.Run` and of every module it imports, and no
@@ -438,7 +438,7 @@ run_cmd do
 /-- Without the bound inside `=`, any splits give the bounds of the unsplit explorer: the frontier
 drops the children on which the text check holds, as the explorer does. -/
 example :
-    let off : EqLook := ⟨0, 3⟩
+    let off : EqLook := { eqDefault with depth := 0 }
     let t := ((u2Jobs (refineUniform 40 300 []) 40).map
       (jobValS (u2Parts 40) slTable (dbAt 40) off 1000 (u2Thresh 40 40) (u2Thresh 40 0))).sum
     let u := exploreTextS (u2Parts 40) 1000 slTable (dbAt 40) off (u2Thresh 40 40)
@@ -451,7 +451,7 @@ of its children, which look one symbol further. -/
 example :
     let t := u2JobsFrom 1000 (u2Thresh 40 40) (u2Thresh 40 0) 40 (refineUniform 40 300 []) 0
     ((t.lo potD, t.hi potD), u2Bounds 1000 40 (u2Thresh 40 40) (u2Thresh 40 0)) =
-      ((68998885624, 68998885630), (68998885622, 68998885630)) := by
+      ((68998885625, 68998885630), (68998885623, 68998885630)) := by
   native_decide
 
 end Chaitin.U2.CliTests
