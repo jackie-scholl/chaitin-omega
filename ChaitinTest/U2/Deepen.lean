@@ -27,6 +27,15 @@ first check below). -/
 #guard (Cell.ofKey? "0A").isNone
 #guard potD == 2 ^ 32
 
+/-! ### The claim order: shallowest, then the most gap per nanosecond, then heaviest, then index -/
+
+#guard gapRate 1 0 == 1 && gapRate 0 0 == 0 && gapRate 6 3 == 2
+#guard
+  let cs : Array (Nat × Nat × Float × Nat) :=
+    #[(0, 36, gapRate 1 1000, 5), (1, 32, gapRate 1 1e9, 1), (2, 36, gapRate 4 1000, 1),
+      (3, 36, gapRate 1 1000, 7), (4, 36, gapRate 1 1000, 7), (5, 32, gapRate 1 10, 1)]
+  (cs.qsort candBefore).map (·.1) == #[5, 1, 2, 3, 4, 0]
+
 example (v : CellVal) : v = ⟨v.exp, v.lo, v.hi⟩ := rfl
 example (st : Settings) : st = ⟨st.R, st.t, st.td, st.fuel⟩ := rfl
 example : CellVal.trivial = ⟨0, 0, potD⟩ := rfl

@@ -35,8 +35,9 @@ intersected.
 **`u2-deepen`** keeps `--threads` worker threads busy with a queue of cells (`startWorkers`). The
 candidates are the cells whose next depth (`nextDepth`: `R0`, then in steps of `--step` after their
 deepest fact) is at most `--to`, but those whose facts pin their mass exactly (`View.exact`), the
-shallowest first and, at one depth, the most expensive first by this process's measurements
-(untrusted estimates, `costGrowth`). Whenever the queue holds less than half a batch of work, it
+shallowest first and, at one depth, the largest gap per estimated CPU second first (`candBefore`:
+the cell's gap in the store over its nanoseconds at the new depth by this process's measurements,
+untrusted estimates, `costGrowth`). Whenever the queue holds less than half a batch of work, it
 claims the next batch, about `batchMs` of work per thread, and appends it to the queue, most
 expensive first; as cells finish it appends their facts to its log. Its bounds are the sum of the
 best fact of each live cell (the intersection of its facts, `CellVal.trivial` for a cell with
@@ -394,6 +395,18 @@ def changeText (p0 p : Option Float) : String :=
 /-- The gap `hi − lo` of a cell's value, as a real: its width over `potD · 2^exp`. -/
 def gapOf (v : CellVal) : Float :=
   Float.scaleB (v.hi - v.lo).toFloat (-((v.exp + potD.log2 : Nat) : Int))
+
+/-- A candidate's gap per estimated nanosecond: its gap `g` over its estimate `ns`, taken as at
+least 1 so that the rate is never `NaN` or infinite. -/
+def gapRate (g ns : Float) : Float := g / max ns 1
+
+/-- The order in which `u2-deepen` claims candidates `(i, d, rate, w)` (the cell's index, its new
+depth, its `gapRate` and its weight): the shallowest first, then the highest rate, then the
+heaviest, then the lowest index. -/
+def candBefore (a b : Nat × Nat × Float × Nat) : Bool :=
+  let (i, d, r, w) := a
+  let (j, d', r', w') := b
+  d < d' || (d == d' && (r > r' || (r == r' && (w > w' || (w == w' && i < j)))))
 
 /-- `x` as a percentage with no decimals. -/
 def pct0 (x : Float) : String := fmtF (100 * x) 0 ++ "%"
@@ -881,10 +894,10 @@ def deepen (cfg : Config) : IO Report := do
               claiming := false
             else nextTry := now + 50
           else
-            let sorted := cands.qsort fun (i, d, e) (j, d', e') =>
-              d < d' || (d == d' && (e.getD 0 > e'.getD 0 ||
-                (e.getD 0 == e'.getD 0 && (weights[i]! > weights[j]! ||
-                  (weights[i]! == weights[j]! && i < j)))))
+            let keyed := cands.map fun (i, d, e) =>
+              ((i, d, gapRate (gapOf (v.val cells[i]!)) (e.getD unknown), weights[i]!), e)
+            let sorted := (keyed.qsort fun a b => candBefore a.1 b.1).map fun ((i, d, _), e) =>
+              (i, d, e)
             -- Claim about `batchMs` of work per thread.
             let fsNow ← Store.fsNowMs s.dir
             let mut acc : Float := 0
