@@ -248,4 +248,14 @@ def parseCellLine (l : String) : Option (String × Settings × Nat × Nat) := do
   let text :: rest :: _ := ws.drop 14 | none
   return (key, ⟨← R.toNat?, ← t.toNat?, ← td.toNat?, ← fuel.toNat?⟩, ← text.toNat?, ← rest.toNat?)
 
+/-- What a `cell` line of a samples log gives of the walk's cost: the cell's key, its depth and
+the measured nanoseconds (the last column); `none` for another line, a `cell` line without the
+column, or one that measured nothing (`0`). -/
+def parseCellNs (l : String) : Option (String × Nat × Nat) := do
+  let ws := l.splitOn "\t"
+  let ["cell", key, R] := ws.take 3 | none
+  let some ns := (ws[17]?).bind (·.toNat?) | none
+  guard (ns != 0)
+  return (key, ← R.toNat?, ns)
+
 end Chaitin.U2.LeafSample

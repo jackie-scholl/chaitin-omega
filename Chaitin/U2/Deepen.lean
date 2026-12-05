@@ -36,8 +36,11 @@ intersected.
 candidates are the cells whose next depth (`nextDepth`: `R0`, then in steps of `--step` after their
 deepest fact) is at most `--to`, but those whose facts pin their mass exactly (`View.exact`), the
 shallowest first and, at one depth, the largest gap per estimated CPU second first (`candBefore`:
-the cell's gap in the store over its nanoseconds at the new depth by this process's measurements,
-untrusted estimates, `costGrowth`). Whenever the queue holds less than half a batch of work, it
+the cell's gap in the store over its nanoseconds at the new depth, grown by `costGrowth` from the
+deepest time measured, by this process or in the samples logs of the store, `readTimings`:
+untrusted estimates). The times of the samples logs keep a rerun from starting with no measurement,
+where every cell would have the same estimate and the order would be by gap alone, most expensive
+first. Whenever the queue holds less than half a batch of work, it
 claims the next batch, about `batchMs` of work per thread, and appends it to the queue, most
 expensive first; as cells finish it appends their facts to its log. Its bounds are the sum of the
 best fact of each live cell (the intersection of its facts, `CellVal.trivial` for a cell with
@@ -479,6 +482,21 @@ def readBreakdowns (dir : System.FilePath) : IO Breakdowns := do
         m := m.add k st t r
   return m
 
+/-- The measured time of each cell: its key, mapped to the depth and the nanoseconds of its deepest
+walk in the `cell` lines (`LeafSample.parseCellNs`) of the samples logs in the directory `dir`, the
+last read at that depth. Untrusted: only the order and size of the batches depend on it. -/
+def readTimings (dir : System.FilePath) : IO (Std.HashMap String (Nat × Nat)) := do
+  let mut m : Std.HashMap String (Nat × Nat) := {}
+  for e in ← dir.readDir do
+    unless e.fileName.startsWith "samples-" && e.fileName.endsWith ".log" do continue
+    let h ← IO.FS.Handle.mk e.path .read
+    repeat
+      let l ← h.getLine
+      if l.isEmpty then break
+      if let some (k, R, ns) := LeafSample.parseCellNs ((l.splitOn "\n").headD "") then
+        if (m[k]?).all (·.1 ≤ R) then m := m.insert k (R, ns)
+  return m
+
 /-- The share of the gap of the bounds that the open text leaves hold, over the live cells `live`
 whose deepest fact in `v` has a breakdown in `bd` at its settings, each cell's share weighted by
 its gap in `v`; and the share of the gap that these cells hold. `none` when none of them has a
@@ -807,7 +825,7 @@ def deepen (cfg : Config) : IO Report := do
       let mut round := (progressOf v live o.R0 cfg.step cfg.to).target
       if let some T := round then say s!"{clock 0} round →{T} · {depthsNow v}"
       let mut statuses : Array Status := #[]
-      let mut measured : Std.HashMap String (Nat × Nat) := {}
+      let mut measured ← readTimings s.dir
       let mut costs : Std.HashMap Nat DepthCost := {}
       -- The batches claimed and not finished: their cells left, cells, depths, nanoseconds and
       -- start (ms).

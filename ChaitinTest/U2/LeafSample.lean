@@ -137,6 +137,15 @@ below 16, each value comes 256 times up to 25%. -/
     ((7 : UInt64), [])
   (List.range 16).all fun v => let n := ds.2.count v; 192 ≤ n && n ≤ 320
 
+/- A `cell` line gives back its key, depth and nanoseconds; another line, or one that measured
+nothing, gives none. -/
+#guard
+  let x : CellSample :=
+    { cell := ⟨[1, 2]⟩, st := ⟨36, 36, 0, 1000⟩, exp := 36, M := 1, K := 0, leaves := 0,
+      width := 0, textWidth := 0, restWidth := 0, recs := #[] }
+  parseCellNs ((x.lines "c" 5 77)[0]!) == some ("12", 36, 77) &&
+    (parseCellNs ((x.lines "c" 5 0)[0]!)).isNone && (parseCellNs "leaf\t12\t36").isNone
+
 /- The samples log is beside the facts log. -/
 #guard samplesPath ("d" / "facts-h-1-2.log") == "d" / "samples-h-1-2.log"
 
@@ -167,6 +176,16 @@ run_cmd do
         leaves.all (fun l => (l.splitOn "\t").length == cols "leaf") &&
         ls.length == 4 + cells.length + leaves.length do
       throw (IO.userError s!"the samples log has {cells.length} cells and {leaves.length} leaves")
+    -- `readTimings` gives each cell measured its deepest depth and that walk's nanoseconds.
+    let ts ← readTimings (p.parent.getD ".")
+    let deepest := cells.foldl (fun (m : Std.HashMap String (Nat × Nat)) l =>
+      match parseCellNs l with
+      | some (k, R, ns) => if (m[k]?).all (·.1 ≤ R) then m.insert k (R, ns) else m
+      | none => m) {}
+    unless ts.size == deepest.size && ts.size > 400 &&
+        deepest.toList.all (fun (k, v) => ts[k]? == some v) &&
+        ts.toList.any (·.2.1 == 40) do
+      throw (IO.userError s!"readTimings gives {ts.size} cells, the log {deepest.size}")
   withTemp fun root => do
     let r ← deepen { cfg root with to := some 32, sampleRate := none }
     let (s, _, _) ← openExisting root fast
