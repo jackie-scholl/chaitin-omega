@@ -100,7 +100,7 @@ theorem dataLo_sound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat
   split
   · next h =>
     simp only [Bool.and_eq_true, beq_iff_eq] at h
-    exact (loInv_iter h.2 _ _ (loInv_init P G)).2 0 _ _ h.1
+    exact (loInv_iter h.2 _ _ (loInv_init P G) _).2 0 _ _ h.1
       (DConf.ofConcrete_rel prm.cap pc regs [])
   · simp
 

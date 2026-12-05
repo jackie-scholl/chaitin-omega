@@ -389,6 +389,26 @@ def rndGraph (seed n : Nat) : DGraph := Id.run do
   let G := rndGraph 256 20
   (G.loSweepW (fun _ => potD) 20 (G.loIterS (fun _ => potD) 200 (Array.replicate 20 0)) false).2
 
+/-- `rndGraph` with every successor above its node (up to `n`, the unknown node), where
+`loAtW` reads only nodes above (`DGraph.loFwd`). -/
+def fwdGraph (seed n : Nat) : DGraph :=
+  let G := rndGraph seed n
+  let up (i j : Nat) : Nat := i + 1 + j % (n - i)
+  ⟨G.nodes, G.kinds.mapIdx fun i k => match k with
+    | .read a b => .read (up i a) (up i b)
+    | .choice js f => .choice (js.map (up i)) f
+    | .halt => .halt⟩
+
+/- On these, the one sweep of `DGraph.loIterW` gives what `DGraph.loIterScc` (`scc`) and
+`DGraph.loIterS` give. -/
+#guard (List.range 300).all fun s =>
+  let G := fwdGraph s (4 + s % 20)
+  let v0 := Array.replicate G.nodes.size 0
+  G.loFwd && G.loIter 200 v0 == G.loIter 200 v0 true &&
+    G.loIter 200 v0 == G.loIterS (fun _ => potD) 200 v0
+#guard !(rndGraph 1 20).loFwd
+#guard (graphOf (prog u2!"!a%") #[0]).loFwd
+
 /- The sweeps of `DGraph.reach` mark the nodes that the search of `DGraph.reachDfs` marks: on the
 graphs above, on 300 pseudo-random graphs, and with the nodes of the cycle `2 ↔ 4` killed. -/
 def reachAgree (G : DGraph) : Bool := G.reach == G.reachDfs

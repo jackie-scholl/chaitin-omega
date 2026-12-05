@@ -482,12 +482,126 @@ theorem loInv_sccGo {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW :
       | exact ih _ _ _ _ _ _ (loInv_block hW _ _ _ _ _ h)
 
 theorem loInv_iterW {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w)
-    (n : Nat) (v : Array Nat) (h : LoInv P G v) : LoInv P G (G.loIterW w n v) :=
-  loInv_sccGo hW n _ _ _ _ _ _ _ v h
+    (n : Nat) (v : Array Nat) (h : LoInv P G v) (scc : Bool := false) :
+    LoInv P G (G.loIterW w n v scc) := by
+  unfold DGraph.loIterW
+  split
+  · exact loInv_sweepW hW _ v false h
+  · exact loInv_sccGo hW n _ _ _ _ _ _ _ v h
 
 theorem loInv_iter {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) (n : Nat)
-    (v : Array Nat) (h : LoInv P G v) : LoInv P G (G.loIter n v) :=
-  loInv_iterW (DGraph.wOk_of_ok hG) n v h
+    (v : Array Nat) (h : LoInv P G v) (scc : Bool := false) : LoInv P G (G.loIter n v scc) :=
+  loInv_iterW (DGraph.wOk_of_ok hG) n v h scc
+
+/-! ## One sweep where `loAtW` reads only nodes above -/
+
+theorem DGraph.loFwd_getD {G : DGraph} (hf : G.loFwd = true) (i : Nat) :
+    (G.kinds.getD i .halt).loFwd i = true := by
+  have below : ∀ m, G.loFwdBelow m = true → i < m → (G.kinds.getD i .halt).loFwd i = true := by
+    intro m
+    induction m with
+    | zero => intro _ hi; omega
+    | succ m ih =>
+      intro h hi
+      simp only [DGraph.loFwdBelow, Bool.and_eq_true] at h
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
+      · exact ih h.2 hi
+      · exact h.1
+  by_cases hi : i < G.kinds.size
+  · exact below _ hf hi
+  · simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (Nat.le_of_not_lt hi), GKind.loFwd]
+
+/-- At a node whose kind reads only nodes above it, `loAtW` depends only on the values above. -/
+theorem DGraph.loAtW_congr {G : DGraph} {w : Nat → Nat} {v v' : Array Nat} {i : Nat}
+    (hf : (G.kinds.getD i .halt).loFwd i = true)
+    (h : ∀ j, i < j → v.getD j 0 = v'.getD j 0) : G.loAtW w v i = G.loAtW w v' i := by
+  unfold DGraph.loAtW
+  cases hk : G.kinds[i]? with
+  | none => rfl
+  | some k =>
+    have hk' : G.kinds.getD i .halt = k := by simp [Array.getD_eq_getD_getElem?, hk]
+    rw [hk'] at hf
+    cases k with
+    | halt => rfl
+    | read j0 j1 =>
+      simp only [GKind.loFwd, Bool.and_eq_true, decide_eq_true_eq] at hf
+      simp only [h j0 hf.1, h j1 hf.2]
+    | choice js f =>
+      cases f with
+      | true => rfl
+      | false =>
+        simp only [GKind.loFwd, List.all_eq_true, decide_eq_true_eq] at hf
+        simp only [Bool.false_eq_true, ↓reduceIte, DGraph.minAt_eq]
+        congr 1
+        exact List.map_congr_left fun j hj => h j (hf j hj)
+
+/-- One sweep of a graph where `loAtW` reads only nodes above: it keeps the size and the values
+from `m` on, and below `m` each value is `loAtW` of the swept values. -/
+theorem DGraph.loSweepW_fwd {G : DGraph} {w : Nat → Nat} (hf : G.loFwd = true) :
+    ∀ m v ch, (G.loSweepW w m v ch).1.size = v.size ∧
+      (∀ j, m ≤ j → (G.loSweepW w m v ch).1.getD j 0 = v.getD j 0) ∧
+      ∀ j < m, j < v.size →
+        (G.loSweepW w m v ch).1.getD j 0 = G.loAtW w (G.loSweepW w m v ch).1 j
+  | 0, _, _ => ⟨rfl, fun _ _ => rfl, fun _ h => absurd h (Nat.not_lt_zero _)⟩
+  | m + 1, v, ch => by
+    simp only [DGraph.loSweepW]
+    generalize hx : G.loAtW w v m = x
+    generalize (ch || _) = ch'
+    obtain ⟨h1, h2, h3⟩ := DGraph.loSweepW_fwd hf m (v.setIfInBounds m x) ch'
+    generalize G.loSweepW w m (v.setIfInBounds m x) ch' = r at h1 h2 h3
+    have hset : ∀ j,
+        (v.setIfInBounds m x).getD j 0 = if m = j ∧ m < v.size then x else v.getD j 0 := by
+      intro j
+      simp only [Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds]
+      by_cases hj : m = j
+      · subst hj; by_cases hm : m < v.size <;> simp [hm]
+      · simp [hj]
+    simp only [Array.size_setIfInBounds] at h1 h3
+    refine ⟨h1, fun j hj => ?_, fun j hj hjv => ?_⟩
+    · rw [h2 j (by omega), hset j]
+      simp only [show ¬(m = j ∧ m < v.size) by omega, ↓reduceIte]
+    · rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
+      · exact h3 j hj hjv
+      · rw [h2 j (Nat.le_refl _), hset j]
+        simp only [show j = j ∧ j < v.size from ⟨rfl, hjv⟩, ← hx]
+        refine DGraph.loAtW_congr (G.loFwd_getD hf j) fun k hk => ?_
+        rw [h2 k (by omega), hset k]
+        simp only [show ¬(j = k ∧ j < v.size) by omega, ↓reduceIte]
+
+/-- A sweep from values that `loAtW` keeps changes nothing. -/
+theorem DGraph.loSweepW_fix {G : DGraph} {w : Nat → Nat} :
+    ∀ m (v : Array Nat), (∀ j < m, j < v.size → v.getD j 0 = G.loAtW w v j) →
+      G.loSweepW w m v false = (v, false)
+  | 0, _, _ => rfl
+  | m + 1, v, h => by
+    simp only [DGraph.loSweepW]
+    by_cases hm : m < v.size
+    · have hx := h m (Nat.lt_succ_self m) hm
+      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hm] at hx
+      simp only [Option.getD_some] at hx
+      rw [← hx, Array.getElem?_eq_getElem hm, Array.setIfInBounds_def]
+      simp only [hm, ↓reduceDIte, Array.set_getElem_self]
+      simp only [bne_self_eq_false, Bool.or_self]
+      exact DGraph.loSweepW_fix m v fun j hj hjv => h j (by omega) hjv
+    · rw [Array.getElem?_eq_none (by omega), Array.setIfInBounds_eq_of_size_le (by omega)]
+      exact DGraph.loSweepW_fix m v fun j hj hjv => h j (by omega) hjv
+
+theorem DGraph.loIterS_fix {G : DGraph} {w : Nat → Nat} (v : Array Nat)
+    (h : ∀ j < G.nodes.size, j < v.size → v.getD j 0 = G.loAtW w v j) :
+    ∀ n, G.loIterS w n v = v
+  | 0 => rfl
+  | n + 1 => by simp only [DGraph.loIterS, DGraph.loSweepW_fix _ v h]
+
+/-- Where `loAtW` reads only nodes above, `loIterW` (one sweep) is `loIterS`. -/
+theorem DGraph.loIterW_eq_loIterS {G : DGraph} {w : Nat → Nat} (hf : G.loFwd = true) (n : Nat)
+    (v : Array Nat) : G.loIterW w (n + 1) v = G.loIterS w (n + 1) v := by
+  simp only [DGraph.loIterW, Bool.not_false, Bool.true_and, hf, ↓reduceIte, DGraph.loIterS]
+  obtain ⟨h1, -, h3⟩ := DGraph.loSweepW_fwd hf G.nodes.size v false
+  generalize G.loSweepW w G.nodes.size v false = r at h1 h3 ⊢
+  obtain ⟨s, b⟩ := r
+  cases b
+  · rfl
+  · exact (DGraph.loIterS_fix s (fun j hj hjs => h3 j hj (h1 ▸ hjs)) n).symm
 
 theorem loInv_init (P : Program) (G : DGraph) : LoInv P G (Array.replicate G.nodes.size 0) := by
   refine ⟨by simp, fun j a c _ _ => ?_⟩
@@ -525,7 +639,7 @@ theorem mkTable_sound (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Na
   · next hG =>
     obtain ⟨i, hi', rfl, rfl⟩ := BTable.find_some h
     have hrel := DConf.ofConcrete_rel prm.cap pc' regs' []
-    refine ⟨(loInv_iter hG _ _ (loInv_init P G)).2 i _ _ hi' hrel, ?_⟩
+    refine ⟨(loInv_iter hG _ _ (loInv_init P G) _).2 i _ _ hi' hrel, ?_⟩
     unfold DGraph.hiTab
     refine relHi_good hG ?_ i _ _ hi' hrel
     split

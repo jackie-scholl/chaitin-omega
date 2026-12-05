@@ -598,13 +598,38 @@ all that its soundness uses (`Chaitin.U2.loInv_iterW`). Started from `0`, where 
 settles within `n` passes and `loIterS` within `n` sweeps, both reach the least fixed point of
 the updates, and so the same values. The fuel `2 ^ 62` is more than the `2 N + 1` steps and one
 per edge that the search takes. -/
-def DGraph.loIterW (G : DGraph) (w : Nat → Nat) (n : Nat) (v : Array Nat) : Array Nat :=
+def DGraph.loIterScc (G : DGraph) (w : Nat → Nat) (n : Nat) (v : Array Nat) : Array Nat :=
   let N := G.nodes.size
   G.sccGo w n N (2 ^ 62) 0 1 (Array.replicate (2 * N) 0) (Array.emptyWithCapacity N)
     (Array.emptyWithCapacity (3 * N)) v
 
+/-- Whether every node that `loAtW` reads at node `i` of this kind is above `i`. -/
+def GKind.loFwd (i : Nat) : GKind → Bool
+  | .read j0 j1 => i < j0 && i < j1
+  | .choice js false => js.all (i < ·)
+  | _ => true
+
+/-- `GKind.loFwd` at the nodes below `i`. -/
+def DGraph.loFwdBelow (G : DGraph) : Nat → Bool
+  | 0 => true
+  | i + 1 => (G.kinds.getD i .halt).loFwd i && G.loFwdBelow i
+
+/-- Whether `loAtW` at every node reads only nodes above it. -/
+def DGraph.loFwd (G : DGraph) : Bool := G.loFwdBelow G.kinds.size
+
+/-- The lower bound: `loIterScc`, or, where `loAtW` reads only nodes above the one it updates
+(`loFwd`, as in many breadth-first graphs), one sweep `loSweepW` from the last node down,
+which settles each node after the ones it reads. On such a graph the sweep is a fixed point, so
+it is what `loIterS` gives (`Chaitin.U2.DGraph.loIterW_eq_loIterS`), and what `loIterScc`
+gives, which updates each node once, after the ones it reads. With `scc`, `loIterScc` alone,
+kept to measure the two. -/
+def DGraph.loIterW (G : DGraph) (w : Nat → Nat) (n : Nat) (v : Array Nat) (scc : Bool := false) :
+    Array Nat :=
+  if !scc && G.loFwd then (G.loSweepW w G.nodes.size v false).1 else G.loIterScc w n v
+
 /-- `loIterW` with `potD` at every `%`. -/
-def DGraph.loIter (G : DGraph) : Nat → Array Nat → Array Nat := G.loIterW fun _ => potD
+def DGraph.loIter (G : DGraph) (n : Nat) (v : Array Nat) (scc : Bool := false) : Array Nat :=
+  G.loIterW (fun _ => potD) n v scc
 
 /-! ## The upper bound -/
 
@@ -877,6 +902,9 @@ structure DBParams where
   `DGraph.reach`: the same nodes, by the older search, kept to measure the two
   (`DGraph.reachWith`). -/
   dfsReach : Bool := false
+  /-- Whether the lower bound always settles the graph by components (`DGraph.loIterScc`), not by
+  one sweep where it can (`DGraph.loIterW`): the same values, kept to measure the two. -/
+  sccLo : Bool := false
   deriving Repr
 
 /-- The parameters the explorers use unless told otherwise: the cap and budget of `deadFrom`. -/
@@ -946,7 +974,7 @@ def mkTable (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTabl
   let a0 := DConf.ofConcrete prm.cap pc regs
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if G.ok P prm.cap then
-    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.sccLo
     ⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩
   else ⟨prm.cap, #[], #[], #[], #[]⟩
 
@@ -955,7 +983,7 @@ def mkTableF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTab
   let a0 := DConf.ofConcrete prm.cap pc regs
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if 0 < prm.budget || G.ok P prm.cap then
-    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.sccLo
     ⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩
   else ⟨prm.cap, #[], #[], #[], #[]⟩
 
@@ -985,7 +1013,7 @@ def mkTableX (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTab
   let a0 := DConf.ofConcrete prm.cap pc regs
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if G.ok P prm.cap then
-    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.sccLo
     (⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩, G.closedOk)
   else (⟨prm.cap, #[], #[], #[], #[]⟩, false)
 
@@ -994,7 +1022,7 @@ def mkTableXF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTa
   let a0 := DConf.ofConcrete prm.cap pc regs
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if 0 < prm.budget || G.ok P prm.cap then
-    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.sccLo
     (⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩, G.closedOk)
   else (⟨prm.cap, #[], #[], #[], #[]⟩, false)
 
