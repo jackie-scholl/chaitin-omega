@@ -32,6 +32,26 @@ imports). Such a fact holds whatever code produced it, if that code is sound
 (`Chaitin.U2.Cell.val_holds`), so facts of other code are used too, and the facts of one cell are
 intersected.
 
+**Splits.** A live cell can be split (`u2-store-split`, which appends its key to the store's splits
+files, `Store.addSplits`): its path joins the splits, and the cells below it become those of the
+frontier below it (`refineWalk`, which walks it as `frontier` does): a child for each symbol that
+`feed` accepts, a child that finishes a program a cell of its own, one whose text the text check
+kills left out (no program below it halts), and one that is split too walked in turn.
+`Refined.build` refines the store's cells by every split of its splits files: each live cell that is
+split is replaced by the cells below it, in order, so cells that are the frontier of the store's
+splits stay the frontier of all the splits. That frontier is taken at the depth `frontierDepth`,
+deep enough for every split to take effect (`frontier` splits a path only with 4 bits left), and the
+refined cells must cover it (`Partition.Covers`), as the store's cells must. A process reads the
+splits when it opens the store and, in `u2-deepen`, again whenever it claims a batch; the keys of the
+refined cells are then of the store (`Store.addKnown`). The facts of a split cell stay in use: the
+best value of a split cell (a node), `Refined.best`, is the intersection of its facts and of the sum
+of the best values of the cells and nodes just below it, which cover it, and the bounds are the sum
+of the best values of the store's live cells (`Refined.value`), so a split never loosens them. A cell
+with no fact of its own takes the depth of the nearest node above it with one (`Refined.depth?`), so
+that the children of a cell deepened to `d` are valued first at the next depth after `d`, and its
+estimated gap and time are its share of that node's (`Refined.lineage`). With no splits files, the
+cells, bounds and order are those of the store's cells.
+
 **`u2-deepen`** keeps `--threads` worker threads busy with a queue of cells (`startWorkers`). The
 candidates are the cells whose next depth (`nextDepth`: `R0`, then in steps of `--step` after their
 deepest fact) is at most `--to`, but those whose facts pin their mass exactly (`View.exact`), the
@@ -88,13 +108,15 @@ of the cells' deepest facts, each weighted by `1/p`, estimate the store's gap wi
 kept or not, which sum to its gap; at the start the process reads them back from the samples logs
 in the store (`readBreakdowns`), for the `text` share of its `batch` lines. Untrusted: diagnostics, not facts; `u2-store-compact` and `u2-store-purge` leave them alone.
 
-**`u2-seal`** takes, for each live cell, the settings of its deepest fact (`R0` for a cell with
-none), writes that assignment to a file in the store under its hash, and computes every live
+**`u2-seal`** takes, for each live cell of the refined partition (`Refined.part`), the settings of
+its deepest fact, or else of the deepest fact of the nearest node above it with one (the cells
+below a split, at its settings, sum to about its value), or else `R0`; it writes that assignment, after
+the splits of the splits files, to a file in the store under its hash, and computes every live
 cell's value at it with this code, on worker threads: the value of the live cell at index `i` is
 `Cell.val` of that cell at its assignment, and the values are summed by `sealOf`, which is
 `Partition.coverValueAt` of the assignment by `sealOf_eq`. So `Chaitin.U2.Ω_U2_bounds_cover`
-proves the printed bounds, on the partition of the store's splits and cells; it prints the store's
-bounds (untrusted) next to them.
+proves the printed bounds, on the refined partition of the store's splits and cells; it prints the
+store's bounds (untrusted) next to them.
 -/
 
 @[expose] public section
@@ -242,6 +264,114 @@ cells they are and that covers its frontier, which `cellsOf` checked. -/
 def sumOf (live : List Cell) (F : Cell → CellVal) : Option CellVal :=
   some (CellVal.sum (live.map F))
 
+/-! ### Splits -/
+
+/-- The frontier below the path `path` with parser state `s` and `b` bits left, as `frontier`
+walks it with `textCheck` and the splits `H`: its cells, in order, and each path that it splits
+(a node), with the cells and nodes just below it. -/
+def refineWalk (H : Std.HashSet (List Nat)) :
+    List Nat → Nat → PState → List Cell × List (List Nat × List Cell)
+  | path, b + 4, s =>
+    if H.contains path then
+      let below : List (Cell × List Cell × List (List Nat × List Cell)) :=
+        (List.finRange 16).flatMap fun c =>
+          match feed s c with
+          | none => []
+          | some s' =>
+            match s'.finish with
+            | some _ => [(⟨path ++ [c.val]⟩, [⟨path ++ [c.val]⟩], [])]
+            | none =>
+              if textCheck s' then []
+              else [(⟨path ++ [c.val]⟩, refineWalk H (path ++ [c.val]) b s')]
+      (below.flatMap (·.2.1), (path, below.map (·.1)) :: below.flatMap (·.2.2))
+    else ([⟨path⟩], [])
+  | path, _, _ => ([⟨path⟩], [])
+
+/-- The depth of the frontier of a partition of depth `R0` refined by the splits `extra`: `R0`
+without them, and else deep enough that each of them has 4 bits left, so that `frontier` splits
+it when it reaches it. -/
+def frontierDepth (R0 : Nat) (extra : List (List Nat)) : Nat :=
+  if extra.isEmpty then R0 else max R0 (4 * extra.foldl (fun m p => max m p.length) 0 + 4)
+
+/-- A store's cell partition refined by the splits of its splits files (see the module
+docstring). -/
+structure Refined where
+  /-- The store's cell partition (`cellsOf`). -/
+  base : Partition
+  /-- The split keys read (`Store.readSplits`). -/
+  keys : Array String
+  /-- The paths of the split keys that are cells' keys, in order. -/
+  extra : List (List Nat)
+  /-- The refined partition: `base` itself without splits, and else the store's splits followed
+  by `extra` at the depth `frontierDepth`, and the store's cells, each live one that is split
+  replaced by the cells below it. -/
+  part : Partition
+  /-- The live cells of `part` (`Partition.live`): the frontier that `u2-deepen` deepens. -/
+  live : List Cell
+  /-- The live cells of `base`, whose values add up to the bounds. -/
+  tops : List Cell
+  /-- The cells and nodes just below each node, by its path. -/
+  children : Std.HashMap (List Nat) (List Cell)
+  /-- The node just above each cell or node below one, by its path. -/
+  parent : Std.HashMap (List Nat) (List Nat)
+
+/-- The cell partition `P` of a store refined by the split keys `keys` (`Refined`); an error if
+the refined cells do not cover the frontier of all the splits (`Partition.Covers`). -/
+def Refined.build (P : Partition) (keys : Array String) : Except String Refined := do
+  let extra := (keys.toList.filterMap Cell.ofKey?).map (·.path)
+  let tops := P.live
+  if extra.isEmpty then
+    return { base := P, keys, extra, part := P, live := tops, tops, children := {}, parent := {} }
+  let R := frontierDepth P.R0 extra
+  let splits := P.splits ++ extra
+  let H := Std.HashSet.ofList splits
+  let X := Std.HashSet.ofList extra
+  let T := Std.HashSet.ofList (tops.map (·.path))
+  let walks := P.cells.map fun c =>
+    match c.state with
+    | some s =>
+      if X.contains c.path && T.contains c.path && s.finish.isNone then
+        refineWalk H c.path (R - 4 * c.path.length) s
+      else ([c], [])
+    | none => ([c], [])
+  let part : Partition := ⟨R, splits, walks.flatMap (·.1)⟩
+  unless part.Covers do
+    throw s!"the store's cells refined by its {extra.length} splits do not cover the frontier of the splits at depth {R} with this code (`Partition.Covers`): {(coverProblem part).getD "no reason found"}"
+  let nodes := walks.flatMap (·.2)
+  let parent := nodes.foldl (fun m (p, ch) => ch.foldl (fun m d => m.insert d.path p) m) {}
+  return { base := P, keys, extra, part, live := part.live, tops,
+           children := Std.HashMap.ofList nodes, parent }
+
+/-- The store's cell partition `P` refined by the split keys `keys` (`Refined.build`), with the
+keys of its cells and nodes added to the store's (`Store.addKnown`). -/
+def refineWith (s : Store.Store) (P : Partition) (keys : Array String) : IO Refined := do
+  let r ← IO.ofExcept ((Refined.build P keys).mapError IO.userError)
+  let nodes := r.children.toList.map fun (p, _) => Cell.key ⟨p⟩
+  s.addKnown ((r.part.cells.map Cell.key ++ nodes).filter (!s.keys.contains ·))
+  return r
+
+/-- The splits of `r` for a message: empty without splits. -/
+def splitsText (r : Refined) : String :=
+  if r.keys.isEmpty then "" else s!", refined by {r.keys.size} splits to {r.live.length} live cells"
+
+/-- The store's cell partition `P` refined by the splits of its splits files (`refineWith`). -/
+def refineStore (s : Store.Store) (P : Partition) : IO Refined := do
+  refineWith s P (← s.readSplits)
+
+/-- The cell `c` and the nodes above it, nearest first, each with the share of it that `c` is
+(untrusted, for estimates): `1` for `c`, divided by the number of cells and nodes below each node
+on the way up. -/
+def Refined.lineage (r : Refined) (c : Cell) : List (Cell × Float) :=
+  go (r.part.R0 / 4 + 1) c.path 1
+where
+  /-- The lineage from the path `p`, `k` levels at most, with `p`'s share `w`. -/
+  go : Nat → List Nat → Float → List (Cell × Float)
+    | 0, p, w => [(⟨p⟩, w)]
+    | k + 1, p, w =>
+      match r.parent[p]? with
+      | some q => (⟨p⟩, w) :: go k q (w / (((r.children[q]?).map List.length).getD 1).toFloat)
+      | none => [(⟨p⟩, w)]
+
 /-! ### Facts and what a store holds -/
 
 /-- The fact of the value `v` of the cell `c` at the settings `st`, by the code `code`. -/
@@ -293,6 +423,9 @@ structure View where
   purgedFacts : Nat := 0
   /-- The facts of keys outside the partition, ignored. -/
   unknown : Nat := 0
+  /-- The keys of the store's facts beyond its partition's cells when the logs were read
+  (`Store.known`). -/
+  known : Std.HashSet String := {}
 
 /-- The view `v` with the facts `fs` of the store `s`, but those of purged codes and of keys
 outside the partition, which it counts. -/
@@ -302,7 +435,7 @@ def View.add (v : View) (s : Store.Store) (fs : Array Store.Fact) : View := Id.r
   let mut nu := 0
   for f in fs do
     if v.purged.contains f.code then np := np + 1
-    else if s.keys.contains f.key then ok := ok.push f
+    else if s.knows v.known f.key then ok := ok.push f
     else nu := nu + 1
   return { v with
     best := Store.intersectAll v.best ok
@@ -315,13 +448,16 @@ def View.add (v : View) (s : Store.Store) (fs : Array Store.Fact) : View := Id.r
 
 /-- The view `v` with the lines appended to the store's logs since it was read, but the log
 `own`, whose facts the caller adds (`View.add`) as it appends them. When the purged codes
-changed, every log is read again from its start (the facts of `own` then too). A log rewritten by
-a compaction is read again; its facts are the same, so only the counts of facts change. -/
+changed, or the store's keys beyond its partition's cells (`Store.addKnown`, after a split), every
+log is read again from its start (the facts of `own` then too). A log rewritten by a compaction is
+read again; its facts are the same, so only the counts of facts change. -/
 def View.refresh (v : View) (s : Store.Store) (warn : Bool := true)
     (own : Option System.FilePath := none) : IO View := do
   let purged ← s.purgedCodes
-  let same := purged.size == v.purged.size && purged.toList.all v.purged.contains
-  let mut v := if same then v else { purged }
+  let known ← s.known.get
+  let same := purged.size == v.purged.size && purged.toList.all v.purged.contains &&
+    known.size == v.known.size
+  let mut v := if same then v else { purged, known }
   let mut torn := 0
   for p in ← s.logs do
     if same && own == some p then continue
@@ -352,6 +488,32 @@ def View.exact (v : View) (c : Cell) : Bool :=
 /-- The keys whose facts do not intersect, sorted: their producers were unsound. -/
 def View.inconsistent (v : View) : Array String :=
   ((v.best.toArray.filter fun (_, b) => !b.consistent).map (·.1)).qsort (· < ·)
+
+/-- The best value of the cell or node `c` by the values `F` of each (its facts), `k` levels
+deep at most: `F c`, intersected for a node with the sum of the best values of the cells and nodes
+just below it, which cover it. -/
+def Refined.bestWith (r : Refined) (F : Cell → CellVal) : Nat → Cell → CellVal
+  | 0, c => F c
+  | k + 1, c =>
+    match r.children[c.path]? with
+    | some ch => (F c).inter (CellVal.sum (ch.map (r.bestWith F k)))
+    | none => F c
+
+/-- The best value of the cell or node `c` in the view (untrusted): the intersection of its facts
+and, for a node, of the sum of the best values below it (`Refined.bestWith`). -/
+def Refined.best (r : Refined) (v : View) (c : Cell) : CellVal :=
+  r.bestWith v.val (r.part.R0 / 4 + 1) c
+
+/-- The bounds of the view (untrusted): the sum of the best values of the store's live cells. -/
+def Refined.value (r : Refined) (v : View) : Option CellVal := sumOf r.tops (r.best v)
+
+/-- The deepest fact of the cell `c`, or else of the nearest node above it with one. -/
+def Refined.deepest? (r : Refined) (v : View) (c : Cell) : Option Store.Fact :=
+  (r.lineage c).findSome? fun (a, _) => v.deepest[a.key]?
+
+/-- The depth of the cell `c` for `u2-deepen`: that of its deepest fact, or else of the nearest
+node above it with one (`Refined.deepest?`). -/
+def Refined.depth? (r : Refined) (v : View) (c : Cell) : Option Nat := (r.deepest? v c).map (·.R)
 
 /-- The cells of `cells` by the depth of their deepest fact, by depth, and the number with none. -/
 def byDepth (v : View) (cells : List Cell) : List (Nat × Nat) × Nat := Id.run do
@@ -438,21 +600,30 @@ structure Progress where
   below : Float
   deriving Repr
 
-/-- The progress (`Progress`) of the live cells `live` by the view `v`, for the depths `R0`,
-`R0 + step`, … up to `to`. -/
-def progressOf (v : View) (live : List Cell) (R0 step : Nat) (to : Option Nat) : Progress := Id.run do
+/-- The estimated gap (a mass) of the cell `c` (untrusted): that of its best value if it has facts,
+and else its share (`Refined.lineage`) of the gap of the nearest node above it with facts, or of the
+trivial value. -/
+def Refined.gap (r : Refined) (v : View) (c : Cell) : Float :=
+  match (r.lineage c).find? fun (a, _) => v.best.contains a.key with
+  | some (a, w) => w * gapOf (r.best v a)
+  | none => gapOf CellVal.trivial
+
+/-- The progress (`Progress`) of the live cells of `r` by the view `v`, for the depths `R0`,
+`R0 + step`, … up to `to`, with the depths `Refined.depth?` and the gaps `Refined.gap`. -/
+def progressOf (v : View) (r : Refined) (R0 step : Nat) (to : Option Nat) : Progress := Id.run do
+  let live := r.live
   let opens := live.filter (!v.exact ·)
   let mut target : Option Nat := none
   for c in opens do
-    let d := nextDepth R0 step (v.depth? c)
+    let d := nextDepth R0 step (r.depth? v c)
     if to.all (d ≤ ·) then target := some ((target.map (min d)).getD d)
-  let total := live.foldl (fun a c => a + gapOf (v.val c)) 0
+  let total := live.foldl (fun a c => a + r.gap v c) 0
   let mut reached := 0
   let mut below : Float := 0
   if let some T := target then
     for c in opens do
-      if (v.depth? c).any (T ≤ ·) then reached := reached + 1
-      else below := below + gapOf (v.val c)
+      if (r.depth? v c).any (T ≤ ·) then reached := reached + 1
+      else below := below + r.gap v c
   return { target, openCells := opens.length, reached,
            below := if total > 0 then below / total else 0 }
 
@@ -781,9 +952,9 @@ def deepen (cfg : Config) : IO Report := do
   let t0 ← IO.monoMsNow
   let threads ← if cfg.threads == 0 then hwThreads else pure cfg.threads
   let (s, o, P, note) ← openDeepen cfg.root cfg.fuel cfg.R0 cfg.share cfg.cl
-  let live := P.live
-  let cells := live.toArray
-  let weights := cells.map fun c => ((c.job (settingsAt o.fuel o.R0)).map Job.weight).getD 0
+  let ref0 ← refineStore s P
+  let weightsOf (cells : Array Cell) : Array Nat :=
+    cells.map fun c => ((c.job (settingsAt o.fuel o.R0)).map Job.weight).getD 0
   -- Printing never fails: after an interrupt the pipe to a `tee` may be gone, and the claims
   -- must still be released.
   let say (msg : String) : IO Unit := do
@@ -796,7 +967,7 @@ def deepen (cfg : Config) : IO Report := do
     | some r => r.get
     | none => pure none
   if let some n := note then say s!"note: {n}"
-  say s!"the store {s.dir}: {cells.size} cells of u2Partition {o.fuel} {o.R0} {o.R0} 0 {o.share} (partition {s.part.id}); depths {o.R0}, {o.R0 + cfg.step}, … to {(cfg.to.map toString).getD "none"}, on {threads} threads, code {cfg.code}"
+  say s!"the store {s.dir}: {P.live.length} cells of u2Partition {o.fuel} {o.R0} {o.R0} 0 {o.share} (partition {s.part.id}){splitsText ref0}; depths {o.R0}, {o.R0 + cfg.step}, … to {(cfg.to.map toString).getD "none"}, on {threads} threads, code {cfg.code}"
   say s!"untrusted: the precision -log2(hi - lo) below is that of the bounds from the facts in the store; `u2-seal` proves them"
   let budget := threads.toFloat * cfg.batchMs.toFloat * 1e6
   let unknown := budget / (4 * threads).toFloat
@@ -813,24 +984,28 @@ def deepen (cfg : Config) : IO Report := do
     let workers ← startWorkers threads cfg.sampleRate queue results stop
     let beat ← startHeldBeat held cfg.cl stop
     try
+      let mut ref := ref0
+      let mut live := ref.live
+      let mut cells := live.toArray
+      let mut weights := weightsOf cells
       let mut sampled := 0
       let mut v ← View.refresh {} s cfg.verbose log.path
       let mut bdm : Breakdowns ← if slog.isSome then readBreakdowns s.dir else pure {}
-      let value0 := sumOf live v.val
+      let value0 := ref.value v
       let p0 := value0.bind precisionOf
-      let depthsNow (v : View) : String :=
+      let depthsNow (v : View) (live : List Cell) : String :=
         let (bd, nf) := byDepth v live
         depthsLine bd nf (live.filter v.exact).length
-      say s!"{clock 0} start · {v.facts} facts in the store · precision {precisionText p0} · {depthsNow v}"
-      let mut round := (progressOf v live o.R0 cfg.step cfg.to).target
-      if let some T := round then say s!"{clock 0} round →{T} · {depthsNow v}"
+      say s!"{clock 0} start · {v.facts} facts in the store · precision {precisionText p0} · {depthsNow v live}"
+      let mut round := (progressOf v ref o.R0 cfg.step cfg.to).target
+      if let some T := round then say s!"{clock 0} round →{T} · {depthsNow v live}"
       let mut statuses : Array Status := #[]
       let mut measured ← readTimings s.dir
       let mut costs : Std.HashMap Nat DepthCost := {}
       -- The batches claimed and not finished: their cells left, cells, depths, nanoseconds and
       -- start (ms).
       let mut open_ : Std.HashMap Nat (Nat × Nat × List Nat × Nat × Nat) := {}
-      let mut pending : Std.HashSet (Nat × Nat) := {}
+      let mut pending : Std.HashSet (String × Nat) := {}
       let mut nb := 0
       let mut computed := 0
       let mut told := false
@@ -861,7 +1036,7 @@ def deepen (cfg : Config) : IO Report := do
             let q := s.claimFile (claimKey r.item.d r.item.cell)
             held.modify (·.erase q.toString)
             release q
-            pending := pending.erase (r.item.i, r.item.d)
+            pending := pending.erase (r.item.cell.key, r.item.d)
             measured := measured.insert r.item.cell.key (r.item.d, r.ns)
             costs := costs.insert r.item.d ((costs.getD r.item.d {}).add r.item.cell.key r.ns)
             if let some (n, k, ds, ns, t) := open_[r.item.batch]? then
@@ -872,9 +1047,9 @@ def deepen (cfg : Config) : IO Report := do
           unless fin.isEmpty do
             v ← v.refresh s cfg.verbose log.path
             let (bd, nf) := byDepth v live
-            let value := sumOf live v.val
+            let value := ref.value v
             let precision := value.bind precisionOf
-            let progress := progressOf v live o.R0 cfg.step cfg.to
+            let progress := progressOf v ref o.R0 cfg.step cfg.to
             let text := if slog.isSome then textShare v live bdm else none
             let ms := (← IO.monoMsNow) - t0
             let exact := (live.filter v.exact).length
@@ -887,7 +1062,7 @@ def deepen (cfg : Config) : IO Report := do
               say (batchLine ms b p0 precision progress text k ds (t0 + ms - tb) ns)
             if progress.target != round then
               round := progress.target
-              if let some T := round then say s!"{clock ms} round →{T} · {depthsNow v}"
+              if let some T := round then say s!"{clock ms} round →{T} · {depthsNow v live}"
         if claiming then
           if cfg.batches.any (nb ≥ ·) then claiming := false
           else if let some sec := cfg.seconds then
@@ -896,19 +1071,28 @@ def deepen (cfg : Config) : IO Report := do
         let now ← IO.monoMsNow
         let queued := (← queue.get).foldl (fun a it => a + it.est) 0
         if claiming && now ≥ nextTry && queued < budget / 2 then
+          -- New splits: the frontier changes, and the facts are read again with its keys.
+          let ks ← s.readSplits
+          if ks.size != ref.keys.size then
+            ref ← refineWith s P ks
+            live := ref.live
+            cells := live.toArray
+            weights := weightsOf cells
+            say s!"{clock (now - t0)} splits · {ref.keys.size} splits in the store · {ref.live.length} live cells"
           v ← v.refresh s cfg.verbose log.path
           -- The candidates, with their depths and estimated nanoseconds.
           let mean (d : Nat) : Option Float := (costs[d]?).bind fun c =>
             if c.cells == 0 then none else some (c.ns.toFloat / c.cells.toFloat)
           let grow (k : Nat) : Float := Float.pow costGrowth (k.toFloat / 4)
+          -- A cell not measured takes its share of the nearest node above it that was.
           let est (c : Cell) (d : Nat) : Option Float :=
-            match measured[c.key]? with
-            | some (r, ns) => some (ns.toFloat * grow (d - r))
+            match (ref.lineage c).findSome? fun (a, w) => (measured[a.key]?).map (w, ·) with
+            | some (w, r, ns) => some (w * ns.toFloat * grow (d - r))
             | none => (mean d).orElse fun _ => (mean (d - cfg.step)).map (· * grow cfg.step)
           let mut cands : Array (Nat × Nat × Option Float) := #[]
           for h : i in [0:cells.size] do
-            let d := nextDepth o.R0 cfg.step (v.depth? cells[i])
-            if cfg.to.all (d ≤ ·) && !v.exact cells[i] && !pending.contains (i, d) then
+            let d := nextDepth o.R0 cfg.step (ref.depth? v cells[i])
+            if cfg.to.all (d ≤ ·) && !v.exact cells[i] && !pending.contains (cells[i].key, d) then
               cands := cands.push (i, d, est cells[i] d)
           if cands.isEmpty then
             if pending.isEmpty then
@@ -917,7 +1101,7 @@ def deepen (cfg : Config) : IO Report := do
             else nextTry := now + 50
           else
             let keyed := cands.map fun (i, d, e) =>
-              ((i, d, gapRate (gapOf (v.val cells[i]!)) (e.getD unknown), weights[i]!), e)
+              ((i, d, gapRate (ref.gap v cells[i]!) (e.getD unknown), weights[i]!), e)
             let sorted := (keyed.qsort fun a b => candBefore a.1 b.1).map fun ((i, d, _), e) =>
               (i, d, e)
             -- Claim about `batchMs` of work per thread.
@@ -951,7 +1135,7 @@ def deepen (cfg : Config) : IO Report := do
                   ({ i, d, batch := nb, est := e, gap := gap cells[i]! d, cell := cells[i]!,
                      st := settingsAt o.fuel d } : Item)
                 held.modify fun h => items.foldl (fun h it => h.insert (s.claimFile (claimKey it.d it.cell)).toString) h
-                pending := items.foldl (fun p it => p.insert (it.i, it.d)) pending
+                pending := items.foldl (fun p it => p.insert (it.cell.key, it.d)) pending
                 let ds := ((Std.HashSet.ofArray (items.map (·.d))).toArray.qsort (· < ·)).toList
                 open_ := open_.insert nb (items.size, items.size, ds, 0, ← IO.monoMsNow)
                 queue.modify (· ++ items.toList)
@@ -978,10 +1162,10 @@ def deepen (cfg : Config) : IO Report := do
       if intr.isNone then
         for (d, c) in byCost do
           say s!"depth {d}: {c.cells} cells computed here, {fmtF (c.ns.toFloat / 1e9) 1} s of CPU; the largest, {c.maxKey}, {fmtF (c.maxNs.toFloat / 1e9) 2} s ({pct c.maxNs.toFloat c.ns.toFloat} of the depth's CPU)"
-      let value := sumOf live v.val
+      let value := ref.value v
       let p := value.bind precisionOf
       let ch := changeText p0 p
-      say s!"{clock ((← IO.monoMsNow) - t0)} end · precision {precisionText p0} → {precisionText p}{if ch.isEmpty then "" else s!" ({ch})"} · {computed} cells computed here · {depthsNow v}"
+      say s!"{clock ((← IO.monoMsNow) - t0)} end · precision {precisionText p0} → {precisionText p}{if ch.isEmpty then "" else s!" ({ch})"} · {computed} cells computed here · {depthsNow v live}"
       if done then
         say s!"every cell has a fact at depth {(cfg.to.map toString).getD "none"}"
       else if intr.isNone then
@@ -1052,9 +1236,12 @@ def assignmentKey (id : String) : String := s!"u2 seal assignment partition {id}
 /-- The line of the settings `st`. -/
 def settingsText (st : Settings) : String := s!"R {st.R} t {st.t} td {st.td} fuel {st.fuel}"
 
-/-- The text of an assignment file after its key line: the default settings, then each cell's. -/
-def assignmentText (dflt : Settings) (cells : List (Cell × Settings)) : String :=
+/-- The text of an assignment file after its key line: the default settings, then the splits after
+the store's (`Refined.extra`), if any, then each cell's settings. -/
+def assignmentText (dflt : Settings) (cells : List (Cell × Settings))
+    (splits : List (List Nat) := []) : String :=
   s!"default {settingsText dflt}\n" ++
+    String.join (splits.map fun p => s!"split {Cell.key ⟨p⟩}\n") ++
     String.join (cells.map fun (c, st) => s!"cell {c.key} {settingsText st}\n")
 
 /-- The settings of the words `R r t t td d fuel f`. -/
@@ -1063,15 +1250,24 @@ def parseSettings : List String → Option Settings
     return ⟨← R.toNat?, ← t.toNat?, ← td.toNat?, ← fuel.toNat?⟩
   | _ => none
 
-/-- The default and the settings by cell key of the text `assignmentText` wrote. -/
+/-- The default and the settings by cell key of the text `assignmentText` wrote (its splits are
+read by `parseAssignmentSplits`). -/
 def parseAssignment (s : String) : Option (Settings × Std.HashMap String Settings) := do
   let d :: ls := (s.splitOn "\n").dropLast | none
   let "default" :: dw := d.splitOn " " | none
   let dflt ← parseSettings dw
   let m ← ls.foldlM (fun (m : Std.HashMap String Settings) l => do
-    let "cell" :: k :: w := l.splitOn " " | none
-    return m.insert k (← parseSettings w)) {}
+    match l.splitOn " " with
+    | ["split", _] => return m
+    | "cell" :: k :: w => return m.insert k (← parseSettings w)
+    | _ => none) {}
   return (dflt, m)
+
+/-- The splits of the text `assignmentText` wrote, in order. -/
+def parseAssignmentSplits (s : String) : Option (List (List Nat)) :=
+  ((s.splitOn "\n").filterMap fun l => match l.splitOn " " with
+    | ["split", k] => some k
+    | _ => none).mapM fun k => (Cell.ofKey? k).map (·.path)
 
 /-- The sum of the values `vals` of the live cells of `P` (`Partition.live`), in order, if the
 cells cover the frontier (`Partition.Covers`): what `u2-seal` computes, with each value computed in
@@ -1108,6 +1304,8 @@ structure Sealed where
   hash : String
   /-- The partition, as the bounds' theorem names it. -/
   partition : String
+  /-- The partition the bounds are on: the store's cells refined by its splits (`Refined.part`). -/
+  part : Partition
 
 /-- Seals the store under `root` (see the module docstring) on `threads` worker threads (`0` for
 every hardware thread). -/
@@ -1121,32 +1319,34 @@ def sealStore (root : System.FilePath) (threads : Nat) (verbose : Bool := true)
       IO.println msg
       (← IO.getStdout).flush
   if let some n := note then say s!"note: {n}"
-  let live := P.live
+  let ref ← refineStore s P
+  let live := ref.live
   let v ← View.refresh {} s verbose
   let dflt := settingsAt o.fuel o.R0
-  let m : Std.HashMap String Settings := v.deepest.fold (fun m k f => m.insert k (settingsOf f)) {}
-  let A := assignmentOf m dflt
+  let A : Assignment := fun c => ((ref.deepest? v c).map settingsOf).getD dflt
   let cells := live.toArray
   let items := cells.map fun c => (c, A c)
-  let body := assignmentText dflt items.toList
+  let body := assignmentText dflt items.toList ref.extra
   let hash := Store.checkOf body
   let file := s.dir / s!"assignment-{hash}.txt"
   writeKeyed file (assignmentKey s.part.id) body
-  let partition := if P.cells != P.frontier then
+  let partition := if !ref.extra.isEmpty then
+      s!"⟨{ref.part.R0}, S, C⟩ : Partition, with S the splits of the partition {s.part.id} of {s.dir} followed by those of the assignment file (`parseAssignmentSplits`), and C the partition's cells refined by them (`Refined.build`)"
+    else if P.cells != P.frontier then
       s!"⟨{o.R0}, S, C⟩ : Partition, with S the splits and C the cells of the partition {s.part.id} of {s.dir}"
     else if o.splits == u2ChunkSplits o.fuel o.R0 o.R0 0 o.share then
       s!"u2Partition {o.fuel} {o.R0} {o.R0} 0 {o.share}"
     else s!"Partition.ofSplits {o.R0} S, with S the splits of the partition {s.part.id} of {s.dir}"
   let (bd, nf) := byDepth v live
-  say s!"sealing the store {s.dir}: {cells.size} cells; the settings of each cell's deepest fact, at each depth: {depthText bd nf}{if nf > 0 then s!" (those with none at depth {o.R0})" else ""}"
+  say s!"sealing the store {s.dir}: {cells.size} cells{if ref.keys.isEmpty then "" else s!" (its cells refined by {ref.keys.size} splits)"}; the settings of each cell's deepest fact (or of the nearest split cell above it with one), at each depth of its own: {depthText bd nf}{if nf > 0 then s!" (those with none at their split cell's, or else at depth {o.R0})" else ""}"
   say s!"the assignment: {file} (hash {hash}); computing every cell at it with this code ({cellCode}) on {threads} threads"
   let t0 ← IO.monoMsNow
   let far := t0 + 1000000000000
   let (out, _) ← pool threads items (fun (c, st) => c.val st) (fun x => decide (x.lo ≤ x.hi)) far far
   let some vals := out.mapM id | throw (IO.userError "a cell was not computed")
-  let value := sealOf P (vals.toList.map (·.2))
+  let value := sealOf ref.part (vals.toList.map (·.2))
   let ms := (← IO.monoMsNow) - t0
-  let stored := sumOf live v.val
+  let stored := ref.value v
   if let some x := value then
     let (lo, hi) := x.bounds
     say s!"{lo} / 2^{x.exp} ≤ Ω_U2 ≤ {hi} / 2^{x.exp}   ({ms} ms)"
@@ -1157,7 +1357,8 @@ def sealStore (root : System.FilePath) (threads : Nat) (verbose : Bool := true)
     let (lo, hi) := y.bounds
     say s!"the store's bounds (untrusted: facts from the store): {lo} / 2^{y.exp} ≤ Ω_U2 ≤ {hi} / 2^{y.exp}"
     say (sharedLine y.exp lo hi)
-  return { value, stored, dflt, settings := items.toList.map (·.2), file, hash, partition }
+  return { value, stored, dflt, settings := items.toList.map (·.2), file, hash, partition,
+           part := ref.part }
 
 /-! ### `u2-store-status`, `u2-store-compact` and `u2-store-purge` -/
 
@@ -1165,7 +1366,8 @@ def sealStore (root : System.FilePath) (threads : Nat) (verbose : Bool := true)
 cells by depth, bounds, and the cells whose facts do not intersect. -/
 def storeStatus (root : System.FilePath) : IO UInt32 := do
   let (s, o, P, note) ← openExisting root
-  let cells := P.live
+  let ref ← refineStore s P
+  let cells := ref.live
   let v ← View.refresh {} s
   let logs ← s.logs
   let now ← Store.fsNowMs s.dir
@@ -1173,14 +1375,15 @@ def storeStatus (root : System.FilePath) : IO UInt32 := do
   IO.println s!"the store {s.dir} (semantics and format {storeKey})"
   IO.println s!"  partition {s.part.id}: {P.cells.length} cells of u2Partition {o.fuel} {o.R0} {o.R0} 0 {o.share}"
   if let some n := note then IO.println s!"  note: {n}"
+  IO.println s!"  {ref.keys.size} splits in {(← s.splitFiles).size} splits files; the frontier: {cells.length} live cells, {ref.children.size} split cells above them"
   IO.println s!"  {logs.size} logs ({live.size} being written), {v.facts} facts; skipped: {v.damaged} damaged lines, {v.torn} torn last lines, {v.purgedFacts} facts of purged codes, {v.unknown} of keys outside the partition"
   let fd := (v.byDepth.toArray.qsort (·.1 < ·.1)).toList
   IO.println s!"  facts at each depth: {depthText fd 0}"
   for (c, n) in (v.byCode.toArray.qsort (·.1 < ·.1)) do
     IO.println s!"  facts of the code {c}: {n}{if c == cellCode then " (this code)" else ""}"
   let (bd, nf) := byDepth v cells
-  IO.println s!"  {if note.isSome then "live " else ""}cells at each depth of their deepest fact: {depthText bd nf}"
-  if let some x := sumOf cells v.val then
+  IO.println s!"  {if note.isSome || !ref.keys.isEmpty then "live " else ""}cells at each depth of their deepest fact: {depthText bd nf}"
+  if let some x := ref.value v then
     for l in valueLines x do IO.println s!"  {l}"
     IO.println "  untrusted: facts from the store; `u2-seal` recomputes them"
   let bad := v.inconsistent
@@ -1195,6 +1398,44 @@ def storeStatus (root : System.FilePath) : IO UInt32 := do
 /-- Prints what a compaction or a purge did. -/
 def printCompacted (c : Store.Compacted) : IO Unit := do
   IO.println s!"rewrote {c.logs} logs into {(c.file.map toString).getD "none"}: {c.kept} facts kept, {c.dropped} dropped; {c.live} logs of running processes left alone"
+
+/-! ### `u2-store-split` -/
+
+/-- Why the cell of the key `k` cannot be split, if it cannot, where `live` holds the paths of the
+live cells of the store's frontier (`Refined.live`): it must be one of them, and not a whole
+program, below which the frontier holds no text. -/
+def splitProblem (live : Std.HashSet (List Nat)) (k : String) : Option String :=
+  match Cell.ofKey? k with
+  | none => some s!"{k} is not a cell's key"
+  | some c =>
+    if !live.contains c.path then some s!"{k} is not a live cell of the store's frontier"
+    else
+      match c.state with
+      | none => some s!"the text of {k} does not parse"
+      | some s => if s.finish.isSome then some s!"{k} is a whole program, with no text below it" else none
+
+/-- What `splitStore` did. -/
+structure SplitDone where
+  /-- The store's refined partition before. -/
+  before : Refined
+  /-- And after. -/
+  after : Refined
+  /-- The splits file written. -/
+  file : System.FilePath
+
+/-- Splits the cells of the keys `keys` in the store under `root` (`Store.addSplits`), after
+checking that each can be split (`splitProblem`): otherwise nothing is written. -/
+def splitStore (root : System.FilePath) (keys : List String) (cl : Claims := {}) :
+    IO SplitDone := do
+  let (s, _, P, _) ← openExisting root cl
+  let before ← refineStore s P
+  if keys.isEmpty then throw (IO.userError "no key to split")
+  let live := Std.HashSet.ofList (before.live.map (·.path))
+  for k in keys do
+    if let some why := splitProblem live k then
+      throw (IO.userError s!"cannot split {k}: {why}; nothing was split")
+  let file ← s.addSplits keys.eraseDups
+  return { before, after := ← refineStore s P, file }
 
 /-! ### The command table -/
 
@@ -1228,6 +1469,14 @@ def commands : List Command := [
     run := fun a => do
       let (s, _) ← openExisting (a.str 1)
       printCompacted (← s.purge (a.str 0))
+      return 0 },
+  { names := ["u2-store-split"], params := [req "keys" .str]
+    flags := [opt "store" Store.defaultStore .str]
+    help := "split the live cells of the store's frontier with the comma-separated keys <keys>: each is replaced by the cells below it, one symbol longer, which u2-deepen values from the next depth after its deepest fact on, and whose sum bounds its value (the facts of a split cell stay in use)"
+    run := fun a => do
+      let keys := ((a.str 0).splitOn ",").filter (!·.isEmpty)
+      let d ← splitStore (a.str 1) keys
+      IO.println s!"split {keys.eraseDups.length} cells into {d.file}: the frontier has {d.after.live.length} live cells (it had {d.before.live.length}); the store has {d.after.keys.size} splits"
       return 0 }]
 
 end Chaitin.U2.Deepen

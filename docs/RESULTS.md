@@ -404,11 +404,31 @@ and cells, when they are not that frontier), which it prints with the assignment
 the store's bounds. `omega u2-store-status`, `u2-store-compact` and `u2-store-purge CODE`
 show what a store holds (facts by depth and code, cells by depth, bounds, and facts that do not
 intersect, which would mean an unsound producer), rewrite the logs of finished processes into one,
-and drop the facts of one code key. `ChaitinTest/U2/Deepen.lean` checks, at depths 32 to 40, that
+and drop the facts of one code key.
+
+`omega u2-store-split KEYS [--store DIR]` refines a store's partition: each of the comma-separated
+keys must be a live cell of its frontier whose text is not a whole program, and it is replaced by
+the cells below it, one symbol longer (but those the text check kills, which the frontier leaves out
+too), which `u2-deepen` values from the next depth after the cell's deepest fact on. The splits go
+to files of their own in the store, which every process reads, also while it runs; the partition and
+its identity stay, and a store without splits is read as before. The facts of a split cell stay in
+use: its value is the intersection of its facts and of the sum of the values of the cells below it,
+which cover it, so a split never loosens the bounds. At the cell's own settings the cells below it
+usually sum to its value, but not always: a decider can settle the cell's text while the cells
+below it, with fewer bits left, stay open. `u2-seal` values each cell of the refined frontier at the
+settings of its own deepest fact, or else of the nearest split cell above it with one, and
+`Ω_U2_bounds_cover` proves the bounds on the refined partition, whose splits the assignment file
+lists. `u2-store-status` gives the number of splits and of live cells.
+
+`ChaitinTest/U2/Deepen.lean` checks, at depths 32 to 40, that
 a run stopped and resumed gives the bounds of one run without computing a cell twice, that facts
 of other code are used, that two processes split the cells, that the seal is
 `Partition.coverValueAt` of its assignment; `ChaitinTest/U2/DeepenCover.lean`, that a store whose
-cells cover a changed frontier is used while one whose cells do not is refused.
+cells cover a changed frontier is used while one whose cells do not is refused;
+`ChaitinTest/U2/DeepenSplit.lean`, that the refined cells are the frontier of all the splits, also of
+splits deeper than the partition's depth, that a split cell's facts stay in use while a run reads
+the splits that another process writes, and that the seal is `Partition.coverValueAt` of the refined
+partition.
 
 ## Chunked certificates
 

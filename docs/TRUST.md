@@ -89,8 +89,8 @@ code: a line's check only catches damage. Facts of one cell that do not intersec
 producer was unsound; they are reported and left out, and `u2-store-purge` drops the facts of a
 code key.
 
-`u2-seal` is a proved-program run. From the store it reads only the partition's splits and cells
-and the settings of each cell's deepest fact, not their values. The partition of those splits and
+`u2-seal` is a proved-program run. From the store it reads only the partition's splits and cells,
+the splits of its splits files, and the settings of each cell's deepest fact, not their values. The partition of those splits and
 cells is checked in the proof: `sealOf` sums only if the cells cover the frontier of the splits
 with the current code (`Partition.Covers`, computed), and it recomputes every live cell's value at
 its settings with the current code, so its sum is `Partition.coverValueAt` of the assignment
