@@ -9,7 +9,7 @@ descent's choice of a child on fixed times, the units file, and that `u2-compare
 
 namespace Chaitin.U2.BenchTests
 
-open Chaitin.Cli Chaitin.U2 Chaitin.U2.Bench Chaitin.U2.Deepen
+open Chaitin.Cli Chaitin.U2 Chaitin.U2.Bench Chaitin.U2.Deepen Chaitin.U2.Sched
 
 /-! ### Arguments -/
 

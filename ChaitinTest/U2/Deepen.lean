@@ -279,11 +279,11 @@ run_cmd do
 #guard gapOf ⟨2, 0, potD⟩ == 0.25
 #guard batchLine 2372000 395 (some 56.13) (some 64.9412)
     { target := some 92, openCells := 3484, reached := 708, below := 0.81 } (some (0.73, 0.41))
-    7 [88, 92] 12300 65000000000 ==
-  "[39:32] batch 395 · precision 64.9412 (+8.8112) · round →92: 708/3484 open cells (20%), 81% of gap left in cells below 92 · text 73.0% of gap (over cells holding 41% of it) · 7 cells at 88,92 in 12.3 s, 65.0 s CPU"
+    7 [88, 92] 12300 65000000000 19870000000 ==
+  "[39:32] batch 395 · precision 64.9412 (+8.8112) · round →92: 708/3484 open cells (20%), 81% of gap left in cells below 92 · text 73.0% of gap (over cells holding 41% of it) · 7 units at 88,92 in 12.3 s, 65.0 s CPU, the largest 19.87 s"
 #guard batchLine 0 1 none (some 31) { target := none, openCells := 3, reached := 3, below := 0 } none
-    2 [40] 0 0 ==
-  "[0:00] batch 1 · precision 31.0000 · no round left: 3 open cells, all at --to · 2 cells at 40 in 0.0 s, 0.0 s CPU"
+    2 [40] 0 0 0 ==
+  "[0:00] batch 1 · precision 31.0000 · no round left: 3 open cells, all at --to · 2 units at 40 in 0.0 s, 0.0 s CPU, the largest 0.00 s"
 
 /-! ### A log followed as it grows -/
 
@@ -324,9 +324,13 @@ def parsed (name : String) (args : List String) : Option (List String) :=
   (parseArgs (cmd name) args).toOption.map (·.vals.toList)
 
 #guard parsed "u2-deepen" [] ==
-  some ["60", "none", "4", "none", "none", ".lake/omega-store", "0", "1000", "0.5"]
-#guard parsed "u2-deepen" ["--from", "64", "--to=80", "--threads", "8", "--sample-rate", "none"] ==
-  some ["64", "80", "4", "none", "none", ".lake/omega-store", "8", "1000", "none"]
+  some ["60", "none", "4", "none", "none", ".lake/omega-store", "0", "1000", "0.5", "20"]
+#guard parsed "u2-deepen" ["--from", "64", "--to=80", "--threads", "8", "--sample-rate", "none",
+    "--unit-seconds", "0.2"] ==
+  some ["64", "80", "4", "none", "none", ".lake/omega-store", "8", "1000", "none", "0.2"]
+#guard ((optUnit "none").toOption, (optUnit "0.25").toOption, (optUnit "20").toOption) ==
+  (some none, some (some 0.25e9), some (some 20e9))
+#guard [optUnit "0", optUnit "x", optUnit "-1"].all (·.toOption.isNone)
 #guard parsed "u2-deepen" ["60"] == none
 #guard parsed "u2-deepen" ["--from", "x"] == none
 #guard parsed "u2-seal" ["--store", "d"] == some ["d", "0"]
@@ -341,7 +345,7 @@ run_cmd withTemp fun root => do
   let run (args : List String) : IO UInt32 := dispatch "omega" Deepen.commands args
   let base := ["u2-deepen", "--from", "32", "--threads", "2", s!"--store={root}"]
   for bad in [["--to", "x"], ["--seconds", "-1"], ["--step", "0"], ["--batches", "y"],
-      ["--sample-rate", "z"], ["--sample-rate", "0.5.1"]] do
+      ["--sample-rate", "z"], ["--sample-rate", "0.5.1"], ["--unit-seconds", "0"]] do
     unless (← run (base ++ bad)) == 2 do throw (IO.userError s!"{bad} does not exit with 2")
   unless (← (run ["u2-store-status", s!"--store={root}"]).toBaseIO) matches .error _ do
     throw (IO.userError "the status of no store did not fail")

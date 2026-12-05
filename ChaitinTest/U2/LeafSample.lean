@@ -268,8 +268,13 @@ run_cmd do
           (firstStart[(c.key, c.R)]?).any fun (w, t, j) => w == c.worker && t == c.start && j < i) &&
         (costs.map (·.worker)).any (· == 1) do
       throw (IO.userError s!"the start lines and the cost columns of the samples log do not match")
-    -- `readTimings` gives each cell measured its deepest depth and that walk's nanoseconds.
-    let ts ← readTimings (p.parent.getD ".")
+    -- `Sched.readSamples` gives each cell measured its deepest depth and that walk's nanoseconds,
+    -- and its deepest cost columns.
+    let sm ← Sched.readSamples (p.parent.getD ".")
+    let ts : Std.HashMap String (Nat × Nat) := sm.timings.fold (fun m k t => m.insert k t.back!) {}
+    unless sm.costs.size == costs.length && sm.deepest.size == ts.size &&
+        sm.deepest.toList.all (fun (k, c) => ts[k]?.map (·.1) == some c.R) do
+      throw (IO.userError s!"readSamples gives {sm.costs.size} costs, the log {costs.length}")
     let deepest := cells.foldl (fun (m : Std.HashMap String (Nat × Nat)) l =>
       match parseCellNs l with
       | some (k, R, ns) => if (m[k]?).all (·.1 ≤ R) then m.insert k (R, ns) else m
@@ -277,7 +282,7 @@ run_cmd do
     unless ts.size == deepest.size && ts.size > 400 &&
         deepest.toList.all (fun (k, v) => ts[k]? == some v) &&
         ts.toList.any (·.2.1 == 40) do
-      throw (IO.userError s!"readTimings gives {ts.size} cells, the log {deepest.size}")
+      throw (IO.userError s!"readSamples gives {ts.size} cells, the log {deepest.size}")
   withTemp fun root => do
     let r ← deepen { cfg root with to := some 32, sampleRate := none }
     let (s, _, _) ← openExisting root fast
