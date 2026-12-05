@@ -81,7 +81,14 @@ and its cell's estimated gap at the new depth (`gapEst`: its best bound, shrunk 
 settings and `r`, so a rerun keeps the same leaves. The kept
 leaves get `u2-gap`'s detail (its TSV columns, the data leaves diagnosed), and go with a line per
 cell valued to the process's samples log `samples-<name>.log` beside its facts log
-`facts-<name>.log` (`samplesPath`; `Chaitin.U2.LeafSample` describes the lines). The facts and
+`facts-<name>.log` (`samplesPath`; `Chaitin.U2.LeafSample` describes the lines). The workers are
+numbered from 0; each records which cell it starts and when (`Started`), and the main loop writes a
+`start` line for it (the key, the depth, the worker, the nanoseconds since the log was opened, the
+estimate) before the cell's `cell` line, which repeats the worker and the start, so that a profile
+taken at some time can be matched to the cells running then, also those still running. The log's
+first line gives the file system's clock at the start of those nanoseconds. The `cell` line also
+counts the walk's events of each kind, in all and per child of the cell (`LeafSample.St.count`),
+a measure of its cost that `omega u2-cost-fit` fits to the nanoseconds. The facts and
 their format are the same with or without samples. Since each leaf is kept on its own, the leaves
 of the cells' deepest facts, each weighted by `1/p`, estimate the store's gap without bias. The
 `cell` line also gives the width of all the cell's open text leaves and of all its other leaves,
@@ -581,6 +588,14 @@ structure Done where
   val : CellVal
   /-- The sample of its leaves, if sampled. -/
   sample : Option LeafSample.CellSample := none
+  /-- The worker that computed it. -/
+  worker : Nat := 0
+  /-- When it started, in nanoseconds since the process's start (`Started`). -/
+  start : Nat := 0
+
+/-- A cell that a worker started: the item, the worker and when, in nanoseconds since the
+process's start. -/
+abbrev Started := Item × Nat × Nat
 
 /-- The value of a cell at `st` and, for `some r`, the sample of its leaves at the rate `r` from
 the same walk (`LeafSample.sampleCell`, `LeafSample.keepOf` for the estimated nanoseconds `est` and
@@ -598,23 +613,27 @@ theorem cellWork_fst (r : Option LeafSample.Rate) (est : Float) (gap : Option Fl
   | none => rfl
   | some r => exact LeafSample.sampleCell_fst _ _ c st
 
-/-- `n` worker threads: each takes the next item of `queue`, computes its value (`Cell.val`, by
-`cellWork r`, with the sample of its leaves for `some r`) and pushes it to `results`, until `stop`
-is set and the queue is empty. -/
-def startWorkers (n : Nat) (r : Option LeafSample.Rate) (queue : IO.Ref (List Item))
-    (results : IO.Ref (Array Done)) (stop : IO.Ref Bool) : IO (Array (Task (Except IO.Error Unit))) :=
-  (Array.range n).mapM fun _ => IO.asTask (prio := .dedicated) do
+/-- `n` worker threads, numbered from 0: each takes the next item of `queue`, pushes it to
+`started` with its number and the time (in nanoseconds since the monotonic time `t0`, the
+process's start), computes its value (`Cell.val`, by `cellWork r`, with the sample of its leaves
+for `some r`) and pushes it to `results`, until `stop` is set and the queue is empty. -/
+def startWorkers (n : Nat) (r : Option LeafSample.Rate) (t0 : Nat) (queue : IO.Ref (List Item))
+    (started : IO.Ref (Array Started)) (results : IO.Ref (Array Done)) (stop : IO.Ref Bool) :
+    IO (Array (Task (Except IO.Error Unit))) :=
+  (Array.range n).mapM fun w => IO.asTask (prio := .dedicated) do
     repeat
       let next ← queue.modifyGet fun
         | [] => (none, [])
         | x :: r => (some x, r)
       match next with
       | some it =>
-        let t0 ← IO.monoNanosNow
+        let ta ← IO.monoNanosNow
+        started.modify (·.push (it, w, ta - t0))
         let r := cellWork r it.est it.gap it.cell it.st
         discard <| forceIO (fun (x, _) => decide (x.lo ≤ x.hi)) r
-        let t1 ← IO.monoNanosNow
-        results.modify (·.push { item := it, ns := t1 - t0, val := r.1, sample := r.2 })
+        let tb ← IO.monoNanosNow
+        results.modify (·.push { item := it, ns := tb - ta, val := r.1, sample := r.2, worker := w,
+                                 start := ta - t0 })
       | none =>
         if ← stop.get then break
         IO.sleep 5
@@ -664,11 +683,15 @@ def samplesPath (p : System.FilePath) : System.FilePath :=
   p.withFileName ("samples-" ++ ((n.dropPrefix? "facts-").map (·.toString)).getD n)
 
 /-- Opens the samples log of the facts log `log` and writes its first lines: what it is (with the
-store's semantics, partition and rate) and the columns (`LeafSample.headerLines`). -/
-def openSamples (log : Store.Log) (r : LeafSample.Rate) : IO (System.FilePath × IO.FS.Handle) := do
+store's semantics, partition and rate, and the file system's clock at the monotonic time `t0`,
+from which its `start_ns` columns count) and the columns (`LeafSample.headerLines`). -/
+def openSamples (log : Store.Log) (t0 : Nat) (r : LeafSample.Rate) :
+    IO (System.FilePath × IO.FS.Handle) := do
   let p := samplesPath log.path
   let h ← IO.FS.Handle.mk p .writeNew
-  h.putStr (String.join (([s!"# u2-deepen leaf samples, semantics {log.store.sem} partition {log.store.part.id} host {log.host} pid {log.pid}, rate {r.text} kept leaves per CPU-second: a sample of each valued cell's leaves with a positive width"] ++
+  let fs ← Store.fsNowMs log.store.dir
+  let lag := (← IO.monoNanosNow) - t0
+  h.putStr (String.join (([s!"# u2-deepen leaf samples, semantics {log.store.sem} partition {log.store.part.id} host {log.host} pid {log.pid}, rate {r.text} kept leaves per CPU-second: a sample of each valued cell's leaves with a positive width; start_ns 0 is the file-system time {fs} ms minus {lag} ns"] ++
     LeafSample.headerLines).map (· ++ "\n")))
   h.flush
   return (p, h)
@@ -801,16 +824,18 @@ def deepen (cfg : Config) : IO Report := do
   let budget := threads.toFloat * cfg.batchMs.toFloat * 1e6
   let unknown := budget / (4 * threads).toFloat
   s.withLog fun log => do
-    let slog ← cfg.sampleRate.mapM (openSamples log)
+    let t0ns ← IO.monoNanosNow
+    let slog ← cfg.sampleRate.mapM (openSamples log t0ns)
     if let some (p, _) := slog then
       say s!"leaf samples (untrusted), about {(cfg.sampleRate.map (·.text)).getD ""} leaves kept per CPU-second, each with a probability proportional to its width: {p}"
     let queue ← IO.mkRef ([] : List Item)
     let results ← IO.mkRef (#[] : Array Done)
+    let started ← IO.mkRef (#[] : Array Started)
     let stop ← IO.mkRef false
     let held ← IO.mkRef ({} : Std.HashSet String)
     -- Set on an interrupt: the workers are left to the end of the process, not waited for.
     let abandon ← IO.mkRef false
-    let workers ← startWorkers threads cfg.sampleRate queue results stop
+    let workers ← startWorkers threads cfg.sampleRate t0ns queue started results stop
     let beat ← startHeldBeat held cfg.cl stop
     try
       let mut sampled := 0
@@ -845,6 +870,14 @@ def deepen (cfg : Config) : IO Report := do
           break
         -- Store what the workers computed, and release its claims.
         let res ← results.modifyGet fun r => (r, #[])
+        -- After the results: every cell among them started before it was pushed, so its start
+        -- line comes before its cell line.
+        let sts ← started.modifyGet fun r => (r, #[])
+        if let some (_, h) := slog then
+          unless sts.isEmpty do
+            h.putStr (String.join (sts.toList.map fun (it, w, t) =>
+              LeafSample.startLine it.cell.key it.d w t it.est.toUInt64.toNat ++ "\n"))
+            h.flush
         if !res.isEmpty then
           let fs := res.map fun r => factOf r.item.cell r.item.st r.val cfg.code
           log.append fs.toList
@@ -852,7 +885,7 @@ def deepen (cfg : Config) : IO Report := do
           if let some (_, h) := slog then
             let xs := res.filterMap (·.sample)
             let ls := res.flatMap fun r =>
-              (r.sample.map (·.lines cfg.code r.item.est.toUInt64.toNat r.ns)).getD #[]
+              (r.sample.map (·.lines cfg.code r.item.est.toUInt64.toNat r.ns r.worker r.start)).getD #[]
             h.putStr (String.join (ls.toList.map (· ++ "\n")))
             h.flush
             sampled := sampled + xs.foldl (· + ·.recs.size) 0

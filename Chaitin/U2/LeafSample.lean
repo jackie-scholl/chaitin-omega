@@ -25,8 +25,12 @@ after it, they become the records of `u2-gap` (`Gap.leafOf`), with the data leav
 Each cell valued gives a `cell` line (its settings, `M` and `K`, its leaves with a positive width,
 their width, the kept ones and their width, and the width of all its open text leaves and of all
 its other leaves, which sum to the cell's gap `hi − lo` whatever the rate, and the walk's
-estimated and measured nanoseconds, so the rate kept can be checked) and a `leaf` line per
-kept leaf, with the columns of `u2-gap`'s TSV (`Gap.tsvHeader`). A leaf's keep probability
+estimated and measured nanoseconds, so the rate kept can be checked, then the worker that walked it
+and when it started, the walk's counts of each kind of event and those of each child of the cell:
+see "The cost of a walk" below) and a `leaf` line per kept leaf, with the columns of `u2-gap`'s
+TSV (`Gap.tsvHeader`). The readers of the older columns (`parseCellLine`, `parseCellNs`) read
+them by position, so they read the lines of older logs, which end at the nanoseconds, and those of
+newer ones alike; `parseCellCost` reads the new columns. A leaf's keep probability
 `p = min(1, width · M / 2^K)` follows from its line, so `Σ width / p` over the kept leaves is an
 unbiased (Horvitz–Thompson) estimate of the cell's gap `hi − lo`. Untrusted: diagnostics, not
 facts.
@@ -131,6 +135,85 @@ def keepOf (r : Rate) (estNs : Float) (gap : Option Float) (j : Job) : Nat × Na
     | none => j.weight.toFloat
   dyadicOf (r.toFloat * estNs / 1e9 / W)
 
+/-! ## The cost of a walk
+
+The observer also counts the walk's events by kind (`kindOf`, named by `kindNames`), in a bucket
+per child of the cell (`bucketOf`: the symbol of the text after the cell's path, or `16` for the
+events at the cell's own text), so that a cell's cost can be fitted to its counts
+(`omega u2-cost-fit`) and split among its children. The counts are deterministic: a rerun gives
+the same ones on any machine. -/
+
+/-- The names of the kinds of events, by `kindOf`. -/
+def kindNames : Array String :=
+  #["tnode", "text", "textDead", "prog", "dnode", "halt", "dead", "data", "undec"]
+
+/-- The number of kinds of events. -/
+def nKinds : Nat := 9
+
+/-- The buckets of the counts: the 16 children of the cell, then its own text. -/
+def nBuckets : Nat := 17
+
+/-- The kind of an event: its index in `kindNames`. -/
+def kindOf : Ev → Nat
+  | .tnode .. => 0
+  | .text .. => 1
+  | .textDead .. => 2
+  | .prog .. => 3
+  | .dnode .. => 4
+  | .halt .. => 5
+  | .dead .. => 6
+  | .data .. => 7
+  | .undec .. => 8
+
+/-- Where an event is. -/
+def ctxOf : Ev → Ctx
+  | .tnode c _ | .text c .. | .textDead c _ | .prog c _ | .dnode c _ | .halt c .. | .dead c _
+  | .data c .. | .undec c .. => c
+
+/-- The bucket of an event at the text `rp` (last first) below a cell whose path has `n` symbols:
+the symbol after the cell's path, or `16` for the cell's own text. -/
+def bucketOf (n : Nat) (rp : List Nat) : Nat :=
+  let L := rp.length
+  if n < L then
+    match rp[L - 1 - n]? with
+    | some x => if x < 16 then x else 16
+    | none => 16
+  else 16
+
+/-- The index in the counts of the kind `k` in the bucket `b`. -/
+def countIdx (b k : Nat) : Nat := nKinds * b + k
+
+/-- The counts of each kind over all the buckets of `cs`. -/
+def totalsOf (cs : Array Nat) : Array Nat :=
+  (Array.range nKinds).map fun k =>
+    (List.range nBuckets).foldl (fun a b => a + cs.getD (countIdx b k) 0) 0
+
+/-- The name of a bucket in a `cell` line: the child's hexadecimal digit, or `.` for the cell's
+own text. -/
+def bucketName (b : Nat) : String := if b < 16 then (hexDigit b).toString else "."
+
+/-- The `children` column of a `cell` line: for each bucket with events, its name, `:` and its
+counts of each kind separated by commas, the buckets separated by `;`; `-` for none. -/
+def childrenText (cs : Array Nat) : String :=
+  let parts := (List.range nBuckets).filterMap fun b =>
+    let xs := (List.range nKinds).map fun k => cs.getD (countIdx b k) 0
+    if xs.all (· == 0) then none
+    else some s!"{bucketName b}:{",".intercalate (xs.map toString)}"
+  if parts.isEmpty then "-" else ";".intercalate parts
+
+/-- The buckets of a `children` column (`childrenText`) with their counts of each kind. -/
+def parseChildren (s : String) : Option (List (Nat × Array Nat)) :=
+  if s == "-" then some [] else
+  (s.splitOn ";").mapM fun p => do
+    let [b, xs] := p.splitOn ":" | none
+    let b ← if b == "." then some 16 else
+      match b.toList with
+      | [ch] => hexVal ch
+      | _ => none
+    let xs ← (xs.splitOn ",").mapM String.toNat?
+    guard (xs.length == nKinds)
+    return (b, xs.toArray)
+
 /-! ## The observer -/
 
 /-- The state of the sampler during a walk. -/
@@ -153,16 +236,28 @@ structure St where
   restWidth : Nat := 0
   /-- The events of the kept leaves, in the order of the walk. -/
   kept : Array Ev := #[]
+  /-- The symbols of the cell's path, for `bucketOf`. -/
+  n : Nat := 0
+  /-- The events of each kind in each bucket (`countIdx`). -/
+  counts : Array Nat := Array.replicate (nKinds * nBuckets) 0
 
 /-- The state at the start of the walk of the job `j` of the cell `c` at `st`, for the sampling
 settings `tag` and the keep factor `keep j` (`keepOf`). -/
 def St.init (c : Cell) (st : Settings) (tag : String) (keep : Job → Nat × Nat) (j : Job) : St :=
   let (M, K) := keep j
-  { rng := seedOf c st tag, M, K, cap := 2 ^ K }
+  { rng := seedOf c st tag, M, K, cap := 2 ^ K, n := c.path.length }
 
-/-- The observer: keeps a leaf of width `w > 0` when `w · M ≥ 2^K`, and otherwise when a uniform
-draw below `2^K` is below `w · M`. -/
+/-- The state `s` with one more event `e` in its counts. The array is taken out of the state
+before it is changed, so that it is changed in place. -/
+def St.count (s : St) (e : Ev) : St :=
+  let a := s.counts
+  let s := { s with counts := #[] }
+  { s with counts := a.modify (countIdx (bucketOf s.n (ctxOf e).rpath) (kindOf e)) (· + 1) }
+
+/-- The observer: counts every event (`St.count`), and keeps a leaf of width `w > 0` when
+`w · M ≥ 2^K`, and otherwise when a uniform draw below `2^K` is below `w · M`. -/
 def obs (s : St) (e : Ev) : St :=
+  let s := s.count e
   let w := leafWidth e
   if w = 0 then s
   else
@@ -198,6 +293,8 @@ structure CellSample where
   restWidth : Nat
   /-- The kept leaves, as `u2-gap`'s records, the data leaves diagnosed. -/
   recs : Array Rec
+  /-- The walk's events of each kind in each bucket (`countIdx`). -/
+  counts : Array Nat := #[]
 
 /-- The value of the cell `c` at `st` (`Cell.val`: `sampleCell_fst`) and the sample of its leaves
 for the sampling settings `tag` and the keep factor `keep` of its job (`keepOf`), from one walk;
@@ -207,7 +304,7 @@ def sampleCell (tag : String) (keep : Job → Nat × Nat) (c : Cell) (st : Setti
   let r := c.valWith obs (St.init c st tag keep) st
   (r.1, r.2.map fun s =>
     { cell := c, st, exp := r.1.exp, M := s.M, K := s.K, leaves := s.leaves, width := s.width
-      textWidth := s.textWidth, restWidth := s.restWidth
+      textWidth := s.textWidth, restWidth := s.restWidth, counts := s.counts
       recs := (diagRecs r.1.exp false 0 (s.kept.filterMap leafOf)).1 })
 
 theorem sampleCell_fst (tag : String) (keep : Job → Nat × Nat) (c : Cell) (st : Settings) :
@@ -223,12 +320,28 @@ def CellSample.fields (x : CellSample) (code : String) : String :=
   "\t".intercalate [x.cell.key, toString x.st.R, toString x.st.t, toString x.st.td,
     toString x.st.fuel, code, toString x.exp, toString x.M, toString x.K]
 
-/-- The lines of the sample in the samples log: its `cell` line, ending with the estimated and
-the measured nanoseconds `est` and `ns` of the walk, then a `leaf` line per kept leaf. -/
-def CellSample.lines (x : CellSample) (code : String) (est ns : Nat := 0) : Array String :=
+/-- The lines of the sample in the samples log: its `cell` line, with the estimated and the
+measured nanoseconds `est` and `ns` of the walk, the worker `worker` that walked it from
+`start` (nanoseconds since the samples log was opened), the counts of each kind of event and
+those of each child (`childrenText`), then a `leaf` line per kept leaf. -/
+def CellSample.lines (x : CellSample) (code : String) (est ns : Nat := 0) (worker start : Nat := 0) :
+    Array String :=
   let f := x.fields code
-  #[s!"cell\t{f}\t{x.leaves}\t{x.width}\t{x.recs.size}\t{x.keptWidth}\t{x.textWidth}\t{x.restWidth}\t{est}\t{ns}"] ++
+  let tot := "\t".intercalate ((totalsOf x.counts).toList.map toString)
+  #[s!"cell\t{f}\t{x.leaves}\t{x.width}\t{x.recs.size}\t{x.keptWidth}\t{x.textWidth}\t{x.restWidth}\t{est}\t{ns}\t{worker}\t{start}\t{tot}\t{childrenText x.counts}"] ++
     x.recs.map fun r => s!"leaf\t{f}\t{r.tsv}"
+
+/-- The `start` line of the samples log when the worker `worker` starts to walk the cell `key`
+at the depth `R`, estimated at `est` nanoseconds, `start` nanoseconds after the log was
+opened. -/
+def startLine (key : String) (R worker start est : Nat) : String :=
+  s!"start\t{key}\t{R}\t{worker}\t{start}\t{est}"
+
+/-- What a `start` line gives: the cell's key, the depth, the worker, the start and the
+estimate. -/
+def parseStartLine (l : String) : Option (String × Nat × Nat × Nat × Nat) := do
+  let ["start", key, R, w, t, e] := l.splitOn "\t" | none
+  return (key, ← R.toNat?, ← w.toNat?, ← t.toNat?, ← e.toNat?)
 
 /-- The columns before those of a line's own. -/
 def fieldsHeader : String := "key\tR\tt\ttd\tfuel\tcode\texp\tM\tK"
@@ -236,8 +349,10 @@ def fieldsHeader : String := "key\tR\tt\ttd\tfuel\tcode\texp\tM\tK"
 /-- The first lines of a samples log, after its first: the columns of the two kinds of line. -/
 def headerLines : List String :=
   ["# a leaf of width w (units 2^-exp / potD) is kept, independently of the others, with probability min(1, w * M / 2^K), M and K on its line, set before the walk to keep about rate * estimated CPU seconds of the cell's leaves; potD = " ++ toString potD ++ "; untrusted diagnostics",
-    s!"# cell\t{fieldsHeader}\tleaves\twidth\tkept\tkept_width\ttext_width\trest_width\test_ns\tns",
-    s!"# leaf\t{fieldsHeader}\t{tsvHeader}"]
+    "# n_<kind>: the walk's events of each kind; children: for each child of the cell with events, its hex digit (. for the cell's own text), : and its counts of the kinds in the order of the n_ columns, separated by ;; start_ns: nanoseconds since this log was opened; a start line is written when a worker starts a cell",
+    s!"# cell\t{fieldsHeader}\tleaves\twidth\tkept\tkept_width\ttext_width\trest_width\test_ns\tns\tworker\tstart_ns\t{"\t".intercalate (kindNames.toList.map ("n_" ++ ·))}\tchildren",
+    s!"# leaf\t{fieldsHeader}\t{tsvHeader}",
+    "# start\tkey\tR\tworker\tstart_ns\test_ns"]
 
 /-- What a `cell` line of a samples log gives of the cell's gap: the cell's key, its settings, and
 the width of its open text leaves and of its other leaves; `none` for another line, or a `cell`
@@ -257,5 +372,37 @@ def parseCellNs (l : String) : Option (String × Nat × Nat) := do
   let some ns := (ws[17]?).bind (·.toNat?) | none
   guard (ns != 0)
   return (key, ← R.toNat?, ns)
+
+/-- What a `cell` line with the columns of the walk's cost gives. -/
+structure CellCost where
+  /-- The cell's key. -/
+  key : String
+  /-- The depth. -/
+  R : Nat
+  /-- The estimated nanoseconds. -/
+  est : Nat
+  /-- The measured nanoseconds. -/
+  ns : Nat
+  /-- The worker that walked it. -/
+  worker : Nat
+  /-- When it started, in nanoseconds since the samples log was opened. -/
+  start : Nat
+  /-- The events of each kind (`kindNames`). -/
+  totals : Array Nat
+  /-- The events of each kind in each bucket with events (`bucketOf`). -/
+  children : List (Nat × Array Nat)
+  deriving Repr, BEq
+
+/-- What a `cell` line gives of the walk's cost (`CellCost`); `none` for another line, or a
+`cell` line written before these columns. -/
+def parseCellCost (l : String) : Option CellCost := do
+  let ws := l.splitOn "\t"
+  let ["cell", key, R] := ws.take 3 | none
+  let est :: ns :: worker :: start :: rest := ws.drop 16 | none
+  guard (rest.length == nKinds + 1)
+  let totals ← (rest.take nKinds).mapM String.toNat?
+  let children ← parseChildren (rest.getD nKinds "")
+  return { key, R := ← R.toNat?, est := ← est.toNat?, ns := ← ns.toNat?, worker := ← worker.toNat?
+           start := ← start.toNat?, totals := totals.toArray, children }
 
 end Chaitin.U2.LeafSample
