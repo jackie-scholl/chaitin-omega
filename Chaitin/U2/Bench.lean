@@ -2,6 +2,7 @@ module
 
 public import Chaitin.U2.Compare
 public import Chaitin.U2.Deepen
+public import Chaitin.U2.Sched
 
 /-!
 # `omega u2-bench` and `omega u2-compare-units`: bounded units of a deepening round
@@ -17,9 +18,9 @@ draws `N` units of the round's CPU time at depth `R`:
 
 * Each live cell of the store's frontier (its cells refined by its splits, `Refined.live`) whose
   facts do not pin its mass exactly (`View.exact`: `u2-deepen` deepens those no further) gets an
-  estimated time at `R` (`estNs`), from the `cell` lines of the store's samples logs
-  (`readAllTimings`): its time measured at `R` if there is one, or else its deepest time scaled by
-  a growth per 4 bits (`fitGrowth`: the median over the cells measured at two depths of the growth
+  estimated time at `R` (`Sched.estNs`), from the `cell` lines of the store's samples logs
+  (`Sched.readAllTimings`): its time measured at `R` if there is one, or else its deepest time scaled by
+  a growth per 4 bits (`Sched.fitGrowth`: the median over the cells measured at two depths of the growth
   between their two deepest, `defaultGrowth` when no cell has two). A cell with no time of its own
   takes its share (`Refined.lineage`) of the estimate of the nearest split cell above it with one,
   and one with neither gets the median estimate of the others.
@@ -64,61 +65,7 @@ Untrusted: the times are wall-clock times on a loaded machine and nothing here i
 namespace Chaitin.U2.Bench
 
 open Chaitin.Cli Chaitin.U2.Estimate Chaitin.U2.Run Chaitin.U2.Compare Chaitin.U2.Deepen
-
-/-! ### Estimated times -/
-
-/-- The measured times of the cells, by key: the depths and nanoseconds, by depth. -/
-abbrev Timings := Std.HashMap String (Array (Nat × Nat))
-
-/-- The timings `m` with the time `ns` of the cell `k` at the depth `R`, which replaces the one it
-had at `R`. -/
-def Timings.add (m : Timings) (k : String) (R ns : Nat) : Timings :=
-  m.insert k (((m.getD k #[]).filter (·.1 != R)).push (R, ns) |>.qsort (·.1 < ·.1))
-
-/-- The times of the `cell` lines (`LeafSample.parseCellNs`) of the samples logs in the directory
-`dir`, the logs read in the order of their names. -/
-def readAllTimings (dir : System.FilePath) : IO Timings := do
-  let mut m : Timings := {}
-  for e in (← dir.readDir).qsort (·.fileName < ·.fileName) do
-    unless e.fileName.startsWith "samples-" && e.fileName.endsWith ".log" do continue
-    let h ← IO.FS.Handle.mk e.path .read
-    repeat
-      let l ← h.getLine
-      if l.isEmpty then break
-      if let some (k, R, ns) := LeafSample.parseCellNs ((l.splitOn "\n").headD "") then
-        m := m.add k R ns
-  return m
-
-/-- The growth of a cell's time per 4 bits when no cell is measured at two depths. -/
-def defaultGrowth : Float := 3.8
-
-/-- The growth per 4 bits of the time of a cell measured at the depths and nanoseconds `ts` (by
-depth), between its two deepest, if both took at least a millisecond. -/
-def cellGrowth (ts : Array (Nat × Nat)) : Option Float := do
-  guard (ts.size ≥ 2)
-  let (ra, na) := ts[ts.size - 2]!
-  let (rb, nb) := ts[ts.size - 1]!
-  guard (ra < rb && na ≥ 1000000 && nb ≥ 1000000)
-  return Float.exp ((nb.toFloat.log - na.toFloat.log) * 4 / (rb - ra).toFloat)
-
-/-- The median of `xs` (the upper one of an even number), `none` when it is empty. -/
-def median (xs : Array Float) : Option Float :=
-  if xs.isEmpty then none else some (xs.qsort (· < ·))[xs.size / 2]!
-
-/-- The growth per 4 bits of the timings `m`: the median of `cellGrowth`, and the number of cells
-it is the median of. -/
-def fitGrowth (m : Timings) : Option Float × Nat :=
-  let gs := m.fold (fun acc _ ts => match cellGrowth ts with
-    | some g => acc.push g
-    | none => acc) #[]
-  (median gs, gs.size)
-
-/-- The estimated nanoseconds at the depth `R` of a cell measured at `ts` (by depth): its time at
-`R`, or else its deepest time scaled by `g` per 4 bits; `none` with no time. -/
-def estNs (g : Float) (R : Nat) (ts : Array (Nat × Nat)) : Option Float :=
-  match ts.find? (·.1 == R) with
-  | some (_, ns) => some ns.toFloat
-  | none => ts.back?.map fun (r, ns) => ns.toFloat * Float.pow g ((R.toFloat - r.toFloat) / 4)
+  Chaitin.U2.Sched
 
 /-! ### Sampling -/
 

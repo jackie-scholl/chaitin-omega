@@ -10,7 +10,7 @@ the data do not need and on one that is `0` on every row, and `R²` is `1` on an
 
 namespace Chaitin.U2.CostFitTests
 
-open Chaitin.U2.CostFit Chaitin.U2.LeafSample
+open Chaitin.U2.CostFit Chaitin.U2.LeafSample Chaitin.U2.Sched
 
 /-- Rows of three terms, the last `0` everywhere. -/
 def xs : Array (Array Float) :=

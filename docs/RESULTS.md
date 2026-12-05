@@ -339,7 +339,7 @@ in use by a run, and kept. It only lists them, unless given `--delete yes`.
 ### Deepening a fixed partition
 
 `omega u2-deepen [--from 60] [--to none] [--step 4] [--seconds S] [--batches N] [--store DIR]
-[--threads 0] [--fuel 1000] [--sample-rate 0.5]` deepens the cells of one fixed partition, the
+[--threads 0] [--fuel 1000] [--sample-rate 0.5] [--unit-seconds 20]` deepens the cells of one fixed partition, the
 frontier of `u2-run <R0>` for `R0` the depth `--from` (`u2Partition fuel R0 R0 0 32`, `Chaitin/U2/Cells.lean`),
 at the depths `R0`, `R0 + 4`, … up to `--to`, or until it is stopped, and prints a line after
 every batch of cells: the precision `-log2(hi − lo)` of its bounds on `Ω_U2` and its change since the
@@ -369,16 +369,31 @@ further. Each line starts with the time since the start and a word (`start`, `ro
 `interrupted`, `end`). The round is the shallowest depth that a cell still has to reach; a `batch`
 line gives how many of the open cells (those not pinned exactly) have reached it, the share of the
 gap still in the cells below it, the share of the gap in open text leaves (below), and the batch's
-cells and CPU time. The cells at each depth are printed when a round starts and at the end, with
+units, their CPU time and that of the largest. The cells at each depth are printed when a round starts and at the end, with
 the precision at the start and at the end. `--seconds S` or `--batches N` finish the batches
 claimed and exit with 3. SIGINT, SIGTERM or SIGHUP stop it at once: it releases the claims it
-holds, keeps the facts it stored, drops the cells being computed, and exits with 128 plus the
+holds, stores the units already valued, drops only the units being computed, and exits with 128 plus the
 signal's number (130 for Ctrl-C); a second signal exits at once. A rerun resumes. When the output
 goes through `tee`, `tee -i` keeps Ctrl-C from stopping `tee` before the last lines. Several processes, on one machine or on several that share the directory, can deepen one
 store: each claims a cell at a depth before computing it, as `u2-run` claims slices, so that no
 cell is computed twice at a depth. A store created with another `--from` or `--fuel` is refused.
 From 60 to 80 it ends at the bounds of the run at depth 80 above, with the bounds of every depth
 on the way.
+
+A unit of work is a live cell valued at its next depth. The cost of a cell grows about 15 times per
+8 bits, and the cells of one depth range over four orders of magnitude, so `--unit-seconds B` (a
+decimal; `none` turns it off) keeps each unit at about `B` CPU seconds or less: before it claims
+a batch, `u2-deepen` predicts each candidate's time at its next depth, and splits a cell predicted
+over `B` (as `u2-store-split` does, below, so that every process sees it) into the cells below
+it, which are valued at that depth instead; valuing a cell as its children takes about its time. The
+prediction is the cell's time at its deepest depth, or its share of that of the nearest split cell
+above it, grown by the median growth per 4 bits of the cells measured at two depths
+(`Chaitin/U2/Sched.lean`). A cell's time is shared among its children by its walk's counts of
+events per child, weighted by the fit of `omega u2-cost-fit` (`Chaitin/U2/CostFit.lean`), or evenly without counts. A child
+still predicted over `B` is split in turn, but at most two levels below a measured cell, so that a
+misprediction cannot make the frontier explode; a cell measured over `3 · B` is split before its
+next depth. A run from 60 to 76 with `--unit-seconds 0.2` splits hundreds of cells and ends at the
+bounds of the run without splits, which `u2-seal` proves on its refined partition.
 
 The walk that values a cell also samples its leaves with a positive width, those that `u2-gap`
 reports: each leaf of width `w` is kept on its own with the probability `min(1, w · M / 2^K)`,
@@ -428,7 +443,9 @@ cells cover a changed frontier is used while one whose cells do not is refused;
 `ChaitinTest/U2/DeepenSplit.lean`, that the refined cells are the frontier of all the splits, also of
 splits deeper than the partition's depth, that a split cell's facts stay in use while a run reads
 the splits that another process writes, and that the seal is `Partition.coverValueAt` of the refined
-partition.
+partition; `ChaitinTest/U2/Sched.lean`, the plan of splits on fixed predictions and shares, and that
+a run told that three cells took long splits each of them and their children, two levels deep, and
+ends near the bounds of a run without splits, inside those that the seal proves.
 
 ## Chunked certificates
 
