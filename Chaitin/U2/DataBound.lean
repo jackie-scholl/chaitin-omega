@@ -727,15 +727,51 @@ def DGraph.reachGo (e preds : Array Nat) (E : Nat) :
       let j := stack.getD (stack.size - 1) 0
       reachGo e preds E f (e.getD j 0) (e.getD (j + 1) E) mark stack.pop
 
-/-- The nodes that can reach `%` or an unknown node (untrusted: `hiOk` checks the result). The
+/-- The nodes that can reach `%` or an unknown node, by a depth-first search over the
+predecessors (untrusted: `hiOk` checks the result), the same nodes as `DGraph.reach`. The
 predecessors of all nodes are in one array, those of `j` from `e[j]` on. -/
-def DGraph.reach (G : DGraph) : Array Bool :=
+def DGraph.reachDfs (G : DGraph) : Array Bool :=
   let N := G.nodes.size
   let e := sumsGo (N - 1) 1 (G.countGo N N 0 (Array.replicate N 0))
   let E := e.getD (N - 1) 0
   let (e, preds) := G.placeGo N N 0 e (Array.replicate E 0)
   let (mark, stack) := G.seedGo N N 0 (Array.replicate N false) (Array.emptyWithCapacity N)
   reachGo e preds E (N + E + 2) 0 0 mark stack
+
+/-- Whether a node of this kind is `%` or has a successor marked in `m` or past its end. -/
+def GKind.hits (m : Array Bool) : GKind → Bool
+  | .halt => true
+  | .read i j => m.getD i true || m.getD j true
+  | .choice js _ => js.any (m.getD · true)
+
+/-- Mark the unmarked nodes `i - 1, …, 0`, in this order, that `GKind.hits` the marks so far,
+also telling whether one was marked (or `ch` held). -/
+def DGraph.markSweep (G : DGraph) : Nat → Array Bool → Bool → Array Bool × Bool
+  | 0, m, ch => (m, ch)
+  | i + 1, m, ch =>
+    if !m.getD i true && (G.kinds.getD i .halt).hits m then G.markSweep i (m.set! i true) true
+    else G.markSweep i m ch
+
+/-- At most `n` sweeps of `markSweep`, stopping after one that marks nothing. -/
+def DGraph.markIter (G : DGraph) : Nat → Array Bool → Array Bool
+  | 0, m => m
+  | n + 1, m =>
+    match G.markSweep G.nodes.size m false with
+    | (m, true) => G.markIter n m
+    | (m, false) => m
+
+/-- The nodes that can reach `%` or an unknown node (untrusted: `hiOk` checks the result):
+sweeps from the last node down that mark a node with a marked successor, until one marks nothing.
+A sweep marks at least one more node or is the last, so `N + 1` sweeps of `N` nodes reach the
+fixed point, the nodes that `DGraph.reachDfs` marks (`ChaitinTest/U2/Basic.lean` checks that they
+agree). In breadth-first order most edges go up, so a sweep follows a path down to its first edge
+that goes down, and there are few sweeps. -/
+def DGraph.reach (G : DGraph) : Array Bool :=
+  G.markIter (G.nodes.size + 1) (Array.replicate G.nodes.size false)
+
+/-- The nodes that can reach `%` or an unknown node: `DGraph.reachDfs` where `dfs`, else
+`DGraph.reach`. -/
+def DGraph.reachWith (G : DGraph) (dfs : Bool) : Array Bool := if dfs then G.reachDfs else G.reach
 
 /-- The super-solution check: `hi ≥ potD` at `%`, `≥` each successor at a choice, and
 `2 · hi ≥` the sum of the two successors at a read, with unknown nodes at `potD`. -/
@@ -837,6 +873,10 @@ structure DBParams where
   relBudget : Nat := deadBudget
   /-- `DGraph.relHi` only for programs of at most this many bits of text (`0`: any). -/
   relBits : Nat := 0
+  /-- Whether the upper bound finds the nodes that can reach `%` by `DGraph.reachDfs` instead of
+  `DGraph.reach`: the same nodes, by the older search, kept to measure the two
+  (`DGraph.reachWith`). -/
+  dfsReach : Bool := false
   deriving Repr
 
 /-- The parameters the explorers use unless told otherwise: the cap and budget of `deadFrom`. -/
@@ -862,7 +902,7 @@ def DGraph.relHi (G : DGraph) (P : Program) (prm : DBParams) (lo hi : Array Nat)
     let z := G.relScan P prm.cap prm.relBudget prm.relTests lo hi
     if z.any id then
       let G' := G.kill z
-      let hi0 := G'.reach.map fun b => if b then potD else 0
+      let hi0 := (G'.reachWith prm.dfsReach).map fun b => if b then potD else 0
       let hi' := G'.hiIter prm.hiRounds hi0
       if G'.hiOk hi' then hi' else hi
     else hi
@@ -896,7 +936,7 @@ def BTable.findC (tb : BTable) (pc : Nat) (regs : Array Nat) : Option (Nat × Na
 /-- The upper bound of the table: `hiIter` from `reach`, checked by `hiOk` (empty if it fails),
 then `DGraph.relHi`. -/
 def DGraph.hiTab (G : DGraph) (P : Program) (prm : DBParams) (lo : Array Nat) : Array Nat :=
-  let hi0 := G.reach.map fun b => if b then potD else 0
+  let hi0 := (G.reachWith prm.dfsReach).map fun b => if b then potD else 0
   let hi := G.hiIter prm.hiRounds hi0
   G.relHi P prm lo (if G.hiOk hi then hi else #[])
 
