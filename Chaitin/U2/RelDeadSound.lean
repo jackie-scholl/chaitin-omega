@@ -256,7 +256,11 @@ theorem AConf.unify_eq (a : AConf) (r s : Nat) :
     List.forIn_pure_yield_eq_foldl, ← apply_ite ForInStep.yield, bind_pure_comp, map_pure]
   have hsz : [:a.regs.size].size = a.regs.size := by simp [Std.Legacy.Range.size]
   rw [hsz]
-  rfl
+  congr 2
+  refine congrArg (List.foldl · a.rel _) ?_
+  funext rel j
+  simp only [AConf.unifyIn, AConf.unifyE, List.foldl_cons, List.foldl_nil]
+  split_ifs <;> rfl
 
 /-- `unify` records only differences that hold when `x_r = x_s`. -/
 theorem AConf.Rel.unify {a : AConf} {c : Config} (h : a.Rel c) {r s : Nat}

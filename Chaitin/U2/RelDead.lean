@@ -35,7 +35,64 @@ structure AConf where
   regs : Array DVal
   /-- The known differences between registers, `n × n` row by row. -/
   rel : Array (Option Int)
-  deriving DecidableEq, Hashable, Repr
+  deriving DecidableEq, Repr
+
+/-- Equality of abstract values, inlined where it is called. -/
+@[inline] def DVal.eqF : DVal → DVal → Bool
+  | .exact a, .exact b => a == b
+  | .ge a, .ge b => a == b
+  | _, _ => false
+
+/-- Equality of known differences, inlined where it is called. -/
+@[inline] def relEq : Option Int → Option Int → Bool
+  | none, none => true
+  | some a, some b => a == b
+  | _, _ => false
+
+/-- Equality of abstract configurations, with the comparisons of the values and of the
+differences inlined in one loop each (`AConf.beq_iff`); the derived `DecidableEq` calls a
+function for each. The searches of `aDeadWith` and `aDeadD` test it. -/
+def AConf.beq (a b : AConf) : Bool :=
+  a.pc == b.pc && a.regs.isEqv b.regs DVal.eqF && a.rel.isEqv b.rel relEq
+
+instance : BEq AConf := ⟨AConf.beq⟩
+
+theorem DVal.eqF_eq : DVal.eqF = fun x y => x == y := by
+  funext x y
+  cases x <;> cases y <;> simp only [DVal.eqF] <;> rw [Bool.eq_iff_iff] <;> simp
+
+theorem relEq_eq : relEq = fun x y => x == y := by
+  funext x y
+  cases x <;> cases y <;> simp [relEq]
+
+theorem AConf.beq_iff {a b : AConf} : a.beq b = true ↔ a = b := by
+  obtain ⟨p, r, d⟩ := a
+  obtain ⟨p', r', d'⟩ := b
+  simp only [AConf.beq, DVal.eqF_eq, relEq_eq, Bool.and_eq_true, beq_iff_eq, AConf.mk.injEq]
+  rw [show (r.isEqv r' fun x y => x == y) = (r == r') from rfl,
+    show (d.isEqv d' fun x y => x == y) = (d == d') from rfl]
+  simp [and_assoc]
+
+instance : LawfulBEq AConf where
+  eq_of_beq h := AConf.beq_iff.mp h
+  rfl := AConf.beq_iff.mpr rfl
+
+/-- The code of an abstract value for a hash. -/
+@[inline] def DVal.code64 : DVal → UInt64
+  | .exact n => n.toUInt64 <<< 1
+  | .ge n => (n.toUInt64 <<< 1) ||| 1
+
+/-- The code of a known difference for a hash: `0` if unknown. -/
+@[inline] def relCode : Option Int → UInt64
+  | none => 0
+  | some k => (k.toInt64.toUInt64 <<< 1) ||| 1
+
+/-- A hash of the label, the values and the differences, in one loop over each array with the
+codes inlined (the derived instance calls the instances of `DVal`, `Option` and `Int` for each
+entry). -/
+instance : Hashable AConf where
+  hash a := a.rel.foldl (init := a.regs.foldl (init := a.pc.toUInt64) fun h v => mixHash h v.code64)
+    fun h e => mixHash h (relCode e)
 
 /-- The abstract value of register `r` (exactly `0` if out of range). -/
 def AConf.get (a : AConf) (r : Nat) : DVal := a.regs.getD r (.exact 0)
@@ -59,8 +116,9 @@ def capDiff (T : Nat) (e : Option Int) : Option Int :=
   | none => none
 
 /-- Give register `r` the value `v`, with `row j` the known differences `x_j - x_r` after the
-assignment. Differences between exact values are filled in. -/
-def AConf.assign (T : Nat) (a : AConf) (r : Nat) (v : DVal) (row : Nat → Option Int) :
+assignment. Differences between exact values are filled in. Inlined, so that each call in `asucc`
+runs the loop with its own `row` in place, not as a closure. -/
+@[inline] def AConf.assign (T : Nat) (a : AConf) (r : Nat) (v : DVal) (row : Nat → Option Int) :
     AConf := Id.run do
   let n := a.regs.size
   let v := v.norm T
@@ -84,9 +142,10 @@ def AConf.unify (a : AConf) (r s : Nat) : AConf := Id.run do
     let e := match a.d r j with
       | some k => some k
       | none => a.d s j
-    for i in [r, s] do
-      if i ≠ j then
-        rel := (rel.setIfInBounds (i * n + j) e).setIfInBounds (j * n + i) (e.map (- ·))
+    if r ≠ j then
+      rel := (rel.setIfInBounds (r * n + j) e).setIfInBounds (j * n + r) (e.map (- ·))
+    if s ≠ j then
+      rel := (rel.setIfInBounds (s * n + j) e).setIfInBounds (j * n + s) (e.map (- ·))
   return { a with rel := rel }
 
 /-- The configurations at every label that an abstract `R3` value allows. -/
