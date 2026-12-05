@@ -138,11 +138,11 @@ run_cmd withTemp fun root => do
     fun a b => gapOf (v.val a) > gapOf (v.val b)
   let picked := (open_.toList.take 8)
   -- What cannot be split is refused, and then nothing is written.
-  let whole := P.cells.find? fun c => match c.state with
-    | some s => s.finish.isSome
+  let whole := P.cells.find? fun c => match c.state.bind (·.finish) with
+    | some (Q, d) => !dataSplits Q d
     | none => false
   let bad := [("zz", "is not a cell's key"), (Cell.key ⟨P.splits[1]!⟩, "is not a live cell"),
-    (((whole.map Cell.key).getD "-"), "is a whole program")]
+    (((whole.map Cell.key).getD "-"), "do not all read past")]
   for (k, why) in bad do
     let e ← errorOf (splitStore root [picked[0]!.key, k] fast)
     unless has e why && has e "nothing was split" do

@@ -3,7 +3,8 @@ import Chaitin.U2.Deepen
 /-!
 Tests of the scheduler of `u2-deepen` (`Chaitin.U2.Sched`, `Chaitin.U2.Deepen`): the plan of splits
 on fixed predictions and shares, the shares of a cell's time by the counts of its walk per child,
-the rule that decides a split, the cells below a split cell as `Refined.build` makes them, a
+the rule that decides a split, the cells below a split cell as `Refined.build` makes them (past a
+finished program too, by its data), a
 prediction through the lineage of a split cell, and, on stores in temporary directories with the 432
 cells of `u2Partition 1000 32 32 0 32`, a run with a unit budget so small that it splits: the
 frontier grows, the bounds tighten after every batch and end near those of a run without splits,
@@ -81,14 +82,37 @@ def ones : Array Float := Array.replicate nKinds 1
 
 def P : Partition := u2Partition 1000 32 32 0 Run.autoShare
 
-/-- A cell of `P` that can be split at 40. -/
-def c0 : Cell := (P.cells.find? fun c => !(splitKids 40 c).isEmpty).getD ⟨[]⟩
+/-- The program and data of a cell past a finished program. -/
+def finished (c : Cell) : Option (Program × List Bool) := c.state.bind (·.finish)
+
+/-- A cell of `P` with open text that can be split at 40. -/
+def c0 : Cell := (P.cells.find? fun c => (finished c).isNone && !(splitKids 40 c).isEmpty).getD ⟨[]⟩
+
+/-- A cell of `P` at a finished program whose data can be split at 40 (`dataSplits`). -/
+def c1 : Cell := (P.cells.find? fun c => (finished c).isSome && !(splitKids 40 c).isEmpty).getD ⟨[]⟩
 
 #guard !(splitKids 40 c0).isEmpty
 #guard match Refined.build P #[c0.key] with
   | .ok r => r.children[c0.path]? == some (splitKids 40 c0) &&
       splitKids (4 * c0.path.length + 7) c0 == []
   | .error _ => false
+
+-- A finished program's cell splits into its 16 data extensions, as `Refined.build` makes them, and
+-- so does a data child in turn; one whose data `dataSplits` refuses has none. A split given twice
+-- is kept once.
+#guard (finished c1).isSome && (splitKids 40 c1).map (·.path) == (List.range 16).map (c1.path ++ [·])
+#guard match Refined.build P #[c1.key] with
+  | .ok r => r.children[c1.path]? == some (splitKids 40 c1)
+  | .error _ => false
+#guard match splitKids 40 c1 with
+  | k :: _ => match Refined.build P #[c1.key, k.key, c1.key] with
+    | .ok r => r.extra == [c1.path, k.path] && r.children[k.path]? == some (splitKids 40 k) &&
+        (splitKids 40 k).length == 16
+    | .error _ => false
+  | [] => false
+#guard P.cells.any fun c => match finished c with
+  | some (Q, d) => !dataSplits Q d && splitKids 40 c == []
+  | none => false
 
 -- A child's prediction: its share of its split cell's time, grown by 4 per 4 bits, one level below.
 #guard match Refined.build P #[c0.key] with

@@ -385,7 +385,7 @@ A unit of work is a live cell valued at its next depth. The cost of a cell grows
 decimal; `none` turns it off) keeps each unit at about `B` CPU seconds or less: before it claims
 a batch, `u2-deepen` predicts each candidate's time at its next depth, and splits a cell predicted
 over `B` (as `u2-store-split` does, below, so that every process sees it) into the cells below
-it, which are valued at that depth instead; valuing a cell as its children takes about its time. The
+it (past a whole program, its 16 data extensions, when `dataSplits` allows it), which are valued at that depth instead; valuing a cell as its children takes about its time. The
 prediction is the cell's time at its deepest depth, or its share of that of the nearest split cell
 above it, grown by the median growth per 4 bits of the cells measured at two depths
 (`Chaitin/U2/Sched.lean`). A cell's time is shared among its children by its walk's counts of
@@ -422,9 +422,12 @@ intersect, which would mean an unsound producer), rewrite the logs of finished p
 and drop the facts of one code key.
 
 `omega u2-store-split KEYS [--store DIR]` refines a store's partition: each of the comma-separated
-keys must be a live cell of its frontier whose text is not a whole program, and it is replaced by
-the cells below it, one symbol longer (but those the text check kills, which the frontier leaves out
-too), which `u2-deepen` values from the next depth after the cell's deepest fact on. The splits go
+keys must be a live cell of its frontier, and it is replaced by the cells below it, one symbol longer
+(but those the text check kills, which the frontier leaves out too), which `u2-deepen` values from
+the next depth after the cell's deepest fact on. A cell of a whole program is split into its 16 data
+extensions by 4 bits, one hexadecimal symbol of the key each, so one program's data walk is cut
+into cells too; that needs runs showing that no word of fewer than 4 more data bits halts
+(`dataSplits`), so that the extensions carry the cell's whole mass. The splits go
 to files of their own in the store, which every process reads, also while it runs; the partition and
 its identity stay, and a store without splits is read as before. The facts of a split cell stay in
 use: its value is the intersection of its facts and of the sum of the values of the cells below it,
