@@ -4,6 +4,7 @@ public import Chaitin.U2.Estimate
 public import Chaitin.U2.Cells
 public import Chaitin.U2.EqClose
 public import Chaitin.U2.SureHalt
+public import Chaitin.U2.DeadOld
 
 /-!
 # `omega u2-compare`: two job values on one random sample
@@ -62,6 +63,8 @@ structure Variant where
   rcap : Nat := Chaitin.U2.deadCap
   /-- `aDead`'s node budget. -/
   rbudget : Nat := Chaitin.U2.deadBudget
+  /-- Whether the relational dead check runs by its earlier code (`Chaitin.U2.Old.aDeadWith`). -/
+  oldRel : Bool := false
   /-- Whether the text check runs. -/
   text : Bool := true
   /-- The text check's cap on abstract values. -/
@@ -118,7 +121,9 @@ def variants : List (String × String × (Variant → Variant)) := [
   ("scclo", "dataBound's lower bound settles every graph by components (DGraph.loIterScc), not by one sweep where loAtW reads only nodes above (the same values)",
     fun c => { c with db.loAlg := 1 }),
   ("nosettle", "dataBound's lower bound runs Tarjan's search on every node of a graph that one sweep does not settle (DGraph.loIterScc), without first settling the nodes that read only settled nodes above them (DGraph.settleGo; the same values)",
-    fun c => { c with db.loAlg := 2 })]
+    fun c => { c with db.loAlg := 2 }),
+  ("oldrel", "the relational dead check aDead by its earlier code, Old.aDeadWith: derived hash and equality, assign through a closure (the same values)",
+    fun c => { c with oldRel := true })]
 
 /-- The knobs `key=value`. -/
 def knobs : List (String × String × (Variant → Nat → Variant)) := [
@@ -178,11 +183,13 @@ def parseVariant (s : String) : Except String Variant := do
 /-- The settings of `c`, in one line. -/
 def Variant.show (c : Variant) : String :=
   let onOff (b : Bool) (s : String) := if b then s else "off"
-  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} then {deadRetryCap} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}{if c.db.relTests > 0 then s!", aDeadD at up to {c.db.relTests} nodes where hi - lo ≥ potD / 2^{c.db.relGate}, budget {c.db.relBudget}{if c.relSlack > 0 then s!" where the text leaves {c.relSlack} bits" else ""}" else ""}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}{if c.eq.full then s!", with qOfN above E / 2^{c.eq.fullMin} budget {c.eq.fullBudget} sweeps {c.eq.fullRounds}" else ""}" else "off"}, potential {if c.potLook > 0 then s!"eqPot over {c.potLook} symbols" else "u2Pot"}{match c.sure with | some k => s!", sureCheck within 2^{k} where the text leaves {c.sgate} bits" | none => ""}{if c.exit then ", open text scaled by exitOf" else ""}{if c.db.dfsReach then ", reach by reachDfs" else ""}{if c.db.loAlg == 1 then ", lo by loIterScc" else if c.db.loAlg == 2 then ", lo without settleGo" else ""}"
+  s!"t {(c.t.map toString).getD "R"} td {c.td} fuel {c.fuel}, dead check {onOff c.dead s!"cap {c.dcap} then {deadRetryCap} budget {c.dbudget}{if c.rel then s!", then aDead cap {c.rcap} budget {c.rbudget}" else ""}"}, text check {onOff c.text s!"cap {c.tcap} budget {c.tbudget}"}, dataBound {onOff c.data s!"cap {c.db.cap} budget {c.db.budget} sweeps {c.db.loRounds}/{c.db.hiRounds}{if c.db.relTests > 0 then s!", aDeadD at up to {c.db.relTests} nodes where hi - lo ≥ potD / 2^{c.db.relGate}, budget {c.db.relBudget}{if c.relSlack > 0 then s!" where the text leaves {c.relSlack} bits" else ""}" else ""}"}, open-text lower bound {onOff c.low "on"}, sharing {onOff c.share "on"}, lower bound inside = {if c.eq.depth > 0 then s!"over {c.eq.depth} symbols at leaves above E / 2^{c.eq.min}{if c.eq.full then s!", with qOfN above E / 2^{c.eq.fullMin} budget {c.eq.fullBudget} sweeps {c.eq.fullRounds}" else ""}" else "off"}, potential {if c.potLook > 0 then s!"eqPot over {c.potLook} symbols" else "u2Pot"}{match c.sure with | some k => s!", sureCheck within 2^{k} where the text leaves {c.sgate} bits" | none => ""}{if c.exit then ", open text scaled by exitOf" else ""}{if c.db.dfsReach then ", reach by reachDfs" else ""}{if c.db.loAlg == 1 then ", lo by loIterScc" else if c.db.loAlg == 2 then ", lo without settleGo" else ""}{if c.oldRel then ", aDead by Old.aDeadWith" else ""}"
 
 /-- The dead check of `c`: `deadWith` with its knobs. -/
 def Variant.deadCheck (c : Variant) : DeadCheck :=
-  if c.dead then deadWith c.dcap c.dbudget c.rel c.rcap c.rbudget
+  if c.dead then
+    if c.oldRel then Old.deadWith c.dcap c.dbudget c.rel c.rcap c.rbudget
+    else deadWith c.dcap c.dbudget c.rel c.rcap c.rbudget
   else fun _ _ _ => false
 
 /-- The text check of `c`. -/

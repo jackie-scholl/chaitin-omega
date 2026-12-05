@@ -25,24 +25,84 @@ run from the start ever halts.
 
 namespace Chaitin.U2
 
+/-- The code of a known difference in `AConf.rel`: `0` if it is unknown, `2k + 1` for `k`
+(`relDec` reads it back), so that the array holds small integers rather than an object for each
+known difference, which every copy of the array would count and free. -/
+@[inline] def relEnc : Option Int → Int
+  | none => 0
+  | some k => 2 * k + 1
+
+/-- The known difference of a code of `relEnc`. -/
+@[inline] def relDec (x : Int) : Option Int := if x = 0 then none else some ((x - 1) / 2)
+
+/-- The known difference at the index `k` of an array of codes (unknown out of range). -/
+@[inline] def relGet (rel : Array Int) (k : Nat) : Option Int := relDec (rel.getD k 0)
+
+/-- Record the difference `e` at the index `k` of an array of codes (no change out of range). -/
+@[inline] def relSet (rel : Array Int) (k : Nat) (e : Option Int) : Array Int :=
+  rel.setIfInBounds k (relEnc e)
+
 /-- An abstract configuration, with values (`DVal`) capped at a cap `T`, as in `deadFrom`.
-`rel[i * n + j]`, when known, is the exact difference `x_j - x_i` of the registers `i` and `j`,
-with `|d| ≤ T`. -/
+`relGet rel (i * n + j)`, when known, is the exact difference `x_j - x_i` of the registers `i`
+and `j`, with `|d| ≤ T`. -/
 structure AConf where
   /-- The label of the next instruction. -/
   pc : Nat
   /-- The abstract register values. -/
   regs : Array DVal
-  /-- The known differences between registers, `n × n` row by row. -/
-  rel : Array (Option Int)
-  deriving DecidableEq, Hashable, Repr
+  /-- The codes (`relEnc`) of the known differences between registers, `n × n` row by row. -/
+  rel : Array Int
+  deriving DecidableEq, Repr
+
+/-- Equality of abstract values, inlined where it is called. -/
+@[inline] def DVal.eqF : DVal → DVal → Bool
+  | .exact a, .exact b => a == b
+  | .ge a, .ge b => a == b
+  | _, _ => false
+
+/-- Equality of abstract configurations, with the comparison of the values inlined in its loop
+(`AConf.beq_iff`); the derived `DecidableEq` calls a function for each. The searches of
+`aDeadWith` and `aDeadD` test it. -/
+def AConf.beq (a b : AConf) : Bool :=
+  a.pc == b.pc && a.regs.isEqv b.regs DVal.eqF && a.rel == b.rel
+
+instance : BEq AConf := ⟨AConf.beq⟩
+
+theorem DVal.eqF_eq : DVal.eqF = fun x y => x == y := by
+  funext x y
+  cases x <;> cases y <;> simp only [DVal.eqF] <;> rw [Bool.eq_iff_iff] <;> simp
+
+theorem AConf.beq_iff {a b : AConf} : a.beq b = true ↔ a = b := by
+  obtain ⟨p, r, d⟩ := a
+  obtain ⟨p', r', d'⟩ := b
+  simp only [AConf.beq, DVal.eqF_eq, Bool.and_eq_true, beq_iff_eq, AConf.mk.injEq]
+  rw [show (r.isEqv r' fun x y => x == y) = (r == r') from rfl]
+  simp [and_assoc]
+
+instance : LawfulBEq AConf where
+  eq_of_beq h := AConf.beq_iff.mp h
+  rfl := AConf.beq_iff.mpr rfl
+
+/-- The code of an abstract value for a hash. -/
+@[inline] def DVal.code64 : DVal → UInt64
+  | .exact n => n.toUInt64 <<< 1
+  | .ge n => (n.toUInt64 <<< 1) ||| 1
+
+/-- A hash of the label, the values and the codes of the differences, in one loop over each
+array with the codes inlined (a derived instance calls the instances of `DVal` and `Int` for
+each entry). The codes of the differences, the most entries, are combined by a multiplication
+each (as FNV-1a does with bytes), and mixed once at the end. -/
+instance : Hashable AConf where
+  hash a :=
+    let h := a.regs.foldl (init := a.pc.toUInt64) fun h v => mixHash h v.code64
+    mixHash (a.rel.foldl (init := h) fun h e => (h ^^^ e.toInt64.toUInt64) * 0x100000001b3) 0
 
 /-- The abstract value of register `r` (exactly `0` if out of range). -/
-def AConf.get (a : AConf) (r : Nat) : DVal := a.regs.getD r (.exact 0)
+@[inline] def AConf.get (a : AConf) (r : Nat) : DVal := a.regs.getD r (.exact 0)
 
 /-- The known difference `x_j - x_i`. -/
-def AConf.d (a : AConf) (i j : Nat) : Option Int :=
-  if i = j then some 0 else (a.rel.getD (i * a.regs.size + j) none)
+@[inline] def AConf.d (a : AConf) (i j : Nat) : Option Int :=
+  if i = j then some 0 else relGet a.rel (i * a.regs.size + j)
 
 /-- The abstract value of an operand, a constant widened to the cap `T`. -/
 def AConf.val (T : Nat) (a : AConf) : Arg → DVal
@@ -50,17 +110,18 @@ def AConf.val (T : Nat) (a : AConf) : Arg → DVal
   | .const k => (DVal.exact k).norm T
 
 /-- Move to the next instruction. -/
-def AConf.adv (a : AConf) : AConf := { a with pc := a.pc + 1 }
+@[inline] def AConf.adv (a : AConf) : AConf := { a with pc := a.pc + 1 }
 
 /-- Forget a difference larger than the cap `T`. -/
-def capDiff (T : Nat) (e : Option Int) : Option Int :=
+@[inline] def capDiff (T : Nat) (e : Option Int) : Option Int :=
   match e with
   | some k => if k.natAbs ≤ T then some k else none
   | none => none
 
 /-- Give register `r` the value `v`, with `row j` the known differences `x_j - x_r` after the
-assignment. Differences between exact values are filled in. -/
-def AConf.assign (T : Nat) (a : AConf) (r : Nat) (v : DVal) (row : Nat → Option Int) :
+assignment. Differences between exact values are filled in. Inlined, so that each call in `asucc`
+runs the loop with its own `row` in place, not as a closure. -/
+@[inline] def AConf.assign (T : Nat) (a : AConf) (r : Nat) (v : DVal) (row : Nat → Option Int) :
     AConf := Id.run do
   let n := a.regs.size
   let v := v.norm T
@@ -73,7 +134,7 @@ def AConf.assign (T : Nat) (a : AConf) (r : Nat) (v : DVal) (row : Nat → Optio
         | none, .exact p, .exact q => some ((q : Int) - p)
         | none, _, _ => none
       let e := capDiff T e
-      rel := (rel.setIfInBounds (r * n + j) e).setIfInBounds (j * n + r) (e.map (- ·))
+      rel := relSet (relSet rel (r * n + j) e) (j * n + r) (e.map (- ·))
   return { a with regs := regs, rel := rel }
 
 /-- The known facts when `x_r = x_s`: both get the differences either one has. -/
@@ -84,9 +145,10 @@ def AConf.unify (a : AConf) (r s : Nat) : AConf := Id.run do
     let e := match a.d r j with
       | some k => some k
       | none => a.d s j
-    for i in [r, s] do
-      if i ≠ j then
-        rel := (rel.setIfInBounds (i * n + j) e).setIfInBounds (j * n + i) (e.map (- ·))
+    if r ≠ j then
+      rel := relSet (relSet rel (r * n + j) e) (j * n + r) (e.map (- ·))
+    if s ≠ j then
+      rel := relSet (relSet rel (s * n + j) e) (j * n + s) (e.map (- ·))
   return { a with rel := rel }
 
 /-- The configurations at every label that an abstract `R3` value allows. -/
@@ -171,7 +233,7 @@ def AConf.ofConcrete (T pc : Nat) (regs : Array Nat) : AConf :=
   let n := regs.size
   ⟨pc, regs.map fun v => (DVal.exact v).norm T,
     (Array.range (n * n)).map fun k =>
-      capDiff T (some ((regs.getD (k % n) 0 : Int) - regs.getD (k / n) 0))⟩
+      relEnc (capDiff T (some ((regs.getD (k % n) 0 : Int) - regs.getD (k / n) 0)))⟩
 
 /-- No run from `(pc, regs)` halts, for any data (`Chaitin.U2.aDeadWith_sound`): every register
 `P` names is in `regs`, and the configurations reachable under `asucc T` close within `budget`
@@ -190,9 +252,9 @@ within the cap `T`. -/
 def AConf.ofD (T : Nat) (a : DConf) : AConf :=
   let n := a.regs.size
   ⟨a.pc, a.regs, (Array.range (n * n)).map fun k =>
-    match a.get (k / n), a.get (k % n) with
-    | .exact p, .exact q => capDiff T (some ((q : Int) - p))
-    | _, _ => none⟩
+    relEnc (match a.get (k / n), a.get (k % n) with
+      | .exact p, .exact q => capDiff T (some ((q : Int) - p))
+      | _, _ => none)⟩
 
 /-- `aDeadWith` from an abstract configuration of `deadFrom`: no run from a configuration that
 `a` describes halts, for any data (`Chaitin.U2.aDeadD_sound`). -/
