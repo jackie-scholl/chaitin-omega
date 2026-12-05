@@ -15,12 +15,14 @@ its 16 children (its key and one more hex digit), which take about the same time
 **`u2-bench R [--store DIR] [--units N] [--seed S] [--target S] [--threads T] [--run 1] [--save FILE]`**
 draws `N` units of the round's CPU time at depth `R`:
 
-* Each live cell of the store whose facts do not pin its mass exactly (`View.exact`: `u2-deepen`
-  deepens those no further) gets an estimated time at `R` (`estNs`), from the `cell` lines of the
-  store's samples logs (`readAllTimings`): its time measured at `R` if there is one, or else its
-  deepest time scaled by a growth per 4 bits (`fitGrowth`: the median over the cells measured at
-  two depths of the growth between their two deepest, `defaultGrowth` when no cell has two). A cell
-  with no time gets the median estimate of the others.
+* Each live cell of the store's frontier (its cells refined by its splits, `Refined.live`) whose
+  facts do not pin its mass exactly (`View.exact`: `u2-deepen` deepens those no further) gets an
+  estimated time at `R` (`estNs`), from the `cell` lines of the store's samples logs
+  (`readAllTimings`): its time measured at `R` if there is one, or else its deepest time scaled by
+  a growth per 4 bits (`fitGrowth`: the median over the cells measured at two depths of the growth
+  between their two deepest, `defaultGrowth` when no cell has two). A cell with no time of its own
+  takes its share (`Refined.lineage`) of the estimate of the nearest split cell above it with one,
+  and one with neither gets the median estimate of the others.
 * Systematic sampling with probability proportional to size (`ppsDraws`): the positions
   `(s + i) / N` of the total estimate, `i < N`, for a start `s` in `[0, 1)` drawn from `--seed`,
   each fall in one cell, at some position within it.
@@ -286,19 +288,22 @@ def parseUnits (s : String) : Except String (Nat × Float × Array BenchUnit) :=
 
 /-! ### `u2-bench` -/
 
-/-- The live cells of the store under `root` that are not exact, and the number of exact ones left
-out, from its partition and its facts, read without writing anything. -/
-def openCells (root : System.FilePath) : IO (System.FilePath × List Cell × Nat) := do
+/-- The live cells of the store under `root`'s frontier (its cells refined by its splits,
+`refineStore`) that are not exact, the refined partition and the number of exact ones left out,
+from its partition, its splits and its facts, read without writing anything. -/
+def openCells (root : System.FilePath) : IO (System.FilePath × List Cell × Refined × Nat) := do
   let dir := root / storeKey
   let some q ← Store.readPartition dir
     | throw (IO.userError s!"there is no store at {dir}")
   let (_, P, _) ← IO.ofExcept (cellsOf q |>.mapError IO.userError)
   let s : Store.Store :=
-    { dir, sem := storeKey, part := q, keys := Std.HashSet.ofList q.cells.toList, cl := {} }
+    { dir, sem := storeKey, part := q, keys := Std.HashSet.ofList q.cells.toList,
+      known := ← IO.mkRef {}, cl := {} }
+  let r ← refineStore s P
   let v ← View.refresh {} s false
-  let live := P.live
+  let live := r.live
   let cells := live.filter (!v.exact ·)
-  return (dir, cells, live.length - cells.length)
+  return (dir, cells, r, live.length - cells.length)
 
 /-- The gap `hi − lo` of a cell's value in units of `2^{-R}`. -/
 def gapAt (R : Nat) (v : CellVal) : Float := Float.scaleB (gapOf v) R
@@ -346,11 +351,12 @@ def bench (R : Nat) (store : String) (n seed target threads run : Nat) (save loa
     return exitUsage
   let tStart ← IO.monoMsNow
   IO.println s!"u2-bench depth {R}, {n} units of at most about {target} s, seed {seed} (untrusted: timings and estimates)"
-  let (dir, cells, exact) ← openCells store
+  let (dir, cells, ref, exact) ← openCells store
   let tm ← readAllTimings dir
   let (gf, ng) := fitGrowth tm
   let g := gf.getD defaultGrowth
-  let est0 := cells.toArray.map fun c => estNs g R (tm.getD c.key #[])
+  let est0 := cells.toArray.map fun c => (ref.lineage c).findSome? fun (a, w) =>
+    (estNs g R (tm.getD a.key #[])).map (w * ·)
   let known := est0.filterMap id
   let fill := (median known).getD 1e9
   let ests := est0.map (·.getD fill)

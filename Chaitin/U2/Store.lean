@@ -58,6 +58,16 @@ apart by the claim `compact.claim`. `Store.purge` drops the facts of one code ke
 found unsound): it records the code in a file `purged-<hash>.txt`, which loading and compaction
 obey, so that the facts that live processes still append from that code are ignored too, and then
 compacts.
+
+**Splits.** The partition can be refined after it is written: each file `splits-<host>-<pid>-<start>.txt`
+(written once, through a temporary file and a rename, so never seen half written) names the
+partition and lists keys of cells to split (`Store.addSplits`); `Store.readSplits` reads the keys
+of every such file, in name order, each once. So processes add splits without locks, and the
+partition file and its identity stay as they were: a store with no splits files is read as before.
+What a split means, and which new keys the refined cells have, is up to the reader of the
+partition's keys (`Chaitin.U2.Deepen`), which adds those keys to the open store
+(`Store.addKnown`), so that facts of them are appended and loaded. Compaction leaves the splits
+files alone.
 -/
 
 @[expose] public section
@@ -308,6 +318,9 @@ structure Store where
   part : Partition
   /-- The keys of its partition's cells. -/
   keys : Std.HashSet String
+  /-- The keys of facts of it beyond its partition's cells: those of the cells that its splits
+  refine (`Store.addKnown`). -/
+  known : IO.Ref (Std.HashSet String)
   /-- The timing of its claims. -/
   cl : Claims
 
@@ -339,7 +352,8 @@ def openStore (root : System.FilePath := defaultStore) (part : Option Partition)
     if let some p := part then
       unless p.id == q.id do
         throw (IO.userError s!"the store {dir} has the partition {q.describe}, not {p.describe}; a store keeps one partition: use another root")
-    return { dir, sem, part := q, keys := Std.HashSet.ofList q.cells.toList, cl }
+    return { dir, sem, part := q, keys := Std.HashSet.ofList q.cells.toList, known := ← IO.mkRef {},
+             cl }
   let claim := claimPath (partitionPath dir)
   let mut told := false
   repeat
@@ -459,6 +473,68 @@ def Store.purgedCodes (s : Store) : IO (Std.HashSet String) := do
       out := out.insert (c.dropSuffix "\n").toString
   return out
 
+/-- Whether facts of the key `k` are of the store `s`, whose keys beyond its partition's cells are
+`known` (`Store.known`): the top part's, a cell's of the partition, or one of `known`. -/
+def Store.knows (s : Store) (known : Std.HashSet String) (k : String) : Bool :=
+  k == topKey || s.keys.contains k || known.contains k
+
+/-- Adds the keys `ks` to the keys of facts of the store beyond its partition's cells. -/
+def Store.addKnown (s : Store) (ks : List String) : IO Unit :=
+  s.known.modify fun h => ks.foldl (·.insert ·) h
+
+/-! ### Splits -/
+
+/-- The key line of a splits file. -/
+def splitsKey : String := "u2 store splits"
+
+/-- The text of a splits file of the store `s` after its key line: its partition, then the keys
+`keys`, one per line. -/
+def Store.splitsText (s : Store) (keys : List String) : String :=
+  s!"partition {s.part.id}\n" ++ String.join (keys.map fun k => s!"split {k}\n")
+
+/-- The keys of the text `body` that `Store.splitsText` wrote for the partition `id`, if it is
+of that partition and each key can be a cell's (`wordOk`, not starting with `@`). -/
+def parseSplits (id body : String) : Option (List String) := do
+  let p :: ls := (body.splitOn "\n").dropLast | none
+  guard (p == s!"partition {id}")
+  ls.mapM fun l => do
+    let k ← (l.dropPrefix? "split ").map (·.toString)
+    guard (wordOk k && !k.startsWith "@")
+    return k
+
+/-- The splits files of the store, by name. -/
+def Store.splitFiles (s : Store) : IO (Array System.FilePath) := do
+  let es ← s.dir.readDir
+  let ls := es.filter fun e => e.fileName.startsWith "splits-" && e.fileName.endsWith ".txt"
+  return (ls.map (·.path)).qsort (·.toString < ·.toString)
+
+/-- The split keys of the store: those of its splits files in name order, each once. A file that
+does not check, or of another partition, is an error, since it is written through a rename. -/
+def Store.readSplits (s : Store) : IO (Array String) := do
+  let mut out := #[]
+  let mut seen : Std.HashSet String := {}
+  for p in ← s.splitFiles do
+    let some b ← readKeyed p splitsKey false
+      | throw (IO.userError s!"the splits file {p} is damaged (its check line does not match)")
+    let some ks := parseSplits s.part.id b
+      | throw (IO.userError s!"the splits file {p} is not of the partition {s.part.describe}")
+    for k in ks do
+      unless seen.contains k do
+        seen := seen.insert k
+        out := out.push k
+  return out
+
+/-- Adds the split keys `keys` to the store: a new splits file of this process, written through a
+temporary file and a rename. A key with a blank or starting with `@` is an error, and then
+nothing is written. -/
+def Store.addSplits (s : Store) (keys : List String) : IO System.FilePath := do
+  for k in keys do
+    unless wordOk k && !k.startsWith "@" do
+      throw (IO.userError s!"the split key {repr k} is empty, has a blank or starts with @")
+  let p := s.dir / s!"splits-{← hostName}-{(← IO.Process.getPID).toNat}-{← IO.monoNanosNow}.txt"
+  writeKeyed p splitsKey (s.splitsText keys)
+  return p
+
 /-- A log open for appending, with its live file's beat. -/
 structure Log where
   /-- The store. -/
@@ -506,9 +582,10 @@ flushes it. A fact of a key outside the partition, with a blank in its code, or 
 an error, and then nothing is written. -/
 def Log.append (l : Log) (fs : List Fact) : IO Unit := do
   let time := (l.wall0 + ((← IO.monoMsNow) - l.mono0)) / 1000
+  let known ← l.store.known.get
   let mut text := ""
   for f in fs do
-    unless f.key == topKey || l.store.keys.contains f.key do
+    unless l.store.knows known f.key do
       throw (IO.userError s!"the fact {f.body} is of a key outside the partition")
     unless wordOk f.code do throw (IO.userError s!"the fact {f.body} has a bad code key")
     if ltScaled f.hi f.exp f.lo f.exp then
@@ -579,7 +656,8 @@ facts do not intersect is reported as an error (unless `quiet`) and left out of 
 lines are reported when `warn`. -/
 def Store.load (s : Store) (warn : Bool := true) (quiet : Bool := false) : IO Loaded := do
   let (facts, out) ← s.readLogs (← s.logs) warn
-  let known := facts.filter fun f => f.key == topKey || s.keys.contains f.key
+  let ks ← s.known.get
+  let known := facts.filter fun f => s.knows ks f.key
   let mut out := { out with unknown := facts.size - known.size, facts := known.size }
   if warn && out.unknown > 0 then
     IO.eprintln s!"warning: {out.unknown} facts of {s.dir} are of keys outside its partition; ignoring them"
