@@ -12,6 +12,7 @@ public import Chaitin.U2.Deepen
 public import Chaitin.U2.AsmCmd
 public import Chaitin.U2.DbgCmd
 public import Chaitin.U2.TableProfile
+public import Chaitin.U2.Bench
 
 /-!
 # The commands of `omega`
@@ -42,6 +43,6 @@ open Chaitin.Cli
 def all : List Command :=
   Cli.commands ++ Gap.commands ++ Estimate.commands ++ HaltFrac.commands ++ Compare.commands ++
     Study.commands ++ Sample.commands ++ Deepen.commands ++ AsmCmd.commands ++ DbgCmd.commands ++
-    TableProfile.commands
+    TableProfile.commands ++ Bench.commands
 
 end Chaitin.U2.Commands
