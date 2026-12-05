@@ -389,6 +389,22 @@ def rndGraph (seed n : Nat) : DGraph := Id.run do
   let G := rndGraph 256 20
   (G.loSweepW (fun _ => potD) 20 (G.loIterS (fun _ => potD) 200 (Array.replicate 20 0)) false).2
 
+/- The sweeps of `DGraph.reach` mark the nodes that the search of `DGraph.reachDfs` marks: on the
+graphs above, on 300 pseudo-random graphs, and with the nodes of the cycle `2 ↔ 4` killed. -/
+def reachAgree (G : DGraph) : Bool := G.reach == G.reachDfs
+
+#guard reachAgree (graphOf (prog u2!"!a=a,0,b%") #[0, 0])
+#guard reachAgree (graphOf (prog u2!"&a,111!b=b,0,a!b=b,1,c&d,110=d,d,d%") #[0, 0, 0, 0])
+#guard reachAgree (graphOf (prog u2!"=a,a,a%") #[0])
+#guard (List.range 300).all fun s => reachAgree (rndGraph s (4 + s % 40))
+#guard
+  let G : DGraph := ⟨Array.ofFn (n := 8) fun i => { pc := i, regs := #[] },
+    #[.read 3 1, .choice [2, 0] false, .read 3 4, .halt, .read 2 8, .choice [5, 3] false,
+      .read 5 0, .choice [3] true]⟩
+  let G' := G.kill #[false, false, true, false, true]
+  reachAgree G && reachAgree G' &&
+    G'.reach == #[true, true, false, true, false, true, true, true]
+
 /- The data walk below `!a=a,0,b%` with no data: the run reads past the data at once, at
 label 0 with `a = b = 0`, where the table is built. With no bits left it adds the bounds above;
 with one bit left they are exact up to rounding (`lo + 1 = hi`), so it stops and adds twice the
