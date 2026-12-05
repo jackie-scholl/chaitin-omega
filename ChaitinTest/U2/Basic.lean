@@ -407,6 +407,14 @@ def fwdGraph (seed n : Nat) : DGraph :=
   G.loFwd && G.loIter 200 v0 == G.loIter 200 v0 true &&
     G.loIter 200 v0 == G.loIterS (fun _ => potD) 200 v0
 #guard !(rndGraph 1 20).loFwd
+
+/- `sortSeg` sorts the entries from `k` on, by insertion up to 32 of them, else by `qsort`. -/
+#guard sortSeg #[5, 3, 9, 1, 4] 1 3 == #[5, 1, 3, 9, 4]
+#guard sortSeg #[2, 1] 0 2 == #[1, 2]
+#guard
+  let a := (List.range 40).toArray.map fun i => (i * 7919) % 40
+  sortSeg (#[99] ++ a) 1 40 == #[99] ++ (List.range 40).toArray &&
+    sortSeg (#[99] ++ a.extract 0 30) 1 30 == #[99] ++ (a.extract 0 30).qsort (· < ·)
 #guard (graphOf (prog u2!"!a%") #[0]).loFwd
 
 /- The sweeps of `DGraph.reach` mark the nodes that the search of `DGraph.reachDfs` marks: on the

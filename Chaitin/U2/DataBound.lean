@@ -456,7 +456,7 @@ theorem DGraph.minAt_eq (v : Array Nat) : ∀ js, minAt v js = minL (js.map (v.g
 
 /-- The Bellman operator at node `i`, rounding down, with unknown nodes at `0` and the value
 `w i` at a `%` node `i`. -/
-def DGraph.loAtW (G : DGraph) (w : Nat → Nat) (v : Array Nat) (i : Nat) : Nat :=
+@[inline] def DGraph.loAtW (G : DGraph) (w : Nat → Nat) (v : Array Nat) (i : Nat) : Nat :=
   match G.kinds[i]? with
   | some .halt => w i
   | some (.read j0 j1) => (v.getD j0 0 + v.getD j1 0) / 2
@@ -533,6 +533,23 @@ def closeGo (st : Array Nat) (B : Nat) : Nat → Nat → Array Nat → Array Nat
   | 0, _, nl => nl
   | m + 1, k, nl => closeGo st B m (k + 1) (nl.set! (2 * st.getD k 0) B)
 
+/-- Insert the entry at `j` into the sorted entries `st[k], …, st[j - 1]`, swapping it down. -/
+def insertDown (k : Nat) : Nat → Array Nat → Array Nat
+  | 0, st => st
+  | j + 1, st =>
+    if k ≤ j && st.getD (j + 1) 0 < st.getD j 0 then insertDown k j (st.swapIfInBounds j (j + 1))
+    else st
+
+/-- Sort `st[k + i], …, st[k + m - 1]` into the sorted `st[k], …, st[k + i - 1]`. -/
+def insertGo (k m : Nat) : Nat → Nat → Array Nat → Array Nat
+  | 0, _, st => st
+  | f + 1, i, st => if i < m then insertGo k m f (i + 1) (insertDown k (k + i) st) else st
+
+/-- `st` with the `m` entries from `k` on in increasing order: by insertion for up to 32
+entries, else by `Array.qsort`. -/
+def sortSeg (st : Array Nat) (k m : Nat) : Array Nat :=
+  if m ≤ 32 then insertGo k m m 1 st else st.qsort (· < ·) k (k + m - 1)
+
 /-- Pop `m` entries. -/
 def popN : Nat → Array Nat → Array Nat
   | 0, st => st
@@ -586,21 +603,24 @@ def DGraph.sccGo (G : DGraph) (w : Nat → Nat) (n N : Nat) :
           if m == 1 && !(G.kinds.getD u .halt).loSelf u then
             G.sccGo w n N f r cnt nl st.pop cs (v.setIfInBounds u (G.loAtW w v u))
           else
-            let st := st.qsort (· < ·) k (st.size - 1)
+            let st := sortSeg st k m
             let v := G.loBlock w st k m n v
             G.sccGo w n N f r cnt nl (popN m st) cs v
         else G.sccGo w n N f r cnt nl st cs v
+
+/-- The fuel of `sccGo`, a constant so that compiled code does not make the number at each call. -/
+@[noinline] def sccFuel : Nat := 2 ^ 62
 
 /-- The lower bound: `loIterS`, by strongly connected components (`sccGo`), each settled after
 the ones it reads, so that a node outside a cycle is updated once and a cycle is swept alone, in
 the order of the sweeps. Each step is an update by `loAtW`, which is
 all that its soundness uses (`Chaitin.U2.loInv_iterW`). Started from `0`, where every component
 settles within `n` passes and `loIterS` within `n` sweeps, both reach the least fixed point of
-the updates, and so the same values. The fuel `2 ^ 62` is more than the `2 N + 1` steps and one
+the updates, and so the same values. The fuel `sccFuel = 2 ^ 62` is more than the `2 N + 1` steps and one
 per edge that the search takes. -/
 def DGraph.loIterScc (G : DGraph) (w : Nat → Nat) (n : Nat) (v : Array Nat) : Array Nat :=
   let N := G.nodes.size
-  G.sccGo w n N (2 ^ 62) 0 1 (Array.replicate (2 * N) 0) (Array.emptyWithCapacity N)
+  G.sccGo w n N sccFuel 0 1 (Array.replicate (2 * N) 0) (Array.emptyWithCapacity N)
     (Array.emptyWithCapacity (3 * N)) v
 
 /-- Whether every node that `loAtW` reads at node `i` of this kind is above `i`. -/
