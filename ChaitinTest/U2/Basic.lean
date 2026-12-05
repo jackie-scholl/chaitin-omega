@@ -389,6 +389,46 @@ def rndGraph (seed n : Nat) : DGraph := Id.run do
   let G := rndGraph 256 20
   (G.loSweepW (fun _ => potD) 20 (G.loIterS (fun _ => potD) 200 (Array.replicate 20 0)) false).2
 
+/-- `rndGraph` with every successor above its node (up to `n`, the unknown node), where
+`loAtW` reads only nodes above (`DGraph.loFwd`). -/
+def fwdGraph (seed n : Nat) : DGraph :=
+  let G := rndGraph seed n
+  let up (i j : Nat) : Nat := i + 1 + j % (n - i)
+  ⟨G.nodes, G.kinds.mapIdx fun i k => match k with
+    | .read a b => .read (up i a) (up i b)
+    | .choice js f => .choice (js.map (up i)) f
+    | .halt => .halt⟩
+
+/- On these, the one sweep of `DGraph.loIterW` gives what `DGraph.loIterScc` (`scc`) and
+`DGraph.loIterS` give. -/
+#guard (List.range 300).all fun s =>
+  let G := fwdGraph s (4 + s % 20)
+  let v0 := Array.replicate G.nodes.size 0
+  G.loFwd && G.loIter 200 v0 == G.loIter 200 v0 1 &&
+    G.loIter 200 v0 == G.loIterS (fun _ => potD) 200 v0
+#guard !(rndGraph 1 20).loFwd
+
+/- The paths of `DGraph.loIterW` give the same values, whether or not the passes settle: the
+default (`DGraph.settleGo`, then `sccGo`), `sccGo` alone (`1`), and `sccGo` after the check
+for one sweep (`2`), with 200 passes and with 3. -/
+def loPathsAgree (G : DGraph) : Bool :=
+  let v0 := Array.replicate G.nodes.size 0
+  [200, 3].all fun n =>
+    G.loIter n v0 == G.loIter n v0 1 && G.loIter n v0 == G.loIter n v0 2
+
+#guard (List.range 300).all fun s =>
+  loPathsAgree (rndGraph s (4 + s % 40)) && loPathsAgree (fwdGraph s (4 + s % 20))
+#guard loPathsAgree (graphOf (prog u2!"&a,111!b=b,0,a!b=b,1,c&d,110=d,d,d%") #[0, 0, 0, 0])
+
+/- `sortSeg` sorts the entries from `k` on, by insertion up to 32 of them, else by `qsort`. -/
+#guard sortSeg #[5, 3, 9, 1, 4] 1 3 == #[5, 1, 3, 9, 4]
+#guard sortSeg #[2, 1] 0 2 == #[1, 2]
+#guard
+  let a := (List.range 40).toArray.map fun i => (i * 7919) % 40
+  sortSeg (#[99] ++ a) 1 40 == #[99] ++ (List.range 40).toArray &&
+    sortSeg (#[99] ++ a.extract 0 30) 1 30 == #[99] ++ (a.extract 0 30).qsort (· < ·)
+#guard (graphOf (prog u2!"!a%") #[0]).loFwd
+
 /- The sweeps of `DGraph.reach` mark the nodes that the search of `DGraph.reachDfs` marks: on the
 graphs above, on 300 pseudo-random graphs, and with the nodes of the cycle `2 ↔ 4` killed. -/
 def reachAgree (G : DGraph) : Bool := G.reach == G.reachDfs

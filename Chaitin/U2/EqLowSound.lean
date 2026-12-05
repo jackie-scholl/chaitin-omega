@@ -176,7 +176,7 @@ theorem eqQ_qsound (prm : DBParams) (B : List Instr) (i : Instr) :
               exact hG.1
             · cases hg
           · cases hg
-        have hI := loInv_iterW (eqGraph_wok hg r x t) prm.loRounds _ (loInv_init _ G)
+        have hI := loInv_iterW (eqGraph_wok hg r x t) prm.loRounds _ (loInv_init _ G) prm.loAlg
         simp only [eqQ]
         exact hI.2 0 _ _ h0 (DConf.ofConcrete_rel prm.cap 0 _ [])
       · rcases List.mem_cons.mp hj with rfl | hj

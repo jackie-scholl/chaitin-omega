@@ -456,7 +456,7 @@ theorem DGraph.minAt_eq (v : Array Nat) : ∀ js, minAt v js = minL (js.map (v.g
 
 /-- The Bellman operator at node `i`, rounding down, with unknown nodes at `0` and the value
 `w i` at a `%` node `i`. -/
-def DGraph.loAtW (G : DGraph) (w : Nat → Nat) (v : Array Nat) (i : Nat) : Nat :=
+@[inline] def DGraph.loAtW (G : DGraph) (w : Nat → Nat) (v : Array Nat) (i : Nat) : Nat :=
   match G.kinds[i]? with
   | some .halt => w i
   | some (.read j0 j1) => (v.getD j0 0 + v.getD j1 0) / 2
@@ -533,6 +533,23 @@ def closeGo (st : Array Nat) (B : Nat) : Nat → Nat → Array Nat → Array Nat
   | 0, _, nl => nl
   | m + 1, k, nl => closeGo st B m (k + 1) (nl.set! (2 * st.getD k 0) B)
 
+/-- Insert the entry at `j` into the sorted entries `st[k], …, st[j - 1]`, swapping it down. -/
+def insertDown (k : Nat) : Nat → Array Nat → Array Nat
+  | 0, st => st
+  | j + 1, st =>
+    if k ≤ j && st.getD (j + 1) 0 < st.getD j 0 then insertDown k j (st.swapIfInBounds j (j + 1))
+    else st
+
+/-- Sort `st[k + i], …, st[k + m - 1]` into the sorted `st[k], …, st[k + i - 1]`. -/
+def insertGo (k m : Nat) : Nat → Nat → Array Nat → Array Nat
+  | 0, _, st => st
+  | f + 1, i, st => if i < m then insertGo k m f (i + 1) (insertDown k (k + i) st) else st
+
+/-- `st` with the `m` entries from `k` on in increasing order: by insertion for up to 32
+entries, else by `Array.qsort`. -/
+def sortSeg (st : Array Nat) (k m : Nat) : Array Nat :=
+  if m ≤ 32 then insertGo k m m 1 st else st.qsort (· < ·) k (k + m - 1)
+
 /-- Pop `m` entries. -/
 def popN : Nat → Array Nat → Array Nat
   | 0, st => st
@@ -586,25 +603,84 @@ def DGraph.sccGo (G : DGraph) (w : Nat → Nat) (n N : Nat) :
           if m == 1 && !(G.kinds.getD u .halt).loSelf u then
             G.sccGo w n N f r cnt nl st.pop cs (v.setIfInBounds u (G.loAtW w v u))
           else
-            let st := st.qsort (· < ·) k (st.size - 1)
+            let st := sortSeg st k m
             let v := G.loBlock w st k m n v
             G.sccGo w n N f r cnt nl (popN m st) cs v
         else G.sccGo w n N f r cnt nl st cs v
+
+/-- The fuel of `sccGo`, a constant so that compiled code does not make the number at each call. -/
+@[noinline] def sccFuel : Nat := 2 ^ 62
 
 /-- The lower bound: `loIterS`, by strongly connected components (`sccGo`), each settled after
 the ones it reads, so that a node outside a cycle is updated once and a cycle is swept alone, in
 the order of the sweeps. Each step is an update by `loAtW`, which is
 all that its soundness uses (`Chaitin.U2.loInv_iterW`). Started from `0`, where every component
 settles within `n` passes and `loIterS` within `n` sweeps, both reach the least fixed point of
-the updates, and so the same values. The fuel `2 ^ 62` is more than the `2 N + 1` steps and one
+the updates, and so the same values. The fuel `sccFuel = 2 ^ 62` is more than the `2 N + 1` steps and one
 per edge that the search takes. -/
-def DGraph.loIterW (G : DGraph) (w : Nat → Nat) (n : Nat) (v : Array Nat) : Array Nat :=
+def DGraph.loIterScc (G : DGraph) (w : Nat → Nat) (n : Nat) (v : Array Nat) : Array Nat :=
   let N := G.nodes.size
-  G.sccGo w n N (2 ^ 62) 0 1 (Array.replicate (2 * N) 0) (Array.emptyWithCapacity N)
+  G.sccGo w n N sccFuel 0 1 (Array.replicate (2 * N) 0) (Array.emptyWithCapacity N)
     (Array.emptyWithCapacity (3 * N)) v
 
+/-- Whether every node that `loAtW` reads at node `i` of this kind is above `i`. -/
+def GKind.loFwd (i : Nat) : GKind → Bool
+  | .read j0 j1 => i < j0 && i < j1
+  | .choice js false => js.all (i < ·)
+  | _ => true
+
+/-- `GKind.loFwd` at the nodes below `i`. -/
+def DGraph.loFwdBelow (G : DGraph) : Nat → Bool
+  | 0 => true
+  | i + 1 => (G.kinds.getD i .halt).loFwd i && G.loFwdBelow i
+
+/-- Whether `loAtW` at every node reads only nodes above it. -/
+def DGraph.loFwd (G : DGraph) : Bool := G.loFwdBelow G.kinds.size
+
+/-- Whether every node that `loAtW` reads at node `i` of this kind is above `i` and settled:
+unknown (from `N` on) or marked `N + 2` in `nl` (`DGraph.settleGo`). -/
+@[inline] def GKind.loSettled (i N : Nat) (nl : Array Nat) (k : GKind) : Bool :=
+  let ok (j : Nat) : Bool := i < j && (N ≤ j || nl.getD (2 * j) 0 == N + 2)
+  match k with
+  | .read j0 j1 => ok j0 && ok j1
+  | .choice js false => js.all ok
+  | _ => true
+
+/-- From node `i - 1` down, settle each node whose `loAtW` reads only settled nodes above it
+(`GKind.loSettled`): update it once and mark it closed for `sccGo` (`nl[2 i] = N + 2`). Such a
+node is on no cycle, and the nodes it reads are settled before it. -/
+def DGraph.settleGo (G : DGraph) (w : Nat → Nat) (N : Nat) :
+    Nat → Array Nat → Array Nat → Array Nat × Array Nat
+  | 0, nl, v => (nl, v)
+  | i + 1, nl, v =>
+    if (G.kinds.getD i .halt).loSettled i N nl then
+      G.settleGo w N i (nl.set! (2 * i) (N + 2)) (v.setIfInBounds i (G.loAtW w v i))
+    else G.settleGo w N i nl v
+
+/-- `loIterScc` after `settleGo`: the nodes that `settleGo` settles are closed components for
+`sccGo`, which settles the others in an order where each component comes after the ones it
+reads, as `loIterScc` does. A component's values depend only on those of the components it
+reads, so the values are those of `loIterScc`. -/
+def DGraph.loIterSet (G : DGraph) (w : Nat → Nat) (n : Nat) (v : Array Nat) : Array Nat :=
+  let N := G.nodes.size
+  let (nl, v) := G.settleGo w N N (Array.replicate (2 * N) 0) v
+  G.sccGo w n N sccFuel 0 1 nl (Array.emptyWithCapacity N) (Array.emptyWithCapacity (3 * N)) v
+
+/-- The lower bound: where `loAtW` reads only nodes above the one it updates (`loFwd`, as in
+many breadth-first graphs), one sweep `loSweepW` from the last node down, which settles each
+node after the ones it reads; elsewhere `loIterSet`. On such a graph the sweep is a fixed point,
+so it is what `loIterS` gives (`Chaitin.U2.DGraph.loIterW_eq_loIterS`), and what `loIterScc`
+gives, which updates each node once, after the ones it reads. The older paths, kept to measure
+them: `alg = 1`, `loIterScc` alone; `alg = 2`, `loIterScc` where the graph is not `loFwd`. -/
+def DGraph.loIterW (G : DGraph) (w : Nat → Nat) (n : Nat) (v : Array Nat) (alg : Nat := 0) :
+    Array Nat :=
+  if alg != 1 && G.loFwd then (G.loSweepW w G.nodes.size v false).1
+  else if alg == 0 then G.loIterSet w n v
+  else G.loIterScc w n v
+
 /-- `loIterW` with `potD` at every `%`. -/
-def DGraph.loIter (G : DGraph) : Nat → Array Nat → Array Nat := G.loIterW fun _ => potD
+def DGraph.loIter (G : DGraph) (n : Nat) (v : Array Nat) (alg : Nat := 0) : Array Nat :=
+  G.loIterW (fun _ => potD) n v alg
 
 /-! ## The upper bound -/
 
@@ -877,6 +953,10 @@ structure DBParams where
   `DGraph.reach`: the same nodes, by the older search, kept to measure the two
   (`DGraph.reachWith`). -/
   dfsReach : Bool := false
+  /-- The path of the lower bound (`DGraph.loIterW`): `0` the default, `1` the components alone
+  (`DGraph.loIterScc`), `2` the components where one sweep does not do (no `DGraph.settleGo`).
+  The same values, kept to measure the paths. -/
+  loAlg : Nat := 0
   deriving Repr
 
 /-- The parameters the explorers use unless told otherwise: the cap and budget of `deadFrom`. -/
@@ -946,7 +1026,7 @@ def mkTable (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTabl
   let a0 := DConf.ofConcrete prm.cap pc regs
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if G.ok P prm.cap then
-    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.loAlg
     ⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩
   else ⟨prm.cap, #[], #[], #[], #[]⟩
 
@@ -955,7 +1035,7 @@ def mkTableF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTab
   let a0 := DConf.ofConcrete prm.cap pc regs
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if 0 < prm.budget || G.ok P prm.cap then
-    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.loAlg
     ⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩
   else ⟨prm.cap, #[], #[], #[], #[]⟩
 
@@ -985,7 +1065,7 @@ def mkTableX (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTab
   let a0 := DConf.ofConcrete prm.cap pc regs
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if G.ok P prm.cap then
-    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.loAlg
     (⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩, G.closedOk)
   else (⟨prm.cap, #[], #[], #[], #[]⟩, false)
 
@@ -994,7 +1074,7 @@ def mkTableXF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : BTa
   let a0 := DConf.ofConcrete prm.cap pc regs
   let (G, idx) := bBuild P prm.cap prm.budget a0
   if 0 < prm.budget || G.ok P prm.cap then
-    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0)
+    let lo := G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.loAlg
     (⟨prm.cap, idx, G.nodes, lo, G.hiTab P prm lo⟩, G.closedOk)
   else (⟨prm.cap, #[], #[], #[], #[]⟩, false)
 
