@@ -146,6 +146,82 @@ nothing, gives none. -/
   parseCellNs ((x.lines "c" 5 77)[0]!) == some ("12", 36, 77) &&
     (parseCellNs ((x.lines "c" 5 0)[0]!)).isNone && (parseCellNs "leaf\t12\t36").isNone
 
+/- The counts of the walk's events: the text nodes and open text leaves are the tally's text nodes,
+the data nodes its data nodes, the halts its halting leaves when they are all one each, and the
+buckets of the children (and of the cell's own text) add up to the totals. -/
+#guard P.cells.all fun c => match c.job at32, (sampleCell "t" keepDflt c at32).2 with
+  | some j, some x =>
+    let t := at32.jobVal j
+    let n := totalsOf x.counts
+    x.counts.size == nKinds * nBuckets && n[0]! + n[1]! == t.tnodes && n[4]! == t.dnodes &&
+      n == (List.range nKinds).toArray.map (fun k =>
+        (List.range nBuckets).foldl (fun a b => a + x.counts[countIdx b k]!) 0)
+  | _, _ => false
+/- The bucket `16`, the cell's own text, has one event (its expanded node, or the event of a cell
+whose job is a leaf) but in a cell whose text is a whole program; some cells have events in several
+children. -/
+#guard P.cells.all fun c => match (sampleCell "t" keepDflt c at32).2, c.state with
+  | some x, some s =>
+    s.finish.isSome || (List.range nKinds).foldl (fun a k => a + x.counts[countIdx 16 k]!) 0 == 1
+  | _, _ => false
+#guard P.cells.any fun c => match (sampleCell "t" keepDflt c at32).2 with
+  | some x => ((List.range 16).filter fun b =>
+      (List.range nKinds).any fun k => x.counts[countIdx b k]! > 0).length ≥ 2
+  | none => false
+/- The counts of a child of an expanded cell are those of the child valued as a cell of its own:
+the counts split the walk among the children exactly. -/
+#guard P.cells.all fun c => match (sampleCell "t" keepDflt c at36).2 with
+  | some x =>
+    x.counts[countIdx 16 0]! != 1 || (List.range 16).all fun b =>
+      let ys := match (sampleCell "t" keepDflt ⟨c.path ++ [b]⟩ at36).2 with
+        | some y => totalsOf y.counts
+        | none => Array.replicate nKinds 0
+      (List.range nKinds).all fun k => x.counts[countIdx b k]! == ys[k]!
+  | none => false
+#guard P.cells.any fun c => match (sampleCell "t" keepDflt c at36).2 with
+  | some x => x.counts[countIdx 16 0]! == 1
+  | none => false
+#guard bucketOf 2 [7, 3, 1] == 7 && bucketOf 1 [7, 3, 1] == 3 && bucketOf 3 [7, 3, 1] == 16 &&
+  bucketOf 0 [] == 16
+
+/-- The cost that the `cell` line of the test below gives back. -/
+def cost12 : CellCost :=
+  { key := "12", R := 36, est := 5, ns := 77, worker := 3, start := 1234,
+    totals := #[3, 5, 0, 0, 0, 0, 0, 0, 4],
+    children := [(3, #[2, 5, 0, 0, 0, 0, 0, 0, 0]), (10, #[0, 0, 0, 0, 0, 0, 0, 0, 4]),
+      (16, #[1, 0, 0, 0, 0, 0, 0, 0, 0])] }
+
+/- A `cell` line gives back the walk's cost: the worker, the start, the totals and the children,
+and the readers of the older columns read it as before. A line of the columns before the cost
+gives no cost, but its time and widths. -/
+#guard
+  let cs := ((Array.replicate (nKinds * nBuckets) 0).set! (countIdx 3 0) 2 |>.set! (countIdx 3 1) 5
+    |>.set! (countIdx 16 0) 1 |>.set! (countIdx 10 8) 4)
+  let x : CellSample :=
+    { cell := ⟨[1, 2]⟩, st := ⟨36, 36, 0, 1000⟩, exp := 36, M := 1, K := 0, leaves := 0,
+      width := 0, textWidth := 3, restWidth := 4, recs := #[], counts := cs }
+  let l := (x.lines "c" 5 77 3 1234)[0]!
+  let old := "\t".intercalate ((l.splitOn "\t").take 18)
+  parseCellCost l == some cost12 &&
+    parseCellNs l == some ("12", 36, 77) && parseCellLine l == some ("12", ⟨36, 36, 0, 1000⟩, 3, 4) &&
+    (parseCellCost old).isNone && parseCellNs old == some ("12", 36, 77) &&
+    parseCellLine old == some ("12", ⟨36, 36, 0, 1000⟩, 3, 4) &&
+    childrenText cs == "3:2,5,0,0,0,0,0,0,0;a:0,0,0,0,0,0,0,0,4;.:1,0,0,0,0,0,0,0,0"
+/- A sample with no counts (one made without the observer) writes zeros and no children. -/
+#guard
+  let x : CellSample :=
+    { cell := ⟨[]⟩, st := ⟨36, 36, 0, 1000⟩, exp := 36, M := 1, K := 0, leaves := 0,
+      width := 0, textWidth := 0, restWidth := 0, recs := #[] }
+  (parseCellCost ((x.lines "c")[0]!)).map (fun c => (c.key, c.totals, c.children)) ==
+    some ("-", Array.replicate nKinds 0, [])
+#guard ["", "x:1", "3:1,2", "g:1,1,1,1,1,1,1,1,1", "33:1,1,1,1,1,1,1,1,1", "3:1,1,1,1,1,1,1,1,1;"].all
+  (parseChildren · |>.isNone)
+#guard parseChildren "-" == some [] && parseChildren ".:0,0,0,0,0,0,0,0,1" == some [(16, #[0, 0, 0, 0, 0, 0, 0, 0, 1])]
+/- A `start` line gives back its fields; no other line is one. -/
+#guard parseStartLine (startLine "c0d" 64 7 123456 750000000) == some ("c0d", 64, 7, 123456, 750000000) &&
+  (parseStartLine "start\tc0d\t64\t7\t1").isNone && (parseStartLine "cell\tc0d\t64\t7\t1\t2").isNone &&
+  (parseCellCost (startLine "c0d" 64 7 1 2)).isNone && (parseCellNs (startLine "c0d" 64 7 1 2)).isNone
+
 /- The samples log is beside the facts log. -/
 #guard samplesPath ("d" / "facts-h-1-2.log") == "d" / "samples-h-1-2.log"
 
@@ -170,12 +246,28 @@ run_cmd do
     let ls := ((← IO.FS.readFile p).splitOn "\n").filter (· != "")
     let cells := ls.filter (·.startsWith "cell\t")
     let leaves := ls.filter (·.startsWith "leaf\t")
+    let starts := ls.filter (·.startsWith "start\t")
     let cols (h : String) := ((ls.find? (·.startsWith s!"# {h}\t")).getD "").splitOn "\t" |>.length
     unless cells.length == r.computed && leaves.length == r.sampled && r.sampled > 0 &&
         cells.all (fun l => (l.splitOn "\t").length == cols "cell") &&
         leaves.all (fun l => (l.splitOn "\t").length == cols "leaf") &&
-        ls.length == 4 + cells.length + leaves.length do
+        starts.all (fun l => (l.splitOn "\t").length == cols "start") &&
+        ls.length == 1 + headerLines.length + starts.length + cells.length + leaves.length do
       throw (IO.userError s!"the samples log has {cells.length} cells and {leaves.length} leaves")
+    -- Each cell valued has a `start` line before its `cell` line, with the same worker (one of
+    -- the 2) and start, and the counts of its walk.
+    let costs := cells.filterMap parseCellCost
+    let firstStart := ls.zipIdx.foldl (fun (m : Std.HashMap (String × Nat) (Nat × Nat × Nat)) (l, i) =>
+      match parseStartLine l with
+      | some (k, R, w, t, _) => if m.contains (k, R) then m else m.insert (k, R) (w, t, i)
+      | none => m) {}
+    let cellAt := ls.zipIdx.filterMap fun (l, i) => (parseCellCost l).map (·, i)
+    unless costs.length == cells.length && starts.length == cells.length &&
+        cellAt.all (fun (c, i) => c.worker < 2 && c.totals.size == nKinds &&
+          c.totals.foldl (· + ·) 0 > 0 &&
+          (firstStart[(c.key, c.R)]?).any fun (w, t, j) => w == c.worker && t == c.start && j < i) &&
+        (costs.map (·.worker)).any (· == 1) do
+      throw (IO.userError s!"the start lines and the cost columns of the samples log do not match")
     -- `readTimings` gives each cell measured its deepest depth and that walk's nanoseconds.
     let ts ← readTimings (p.parent.getD ".")
     let deepest := cells.foldl (fun (m : Std.HashMap String (Nat × Nat)) l =>
