@@ -481,17 +481,30 @@ theorem loInv_sccGo {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW :
       | exact ih _ _ _ _ _ _ (loInv_setW hW h _)
       | exact ih _ _ _ _ _ _ (loInv_block hW _ _ _ _ _ h)
 
+theorem loInv_settleGo {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w)
+    (N : Nat) : ∀ i nl v, LoInv P G v → LoInv P G (G.settleGo w N i nl v).2
+  | 0, _, _, h => h
+  | i + 1, nl, v, h => by
+    simp only [DGraph.settleGo]
+    split
+    · exact loInv_settleGo hW N i _ _ (loInv_setW hW h i)
+    · exact loInv_settleGo hW N i _ _ h
+
 theorem loInv_iterW {P : Program} {T : Nat} {G : DGraph} {w : Nat → Nat} (hW : G.WOk P T w)
-    (n : Nat) (v : Array Nat) (h : LoInv P G v) (scc : Bool := false) :
-    LoInv P G (G.loIterW w n v scc) := by
-  unfold DGraph.loIterW
+    (n : Nat) (v : Array Nat) (h : LoInv P G v) (alg : Nat := 0) :
+    LoInv P G (G.loIterW w n v alg) := by
+  unfold DGraph.loIterW DGraph.loIterSet
   split
   · exact loInv_sweepW hW _ v false h
-  · exact loInv_sccGo hW n _ _ _ _ _ _ _ v h
+  · split
+    · have hs := loInv_settleGo hW G.nodes.size G.nodes.size (Array.replicate (2 * G.nodes.size) 0)
+        v h
+      exact loInv_sccGo hW n _ _ _ _ _ _ _ _ hs
+    · exact loInv_sccGo hW n _ _ _ _ _ _ _ v h
 
 theorem loInv_iter {P : Program} {T : Nat} {G : DGraph} (hG : G.ok P T = true) (n : Nat)
-    (v : Array Nat) (h : LoInv P G v) (scc : Bool := false) : LoInv P G (G.loIter n v scc) :=
-  loInv_iterW (DGraph.wOk_of_ok hG) n v h scc
+    (v : Array Nat) (h : LoInv P G v) (alg : Nat := 0) : LoInv P G (G.loIter n v alg) :=
+  loInv_iterW (DGraph.wOk_of_ok hG) n v h alg
 
 /-! ## One sweep where `loAtW` reads only nodes above -/
 
@@ -595,7 +608,8 @@ theorem DGraph.loIterS_fix {G : DGraph} {w : Nat → Nat} (v : Array Nat)
 /-- Where `loAtW` reads only nodes above, `loIterW` (one sweep) is `loIterS`. -/
 theorem DGraph.loIterW_eq_loIterS {G : DGraph} {w : Nat → Nat} (hf : G.loFwd = true) (n : Nat)
     (v : Array Nat) : G.loIterW w (n + 1) v = G.loIterS w (n + 1) v := by
-  simp only [DGraph.loIterW, Bool.not_false, Bool.true_and, hf, ↓reduceIte, DGraph.loIterS]
+  simp only [DGraph.loIterW, hf, show ((0 : Nat) != 1 && true) = true from rfl, ↓reduceIte,
+    DGraph.loIterS]
   obtain ⟨h1, -, h3⟩ := DGraph.loSweepW_fwd hf G.nodes.size v false
   generalize G.loSweepW w G.nodes.size v false = r at h1 h3 ⊢
   obtain ⟨s, b⟩ := r

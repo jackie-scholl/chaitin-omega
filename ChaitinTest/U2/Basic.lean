@@ -404,9 +404,21 @@ def fwdGraph (seed n : Nat) : DGraph :=
 #guard (List.range 300).all fun s =>
   let G := fwdGraph s (4 + s % 20)
   let v0 := Array.replicate G.nodes.size 0
-  G.loFwd && G.loIter 200 v0 == G.loIter 200 v0 true &&
+  G.loFwd && G.loIter 200 v0 == G.loIter 200 v0 1 &&
     G.loIter 200 v0 == G.loIterS (fun _ => potD) 200 v0
 #guard !(rndGraph 1 20).loFwd
+
+/- The paths of `DGraph.loIterW` give the same values, whether or not the passes settle: the
+default (`DGraph.settleGo`, then `sccGo`), `sccGo` alone (`1`), and `sccGo` after the check
+for one sweep (`2`), with 200 passes and with 3. -/
+def loPathsAgree (G : DGraph) : Bool :=
+  let v0 := Array.replicate G.nodes.size 0
+  [200, 3].all fun n =>
+    G.loIter n v0 == G.loIter n v0 1 && G.loIter n v0 == G.loIter n v0 2
+
+#guard (List.range 300).all fun s =>
+  loPathsAgree (rndGraph s (4 + s % 40)) && loPathsAgree (fwdGraph s (4 + s % 20))
+#guard loPathsAgree (graphOf (prog u2!"&a,111!b=b,0,a!b=b,1,c&d,110=d,d,d%") #[0, 0, 0, 0])
 
 /- `sortSeg` sorts the entries from `k` on, by insertion up to 32 of them, else by `qsort`. -/
 #guard sortSeg #[5, 3, 9, 1, 4] 1 3 == #[5, 1, 3, 9, 4]

@@ -128,7 +128,7 @@ def dataLo (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat :=
   let a0 := DConf.ofConcrete prm.cap pc regs
   let G := (bBuild P prm.cap prm.budget a0).1
   if G.nodes[0]? == some a0 && G.ok P prm.cap then
-    (G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.sccLo).getD 0 0
+    (G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.loAlg).getD 0 0
   else 0
 
 /-- `dataLo` without the check where the budget is positive (`dataLo_eq_fast`). -/
@@ -136,7 +136,7 @@ def dataLoF (P : Program) (prm : DBParams) (pc : Nat) (regs : Array Nat) : Nat :
   let a0 := DConf.ofConcrete prm.cap pc regs
   let G := (bBuild P prm.cap prm.budget a0).1
   if G.nodes[0]? == some a0 && (0 < prm.budget || G.ok P prm.cap) then
-    (G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.sccLo).getD 0 0
+    (G.loIter prm.loRounds (Array.replicate G.nodes.size 0) prm.loAlg).getD 0 0
   else 0
 
 @[csimp] theorem dataLo_eq_fast : @dataLo = @dataLoF := by
@@ -401,7 +401,7 @@ def eqQ (prm : DBParams) (G : Option DGraph) : List Instr → Nat
     match G with
     | some G =>
       (G.loIterW (eqW G B.length r x t) prm.loRounds (Array.replicate G.nodes.size 0)
-        prm.sccLo).getD 0 0
+        prm.loAlg).getD 0 0
     | none => 0
   | _ => 0
 
@@ -600,7 +600,7 @@ theorem eqWs_eq (len : Nat) (f : DConf → Bool) : ∀ ns : List DConf,
 nodes computed once. -/
 def eqVal (prm : DBParams) (G : DGraph) (len : Nat) (L : List Bool) : Nat :=
   let ws := (eqWs len G.nodes.toList L).toArray
-  (G.loIterW (fun k => ws.getD k 0) prm.loRounds (Array.replicate G.nodes.size 0) prm.sccLo).getD 0 0
+  (G.loIterW (fun k => ws.getD k 0) prm.loRounds (Array.replicate G.nodes.size 0) prm.loAlg).getD 0 0
 
 /-- The number with the binary digits `L`, lowest first. -/
 def bitsNat : List Bool → Nat
