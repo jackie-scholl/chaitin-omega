@@ -13,8 +13,12 @@ at any settings (from `jobValQ_sound`), `CellVal.Holds.inter` keeps it when two 
 intersected, and `CellVal.trivial` holds of every cell.
 
 Values that hold of the cells of a frontier, each at its own exponent, add up to bounds on the
-mass below the frontier's root at any larger exponent (`frontier_cells`), since the frontier
-leaves out only text below which no program halts. So the sum of the values of a partition's
+mass below the frontier's root at any larger exponent (`frontier_cells`, `frontier_brackets`),
+since the frontier leaves out only text below which no program halts. Below a finished program,
+the cells of its data (`dataCells`) carry its whole mass (`dataCells_brackets`,
+`dataCells_covers`): each split there is checked by runs that read past the data (`dataSplits`),
+so no word of fewer than 4 more bits halts, and the mass is that of the 16 extensions by 4 bits
+(`tailOf_eq_data`). So the sum of the values of a partition's
 cells bounds `Ω_U2` (`Ω_U2_bounds_facts`), and in particular the sum of the cells' values at any
 assignment of settings, which need not share a depth (`Ω_U2_bounds_cells`).
 -/
@@ -43,10 +47,43 @@ theorem feedPath_eq_feedText (l : List Nat) : ∀ s, feedPath s l = feedText s (
     simp only [feedPath, Cell.text, List.map_cons, feedText_cons]
     exact congrArg _ (funext fun s' => ih s')
 
+/-- A path that `feedPath` accepts from the start parses to its state. -/
+theorem parse_of_feedPath {l : List Nat} {s : PState} (h : feedPath PState.init l = some s) :
+    parse (Cell.word ⟨l⟩) = some ⟨s, 0, 0⟩ := by
+  rw [feedPath_eq_feedText] at h
+  exact foldlM_text _ _ _ h
+
+/-- The bits of a path that `feedCellPath` accepts parse to its state, data bits too. -/
+theorem parse_feedCellPath : ∀ (l : List Nat) (p : Word) (s s' : PState),
+    parse p = some ⟨s, 0, 0⟩ → feedCellPath s l = some s' →
+      parse (p ++ (Cell.text ⟨l⟩).toBits) = some ⟨s', 0, 0⟩
+  | [], p, s, s', hp, h => by
+    cases h
+    simpa [Cell.text, Text.toBits] using hp
+  | c :: l, p, s, s', hp, h => by
+    simp only [feedCellPath] at h
+    cases h1 : feedCell s ⟨c % 16, Nat.mod_lt _ (by decide)⟩ with
+    | none => rw [h1] at h; cases h
+    | some s1 =>
+      rw [h1, Option.bind_some] at h
+      have hp1 : parse (p ++ Code.toBits ⟨c % 16, Nat.mod_lt _ (by decide)⟩) =
+          some ⟨s1, 0, 0⟩ := by
+        unfold feedCell at h1
+        split at h1
+        · next bits hm =>
+          cases h1
+          rw [parse_append, hp, Option.bind_some, foldlM_data _ bits hm]
+        · next hm =>
+          rw [parse_append_code hp (fun bits hb => hm bits hb), h1]
+          rfl
+      have := parse_feedCellPath l _ s1 s' hp1 h
+      simpa [Cell.text, Text.toBits, List.append_assoc] using this
+
 theorem Cell.parse_word {c : Cell} {s : PState} (h : c.state = some s) :
     parse c.word = some ⟨s, 0, 0⟩ := by
-  rw [Cell.state, feedPath_eq_feedText] at h
-  exact foldlM_text _ _ _ h
+  have := parse_feedCellPath c.path [] PState.init s rfl h
+  rw [List.nil_append] at this
+  exact this
 
 theorem Cell.word_nil : Cell.word ⟨[]⟩ = [] := rfl
 
@@ -139,27 +176,28 @@ theorem brackets_single {F : Cell → CellVal} {E : Nat} {j : Job} {x : ℝ≥0�
       (([j].map fun j => (F ⟨j.path⟩).hiAt E).sum) potD (2 ^ E * x) := by
   simpa using h.at hE
 
-/-- **Values that hold of the cells of a frontier bound the mass below its root**, each at its own
-exponent, at any exponent `E` at least all of theirs. -/
-theorem frontier_cells {chk : TextCheck} (hchk : chk.Sound) (splits : List (List Nat))
-    (F : Cell → CellVal) (E : Nat) :
+/-- **Bounds on the masses below the jobs of a frontier add up to bounds on the mass below its
+root**, all in units of `2^{-E} / potD`. -/
+theorem frontier_brackets {chk : TextCheck} (hchk : chk.Sound) (splits : List (List Nat))
+    (f g : Job → Nat) (E : Nat) :
     ∀ (b : Nat) (path : List Nat) (s : PState), OpenText (Cell.word ⟨path⟩) s →
-      (∀ j ∈ frontier chk splits path b s, (F ⟨j.path⟩).Holds ⟨j.path⟩ ∧ (F ⟨j.path⟩).exp ≤ E) →
-      Chaitin.Brackets (((frontier chk splits path b s).map fun j => (F ⟨j.path⟩).loAt E).sum)
-        (((frontier chk splits path b s).map fun j => (F ⟨j.path⟩).hiAt E).sum) potD
+      (∀ j ∈ frontier chk splits path b s,
+        Chaitin.Brackets (f j) (g j) potD (2 ^ E * tailOf Halts (Cell.word ⟨j.path⟩))) →
+      Chaitin.Brackets (((frontier chk splits path b s).map f).sum)
+        (((frontier chk splits path b s).map g).sum) potD
         (2 ^ E * tailOf Halts (Cell.word ⟨path⟩)) := by
   intro b
   induction b using Nat.strongRecOn with
   | _ b ih =>
   intro path s ho hF
   have leaf : frontier chk splits path b s = [⟨path, b, s⟩] →
-      Chaitin.Brackets (((frontier chk splits path b s).map fun j => (F ⟨j.path⟩).loAt E).sum)
-        (((frontier chk splits path b s).map fun j => (F ⟨j.path⟩).hiAt E).sum) potD
+      Chaitin.Brackets (((frontier chk splits path b s).map f).sum)
+        (((frontier chk splits path b s).map g).sum) potD
         (2 ^ E * tailOf Halts (Cell.word ⟨path⟩)) := by
     intro he
     have hj := hF ⟨path, b, s⟩ (by rw [he]; exact List.mem_singleton_self _)
     rw [he]
-    exact brackets_single hj.1 hj.2
+    simpa using hj
   obtain ⟨n, rfl⟩ | hb : (∃ n, b = n + 4) ∨ b < 4 := by
     by_cases h4 : 4 ≤ b
     · exact .inl ⟨b - 4, by omega⟩
@@ -169,14 +207,13 @@ theorem frontier_cells {chk : TextCheck} (hchk : chk.Sound) (splits : List (List
       rw [sum_map_flatMap, sum_map_flatMap, tailOf_eq_codes ho, ← List.sum_map_mul_left]
       refine Brackets.sum _ fun c _ => ?_
       have hFc : ∀ j ∈ frontierChild chk splits path n s c,
-          (F ⟨j.path⟩).Holds ⟨j.path⟩ ∧ (F ⟨j.path⟩).exp ≤ E :=
+          Chaitin.Brackets (f j) (g j) potD (2 ^ E * tailOf Halts (Cell.word ⟨j.path⟩)) :=
         fun j hj => hF j (List.mem_flatMap.mpr ⟨c, List.mem_finRange c, hj⟩)
       have hpc := ho.parse_code c
       have dead : (∀ u, ¬ Halts (Cell.word ⟨path⟩ ++ c.toBits ++ u)) →
           frontierChild chk splits path n s c = [] →
-          Chaitin.Brackets (((frontierChild chk splits path n s c).map
-              fun j => (F ⟨j.path⟩).loAt E).sum)
-            (((frontierChild chk splits path n s c).map fun j => (F ⟨j.path⟩).hiAt E).sum) potD
+          Chaitin.Brackets (((frontierChild chk splits path n s c).map f).sum)
+            (((frontierChild chk splits path n s c).map g).sum) potD
             (2 ^ E * tailOf Halts (Cell.word ⟨path⟩ ++ c.toBits)) := by
         intro hu he
         rw [he, tailOf_of_dead hu, mul_zero]
@@ -194,8 +231,8 @@ theorem frontier_cells {chk : TextCheck} (hchk : chk.Sound) (splits : List (List
             simp [frontierChild, hf, hfin]
           rw [he] at hFc ⊢
           have hj := hFc _ (List.mem_singleton_self _)
-          have := brackets_single hj.1 hj.2
-          rwa [Cell.word_snoc] at this
+          rw [Cell.word_snoc] at hj
+          simpa using hj
         | none =>
           by_cases hk : chk s' = true
           · exact dead (hchk _ _ hpc' hk) (by simp [frontierChild, hf, hfin, hk])
@@ -208,6 +245,172 @@ theorem frontier_cells {chk : TextCheck} (hchk : chk.Sound) (splits : List (List
             rwa [Cell.word_snoc] at this
     · exact leaf (by rw [frontier, ite_eq_right (by simpa using hs)])
   · exact leaf (by match b, hb with | 0, _ | 1, _ | 2, _ | 3, _ => simp [frontier])
+
+/-- **Values that hold of the cells of a frontier bound the mass below its root**, each at its own
+exponent, at any exponent `E` at least all of theirs. -/
+theorem frontier_cells {chk : TextCheck} (hchk : chk.Sound) (splits : List (List Nat))
+    (F : Cell → CellVal) (E : Nat) :
+    ∀ (b : Nat) (path : List Nat) (s : PState), OpenText (Cell.word ⟨path⟩) s →
+      (∀ j ∈ frontier chk splits path b s, (F ⟨j.path⟩).Holds ⟨j.path⟩ ∧ (F ⟨j.path⟩).exp ≤ E) →
+      Chaitin.Brackets (((frontier chk splits path b s).map fun j => (F ⟨j.path⟩).loAt E).sum)
+        (((frontier chk splits path b s).map fun j => (F ⟨j.path⟩).hiAt E).sum) potD
+        (2 ^ E * tailOf Halts (Cell.word ⟨path⟩)) :=
+  fun b path s ho hF =>
+    frontier_brackets hchk splits _ _ E b path s ho fun j hj => (hF j hj).1.at (hF j hj).2
+
+/-! ## Splitting the data of a finished program -/
+
+theorem mem_wordsBelow : ∀ {n : Nat} {v : List Bool}, v.length < n → v ∈ wordsBelow n
+  | 0, _, h => absurd h (Nat.not_lt_zero _)
+  | n + 1, [], _ => by simp [wordsBelow]
+  | n + 1, b :: v, h => by
+    simp only [wordsBelow, List.mem_cons, List.mem_flatMap]
+    refine .inr ⟨v, mem_wordsBelow (by simp at h; omega), ?_⟩
+    cases b <;> simp
+
+/-- Below a cell of a finished program whose data `dataSplits` splits, no word of fewer than 4
+more bits halts. -/
+theorem not_halts_of_dataSplits {w : Word} {P : Program} {d : List Bool}
+    (hd : ∀ u, decode (w ++ u) = some (P, d ++ u)) (h : dataSplits P d = true) (v : Word)
+    (hv : v.length < 4) : ¬ Halts (w ++ v) := by
+  unfold dataSplits at h
+  have hv' := List.all_eq_true.mp h v (mem_wordsBelow hv)
+  cases ho : outcome P dataSplitFuel (d ++ v) with
+  | eof c => exact not_halts_of_outcome_eof (hd v) ho
+  | fatal => simpa using dead_of_outcome_fatal (hd v) ho []
+  | loops => simpa using dead_of_outcome_loops (hd v) ho []
+  | halt => simp [ho] at hv'
+  | undecided c => simp [ho] at hv'
+
+/-- The mass below a cell of a finished program whose data `dataSplits` splits is that of its 16
+extensions by 4 bits. -/
+theorem tailOf_eq_data {w : Word} {P : Program} {d : List Bool}
+    (hd : ∀ u, decode (w ++ u) = some (P, d ++ u)) (h : dataSplits P d = true) :
+    tailOf Halts w = ((List.finRange 16).map fun c => tailOf Halts (w ++ Code.toBits c)).sum := by
+  rw [tailOf_eq_bitStrings Halts 4 w (fun v hv => not_halts_of_dataSplits hd h v hv),
+    bitStrings_four, List.map_map]
+  rfl
+
+theorem decode_of_finish {w : Word} {s : PState} {P : Program} {d : List Bool}
+    (hp : parse w = some ⟨s, 0, 0⟩) (hf : s.finish = some (P, d)) :
+    ∀ u, decode (w ++ u) = some (P, d ++ u) :=
+  decode_append (by simp [decode, hp, hf])
+
+theorem decode_snoc {path : List Nat} {P : Program} {d : List Bool}
+    (hd : ∀ u, decode (Cell.word ⟨path⟩ ++ u) = some (P, d ++ u)) (c : Code) :
+    ∀ u, decode (Cell.word ⟨path ++ [c.val]⟩ ++ u) = some (P, d ++ c.toBits ++ u) := by
+  intro u
+  rw [Cell.word_snoc, List.append_assoc, hd, List.append_assoc]
+
+/-- **Bounds on the masses below the cells of `dataCells` add up to bounds on the mass below its
+root**, a cell of a finished program. -/
+theorem dataCells_brackets (H : Std.HashSet (List Nat)) (P : Program) (f g : Cell → Nat)
+    (E : Nat) :
+    ∀ (b : Nat) (path : List Nat) (d : List Bool),
+      (∀ u, decode (Cell.word ⟨path⟩ ++ u) = some (P, d ++ u)) →
+      (∀ c ∈ dataCells H P path b d,
+        Chaitin.Brackets (f c) (g c) potD (2 ^ E * tailOf Halts c.word)) →
+      Chaitin.Brackets (((dataCells H P path b d).map f).sum)
+        (((dataCells H P path b d).map g).sum) potD (2 ^ E * tailOf Halts (Cell.word ⟨path⟩)) := by
+  intro b
+  induction b using Nat.strongRecOn with
+  | _ b ih =>
+  intro path d hd hF
+  have leaf : dataCells H P path b d = [⟨path⟩] →
+      Chaitin.Brackets (((dataCells H P path b d).map f).sum)
+        (((dataCells H P path b d).map g).sum) potD
+        (2 ^ E * tailOf Halts (Cell.word ⟨path⟩)) := by
+    intro he
+    have hj := hF ⟨path⟩ (by rw [he]; exact List.mem_singleton_self _)
+    rw [he]
+    simpa using hj
+  obtain ⟨n, rfl⟩ | hb : (∃ n, b = n + 4) ∨ b < 4 := by
+    by_cases h4 : 4 ≤ b
+    · exact .inl ⟨b - 4, by omega⟩
+    · exact .inr (by omega)
+  · by_cases hs : (H.contains path && dataSplits P d) = true
+    · have he : dataCells H P path (n + 4) d = (List.finRange 16).flatMap fun c =>
+          dataCells H P (path ++ [c.val]) n (d ++ Code.toBits c) := by
+        rw [dataCells, ite_eq_left hs]
+      have hsp : dataSplits P d = true := (Bool.and_eq_true _ _ ▸ hs).2
+      rw [he] at hF ⊢
+      rw [sum_map_flatMap, sum_map_flatMap, tailOf_eq_data hd hsp, ← List.sum_map_mul_left]
+      refine Brackets.sum _ fun c _ => ?_
+      have := ih n (by omega) (path ++ [c.val]) (d ++ Code.toBits c) (decode_snoc hd c)
+        fun x hx => hF x (List.mem_flatMap.mpr ⟨c, List.mem_finRange c, hx⟩)
+      rwa [Cell.word_snoc] at this
+    · exact leaf (by rw [dataCells, ite_eq_right hs])
+  · exact leaf (by match b, hb with | 0, _ | 1, _ | 2, _ | 3, _ => simp [dataCells])
+
+/-- Every halting program below the root of `dataCells`, a cell of a finished program, extends
+one of its cells. -/
+theorem dataCells_covers (H : Std.HashSet (List Nat)) (P : Program) :
+    ∀ (b : Nat) (path : List Nat) (d : List Bool),
+      (∀ u, decode (Cell.word ⟨path⟩ ++ u) = some (P, d ++ u)) →
+      ∀ p, Halts p → Cell.word ⟨path⟩ <+: p → ∃ c ∈ dataCells H P path b d, c.word <+: p := by
+  intro b
+  induction b using Nat.strongRecOn with
+  | _ b ih =>
+  intro path d hd p hp hpre
+  have leaf : dataCells H P path b d = [⟨path⟩] → ∃ c ∈ dataCells H P path b d, c.word <+: p := by
+    intro he
+    rw [he]
+    exact ⟨_, List.mem_singleton_self _, hpre⟩
+  obtain ⟨n, rfl⟩ | hb : (∃ n, b = n + 4) ∨ b < 4 := by
+    by_cases h4 : 4 ≤ b
+    · exact .inl ⟨b - 4, by omega⟩
+    · exact .inr (by omega)
+  · by_cases hs : (H.contains path && dataSplits P d) = true
+    · have hsp : dataSplits P d = true := (Bool.and_eq_true _ _ ▸ hs).2
+      rw [dataCells, ite_eq_left hs]
+      obtain ⟨u, rfl⟩ := hpre
+      by_cases hu : u.length < 4
+      · exact absurd hp (not_halts_of_dataSplits hd hsp u hu)
+      obtain ⟨c, hc⟩ : ∃ c : Code, u.take 4 = c.toBits := by
+        have hm : u.take 4 ∈ bitStrings 4 := mem_bitStrings.mpr (by simp; omega)
+        rw [bitStrings_four] at hm
+        obtain ⟨c, _, hc⟩ := List.mem_map.mp hm
+        exact ⟨c, hc.symm⟩
+      have hu' : u = c.toBits ++ u.drop 4 := by rw [← hc, List.take_append_drop]
+      rw [hu', ← List.append_assoc] at hp ⊢
+      obtain ⟨x, hx, hxp⟩ := ih n (by omega) (path ++ [c.val]) (d ++ Code.toBits c)
+        (decode_snoc hd c) _ hp (by rw [Cell.word_snoc]; exact List.prefix_append _ _)
+      exact ⟨x, List.mem_flatMap.mpr ⟨c, List.mem_finRange c, hx⟩, hxp⟩
+    · exact leaf (by rw [dataCells, ite_eq_right hs])
+  · exact leaf (by match b, hb with | 0, _ | 1, _ | 2, _ | 3, _ => simp [dataCells])
+
+/-- Bounds on the masses below the cells of a job add up to bounds on the mass below it. -/
+theorem jobCells_brackets (H : Std.HashSet (List Nat)) (j : Job)
+    (hp : parse (Cell.word ⟨j.path⟩) = some ⟨j.state, 0, 0⟩) (f g : Cell → Nat) (E : Nat)
+    (hF : ∀ c ∈ jobCells H j, Chaitin.Brackets (f c) (g c) potD (2 ^ E * tailOf Halts c.word)) :
+    Chaitin.Brackets (((jobCells H j).map f).sum) (((jobCells H j).map g).sum) potD
+      (2 ^ E * tailOf Halts (Cell.word ⟨j.path⟩)) := by
+  unfold jobCells at hF ⊢
+  split
+  · next P d hfin =>
+    rw [hfin] at hF
+    exact dataCells_brackets H P f g E j.bits j.path d (decode_of_finish hp hfin) hF
+  · next hfin =>
+    rw [hfin] at hF
+    simpa using hF ⟨j.path⟩ (List.mem_singleton_self _)
+
+/-- Every halting program below a job extends one of its cells. -/
+theorem jobCells_covers (H : Std.HashSet (List Nat)) (j : Job)
+    (hp : parse (Cell.word ⟨j.path⟩) = some ⟨j.state, 0, 0⟩) :
+    ∀ p, Halts p → Cell.word ⟨j.path⟩ <+: p → ∃ c ∈ jobCells H j, c.word <+: p := by
+  intro p hh hpre
+  unfold jobCells
+  split
+  · next P d hfin =>
+    exact dataCells_covers H P j.bits j.path d (decode_of_finish hp hfin) p hh hpre
+  · exact ⟨_, List.mem_singleton_self _, hpre⟩
+
+/-- A job of `u2Jobs` parses to its state. -/
+theorem u2Jobs_parse {splits : List (List Nat)} {R : Nat} {j : Job} (h : j ∈ u2Jobs splits R) :
+    parse (Cell.word ⟨j.path⟩) = some ⟨j.state, 0, 0⟩ := by
+  obtain ⟨q, hq, hf⟩ := frontier_feedPath _ _ _ _ _ _ h
+  rw [hq, List.nil_append]
+  exact parse_of_feedPath hf
 
 /-! ## Bounds on `Ω_U2` -/
 
@@ -229,14 +432,26 @@ theorem Ω_U2_brackets_facts {P : Partition} {F : Cell → CellVal} {v : CellVal
   · next ht =>
     obtain rfl := Option.some.inj h
     have hc : P.cells = frontierCells P.R0 P.splits := eq_of_beq ht
-    have hs := frontier_cells textCheck_sound P.splits F (maxExp (P.cells.map F)) P.R0 []
-      PState.init OpenText.init fun j hj => by
-        have hm : (⟨j.path⟩ : Cell) ∈ P.cells := by
-          rw [hc]; exact List.mem_map_of_mem hj
-        exact ⟨hF _ hm, le_maxExp (List.mem_map_of_mem hm)⟩
-    rw [hc] at hs ⊢
-    simpa [CellVal.Brackets, CellVal.sum, CellVal.sumAt, frontierCells, u2Jobs, Ω_U2, Cell.word_nil,
-      List.map_map, Function.comp_def] using hs
+    have hFc : ∀ c ∈ P.cells, Chaitin.Brackets ((F c).loAt (maxExp (P.cells.map F)))
+        ((F c).hiAt (maxExp (P.cells.map F))) potD
+        (2 ^ maxExp (P.cells.map F) * tailOf Halts c.word) :=
+      fun c hm => (hF c hm).at (le_maxExp (List.mem_map_of_mem hm))
+    have hs := frontier_brackets textCheck_sound P.splits
+      (fun j => ((jobCells (Std.HashSet.ofList P.splits) j).map
+        fun c => (F c).loAt (maxExp (P.cells.map F))).sum)
+      (fun j => ((jobCells (Std.HashSet.ofList P.splits) j).map
+        fun c => (F c).hiAt (maxExp (P.cells.map F))).sum)
+      (maxExp (P.cells.map F)) P.R0 [] PState.init OpenText.init fun j hj =>
+        jobCells_brackets _ j (u2Jobs_parse (splits := P.splits) (R := P.R0) hj) _ _ _
+          fun c hcj => hFc c (by rw [hc]; exact List.mem_flatMap.mpr ⟨j, hj, hcj⟩)
+    rw [← sum_map_flatMap, ← sum_map_flatMap] at hs
+    change Chaitin.Brackets ((P.cells.map F).map (CellVal.loAt (maxExp (P.cells.map F)))).sum
+      ((P.cells.map F).map (CellVal.hiAt (maxExp (P.cells.map F)))).sum potD
+      (2 ^ maxExp (P.cells.map F) * Ω_U2)
+    rw [List.map_map, List.map_map]
+    conv => enter [1, 1, 2]; rw [hc]
+    conv => enter [2, 1, 2]; rw [hc]
+    simpa [Ω_U2, Cell.word_nil, Function.comp_def, frontierCells, u2Jobs] using hs
   · cases h
 
 /-- A value that brackets `Ω_U2` bounds it: `lo / 2^exp ≤ Ω_U2 ≤ hi / 2^exp` for its
@@ -465,7 +680,9 @@ theorem frontierCells_cover (R0 : Nat) (splits : List (List Nat)) :
   intro p hp
   obtain ⟨j, hj, h⟩ := frontier_covers textCheck_sound splits R0 [] PState.init OpenText.init p hp
     (by rw [Cell.word_nil]; exact List.nil_prefix)
-  exact ⟨⟨j.path⟩, List.mem_map_of_mem (f := fun j : Job => (⟨j.path⟩ : Cell)) hj, h⟩
+  obtain ⟨c, hc, hcp⟩ := jobCells_covers (Std.HashSet.ofList splits) j
+    (u2Jobs_parse (splits := splits) (R := R0) hj) p hp h
+  exact ⟨c, List.mem_flatMap.mpr ⟨j, hj, hc⟩, hcp⟩
 
 /-! ## The check of the cells -/
 

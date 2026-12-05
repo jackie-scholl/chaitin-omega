@@ -34,9 +34,13 @@ intersected.
 
 **Splits.** A live cell can be split (`u2-store-split`, which appends its key to the store's splits
 files, `Store.addSplits`): its path joins the splits, and the cells below it become those of the
-frontier below it (`refineWalk`, which walks it as `frontier` does): a child for each symbol that
-`feed` accepts, a child that finishes a program a cell of its own, one whose text the text check
-kills left out (no program below it halts), and one that is split too walked in turn.
+frontier below it (`refineWalk`, which walks it as `frontierCells` does): a child for each symbol
+that `feed` accepts, a child that finishes a program a cell of its own, one whose text the text
+check kills left out (no program below it halts), and one that is split too walked in turn. A cell
+of a finished program is split into its 16 data extensions by 4 bits (`refineData`, as
+`dataCells`), if no word of fewer than 4 more data bits halts (`dataSplits`, which `u2-store-split`
+checks), so the data walk of one program is cut into cells too; a child's walk starts from its own
+data and builds its own tables.
 `Refined.build` refines the store's cells by every split of its splits files: each live cell that is
 split is replaced by the cells below it, in order, so cells that are the frontier of the store's
 splits stay the frontier of all the splits. That frontier is taken at the depth `frontierDepth`,
@@ -273,9 +277,23 @@ def sumOf (live : List Cell) (F : Cell → CellVal) : Option CellVal :=
 
 /-! ### Splits -/
 
+/-- The cells below a cell of the program `P` with the data `d` and `b` bits left at the path
+`path`, as `dataCells` splits it with the splits `H`, in order, and each path that it splits (a
+node), with the cells and nodes just below it: its 16 data extensions by 4 bits. -/
+def refineData (H : Std.HashSet (List Nat)) (P : Program) :
+    List Nat → Nat → List Bool → List Cell × List (List Nat × List Cell)
+  | path, b + 4, d =>
+    if H.contains path && dataSplits P d then
+      let below := (List.finRange 16).map fun c =>
+        ((⟨path ++ [c.val]⟩ : Cell), refineData H P (path ++ [c.val]) b (d ++ Code.toBits c))
+      (below.flatMap (·.2.1), (path, below.map (·.1)) :: below.flatMap (·.2.2))
+    else ([⟨path⟩], [])
+  | path, _, _ => ([⟨path⟩], [])
+
 /-- The frontier below the path `path` with parser state `s` and `b` bits left, as `frontier`
-walks it with `textCheck` and the splits `H`: its cells, in order, and each path that it splits
-(a node), with the cells and nodes just below it. -/
+walks it with `textCheck` and the splits `H`, and below a finished program as `dataCells` does
+(`refineData`), so as `frontierCells` does: its cells, in order, and each path that it splits (a
+node), with the cells and nodes just below it. -/
 def refineWalk (H : Std.HashSet (List Nat)) :
     List Nat → Nat → PState → List Cell × List (List Nat × List Cell)
   | path, b + 4, s =>
@@ -286,7 +304,7 @@ def refineWalk (H : Std.HashSet (List Nat)) :
           | none => []
           | some s' =>
             match s'.finish with
-            | some _ => [(⟨path ++ [c.val]⟩, [⟨path ++ [c.val]⟩], [])]
+            | some (P, d) => [(⟨path ++ [c.val]⟩, refineData H P (path ++ [c.val]) b d)]
             | none =>
               if textCheck s' then []
               else [(⟨path ++ [c.val]⟩, refineWalk H (path ++ [c.val]) b s')]
@@ -337,8 +355,10 @@ def Refined.build (P : Partition) (keys : Array String) : Except String Refined 
   let walks := P.cells.map fun c =>
     match c.state with
     | some s =>
-      if X.contains c.path && T.contains c.path && s.finish.isNone then
-        refineWalk H c.path (R - 4 * c.path.length) s
+      if X.contains c.path && T.contains c.path then
+        match s.finish with
+        | some (Q, d) => refineData H Q c.path (R - 4 * c.path.length) d
+        | none => refineWalk H c.path (R - 4 * c.path.length) s
       else ([c], [])
     | none => ([c], [])
   let part : Partition := ⟨R, splits, walks.flatMap (·.1)⟩
@@ -1435,8 +1455,8 @@ def printCompacted (c : Store.Compacted) : IO Unit := do
 /-! ### `u2-store-split` -/
 
 /-- Why the cell of the key `k` cannot be split, if it cannot, where `live` holds the paths of the
-live cells of the store's frontier (`Refined.live`): it must be one of them, and not a whole
-program, below which the frontier holds no text. -/
+live cells of the store's frontier (`Refined.live`): it must be one of them, and, at a finished
+program, one whose data `dataSplits` splits. -/
 def splitProblem (live : Std.HashSet (List Nat)) (k : String) : Option String :=
   match Cell.ofKey? k with
   | none => some s!"{k} is not a cell's key"
@@ -1445,7 +1465,12 @@ def splitProblem (live : Std.HashSet (List Nat)) (k : String) : Option String :=
     else
       match c.state with
       | none => some s!"the text of {k} does not parse"
-      | some s => if s.finish.isSome then some s!"{k} is a whole program, with no text below it" else none
+      | some s =>
+        match s.finish with
+        | some (P, d) =>
+          if dataSplits P d then none
+          else some s!"{k} is a program whose runs on its data followed by each word of fewer than 4 bits do not all read past their data within {dataSplitFuel} steps (`dataSplits`), so a shorter word may halt"
+        | none => none
 
 /-- What `splitStore` did. -/
 structure SplitDone where
@@ -1505,7 +1530,7 @@ def commands : List Command := [
       return 0 },
   { names := ["u2-store-split"], params := [req "keys" .str]
     flags := [opt "store" Store.defaultStore .str]
-    help := "split the live cells of the store's frontier with the comma-separated keys <keys>: each is replaced by the cells below it, one symbol longer, which u2-deepen values from the next depth after its deepest fact on, and whose sum bounds its value (the facts of a split cell stay in use)"
+    help := "split the live cells of the store's frontier with the comma-separated keys <keys>: each is replaced by the cells below it, one symbol (or, past a finished program, 4 data bits) longer, which u2-deepen values from the next depth after its deepest fact on, and whose sum bounds its value (the facts of a split cell stay in use)"
     run := fun a => do
       let keys := ((a.str 0).splitOn ",").filter (!·.isEmpty)
       let d ← splitStore (a.str 1) keys

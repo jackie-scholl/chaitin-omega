@@ -22,7 +22,12 @@ A `Partition` is a list of cells that is the frontier of its splits at depth `R0
 (`Partition.Tiles`); `u2Partition` is the frontier that `u2-run` values at depth `R0`. The
 frontier settles nothing outside its jobs: a finished program is a job of its own, and the only
 children it drops are those that `feed` rejects or the sound text check kills, below which no
-program halts. So the cells alone carry the whole mass (there is no "top" part), and
+program halts. A job is one cell, or, at a finished program whose path is split, the cells of its
+data (`jobCells`, `dataCells`): its 16 extensions by 4 data bits, one hexadecimal symbol of the
+path each (`Cell.state` reads them as data, `feedCellPath`), split further where their paths are
+split. That is done only when the runs show that no word of fewer than 4 more data bits halts
+(`dataSplits`), so that the extensions carry the whole mass. So the cells alone carry the whole
+mass (there is no "top" part), and
 `Partition.value` sums their values, each at its own exponent, rescaled to the largest
 (`CellVal.sum`). For any values that hold, in particular for any `Assignment` of settings to the
 cells (`Partition.valueAt`), the sum bounds `Ω_U2` (`Chaitin.U2.Ω_U2_bounds_facts`,
@@ -49,8 +54,22 @@ structure Cell where
   path : List Nat
   deriving DecidableEq, Hashable, Repr, Inhabited
 
-/-- The parser state after the cell's path, if `feedPath` accepts it. -/
-def Cell.state (c : Cell) : Option PState := feedPath PState.init c.path
+/-- One symbol of a cell's path from the parser state `s`: `feed` in program text, and after `%`
+its 4 bits (`Code.toBits`) appended to the data, as the bit parser reads them. -/
+def feedCell (s : PState) (c : Code) : Option PState :=
+  match s.mode with
+  | .data bits => some { s with mode := .data (bits ++ c.toBits) }
+  | _ => feed s c
+
+/-- The parser state after the symbols `p` from `s`, each read by `feedCell`: `feedPath` up to the
+end of a program, and 4 data bits for each symbol after it. -/
+def feedCellPath : PState → List Nat → Option PState
+  | s, [] => some s
+  | s, c :: p => (feedCell s ⟨c % 16, Nat.mod_lt _ (by decide)⟩).bind (feedCellPath · p)
+
+/-- The parser state after the cell's path, if `feedCellPath` accepts it: past the end of a
+program, its state holds the program and the data bits of the rest of the path. -/
+def Cell.state (c : Cell) : Option PState := feedCellPath PState.init c.path
 
 /-- The symbols of the cell's path, each mod 16 as `feedPath` reads them. -/
 def Cell.text (c : Cell) : Text := c.path.map fun n => ⟨n % 16, Nat.mod_lt _ (by decide)⟩
@@ -237,9 +256,46 @@ structure Partition where
   cells : List Cell
   deriving Repr, Inhabited
 
-/-- The cells of the frontier of `splits` at depth `R0`. -/
+/-- The words of fewer than `n` bits. -/
+def wordsBelow : Nat → List (List Bool)
+  | 0 => []
+  | n + 1 => [] :: (wordsBelow n).flatMap fun v => [false :: v, true :: v]
+
+/-- The steps of each run of `dataSplits`. -/
+def dataSplitFuel : Nat := 10000
+
+/-- Whether no word of fewer than 4 data bits past the data `d` of `P` halts, by runs of
+`dataSplitFuel` steps: for each `v` of at most 3 bits, the run on `d ++ v` reads past its data,
+fails or loops (`outcome` is `.eof`, `.fatal` or `.loops`). Then the halting mass below `d` is
+that of its 16 extensions by 4 bits, so a cell at `d` can be split into them. -/
+def dataSplits (P : Program) (d : List Bool) : Bool :=
+  (wordsBelow 4).all fun v =>
+    match outcome P dataSplitFuel (d ++ v) with
+    | .eof _ | .fatal | .loops => true
+    | .halt | .undecided _ => false
+
+/-- The cells below a cell of the program `P` with the data `d` and `b` bits left, at the path
+`path`, split where its path is in `H`: the cell itself, or, if `H` holds its path, it has 4 bits
+left and `dataSplits P d` holds, the cells below its 16 data extensions by 4 bits, one symbol of
+the path each. -/
+def dataCells (H : Std.HashSet (List Nat)) (P : Program) : List Nat → Nat → List Bool → List Cell
+  | path, b + 4, d =>
+    if H.contains path && dataSplits P d then
+      (List.finRange 16).flatMap fun c => dataCells H P (path ++ [c.val]) b (d ++ Code.toBits c)
+    else [⟨path⟩]
+  | path, _, _ => [⟨path⟩]
+
+/-- The cells of a job of a frontier split where the paths are in `H`: the job's own, or, below a
+finished program, `dataCells`. -/
+def jobCells (H : Std.HashSet (List Nat)) (j : Job) : List Cell :=
+  match j.state.finish with
+  | some (P, d) => dataCells H P j.path j.bits d
+  | none => [⟨j.path⟩]
+
+/-- The cells of the frontier of `splits` at depth `R0`: the cells of its jobs (`jobCells`), so a
+split at a finished program splits its data. -/
 def frontierCells (R0 : Nat) (splits : List (List Nat)) : List Cell :=
-  (u2Jobs splits R0).map fun j => ⟨j.path⟩
+  (u2Jobs splits R0).flatMap (jobCells (Std.HashSet.ofList splits))
 
 /-- The partition of the frontier of `splits` at depth `R0`. -/
 def Partition.ofSplits (R0 : Nat) (splits : List (List Nat)) : Partition :=
