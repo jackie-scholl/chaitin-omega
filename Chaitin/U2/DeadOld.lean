@@ -5,11 +5,13 @@ public import Chaitin.U2.Best
 /-!
 # The relational dead check by its earlier code, for measuring
 
-A copy of `Chaitin.U2.aDeadWith` and the definitions it runs as they were before their hash,
-equality and loops were made cheaper: the derived `Hashable` and `DecidableEq` of the abstract
-configuration, which call the instances of `DVal`, `Option` and `Int` for each entry,
-`AConf.assign` compiled once with its row of differences as a closure, and `AConf.unify` looping
-over the list `[r, s]`. They compute the same values. `omega u2-compare` runs them as the variant
+A copy of `Chaitin.U2.aDeadWith` and the definitions it runs as they were before their
+representation, hash, equality and loops were made cheaper: the known differences as an array of
+`Option Int` (an object for each known one, which every copy of the array counts and frees), the
+derived `Hashable` and `DecidableEq` of the abstract configuration, which call the instances of
+`DVal`, `Option` and `Int` for each entry, `AConf.assign`, `AConf.d` and `capDiff` compiled once,
+with the row of differences of `assign` as a closure, and `AConf.unify` looping over the list
+`[r, s]`. They compute the same values. `omega u2-compare` runs them as the variant
 `oldrel` (`Chaitin.U2.Compare`), to measure the new code against them on the same jobs.
 Untrusted: nothing here is proved, and no certificate runs it.
 -/

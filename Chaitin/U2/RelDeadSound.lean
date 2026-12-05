@@ -23,6 +23,26 @@ namespace Chaitin.U2
 
 /-! ## Arrays of known differences -/
 
+theorem relDec_enc (e : Option Int) : relDec (relEnc e) = e := by
+  cases e with
+  | none => rfl
+  | some k =>
+    have h : (2 * k + 1 - 1) / 2 = k := by omega
+    have h2 : ¬ (2 * k + 1 = 0) := by omega
+    simp only [relDec, relEnc, h, h2, ↓reduceIte]
+
+/-- What an entry of `relSet rel k e` reads: `e` at `k`, the entry of `rel` elsewhere. -/
+theorem relGet_relSet_some {rel : Array Int} {k k' : Nat} {e : Option Int} {z : Int}
+    (h : relGet (relSet rel k e) k' = some z) :
+    (k = k' ∧ e = some z) ∨ (k ≠ k' ∧ relGet rel k' = some z) := by
+  simp only [relGet, relSet, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds] at h ⊢
+  split_ifs at h with h1 h2
+  · refine .inl ⟨h1, ?_⟩
+    rw [Option.getD_some, relDec_enc] at h
+    exact h
+  · simp [relDec] at h
+  · exact .inr ⟨h1, h⟩
+
 theorem capDiff_some {T : Nat} {e : Option Int} {z : Int} (h : capDiff T e = some z) :
     e = some z := by
   unfold capDiff at h
@@ -39,7 +59,7 @@ between two registers. The input is not constrained. -/
 structure AConf.Rel (a : AConf) (c : Config) : Prop where
   toD : DConf.Rel ⟨a.pc, a.regs⟩ c
   rel : ∀ i j, i < a.regs.size → j < a.regs.size → i ≠ j → ∀ k : Int,
-    a.rel.getD (i * a.regs.size + j) none = some k → (c.get j : Int) - c.get i = k
+    relGet a.rel (i * a.regs.size + j) = some k → (c.get j : Int) - c.get i = k
 
 theorem AConf.Rel.regs {a : AConf} {c : Config} (h : a.Rel c) (r : Nat) :
     (a.get r).Rel (c.get r) :=
@@ -108,9 +128,9 @@ def AConf.assignE (T : Nat) (a : AConf) (r : Nat) (v : DVal) (row : Nat → Opti
 
 /-- One step of the loop of `AConf.assign`. -/
 def AConf.assignStep (T : Nat) (a : AConf) (r : Nat) (v : DVal) (row : Nat → Option Int)
-    (rel : Array (Option Int)) (j : Nat) : Array (Option Int) :=
+    (rel : Array Int) (j : Nat) : Array Int :=
   if j ≠ r then
-    (rel.setIfInBounds (r * a.regs.size + j) (a.assignE T r v row j)).setIfInBounds
+    relSet (relSet rel (r * a.regs.size + j) (a.assignE T r v row j))
       (j * a.regs.size + r) ((a.assignE T r v row j).map (- ·))
   else rel
 
@@ -166,7 +186,7 @@ theorem AConf.Rel.assign {a : AConf} {c : Config} (h : a.Rel c) {T r : Nat}
   have key := foldl_range'_inv (n := a.regs.size) (b0 := a.rel) (f := a.assignStep T r v row)
     (fun m rel => ∀ i j, i < a.regs.size → j < a.regs.size → i ≠ j →
       (i ≠ r ∧ j ≠ r ∨ (i = r ∧ j < m) ∨ (j = r ∧ i < m)) → ∀ k : Int,
-        rel.getD (i * a.regs.size + j) none = some k →
+        relGet rel (i * a.regs.size + j) = some k →
           ((c.put r x).get j : Int) - (c.put r x).get i = k) ?_ ?_
   · intro i j hi hj hij
     exact key i j hi hj hij (by omega)
@@ -180,7 +200,7 @@ theorem AConf.Rel.assign {a : AConf} {c : Config} (h : a.Rel c) {T r : Nat}
     unfold AConf.assignStep at hk
     split at hk
     · next hmr =>
-      rcases getD_setIfInBounds_some hk with ⟨he, hz⟩ | ⟨hne, hk⟩
+      rcases relGet_relSet_some hk with ⟨he, hz⟩ | ⟨hne, hk⟩
       · obtain ⟨rfl, rfl⟩ := mixed_radix_two_inj hr hj he
         cases hE' : a.assignE T r v row m with
         | none => rw [hE'] at hz; cases hz
@@ -190,7 +210,7 @@ theorem AConf.Rel.assign {a : AConf} {c : Config} (h : a.Rel c) {T r : Nat}
           have := hE m z hm hmr hE'
           simp only [hget, hmr, ite_true, ite_false]
           omega
-      rcases getD_setIfInBounds_some hk with ⟨he, hz⟩ | ⟨hne', hk⟩
+      rcases relGet_relSet_some hk with ⟨he, hz⟩ | ⟨hne', hk⟩
       · obtain ⟨rfl, rfl⟩ := mixed_radix_two_inj hm hj he
         have := hE m k hm hmr hz
         simp only [hget, hmr, ite_true, ite_false]
@@ -220,16 +240,16 @@ theorem AConf.Rel.reassign {a : AConf} {c : Config} (h : a.Rel c) {T r : Nat}
   simpa only [Config.put_get_self] using h.assign hr hv fun j k hj _ hk => h.d hr hj hk
 
 /-- Every recorded difference of `rel`, an `n × n` array, holds in `c`. -/
-def RelValid (c : Config) (n : Nat) (rel : Array (Option Int)) : Prop :=
+def RelValid (c : Config) (n : Nat) (rel : Array Int) : Prop :=
   ∀ i j, i < n → j < n → i ≠ j → ∀ k : Int,
-    rel.getD (i * n + j) none = some k → (c.get j : Int) - c.get i = k
+    relGet rel (i * n + j) = some k → (c.get j : Int) - c.get i = k
 
-theorem RelValid.set {c : Config} {n : Nat} {rel : Array (Option Int)} (h : RelValid c n rel)
+theorem RelValid.set {c : Config} {n : Nat} {rel : Array Int} (h : RelValid c n rel)
     {i0 j0 : Nat} (hj0 : j0 < n) {e : Option Int}
     (he : ∀ k, e = some k → (c.get j0 : Int) - c.get i0 = k) :
-    RelValid c n (rel.setIfInBounds (i0 * n + j0) e) := by
+    RelValid c n (relSet rel (i0 * n + j0) e) := by
   intro i j hi hj hij k hk
-  rcases getD_setIfInBounds_some hk with ⟨hx, hz⟩ | ⟨_, hk⟩
+  rcases relGet_relSet_some hk with ⟨hx, hz⟩ | ⟨_, hk⟩
   · obtain ⟨rfl, rfl⟩ := mixed_radix_two_inj hj0 hj hx
     exact he k hz
   · exact h i j hi hj hij k hk
@@ -241,10 +261,9 @@ def AConf.unifyE (a : AConf) (r s j : Nat) : Option Int :=
   | none => a.d s j
 
 /-- One step of the inner loop of `AConf.unify`. -/
-def AConf.unifyIn (a : AConf) (r s j : Nat) (rel : Array (Option Int)) (i : Nat) :
-    Array (Option Int) :=
+def AConf.unifyIn (a : AConf) (r s j : Nat) (rel : Array Int) (i : Nat) : Array Int :=
   if i ≠ j then
-    (rel.setIfInBounds (i * a.regs.size + j) (a.unifyE r s j)).setIfInBounds
+    relSet (relSet rel (i * a.regs.size + j) (a.unifyE r s j))
       (j * a.regs.size + i) ((a.unifyE r s j).map (- ·))
   else rel
 
@@ -545,8 +564,8 @@ theorem AConf.ofConcrete_rel (T pc : Nat) (regs : Array Nat) (input : List Bool)
   intro i j hi hj _ k hk
   have hlt : i * regs.size + j < regs.size * regs.size :=
     (Nat.mul_add_lt_iff_of_lt (b := regs.size) (d := 0) hj (by omega)).2 (.inl hi)
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hlt,
-    ↓reduceIte, Option.map_some, Option.getD_some] at hk
+  simp only [relGet, Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hlt,
+    ↓reduceIte, Option.map_some, Option.getD_some, relDec_enc] at hk
   have hk := capDiff_some hk
   obtain ⟨hd, hm⟩ := mixed_radix_two (a := i) hj
   rw [hd, hm] at hk
@@ -582,8 +601,8 @@ theorem AConf.ofD_rel {T : Nat} {a : DConf} {c : Config} (h : a.Rel c) :
   intro i j hi hj _ k hk
   have hlt : i * a.regs.size + j < a.regs.size * a.regs.size :=
     (Nat.mul_add_lt_iff_of_lt (b := a.regs.size) (d := 0) hj (by omega)).2 (.inl hi)
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hlt,
-    ↓reduceIte, Option.map_some, Option.getD_some] at hk
+  simp only [relGet, Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hlt,
+    ↓reduceIte, Option.map_some, Option.getD_some, relDec_enc] at hk
   obtain ⟨hd, hm⟩ := mixed_radix_two (a := i) hj
   rw [hd, hm] at hk
   split at hk
