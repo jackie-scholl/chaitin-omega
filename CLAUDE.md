@@ -29,8 +29,8 @@ are fast to regenerate: a slow one is removed), the tests in
 with the axioms of each theorem of `comparator.json` pinned, in `Statements.lean`. The
 `omega` executable is `Main.lean`, which runs U2's commands from `Chaitin/U2/Commands.lean`, the
 list of the command tables that each command module exports (`Cli.lean`, `Estimate.lean`,
-`Compare.lean`, `Study.lean`, `Gap.lean`, `HaltFrac.lean`), with helpers in `Chaitin/Cli.lean`. A run
-goes through the frontier (`Chaitin/U2/Frontier.lean`), the plan and cache (`Run.lean`) and the
+`Compare.lean`, `Study.lean`, `Gap.lean`, `HaltFrac.lean`, `Bench.lean`, `CostFit.lean`), with
+helpers in `Chaitin/Cli.lean`. A run goes through the frontier (`Chaitin/U2/Frontier.lean`), the plan and cache (`Run.lean`) and the
 proved slice valuation (`ParRun.lean`); the certificate text of `u2-chunks-best` is in
 `Chaitin/U2/ChunkGen.lean`. After changing that text, rerun
 `omega u2-chunks-best 32 --slices 3 --module ChaitinTest.Chunks` from the repository root, or
