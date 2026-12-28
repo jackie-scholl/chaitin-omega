@@ -17,7 +17,7 @@ jobs:
       # Installs elan and the toolchain of `lean-toolchain` and fetches Mathlib's cache
       # (`lake exe cache get`). The build, the tests and the lint are the steps below, which also
       # fail on warnings.
-      - uses: leanprover/lean-action@v1.7.1
+      - uses: leanprover/lean-action@v1.8.0
         with:
           use-mathlib-cache: true
           use-github-cache: true
